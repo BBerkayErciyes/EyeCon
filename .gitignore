@@ -1,0 +1,21 @@
+# Monorepo .gitignore
+
+# ESP32 / PlatformIO
+.pio/
+.vscode/
+
+# Flutter / Dart
+.dart_tool/
+build/
+.packages
+.pub-cache/
+.pub/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db
