@@ -1,21 +1,72 @@
 # Monorepo .gitignore
 
+# -----------------
+# Güvenlik & Loglar
+# -----------------
+.env
+*.log
+
+# -----------------
 # ESP32 / PlatformIO
+# -----------------
 .pio/
 .vscode/
+libdeps/
+*.bin
+*.elf
 
+# -----------------
 # Flutter / Dart
+# -----------------
 .dart_tool/
 build/
 .packages
 .pub-cache/
 .pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+coverage/
 
-# Python
+# Android & iOS Derleme Çıktıları
+android/app/build/
+android/.gradle/
+android/.idea/
+ios/Pods/
+ios/build/
+ios/.symlinks/
+
+# -----------------
+# Python & AI (YOLO/PyTorch)
+# -----------------
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 .venv/
+venv/
+env/
+.pytest_cache/
+# Model ağırlıkları ve eğitim çıktıları
+*.pt
+*.pth
+*.onnx
+runs/
+.ipynb_checkpoints/
 
-# OS
+# -----------------
+# Node & Web (Varsa)
+# -----------------
+node_modules/
+dist/
+
+# -----------------
+# OS & IDE
+# -----------------
 .DS_Store
 Thumbs.db
+.idea/
+.cline/
+
+# ESP32 firmware
+embedded_esp32/.pio/
+embedded_esp32/src/secrets.h

@@ -1,0 +1,277 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers/device_providers.dart';
+import '../../app/providers/pipeline_providers.dart';
+import '../../app/providers/vision_providers.dart';
+import '../../app/providers/speech_providers.dart';
+import '../../domain/entities/announcement.dart';
+import '../../domain/ports/device_ports.dart';
+import '../../domain/ports/tts_port.dart';
+import '../../app/providers/metrics_providers.dart';
+import '../metrics/run_metrics.dart';
+import '../pipeline/obstacle_report.dart';
+import 'assistant_state.dart';
+
+/// Tüm sistemi ayağa kaldıran orkestratör: TTS sağlık kontrolü, pipeline,
+/// reporter ve sinyal kaynağı (senaryo motoru ya da WebSocket sunucusu).
+///
+/// TTS sorunu başlatmayı engellemez (titreşim hâlâ değerlidir) ama durumda
+/// `issues` olarak yüzeye çıkar; arayüz bunu kullanıcıya göstermelidir.
+class AssistantController extends Notifier<AssistantState> {
+  StreamSubscription<ObstacleReport>? _reportSubscription;
+  StreamSubscription<DeviceConnectionState>? _connectionSubscription;
+  StreamSubscription<({Announcement announcement, DateTime at})>?
+      _speechSubscription;
+
+  /// Her çalışmada artar; eski çalışmanın `finished` sinyali yenisini durdurmasın.
+  int _runId = 0;
+  DateTime _startedAt = DateTime.now();
+  RunMetrics _metrics = RunMetrics();
+
+  bool _speechEnabled = false;
+
+  /// Senaryo bittiğinde son anonsun bitmesi için beklenecek en uzun süre.
+  static const Duration _drainTimeout = Duration(seconds: 5);
+
+  @override
+  AssistantState build() {
+    ref.onDispose(_cancelSubscriptions);
+
+    return const AssistantState();
+  }
+
+  Future<void> start() async {
+    final phase = state.phase;
+
+    if (phase == AssistantPhase.starting ||
+        phase == AssistantPhase.running ||
+        phase == AssistantPhase.stopping) {
+      return;
+    }
+
+    state = const AssistantState(phase: AssistantPhase.starting);
+
+    try {
+      final status = await ref.read(ttsProvider).checkStatus();
+      final issues = [..._issuesFor(status)];
+      final connection = ref.read(deviceConnectionProvider);
+      final pipeline = ref.read(obstaclePipelineProvider);
+      final queue = ref.read(announcementQueueProvider);
+      final source = ref.read(signalSourceProvider);
+
+      _speechEnabled = status == TtsStatus.ready;
+      _metrics = RunMetrics();
+      _startedAt = DateTime.now();
+      queue.resetCounters();
+
+      final log = ref.read(metricsLogProvider);
+
+      log('[METRICS] TTS durumu: ${status.name}');
+
+      // Model yükleme ve ısınma, sinyal kaynağı başlamadan (sistem boştayken)
+      // yapılır; ilk gerçek kare ısınma maliyetini ödemez.
+      final modelWatch = Stopwatch()..start();
+
+      try {
+        await ref.read(objectDetectorProvider).initialize();
+
+        log('[METRICS] model yükleme+ısınma: '
+            '${modelWatch.elapsedMilliseconds} ms');
+      } catch (error) {
+        issues.add(AssistantIssue.visionModelUnavailable);
+        log('[METRICS] model hazırlanamadı: $error');
+      }
+
+      ref.read(obstacleReporterProvider).start();
+      pipeline.start();
+
+      _reportSubscription = pipeline.reports.listen((report) {
+        _metrics.addReport(report);
+
+        if (report.kind == ReportKind.vision) {
+          state = state.copyWith(lastReport: report);
+        }
+      });
+      _speechSubscription = queue.started
+          .listen((event) => _metrics.addSpeech(event.announcement, event.at));
+      _connectionSubscription = connection.states.listen(_onConnection);
+
+      await source.start();
+
+      final runId = ++_runId;
+
+      unawaited(source.finished.then((_) => _onSourceFinished(runId)));
+
+      state = AssistantState(
+        phase: AssistantPhase.running,
+        issues: issues,
+        connection: connection.state,
+      );
+
+      _say(
+        'system:ready',
+        'Asistan hazır.',
+        AnnouncementPriority.normal,
+        interruptible: true,
+      );
+    } catch (error) {
+      await _shutdown();
+
+      state = AssistantState(
+        phase: AssistantPhase.failed,
+        errorMessage: 'Asistan başlatılamadı: $error',
+      );
+    }
+  }
+
+  Future<void> stop() => _stop(AssistantStopReason.user);
+
+  /// Kaynak (ör. senaryo) bitince son anonsu bekler, sonra `stopped`a geçer.
+  Future<void> _onSourceFinished(int runId) async {
+    if (runId != _runId || !state.isRunning) return;
+
+    await ref
+        .read(announcementQueueProvider)
+        .whenIdle
+        .timeout(_drainTimeout, onTimeout: () {});
+
+    if (runId != _runId || !state.isRunning) return;
+
+    await _stop(AssistantStopReason.sourceFinished);
+  }
+
+  Future<void> _stop(AssistantStopReason reason) async {
+    final phase = state.phase;
+
+    if (phase != AssistantPhase.running && phase != AssistantPhase.failed) {
+      return;
+    }
+
+    state = state.copyWith(phase: AssistantPhase.stopping);
+
+    if (phase == AssistantPhase.running) _logMetrics();
+
+    await _shutdown();
+
+    state = AssistantState(
+      phase: AssistantPhase.stopped,
+      stopReason: reason,
+      lastReport: state.lastReport,
+    );
+  }
+
+  void _logMetrics() {
+    final pipeline = ref.read(obstaclePipelineProvider);
+    final reporter = ref.read(obstacleReporterProvider);
+    final queue = ref.read(announcementQueueProvider);
+    final log = ref.read(metricsLogProvider);
+
+    final lines = _metrics.format(
+      source: ref.read(signalSourceProvider).label,
+      elapsed: DateTime.now().difference(_startedAt),
+      counters: RunCounters(
+        framesOffered: pipeline.slot.offered,
+        framesProcessed: pipeline.processedFrames,
+        framesOverwritten: pipeline.slot.overwritten,
+        framesStale: pipeline.slot.stale,
+        framesFailed: pipeline.failedFrames,
+        hapticSent: reporter.hapticSent,
+        hapticFailed: reporter.hapticFailures,
+        announcementsSuppressed: queue.suppressedByCooldown,
+        announcementsStale: queue.droppedStale,
+      ),
+    );
+
+    lines.forEach(log);
+  }
+
+  List<AssistantIssue> _issuesFor(TtsStatus status) {
+    switch (status) {
+      case TtsStatus.ready:
+        return const [];
+      case TtsStatus.engineMissing:
+        return const [AssistantIssue.ttsEngineMissing];
+      case TtsStatus.languageMissing:
+        return const [AssistantIssue.ttsLanguageMissing];
+      case TtsStatus.unavailable:
+        return const [AssistantIssue.ttsUnavailable];
+    }
+  }
+
+  void _onConnection(DeviceConnectionState connection) {
+    state = state.copyWith(connection: connection);
+
+    if (!state.isRunning) return;
+
+    if (connection == DeviceConnectionState.connected) {
+      _say(
+        'system:connected',
+        'Gözlük bağlandı.',
+        AnnouncementPriority.high,
+        interruptible: true,
+      );
+    } else {
+      _say(
+        'system:disconnected',
+        'Gözlük bağlantısı koptu.',
+        AnnouncementPriority.critical,
+      );
+    }
+  }
+
+  void _say(
+    String key,
+    String text,
+    AnnouncementPriority priority, {
+    bool interruptible = false,
+  }) {
+    if (!_speechEnabled) return;
+
+    ref.read(announcementQueueProvider).enqueue(
+          Announcement(
+            key: key,
+            text: text,
+            priority: priority,
+            interruptible: interruptible,
+          ),
+        );
+  }
+
+  Future<void> _shutdown() async {
+    _cancelSubscriptions();
+
+    try {
+      await ref.read(signalSourceProvider).stop();
+    } catch (_) {
+      // Kapatma sırasında kaynak hatası temizliği durdurmamalı.
+    }
+
+    await ref.read(announcementQueueProvider).clear();
+
+    // Pipeline ve reporter tek kullanımlıktır; yeni başlatma yenilerini kurar.
+    ref.invalidate(obstacleReporterProvider);
+    ref.invalidate(obstaclePipelineProvider);
+  }
+
+  void _cancelSubscriptions() {
+    final report = _reportSubscription;
+    final connection = _connectionSubscription;
+    final speech = _speechSubscription;
+
+    _reportSubscription = null;
+    _connectionSubscription = null;
+    _speechSubscription = null;
+
+    // İptalin tamamlanmasını beklemek gerekmez; sonuç kullanılmıyor.
+    unawaited(report?.cancel());
+    unawaited(connection?.cancel());
+    unawaited(speech?.cancel());
+  }
+}
+
+final assistantControllerProvider =
+    NotifierProvider<AssistantController, AssistantState>(
+  AssistantController.new,
+);

@@ -1,15 +1,254 @@
-# App_for_VDP (Smart Vision Assistant)
+# EyeCon — AI-Powered Smart Glasses for the Visually Impaired
 
-This monorepo contains the source code for the VDP Smart Glasses project.
+> **Status:** Android MVP validated on a physical phone using a mock sensor infrastructure.
+> ESP32-S3 firmware is written but **not yet compiled or tested on hardware**.
 
-## Repository Structure
+## Table of Contents
 
-* **`embedded_esp32/`**: C/C++ code for the Seeed Studio XIAO ESP32-S3 Sense.
-* **`mobile_app/`**: Cross-platform mobile application (Flutter).
-* **`ai_vision_models/`**: Python scripts for YOLOv8 quantization and TFLite model optimization.
-* **`docs/`**: Project documentation, academic reports, and diagrams.
+- [Project Overview](#project-overview)
+- [System Architecture](#system-architecture)
+- [Hardware & Networking](#hardware--networking)
+- [Machine Learning & Vision Pipeline](#machine-learning--vision-pipeline)
+- [Core Logic & Services](#core-logic--services)
+- [Current Status](#current-status)
+- [Getting Started](#getting-started)
+- [Repository Structure](#repository-structure)
+- [Known Limitations](#known-limitations)
+
+## Project Overview
+
+**EyeCon** is an assistive smart-glasses system that warns visually impaired users about
+obstacles through **directional vibration** and **spoken Turkish announcements**. It is a
+final-year project targeting a **3-month jury presentation**, with the goal of a fast, stable
+and measurable MVP.
+
+The design is **event-driven edge computing**: instead of streaming video continuously, the
+glasses wake the camera only when a time-of-flight (ToF) sensor detects an obstacle closer than
+**2 m**. The phone runs object detection locally on the received JPEG frame, fuses the result
+with the ToF distance, and answers with haptic feedback and speech.
+
+```
+ Glasses (ESP32-S3)                          Phone (Flutter app)
+ ┌──────────────────────┐   Wi-Fi hotspot    ┌────────────────────────────────────────┐
+ │ 2x VL53L1X ToF       │  WebSocket (binary)│ WebSocket server                       │
+ │ OV2640 camera        │ ─────────────────► │  ToF readings + JPEG frames            │
+ │ 2x vibration motors  │                    │  → YOLO detection → sensor fusion      │
+ │                      │ ◄───────────────── │  → haptic commands + TTS announcements │
+ └──────────────────────┘   haptic commands  └────────────────────────────────────────┘
+        ▲ local reflex haptics (< 50 cm), works even when Wi-Fi drops
+```
+
+## System Architecture
+
+The mobile app follows **Flutter Clean Architecture** with strict dependency direction
+**Presentation → Application → Domain ← Data**.
+
+| Layer | Responsibility | Examples |
+|---|---|---|
+| **Presentation** | Screens and widgets, accessibility (`Semantics`) | `HomePage`, `DeveloperPanel` |
+| **Application** | Orchestration and use cases | `AssistantController`, `ObstaclePipeline`, `ObstacleReporter`, `AnnouncementQueue`, `LatestFrameSlot` |
+| **Domain** | Pure Dart business rules, entities and **ports** (interfaces) | `SensorFusionEvaluator`, `SpatialHapticDecider`, `ObstacleAnnouncementFormatter`, `ObjectDetectorPort`, `TtsPort` |
+| **Data** | Adapters for the outside world | `VisionModelManager`, `WebSocketServer`, `DeviceLink`, `FlutterTtsEngine`, `ScenarioEngine` |
+
+**Key engineering decisions**
+
+- **Riverpod for Dependency Injection.** Every external dependency is a port; the composition
+  root (`app/providers`) wires real or mock implementations by environment
+  (`EYECON_ENV=mock|device`). Tests override providers with fakes.
+- **Mock-driven, test-driven development.** A `ScenarioEngine` replays ToF readings and JPEG
+  frames exactly like the ESP32 firmware (2 m trigger, one frame in flight, frame spacing), so
+  the whole pipeline runs and is tested **without any hardware**. Business rules were written
+  test-first; the suite has **100+ automated tests** (unit, widget and end-to-end).
+- **Frame dropping, not queuing.** `LatestFrameSlot` is a single-slot mailbox: a newer frame
+  replaces a pending one, stale frames are discarded, and every dropped frame is acknowledged
+  so the glasses never stall.
+
+## Hardware & Networking
+
+| Component | Role |
+|---|---|
+| **Smartphone** | Processing hub. Opens a Wi-Fi **hotspot** and runs the **WebSocket server** (port `8765`, path `/ws`). |
+| **Seeed XIAO ESP32-S3 Sense** | Microcontroller and **WebSocket client**; joins the hotspot and finds the server at the hotspot gateway IP. Manages camera, sensors and motors. |
+| **2 × VL53L1X ToF** | **Left and right** distance measurement (~20 Hz each). Direction comes from which sensor fires; class and refined position come from vision. |
+| **2 × vibration motors (DRV8833)** | **Directional haptic feedback**: an obstacle on the left vibrates the left motor, on the right the right motor, ahead both. |
+| **Bone-conduction Bluetooth headset** | Audio output for spoken announcements (OS-level routing). |
+
+Communication uses a compact **binary WebSocket protocol** (ToF readings and JPEG frames
+upstream, haptic commands and frame acknowledgements downstream). Each frame carries the ToF
+distances sampled at capture time, so no clock synchronization is needed.
+See [`docs/device_protocol.md`](docs/device_protocol.md).
+
+**Safety design:** when a sensor reads under 50 cm the firmware vibrates the matching motor
+**locally**, without waiting for the phone, so protection continues if Wi-Fi drops.
+
+## Machine Learning & Vision Pipeline
+
+- **Model:** Ultralytics **YOLO26n** (COCO, 80 classes) through the `ultralytics_yolo` plugin,
+  **INT8-quantized TFLite**. Inference runs on the plugin's native thread; **CPU outperformed GPU**
+  on the test device because of per-frame data-copy overhead.
+- **Latency:** about **150–190 ms** per frame on a mid-range phone (Redmi Note 9).
+- **Tailored confidence thresholds:** INT8 scores are compressed (highest score ≈ 0.69 versus
+  ≈ 0.89 for the float model on the same scene, ratio ≈ 0.78), so detection and fusion
+  thresholds were lowered accordingly (`0.20` detection, `0.25` fusion, `0.40` vision-only).
+  They are provisional and need on-device calibration.
+- **Dummy-frame warm-up:** after loading, the model is fed a black 640×480 JPEG so the one-time
+  initialization cost is paid **while the system is idle** (≈ 430 ms measured at startup)
+  instead of on the first real obstacle.
+- **Model tooling:** [`ai_vision_models/`](ai_vision_models) contains the export script
+  (PyTorch → INT8 TFLite), a webcam test and a benchmark.
+
+## Core Logic & Services
+
+### Sensor Fusion Evaluator
+Merges high-frequency ToF distances with lower-frequency YOLO classifications.
+
+| Situation | Result |
+|---|---|
+| ToF close **and** a detection in that sensor's zone | **Fused** obstacle: class + distance + side |
+| ToF close, nothing detected (glass, wall) | **ToF-only** obstacle ("engel") |
+| Detection, but a reliable ToF reads clear | **Suppressed** (false-alarm filtering) |
+| ToF invalid or stale | Falls back to **vision-only**, lower confidence |
+| One object covering both sensor zones | Single **centered** obstacle |
+
+Distance bands: **Danger** ≤ 0.5 m, **Warning** ≤ 1 m, **Info** ≤ 2 m. Warning and Info need 2 of
+the last 3 readings (Danger is immediate), and hysteresis prevents flicker at band edges.
+
+### Spatial Haptic Decider
+Maps obstacles to directional vibration ("obstacle is on this side").
+
+| Threat level | Haptic | Speech priority |
+|---|---|---|
+| **Danger** | Rapid pulses, full intensity | Critical |
+| **Warning** | Double pulse, medium intensity | High |
+| **Info** | None | Normal |
+
+Left obstacle → left motor, right → right, center → both. Identical commands are not resent
+until their duration expires.
+
+### Announcement Queue
+An intelligent Text-to-Speech manager (Turkish, `tr-TR`, slightly faster than default speech).
+
+- **Priority interruption:** Danger announcements cut off the current speech; informational
+  system messages are interruptible so the first obstacle warning never waits.
+- **Cooldown:** the same obstacle is not repeated within 4 s unless its priority escalates.
+- **Stale filtering:** messages waiting longer than 3 s are dropped.
+- **Health check:** at startup the controller verifies the TTS engine and Turkish voice. If they
+  are missing, the app keeps running **haptics-only** and shows a clear warning on screen.
+
+### Live Vision Debugger
+The home screen shows the **live camera preview** with the YOLO detections drawn on top: each box
+carries the object name (in Turkish), confidence and a rough distance, colored by proximity
+(red ≤ 1 m, orange ≤ 2 m, green beyond). Boxes use normalized coordinates and are drawn on a layer
+the same size as the preview, so camera resolution and screen size do not matter. The app is
+**locked to landscape** so the preview and the frame share one orientation.
+
+### Text Reading (OCR)
+A large **Metin Oku** button grabs the current frame (SVGA), runs on-device **ML Kit** text
+recognition, shows the full text on screen and reads it through the `AnnouncementQueue` with
+**critical** priority (spoken text is capped at 500 characters so a long text cannot block hazard
+warnings for long; the full text stays on screen).
+
+### Find My Item
+A dropdown (person, chair, bottle, cup, phone, book, laptop, backpack, TV, couch) switches the
+system into **search mode**: every other obstacle warning (haptics and speech) is suppressed and only
+the searched class is reported — e.g. *"Aranan şişe sağda, 1 metre"* — with a dedicated, long
+vibration. The item is reported whenever it is in view, regardless of the obstacle distance bands.
+
+## Current Status
+
+| Area | Status |
+|---|---|
+| Android MVP (mock infrastructure) | **Tested on a physical device** (Redmi Note 9, release mode) |
+| Scenario engine, fusion, haptics, TTS queue, UI | Implemented and covered by automated tests |
+| Run metrics (`[METRICS]` console log) | Implemented |
+| Phone-only mode (camera, vibration, vision-based distance) | **Implemented, not yet run on a device** |
+| Live Vision Debugger, Text Reading (OCR), Find My Item | **Implemented, not yet run on a device** |
+| ESP32-S3 firmware (PlatformIO, C++) | **In progress** — skeleton written, not yet compiled or run on hardware |
+| iPhone validation | **Planned** — the Core ML model path is not yet resolved |
+| Real glasses end-to-end (`EYECON_ENV=device`) | Waiting for hardware |
+
+**Measured on Redmi Note 9 (mock scenario, release build)**
+
+| Metric | Value |
+|---|---|
+| Model load + warm-up | 428 ms |
+| Inference p50 / p95 | 187.5 ms / 209.2 ms |
+| Frame → report p50 / p95 | 187.7 ms / 209.5 ms |
+| Trigger → announcement p50 | 195.7 ms |
+
+The first announcement measured 847 ms because it queued behind the "assistant ready" message.
+That is fixed (system messages are now interruptible) and awaits re-measurement.
 
 ## Getting Started
 
-1. Open this root folder in VS Code.
-2. Run `git init` to initialize the repository.
+### Prerequisites
+
+- Flutter **3.41+** (Dart `^3.11`) and the Android SDK
+- A physical Android phone (the INT8 TFLite model is Android-ready)
+- For firmware: [PlatformIO](https://platformio.org/)
+- For model tooling: Python 3.9+
+
+### Run modes (`EYECON_ENV`)
+
+| Mode | Command | Sources |
+|---|---|---|
+| **`phone`** (default) | `flutter run --release` | Phone rear camera (1–2 fps), phone vibration, and a **vision-based distance estimate** derived from YOLO bounding boxes (no ToF sensors needed) |
+| `mock` | `flutter run --release --dart-define=EYECON_ENV=mock` | Scripted scenarios replayed by the `ScenarioEngine` |
+| `device` | `flutter run --release --dart-define=EYECON_ENV=device` | Real glasses over WebSocket |
+
+```bash
+cd mobile_app
+flutter pub get
+flutter test
+flutter run --release
+```
+
+In **phone mode** hold the phone in its **landscape** orientation and press **Başlat**; grant the
+camera permission when asked. Distances are rough (pinhole model from typical object widths) and
+the phone has no left/right motors: Danger and Warning only differ by vibration pattern.
+In **mock mode** pick a scenario in the **Developer** panel. When a run ends, a `[METRICS]`
+summary is printed to the console. **Release mode is required for realistic latency numbers.**
+
+### Run against real glasses
+
+```bash
+flutter run --release --dart-define=EYECON_ENV=device
+```
+
+1. Turn on the phone's Wi-Fi hotspot.
+2. Copy `embedded_esp32/src/secrets.example.h` to `secrets.h` and enter the hotspot name and password.
+3. Flash the firmware:
+   ```bash
+   cd embedded_esp32
+   pio run -t upload
+   pio device monitor
+   ```
+4. Press **Başlat** in the app; the glasses connect to the phone's WebSocket server.
+
+### Build a release APK
+
+```bash
+cd mobile_app
+flutter build apk --release
+```
+
+## Repository Structure
+
+```text
+.
+├── mobile_app/            # Flutter app (lib/{app,application,domain,data,presentation}, test/)
+├── embedded_esp32/        # ESP32-S3 firmware (PlatformIO, C++)
+├── ai_vision_models/      # Python: model export, webcam test, benchmark
+└── docs/                  # Protocol specification
+```
+
+## Known Limitations
+
+- **COCO classes only.** Hazards such as stairs, curbs and holes are not detected by vision;
+  the ToF sensors still catch obstacles at the sensors' height.
+- **Background execution** (phone in a pocket, screen off) needs a foreground service and has
+  not been addressed yet.
+- **Provisional thresholds.** Distance bands and confidence thresholds still need field calibration.
+- **Out of MVP scope:** Voice commands and microphone input were removed to keep the MVP lean and
+  will be re-added to the current architecture once the hardware is in place.
+- **Search mode disables obstacle warnings by design.** Use it only when the surroundings are safe.

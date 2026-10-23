@@ -1,0 +1,36 @@
+#pragma once
+
+#include <Arduino.h>
+#include <VL53L1X.h>
+
+#include "protocol.h"
+
+struct TofReading {
+  proto::RangeStatus status;
+  uint16_t distanceMm;  // geçerli değilse proto::kNoDistance
+};
+
+/// Aynı I2C hattında iki VL53L1X. Açılışta XSHUT ile sırayla uyandırılıp
+/// farklı adreslere taşınırlar (sol 0x30, sağ 0x31).
+class TofSensors {
+ public:
+  /// En az bir sensör hazırsa true. Başarısız olanlar `maintain()` ile
+  /// periyodik olarak yeniden denenir.
+  bool begin();
+
+  /// Taraf için yeni bir ölçüm varsa true döner ve `out`u doldurur.
+  bool poll(proto::Side side, TofReading& out);
+
+  bool isReady(proto::Side side) const { return ready_[side]; }
+
+  /// Hazır olmayan sensörleri yeniden başlatmayı dener.
+  void maintain();
+
+ private:
+  VL53L1X sensors_[2];
+  bool ready_[2] = {false, false};
+  uint32_t lastAttemptMs_ = 0;
+
+  bool initSensor(proto::Side side);
+  static proto::RangeStatus mapStatus(VL53L1X::RangeStatus status);
+};

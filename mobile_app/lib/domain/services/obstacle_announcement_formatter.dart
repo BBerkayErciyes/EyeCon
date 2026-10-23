@@ -1,0 +1,140 @@
+import '../entities/announcement.dart';
+import '../entities/direction.dart';
+import '../entities/fused_obstacle.dart';
+import '../entities/threat_level.dart';
+import 'item_finder.dart';
+
+const Map<String, String> _turkishLabels = {
+  'person': 'insan',
+  'bicycle': 'bisiklet',
+  'car': 'araba',
+  'motorcycle': 'motosiklet',
+  'bus': 'otobüs',
+  'truck': 'kamyon',
+  'traffic light': 'trafik ışığı',
+  'fire hydrant': 'yangın musluğu',
+  'stop sign': 'dur levhası',
+  'bench': 'bank',
+  'dog': 'köpek',
+  'cat': 'kedi',
+  'backpack': 'sırt çantası',
+  'umbrella': 'şemsiye',
+  'suitcase': 'bavul',
+  'bottle': 'şişe',
+  'cup': 'bardak',
+  'chair': 'sandalye',
+  'couch': 'koltuk',
+  'potted plant': 'saksı',
+  'bed': 'yatak',
+  'dining table': 'masa',
+  'toilet': 'tuvalet',
+  'tv': 'televizyon',
+  'laptop': 'bilgisayar',
+  'cell phone': 'telefon',
+  'book': 'kitap',
+  'sink': 'lavabo',
+  'refrigerator': 'buzdolabı',
+};
+
+/// Engelden Türkçe sesli mesaj üretir (ör. "Solda sandalye, 40 santim").
+/// Saf iş mantığı: TTS veya kuyruk bilmez.
+class ObstacleAnnouncementFormatter {
+  /// Sınıfı bilinmeyen (yalnız ToF) engellerin adı.
+  static const String unknownLabel = 'engel';
+
+  const ObstacleAnnouncementFormatter();
+
+  /// `none` seviyesi için null döner.
+  Announcement? format(FusedObstacle obstacle) {
+    final priority = _priorityOf(obstacle.level);
+
+    if (priority == null) return null;
+
+    final label = labelOf(obstacle);
+    final parts = [
+      '${_directionPhrase(obstacle.direction)} $label',
+      if (obstacle.distanceMm != null) distanceText(obstacle.distanceMm!),
+    ];
+    final sentence = parts.join(', ');
+
+    return Announcement(
+      key: '${obstacle.direction.name}:$label',
+      text: obstacle.level == ThreatLevel.danger ? 'Dikkat! $sentence' : sentence,
+      priority: priority,
+    );
+  }
+
+  String labelOf(FusedObstacle obstacle) => labelForClass(obstacle.className);
+
+  /// COCO sınıf adının Türkçesi; bilinmeyen sınıf olduğu gibi, null "engel".
+  String labelForClass(String? className) {
+    if (className == null) return unknownLabel;
+
+    return _turkishLabels[className] ?? className;
+  }
+
+  /// "Eşya bul" modunda bulunan nesne için mesaj ("Aranan şişe sağda, 1 metre").
+  /// Aranan nesne kullanıcının ilgilendiği tek şey olduğundan kritik önceliktedir.
+  Announcement formatFound(FoundItem item) {
+    final label = labelForClass(item.className);
+    final parts = [
+      'Aranan $label ${_directionWord(item.direction)}',
+      if (item.distanceMm != null) distanceText(item.distanceMm!),
+    ];
+
+    return Announcement(
+      key: 'find:${item.className}:${item.direction.name}',
+      text: parts.join(', '),
+      priority: AnnouncementPriority.critical,
+    );
+  }
+
+  String _directionWord(Direction direction) {
+    switch (direction) {
+      case Direction.left:
+        return 'solda';
+      case Direction.right:
+        return 'sağda';
+      case Direction.center:
+        return 'önde';
+    }
+  }
+
+  /// 1 m altı 10 cm adımlarla "santim", üstü yarım metre adımlarla "metre".
+  String distanceText(int mm) {
+    if (mm < 1000) {
+      final cm = ((mm / 100).round() * 10).clamp(10, 100);
+
+      return cm >= 100 ? '1 metre' : '$cm santim';
+    }
+
+    final meters = (mm / 500).round() / 2;
+    final whole = meters == meters.truncate();
+
+    return '${whole ? meters.truncate() : meters.toString().replaceAll('.', ',')} metre';
+  }
+
+  String _directionPhrase(Direction direction) {
+    switch (direction) {
+      case Direction.left:
+        return 'Solda';
+      case Direction.right:
+        return 'Sağda';
+      case Direction.center:
+        return 'Önde';
+    }
+  }
+
+  AnnouncementPriority? _priorityOf(ThreatLevel level) {
+    switch (level) {
+      case ThreatLevel.danger:
+        return AnnouncementPriority.critical;
+      case ThreatLevel.warning:
+        return AnnouncementPriority.high;
+      case ThreatLevel.info:
+        return AnnouncementPriority.normal;
+      case ThreatLevel.none:
+        return null;
+    }
+  }
+}

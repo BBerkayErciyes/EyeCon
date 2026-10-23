@@ -4,4 +4,3 @@ torchvision
 onnx
 coremltools
 tensorflow
-easyocr

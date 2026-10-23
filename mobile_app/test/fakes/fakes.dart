@@ -1,0 +1,266 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:mobile_app/domain/entities/bounding_box.dart';
+import 'package:mobile_app/domain/entities/camera_frame.dart';
+import 'package:mobile_app/domain/entities/detection.dart';
+import 'package:mobile_app/domain/entities/detection_result.dart';
+import 'package:mobile_app/domain/entities/distance_reading.dart';
+import 'package:mobile_app/domain/entities/haptic_command.dart';
+import 'package:mobile_app/domain/ports/device_ports.dart';
+import 'package:mobile_app/domain/ports/object_detector_port.dart';
+import 'package:mobile_app/domain/ports/signal_source_port.dart';
+import 'package:mobile_app/domain/ports/text_reader_port.dart';
+import 'package:mobile_app/domain/ports/tts_port.dart';
+
+class FakeFrameSource implements FrameSourcePort {
+  final StreamController<CameraFrame> controller =
+      StreamController<CameraFrame>.broadcast();
+  final List<int> acknowledged = [];
+
+  @override
+  Stream<CameraFrame> get frames => controller.stream;
+
+  @override
+  Future<void> acknowledge(int sequence) async => acknowledged.add(sequence);
+
+  /// `requestCapture` çağrılınca çalışır (ör. sahte bir kare yayınlamak için).
+  void Function()? onRequestCapture;
+
+  /// Doluysa `requestCapture` bu hatayı fırlatır (kamera çalışmıyor senaryosu).
+  Object? requestCaptureError;
+
+  @override
+  Future<void> requestCapture(CaptureResolution resolution) async {
+    final error = requestCaptureError;
+
+    if (error != null) throw error;
+
+    onRequestCapture?.call();
+  }
+}
+
+class FakeTextReader implements TextReaderPort {
+  String result = '';
+  Object? failWith;
+  int calls = 0;
+  final List<Uint8List> seen = [];
+
+  /// Doluysa `readText` bu tamamlanana kadar bekler.
+  Completer<void>? gate;
+
+  @override
+  Future<String> readText(Uint8List jpegBytes) async {
+    calls++;
+    seen.add(jpegBytes);
+
+    await gate?.future;
+
+    final error = failWith;
+
+    if (error != null) throw error;
+
+    return result;
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class FakeDistanceSensor implements DistanceSensorPort {
+  final StreamController<DistanceReading> controller =
+      StreamController<DistanceReading>.broadcast();
+
+  @override
+  Stream<DistanceReading> get readings => controller.stream;
+}
+
+/// Her `detect` çağrısı, testin elle tamamlayacağı bir Completer bekler.
+class FakeDetector implements ObjectDetectorPort {
+  final List<Completer<DetectionResult?>> calls = [];
+  final List<Uint8List> seenBytes = [];
+
+  /// Doluysa `detect` bu tespitlerle hemen döner (uçtan uca testler için).
+  List<Detection>? autoResult;
+
+  @override
+  String get name => 'fake';
+
+  @override
+  bool get isBusy => false;
+
+  int initializeCount = 0;
+  Object? failInitialize;
+
+  @override
+  Future<void> initialize() async {
+    initializeCount++;
+
+    final error = failInitialize;
+
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<DetectionResult?> detect(Uint8List jpegBytes) {
+    final auto = autoResult;
+
+    if (auto != null) {
+      return Future.value(
+        DetectionResult(
+          detections: auto,
+          timings: const StageTimings(inference: Duration(milliseconds: 1)),
+        ),
+      );
+    }
+
+    final completer = Completer<DetectionResult?>();
+
+    calls.add(completer);
+    seenBytes.add(jpegBytes);
+
+    return completer.future;
+  }
+
+  void completeWith(int call, [List<Detection> detections = const []]) {
+    calls[call].complete(
+      DetectionResult(
+        detections: detections,
+        timings: const StageTimings(inference: Duration(milliseconds: 150)),
+      ),
+    );
+  }
+
+  void failWith(int call, Object error) => calls[call].completeError(error);
+
+  @override
+  Future<void> dispose() async {}
+}
+
+CameraFrame frameAt(
+  int sequence,
+  DateTime receivedAt, {
+  int? tofLeftMm,
+  int? tofRightMm,
+}) {
+  return CameraFrame(
+    sequence: sequence,
+    receivedAt: receivedAt,
+    jpegBytes: Uint8List.fromList([sequence]),
+    width: 640,
+    height: 480,
+    tofLeftMm: tofLeftMm,
+    tofRightMm: tofRightMm,
+  );
+}
+
+Detection detectionAt(String className, double left, double right) {
+  return Detection(
+    className: className,
+    confidence: 0.8,
+    box: BoundingBox(left: left, top: 0.2, right: right, bottom: 0.9),
+  );
+}
+
+/// `speak` testin `finishCurrent()` çağırmasını bekler; `stop()` mevcut
+/// konuşmayı hemen bitirir.
+class FakeTts implements TtsPort {
+  final List<String> spoken = [];
+  int stopCount = 0;
+  TtsStatus status = TtsStatus.ready;
+
+  Completer<void>? _current;
+
+  @override
+  Future<TtsStatus> checkStatus() async => status;
+
+  @override
+  Future<void> speak(String text) {
+    spoken.add(text);
+
+    final completer = Completer<void>();
+    _current = completer;
+
+    return completer.future;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCount++;
+    finishCurrent();
+  }
+
+  void finishCurrent() {
+    final current = _current;
+    _current = null;
+
+    if (current != null && !current.isCompleted) current.complete();
+  }
+}
+
+class FakeHaptic implements HapticPort {
+  final List<HapticCommand> sent = [];
+  bool connected = true;
+
+  @override
+  Future<void> send(HapticCommand command) async {
+    if (!connected) throw StateError('Cihaz bağlı değil.');
+
+    sent.add(command);
+  }
+}
+
+class FakeConnection implements DeviceConnectionPort {
+  final StreamController<DeviceConnectionState> controller =
+      StreamController<DeviceConnectionState>.broadcast();
+
+  @override
+  DeviceConnectionState state = DeviceConnectionState.connected;
+
+  @override
+  Stream<DeviceConnectionState> get states => controller.stream;
+
+  void emit(DeviceConnectionState next) {
+    state = next;
+    controller.add(next);
+  }
+}
+
+class FakeSignalSource implements SignalSourcePort {
+  int startCount = 0;
+  int stopCount = 0;
+  Object? failOnStart;
+
+  /// `start` çağrıldığında, hata fırlatmadan önce çalışır (sıra doğrulaması).
+  void Function()? onStart;
+
+  Completer<void> _finished = Completer<void>();
+
+  @override
+  String get label => 'fake';
+
+  @override
+  Future<void> get finished => _finished.future;
+
+  /// Kaynağın kendiliğinden bittiğini (ör. senaryo sonu) simüle eder.
+  void finish() {
+    if (!_finished.isCompleted) _finished.complete();
+  }
+
+  @override
+  Future<void> start() async {
+    startCount++;
+    _finished = Completer<void>();
+    onStart?.call();
+
+    final error = failOnStart;
+
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCount++;
+    finish();
+  }
+}

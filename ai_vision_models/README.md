@@ -11,11 +11,6 @@ The architecture is built on a hybrid "Event-Driven" processing logic: an ESP32-
    - **Format:** INT8 Quantized `.tflite` (Android NNAPI) and `.mlpackage` (iOS CoreML)
    - **Target Latency:** < 50ms per frame on mobile NPU/GPU.
 
-2. **Text Recognition (OCR)**
-   - **Engine:** `EasyOCR` (PyTorch-based)
-   - **Supported Languages:** English (`en`) and Turkish (`tr`)
-   - **Optimization:** Multithreaded asynchronous processing to prevent video feed stuttering.
-
 ## Folder Structure
 
 ```text
@@ -24,7 +19,6 @@ ai_vision_models/
 ├── scripts/
 │   ├── export.py               # Generates TFLite models from PyTorch weights
 │   ├── test_camera.py          # Real-time YOLO detection via webcam
-│   ├── test_ocr.py             # Multithreaded text recognition via webcam
 │   └── benchmark.py            # Latency & FPS measurement script
 ├── requirements.txt            # Python dependencies
 └── README.md                   # Module documentation
@@ -54,10 +48,6 @@ Navigate to the root of the "ai_vision_models" folder before running the scripts
 - Live Object Detection Test:
   Opens the webcam to test YOLO26n real-time detection performance.
   > python scripts/test_camera.py
-
-- Live OCR Test:
-  Runs the multithreaded EasyOCR script for reading text from the webcam stream.
-  > python scripts/test_ocr.py
 
 - Benchmarking:
   Simulates a camera feed (100 frames at 640x640 resolution) to measure raw model inference time.

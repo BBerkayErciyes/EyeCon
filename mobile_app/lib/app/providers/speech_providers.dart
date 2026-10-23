@@ -1,0 +1,36 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/pipeline/obstacle_reporter.dart';
+import '../../application/speech/announcement_queue.dart';
+import '../../data/speech/flutter_tts_engine.dart';
+import '../../domain/ports/tts_port.dart';
+import 'device_providers.dart';
+import 'phone_providers.dart';
+import 'pipeline_providers.dart';
+import 'search_providers.dart';
+
+final ttsProvider = Provider<TtsPort>((ref) => FlutterTtsEngine());
+
+final announcementQueueProvider = Provider<AnnouncementQueue>((ref) {
+  final queue = AnnouncementQueue(tts: ref.watch(ttsProvider));
+
+  ref.onDispose(queue.dispose);
+
+  return queue;
+});
+
+/// Başlatma (`start()`) uygulama açılışındaki kontrolcünün işidir.
+final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
+  final reporter = ObstacleReporter(
+    reports: ref.watch(obstaclePipelineProvider).reports,
+    haptic: ref.watch(hapticProvider),
+    announcements: ref.watch(announcementQueueProvider),
+    // Her raporda güncel değer okunur; arama modu çalışırken değiştirilebilir.
+    searchTarget: () => ref.read(searchTargetProvider)?.className,
+    distanceOf: ref.watch(detectionDistanceProvider),
+  );
+
+  ref.onDispose(reporter.stop);
+
+  return reporter;
+});

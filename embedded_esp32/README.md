@@ -1,0 +1,75 @@
+# EyeCon Gözlük Firmware'i (ESP32-S3)
+
+Seeed XIAO ESP32-S3 Sense üzerinde çalışır (PlatformIO, Arduino çatısı).
+Telefon uygulaması (`mobile_app`, `EYECON_ENV=device`) ile konuşma kuralları
+[`docs/device_protocol.md`](../docs/device_protocol.md) dosyasındadır.
+
+## Ne yapar?
+
+- İki VL53L1X (sol/sağ) ile ~20 Hz mesafe ölçer ve her ölçümü telefona yollar.
+- En yakın mesafe **2 m** altına inince VGA JPEG kare gönderir. Aynı anda tek kare
+  uçuştadır; telefon `FRAME_DONE` gönderince (veya 1 sn zaman aşımında) sıradaki gider.
+- Mesafe **50 cm** altına inince telefonu beklemeden o taraftaki motoru titretir
+  (refleks). Wi-Fi koparsa da çalışır.
+- Telefondan gelen `HAPTIC`, `CAPTURE_REQUEST` ve `FRAME_DONE` mesajlarını işler.
+- Wi-Fi veya WebSocket koparsa kendiliğinden yeniden bağlanır.
+
+## Kurulum
+
+1. `src/secrets.example.h` dosyasını `src/secrets.h` olarak kopyalayıp telefonun
+   **hotspot adı ve parolasını** yazın (`secrets.h` git'te izlenmez).
+2. Telefonda hotspot'u açın; uygulamada Başlat'a basarak (device ortamı)
+   WebSocket sunucusunu açın.
+3. Derleme ve yükleme:
+   ```
+   pio run -t upload
+   pio device monitor
+   ```
+
+ESP32 sunucu adresini kendisi bulur: hotspot ağ geçidi IP'si (`WiFi.gatewayIP()`),
+port `8765`, yol `/ws`.
+
+## Pin haritası (`src/config.h`)
+
+Kamera, PDM mikrofon ve SD pinlerine dokunulmaz. Kablolamanız farklıysa yalnızca
+`config.h` içindeki "Pinler" bölümünü değiştirin.
+
+| İşlev | XIAO pini | GPIO |
+|---|---|---|
+| I2C SDA (iki VL53L1X) | D4 | 5 |
+| I2C SCL (iki VL53L1X) | D5 | 6 |
+| Sol VL53L1X XSHUT | D0 | 1 |
+| Sağ VL53L1X XSHUT | D1 | 2 |
+| DRV8833 AIN1 (sol motor, PWM) | D2 | 3 |
+| DRV8833 AIN2 (sol motor, LOW) | D3 | 4 |
+| DRV8833 BIN1 (sağ motor, PWM) | D8 | 7 |
+| DRV8833 BIN2 (sağ motor, LOW) | D9 | 8 |
+| DRV8833 nSLEEP | D10 | 9 |
+
+İki VL53L1X aynı hatta olduğundan açılışta XSHUT ile sırayla uyandırılıp
+farklı adreslere taşınır (sol `0x30`, sağ `0x31`). Kamera SCCB'si I2C1'e
+alınmıştır; ToF sensörleri I2C0'dadır.
+
+## Dosyalar
+
+| Dosya | Sorumluluk |
+|---|---|
+| `main.cpp` | Ana döngü: tetikleme, refleks, geri basınç, durum |
+| `protocol.*` | Mesaj kodlama/çözme (Arduino'ya bağımlı değil) |
+| `tof_sensors.*` | İki VL53L1X başlatma ve okuma |
+| `haptics.*` | DRV8833 motorları, engellemeyen desen durum makinesi |
+| `camera.*` | OV2640 JPEG yakalama, çözünürlük değiştirme |
+| `link.*` | Wi-Fi + WebSocket istemcisi, yeniden bağlanma |
+| `config.h` | Pinler, eşikler, zamanlamalar |
+
+## Durum
+
+- **Henüz derlenmedi ve kartta denenmedi.** Kod elle gözden geçirildi (Arduino-ESP32 2.x
+  C++11 uyumu dahil) ama `pio run` çalıştırılmadı. İlk derlemede kütüphane API adları
+  (Pololu VL53L1X sabitleri, `esp_camera` alanları) ve pin haritası doğrulanmalıdır.
+
+## Henüz yapılmayanlar
+
+- Pil seviyesi okunmuyor (`STATUS` içinde `255` = bilinmiyor).
+- Mikrofon kullanılmıyor.
+- Protokol için masaüstü birim testi yok (`native` ortamı için derleyici gerekir).

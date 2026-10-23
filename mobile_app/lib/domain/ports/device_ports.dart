@@ -1,0 +1,41 @@
+import '../entities/camera_frame.dart';
+import '../entities/distance_reading.dart';
+import '../entities/haptic_command.dart';
+
+enum DeviceConnectionState {
+  /// Sunucu dinliyor, ESP32 henüz bağlı değil (ya da koptu).
+  listening,
+  connected,
+}
+
+enum CaptureResolution {
+  qvga,
+  vga,
+  svga,
+}
+
+abstract class DeviceConnectionPort {
+  DeviceConnectionState get state;
+
+  Stream<DeviceConnectionState> get states;
+}
+
+abstract class DistanceSensorPort {
+  Stream<DistanceReading> get readings;
+}
+
+abstract class FrameSourcePort {
+  Stream<CameraFrame> get frames;
+
+  /// Kareyi işlediğimizi ESP32'ye bildirir; bir sonraki kare ancak bundan
+  /// sonra gönderilir (geri basınç).
+  Future<void> acknowledge(int sequence);
+
+  /// OCR gibi isteğe bağlı çekimler için.
+  Future<void> requestCapture(CaptureResolution resolution);
+}
+
+abstract class HapticPort {
+  /// Cihaz bağlı değilse `StateError` fırlatır.
+  Future<void> send(HapticCommand command);
+}
