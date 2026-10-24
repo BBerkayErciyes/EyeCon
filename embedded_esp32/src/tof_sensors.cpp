@@ -59,17 +59,50 @@ bool TofSensors::initSensor(proto::Side side) {
   sensor.setMeasurementTimingBudget(cfg::kTofTimingBudgetUs);
   sensor.startContinuous(cfg::kTofPeriodMs);
 
+  lastDataMs_[side] = millis();
+
   return true;
+}
+
+void TofSensors::markLost(proto::Side side, const char* reason) {
+  ready_[side] = false;
+
+  // XSHUT LOW sensörü sıfırlar; yeniden başlatmada varsayılan adresten
+  // (0x29) uyanır ve tekrar kendi adresine taşınır.
+  digitalWrite(xshutPin(side), LOW);
+
+  Serial.printf("[tof] %s sensor dustu (%s), yeniden baslatilacak\n",
+                side == proto::kLeft ? "sol" : "sag", reason);
 }
 
 bool TofSensors::poll(proto::Side side, TofReading& out) {
   if (!ready_[side]) return false;
 
   VL53L1X& sensor = sensors_[side];
+  const bool hasData = sensor.dataReady();
 
-  if (!sensor.dataReady()) return false;
+  // last_status: son I2C işleminin Wire.endTransmission sonucu (0 = başarılı).
+  if (sensor.last_status != 0) {
+    markLost(side, "I2C hatasi");
+    return false;
+  }
+
+  if (!hasData) {
+    if (millis() - lastDataMs_[side] >= cfg::kTofStaleMs) {
+      markLost(side, "veri gelmiyor");
+    }
+
+    return false;
+  }
 
   sensor.read(false);
+
+  if (sensor.last_status != 0) {
+    markLost(side, "I2C hatasi");
+    return false;
+  }
+
+  lastDataMs_[side] = millis();
 
   out.status = mapStatus(sensor.ranging_data.range_status);
   out.distanceMm = out.status == proto::kValid ? sensor.ranging_data.range_mm

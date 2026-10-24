@@ -6,19 +6,26 @@
 
 /// Sol/sağ titreşim motorları (DRV8833). Engellemeyen durum makinesi:
 /// `update()` her loop turunda çağrılmalıdır.
+///
+/// Her motorda iki katman vardır:
+///  - refleks: ToF yakın engel uyarısı; açıkken çıkışı TAMAMEN o belirler.
+///  - komut: telefondan gelen HAPTIC deseni; yalnızca refleks kapalıyken
+///    duyulur. Refleks sürerken gelen komut saklanır, refleks bitince
+///    (süresi dolmadıysa) devam eder.
 class Haptics {
  public:
   void begin();
 
-  /// Çalan deseni yenisiyle değiştirir.
+  /// Telefon komutu: o taraftaki komut desenini yenisiyle değiştirir.
+  /// Refleksi asla bastıramaz.
   void play(proto::Side side, uint8_t pattern, uint8_t intensity,
             uint16_t durationMs);
 
-  /// Yalnızca ilgili motor boştaysa başlatır (refleks için; deseni sürekli
-  /// baştan başlatmamak adına).
-  void playIfIdle(proto::Side side, uint8_t pattern, uint8_t intensity,
-                  uint16_t durationMs);
+  /// Yakın engel uyarısını açar/kapatır (en yüksek öncelik).
+  void setReflex(proto::Side side, bool active);
 
+  /// Telefon komutlarını durdurur (bağlantı kopunca). Refleks etkilenmez;
+  /// Wi-Fi yokken de engel uyarısı çalışmaya devam eder.
   void stopAll();
 
   void update();
@@ -28,20 +35,19 @@ class Haptics {
     int pinIn1;
     int pinIn2;
     uint8_t ledc;
-    bool active;
-    bool outputOn;
+    bool commandActive;
+    bool reflexActive;
     uint8_t pattern;
     uint8_t intensity;
     uint16_t durationMs;
-    uint32_t startedAt;
+    uint32_t commandStartedAt;
+    uint32_t reflexStartedAt;
+    uint8_t duty;
   };
 
   Channel channels_[2] = {};
 
-  void start(Channel& channel, uint8_t pattern, uint8_t intensity,
-             uint16_t durationMs);
-  void stop(Channel& channel);
-  void write(Channel& channel, bool on);
+  void apply(Channel& channel, uint32_t now);
 
   static bool patternIsOn(uint8_t pattern, uint32_t elapsedMs);
 };

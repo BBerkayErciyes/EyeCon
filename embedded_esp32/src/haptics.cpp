@@ -11,6 +11,10 @@ constexpr uint8_t kLedcRight = 5;
 constexpr uint32_t kPwmFrequencyHz = 20000;  // duyulmaz
 constexpr uint8_t kPwmResolutionBits = 8;
 
+// Refleks her zaman tam güçte ve telefon desenlerinden ayırt edilebilir.
+constexpr uint8_t kReflexPattern = proto::kRapid;
+constexpr uint8_t kReflexDuty = 255;
+
 }  // namespace
 
 void Haptics::begin() {
@@ -18,9 +22,9 @@ void Haptics::begin() {
   digitalWrite(cfg::kPinMotorSleep, HIGH);
 
   channels_[proto::kLeft] = {cfg::kPinMotorLeftIn1, cfg::kPinMotorLeftIn2,
-                             kLedcLeft, false, false, 0, 0, 0, 0};
+                             kLedcLeft, false, false, 0, 0, 0, 0, 0, 0};
   channels_[proto::kRight] = {cfg::kPinMotorRightIn1, cfg::kPinMotorRightIn2,
-                              kLedcRight, false, false, 0, 0, 0, 0};
+                              kLedcRight, false, false, 0, 0, 0, 0, 0, 0};
 
   for (Channel& channel : channels_) {
     pinMode(channel.pinIn2, OUTPUT);
@@ -34,63 +38,73 @@ void Haptics::begin() {
 
 void Haptics::play(proto::Side side, uint8_t pattern, uint8_t intensity,
                    uint16_t durationMs) {
-  if (side != proto::kRight) start(channels_[proto::kLeft], pattern, intensity, durationMs);
-  if (side != proto::kLeft) start(channels_[proto::kRight], pattern, intensity, durationMs);
+  const uint32_t now = millis();
+
+  for (const proto::Side target : proto::kAllSides) {
+    if (side != proto::kBoth && side != target) continue;
+
+    Channel& channel = channels_[target];
+
+    channel.commandActive = durationMs > 0;
+    channel.pattern = pattern;
+    channel.intensity = intensity;
+    channel.durationMs = durationMs;
+    channel.commandStartedAt = now;
+
+    apply(channel, now);
+  }
 }
 
-void Haptics::playIfIdle(proto::Side side, uint8_t pattern, uint8_t intensity,
-                         uint16_t durationMs) {
-  if (side != proto::kRight && !channels_[proto::kLeft].active) {
-    start(channels_[proto::kLeft], pattern, intensity, durationMs);
-  }
+void Haptics::setReflex(proto::Side side, bool active) {
+  Channel& channel = channels_[side];
 
-  if (side != proto::kLeft && !channels_[proto::kRight].active) {
-    start(channels_[proto::kRight], pattern, intensity, durationMs);
-  }
+  if (channel.reflexActive == active) return;
+
+  const uint32_t now = millis();
+
+  channel.reflexActive = active;
+  if (active) channel.reflexStartedAt = now;
+
+  apply(channel, now);
 }
 
 void Haptics::stopAll() {
-  for (Channel& channel : channels_) stop(channel);
+  const uint32_t now = millis();
+
+  for (Channel& channel : channels_) {
+    channel.commandActive = false;
+    apply(channel, now);
+  }
 }
 
 void Haptics::update() {
   const uint32_t now = millis();
 
-  for (Channel& channel : channels_) {
-    if (!channel.active) continue;
+  for (Channel& channel : channels_) apply(channel, now);
+}
 
-    const uint32_t elapsed = now - channel.startedAt;
-
-    if (elapsed >= channel.durationMs) {
-      stop(channel);
-      continue;
-    }
-
-    const bool on = patternIsOn(channel.pattern, elapsed);
-
-    if (on != channel.outputOn) write(channel, on);
+void Haptics::apply(Channel& channel, uint32_t now) {
+  if (channel.commandActive &&
+      now - channel.commandStartedAt >= channel.durationMs) {
+    channel.commandActive = false;
   }
-}
 
-void Haptics::start(Channel& channel, uint8_t pattern, uint8_t intensity,
-                    uint16_t durationMs) {
-  channel.active = durationMs > 0;
-  channel.pattern = pattern;
-  channel.intensity = intensity;
-  channel.durationMs = durationMs;
-  channel.startedAt = millis();
+  uint8_t duty = 0;
 
-  write(channel, channel.active && patternIsOn(pattern, 0));
-}
+  if (channel.reflexActive) {
+    // Refleksin kapalı fazında da komut deseni araya girmez.
+    if (patternIsOn(kReflexPattern, now - channel.reflexStartedAt)) {
+      duty = kReflexDuty;
+    }
+  } else if (channel.commandActive &&
+             patternIsOn(channel.pattern, now - channel.commandStartedAt)) {
+    duty = channel.intensity;
+  }
 
-void Haptics::stop(Channel& channel) {
-  channel.active = false;
-  write(channel, false);
-}
+  if (duty == channel.duty) return;
 
-void Haptics::write(Channel& channel, bool on) {
-  channel.outputOn = on;
-  ledcWrite(channel.ledc, on ? channel.intensity : 0);
+  channel.duty = duty;
+  ledcWrite(channel.ledc, duty);
 }
 
 // Desen zaman çizelgeleri (ms):

@@ -23,14 +23,19 @@ class TofSensors {
 
   bool isReady(proto::Side side) const { return ready_[side]; }
 
-  /// Hazır olmayan sensörleri yeniden başlatmayı dener.
+  /// Hazır olmayan (hiç başlamamış veya çalışırken düşmüş) sensörleri
+  /// yeniden başlatmayı dener.
   void maintain();
 
  private:
   VL53L1X sensors_[2];
   bool ready_[2] = {false, false};
+  uint32_t lastDataMs_[2] = {0, 0};
   uint32_t lastAttemptMs_ = 0;
 
   bool initSensor(proto::Side side);
+  /// I2C hatası veya veri kesilmesinde: sensörü XSHUT ile kapatır,
+  /// `maintain()` yeniden başlatır.
+  void markLost(proto::Side side, const char* reason);
   static proto::RangeStatus mapStatus(VL53L1X::RangeStatus status);
 };

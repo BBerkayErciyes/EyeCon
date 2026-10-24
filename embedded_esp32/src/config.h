@@ -40,13 +40,13 @@ constexpr uint8_t kAddressLeft = 0x30;
 constexpr uint8_t kAddressRight = 0x31;
 constexpr uint32_t kTofTimingBudgetUs = 50000;  // ~20 Hz
 constexpr uint32_t kTofPeriodMs = 50;
-constexpr uint32_t kTofReinitMs = 5000;
+constexpr uint32_t kTofReinitMs = 1000;
+constexpr uint32_t kTofStaleMs = 500;  // bu süre veri gelmezse sensör düşmüş sayılır
 
 // --- Tetikleme ve güvenlik ---
 constexpr uint16_t kTriggerMm = 2000;        // altında kare gönder
 constexpr uint16_t kReflexMm = 500;          // altında telefonu beklemeden titret
 constexpr uint16_t kReflexReleaseMm = 600;   // titremeyi bırakma eşiği (histerezis)
-constexpr uint16_t kReflexBurstMs = 300;
 constexpr uint32_t kReadingMaxAgeMs = 300;   // bundan eski ToF okuması geçersiz
 constexpr uint32_t kFrameMinIntervalMs = 600;
 constexpr uint32_t kFrameAckTimeoutMs = 1000;

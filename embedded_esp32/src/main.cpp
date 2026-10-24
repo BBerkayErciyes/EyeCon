@@ -5,7 +5,8 @@
 //  - En yakın mesafe kTriggerMm altındaysa JPEG kare gönderilir (aynı anda tek
 //    kare uçuşta; telefonun FRAME_DONE'ı veya zaman aşımı beklenir).
 //  - Mesafe kReflexMm altındaysa telefonu beklemeden o taraftaki motor titrer.
-//    Wi-Fi kopsa bile kullanıcı korumasız kalmaz.
+//    Wi-Fi kopsa bile kullanıcı korumasız kalmaz; telefonun HAPTIC komutları
+//    bu uyarıyı bastıramaz.
 //  - Telefondan gelen HAPTIC / CAPTURE_REQUEST / FRAME_DONE işlenir.
 //
 // Not: Arduino-ESP32 2.x C++11 modunda derler; varsayılan üye başlatıcılı
@@ -97,10 +98,15 @@ void updateReflex(proto::Side side, uint32_t now) {
   const bool close = distance != proto::kNoDistance && distance < threshold;
 
   reflexActive[side] = close;
+  haptics.setReflex(side, close);
+}
 
-  if (close) {
-    haptics.playIfIdle(side, proto::kRapid, 255, cfg::kReflexBurstMs);
-  }
+// Her loop turunda çalışır (yalnızca yeni ölçümde değil): okuma bayatlarsa
+// veya sensör düşerse refleks takılı kalmaz.
+void updateReflexes() {
+  const uint32_t now = millis();
+
+  for (const proto::Side side : proto::kAllSides) updateReflex(side, now);
 }
 
 void pollSensors() {
@@ -117,7 +123,6 @@ void pollSensors() {
     latest[side].atMs = now;
 
     sendTof(side, reading);
-    updateReflex(side, now);
   }
 }
 
@@ -236,6 +241,10 @@ void setup() {
   phone.onConnectionChanged = [](bool connected) {
     // Yeni bağlantıda eski uçuştaki kare artık anlamsız.
     frameInFlight = false;
+
+    // Telefon komutlarını durdur ki motor takılı kalmasın (refleks sürer).
+    // Wi-Fi kopması da Link::stopSocket üzerinden buraya düşer.
+    if (!connected) haptics.stopAll();
     Serial.printf("[eyecon] telefon baglantisi: %s\n",
                   connected ? "var" : "yok");
   };
@@ -246,6 +255,7 @@ void setup() {
 void loop() {
   phone.loop();
   pollSensors();
+  updateReflexes();
   haptics.update();
   maybeSendTriggeredFrame();
   handleCaptureRequest();

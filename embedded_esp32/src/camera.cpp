@@ -60,7 +60,10 @@ bool begin() {
   config.pin_reset = -1;
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
-  config.frame_size = FRAMESIZE_VGA;
+  // JPEG tamponları başlatmadaki boyuta göre ayrılır: en büyük desteklenen
+  // çözünürlükle (SVGA) başla, ardından varsayılan VGA'ya in. Aksi halde
+  // sonradan istenen SVGA kareler tampona sığmaz.
+  config.frame_size = FRAMESIZE_SVGA;
   config.jpeg_quality = cfg::kJpegQuality;
   config.fb_count = 2;
   config.fb_location = CAMERA_FB_IN_PSRAM;
@@ -70,6 +73,11 @@ bool begin() {
 
   if (error != ESP_OK) {
     Serial.printf("[cam] baslatilamadi: 0x%x\n", error);
+    return false;
+  }
+
+  if (!setResolution(proto::kVga)) {
+    Serial.println("[cam] VGA'ya gecilemedi");
     return false;
   }
 
