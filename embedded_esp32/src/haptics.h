@@ -4,8 +4,9 @@
 
 #include "protocol.h"
 
-/// Sol/sağ titreşim motorları (DRV8833). Engellemeyen durum makinesi:
-/// `update()` her loop turunda çağrılmalıdır.
+/// Sol/sağ titreşim motorları (DRV8833). Engellemeyen durum makinesi.
+/// İş parçacığı güvenli DEĞİLDİR: `begin()` dışındaki tüm çağrılar yalnızca
+/// güvenlik görevinden yapılır (telefon komutları oraya kuyrukla iletilir).
 ///
 /// Her motorda iki katman vardır:
 ///  - refleks: ToF yakın engel uyarısı; açıkken çıkışı TAMAMEN o belirler.

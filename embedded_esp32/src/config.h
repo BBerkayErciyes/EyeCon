@@ -51,8 +51,20 @@ constexpr uint32_t kReadingMaxAgeMs = 300;   // bundan eski ToF okuması geçers
 constexpr uint32_t kFrameMinIntervalMs = 600;
 constexpr uint32_t kFrameAckTimeoutMs = 1000;
 
+// --- Güvenlik görevi (ToF + refleks + motorlar) ---
+// loop() (ağ + kamera, öncelik 1) saniyelerce bloklansa bile bu görev
+// kendi periyodunda döner. Wi-Fi yığını CPU0'da olduğundan CPU1'e sabitlenir.
+constexpr uint32_t kSafetyPeriodMs = 10;
+constexpr UBaseType_t kSafetyTaskPriority = 3;
+constexpr uint32_t kSafetyTaskStack = 4096;
+constexpr BaseType_t kSafetyTaskCore = 1;
+constexpr uint32_t kWdtTimeoutS = 1;   // görev bu süre takılırsa cihaz resetlenir
+constexpr UBaseType_t kHapticQueueLength = 8;
+
 // --- Kamera ---
 constexpr int kJpegQuality = 12;  // 0-63, düşük = daha iyi kalite
+// SVGA JPEG tamponu (800x600/5) + başlık; açılışta PSRAM'de bir kez ayrılır.
+constexpr size_t kFrameBufferBytes = 96 * 1024 + 64;
 
 // --- Durum bildirimi ---
 constexpr uint32_t kStatusIntervalMs = 5000;

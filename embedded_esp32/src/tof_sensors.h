@@ -12,6 +12,7 @@ struct TofReading {
 
 /// Aynı I2C hattında iki VL53L1X. Açılışta XSHUT ile sırayla uyandırılıp
 /// farklı adreslere taşınırlar (sol 0x30, sağ 0x31).
+/// `begin()` dışındaki tüm çağrılar yalnızca güvenlik görevinden yapılır.
 class TofSensors {
  public:
   /// En az bir sensör hazırsa true. Başarısız olanlar `maintain()` ile
@@ -32,6 +33,7 @@ class TofSensors {
   bool ready_[2] = {false, false};
   uint32_t lastDataMs_[2] = {0, 0};
   uint32_t lastAttemptMs_ = 0;
+  uint8_t nextRetry_ = 0;
 
   bool initSensor(proto::Side side);
   /// I2C hatası veya veri kesilmesinde: sensörü XSHUT ile kapatır,

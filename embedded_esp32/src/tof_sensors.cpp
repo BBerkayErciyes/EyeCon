@@ -118,15 +118,23 @@ void TofSensors::maintain() {
 
   lastAttemptMs_ = now;
 
-  for (const proto::Side side : proto::kAllSides) {
+  // Tur başına tek sensör: kilitli hatta bir init ~150 ms sürebilir; ikisini
+  // birden denemek güvenlik görevini (ve diğer tarafın refleksini) iki kat
+  // geciktirir. İkisi de düşmüşse sırayla denenir.
+  for (int i = 0; i < 2; i++) {
+    const proto::Side side = proto::kAllSides[(nextRetry_ + i) % 2];
+
     if (ready_[side]) continue;
 
+    nextRetry_ = (side + 1) % 2;
     ready_[side] = initSensor(side);
 
     if (ready_[side]) {
       Serial.printf("[tof] %s sensor yeniden baslatildi\n",
                     side == proto::kLeft ? "sol" : "sag");
     }
+
+    return;
   }
 }
 

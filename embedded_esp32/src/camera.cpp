@@ -21,6 +21,11 @@ constexpr int kPinVsync = 38;
 constexpr int kPinHref = 47;
 constexpr int kPinPclk = 13;
 
+constexpr int kFrameBufferCount = 2;
+
+// Sensöre son istenen boyut; `grab()` bundan farklı kareleri atar.
+framesize_t expected = FRAMESIZE_SVGA;
+
 framesize_t toFramesize(proto::Resolution resolution) {
   switch (resolution) {
     case proto::kQvga:
@@ -65,7 +70,7 @@ bool begin() {
   // sonradan istenen SVGA kareler tampona sığmaz.
   config.frame_size = FRAMESIZE_SVGA;
   config.jpeg_quality = cfg::kJpegQuality;
-  config.fb_count = 2;
+  config.fb_count = kFrameBufferCount;
   config.fb_location = CAMERA_FB_IN_PSRAM;
   config.grab_mode = CAMERA_GRAB_LATEST;
 
@@ -84,18 +89,35 @@ bool begin() {
   return true;
 }
 
-camera_fb_t* grab() { return esp_camera_fb_get(); }
+camera_fb_t* grab() {
+  const resolution_info_t& want = resolution[expected];
+
+  // Boyut değişiminden önce çekilmiş kareler kuyruktaysa (fb_count kadar)
+  // atılır. Yalnızca gerçekten bayat kare varsa ek kare beklenir.
+  for (int attempt = 0; attempt <= kFrameBufferCount; attempt++) {
+    camera_fb_t* frame = esp_camera_fb_get();
+
+    if (frame == nullptr) return nullptr;
+    if (frame->width == want.width && frame->height == want.height) return frame;
+
+    esp_camera_fb_return(frame);
+  }
+
+  Serial.println("[cam] istenen boyutta kare alinamadi");
+  return nullptr;
+}
 
 bool setResolution(proto::Resolution resolution) {
+  const framesize_t framesize = toFramesize(resolution);
+
+  if (framesize == expected) return true;
+
   sensor_t* sensor = esp_camera_sensor_get();
 
   if (sensor == nullptr) return false;
-  if (sensor->set_framesize(sensor, toFramesize(resolution)) != 0) return false;
+  if (sensor->set_framesize(sensor, framesize) != 0) return false;
 
-  // Boyut değişiminden önce çekilmiş kare tamponda kalabilir; at.
-  camera_fb_t* stale = esp_camera_fb_get();
-
-  if (stale != nullptr) esp_camera_fb_return(stale);
+  expected = framesize;
 
   return true;
 }

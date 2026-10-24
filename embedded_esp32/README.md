@@ -50,11 +50,22 @@ Kamera, PDM mikrofon ve SD pinlerine dokunulmaz. Kablolamanız farklıysa yalnı
 farklı adreslere taşınır (sol `0x30`, sağ `0x31`). Kamera SCCB'si I2C1'e
 alınmıştır; ToF sensörleri I2C0'dadır.
 
+## Görevler
+
+| Görev | Çekirdek / öncelik | İş |
+|---|---|---|
+| `safety` | CPU1 / 3, 10 ms periyot | İki VL53L1X, yakın engel refleksi, motorlar. Task WDT'ye kayıtlı (1 sn). |
+| `loop()` | CPU1 / 1 | Wi-Fi, WebSocket, kamera. Bloklayabilir; güvenlik görevini etkilemez. |
+
+İki görev yalnızca spinlock korumalı son ölçümleri (`latest`) ve telefon
+titreşim komutları kuyruğunu (`hapticQueue`) paylaşır. ToF sensörleri ve
+motorlar yalnızca güvenlik görevine aittir.
+
 ## Dosyalar
 
 | Dosya | Sorumluluk |
 |---|---|
-| `main.cpp` | Ana döngü: tetikleme, refleks, geri basınç, durum |
+| `main.cpp` | Güvenlik görevi (ToF + refleks + motorlar, WDT) ve `loop()` (ağ, kamera, tetikleme, durum) |
 | `protocol.*` | Mesaj kodlama/çözme (Arduino'ya bağımlı değil) |
 | `tof_sensors.*` | İki VL53L1X başlatma ve okuma |
 | `haptics.*` | DRV8833 motorları, engellemeyen desen durum makinesi |
@@ -64,9 +75,8 @@ alınmıştır; ToF sensörleri I2C0'dadır.
 
 ## Durum
 
-- **Henüz derlenmedi ve kartta denenmedi.** Kod elle gözden geçirildi (Arduino-ESP32 2.x
-  C++11 uyumu dahil) ama `pio run` çalıştırılmadı. İlk derlemede kütüphane API adları
-  (Pololu VL53L1X sabitleri, `esp_camera` alanları) ve pin haritası doğrulanmalıdır.
+- **Derleniyor (`pio run`), kartta henüz denenmedi.** Kart gelince pin haritası,
+  güvenlik görevinin zamanlaması ve WDT davranışı donanımda doğrulanmalıdır.
 
 ## Henüz yapılmayanlar
 

@@ -10,13 +10,14 @@ namespace cam {
 /// OV2640'ı VGA JPEG için başlatır (kareler PSRAM'de).
 bool begin();
 
-/// Güncel kareyi döner (çağıran `esp_camera_fb_return` ile geri vermelidir).
+/// Son istenen çözünürlükte güncel kareyi döner; boyutu tutmayan bayat
+/// kareleri atar. Çağıran `esp_camera_fb_return` ile geri vermelidir.
 camera_fb_t* grab();
 
-/// Çözünürlüğü geçici değiştirir ve bayat kareyi atar.
+/// Çözünürlüğü değiştirir (beklemez; bayat kareleri `grab()` atar).
 bool setResolution(proto::Resolution resolution);
 
-/// Varsayılan VGA'ya döner.
+/// Varsayılan VGA'ya döner (beklemez).
 void restoreDefault();
 
 }  // namespace cam
