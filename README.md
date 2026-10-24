@@ -1,7 +1,7 @@
 # EyeCon — AI-Powered Smart Glasses for the Visually Impaired
 
 > **Status:** Android MVP validated on a physical phone using a mock sensor infrastructure.
-> ESP32-S3 firmware is written but **not yet compiled or tested on hardware**.
+> ESP32-S3 firmware **compiled successfully (FreeRTOS architecture applied). Awaiting hardware validation.**
 
 ## Table of Contents
 
@@ -81,6 +81,27 @@ See [`docs/device_protocol.md`](docs/device_protocol.md).
 **Safety design:** when a sensor reads under 50 cm the firmware vibrates the matching motor
 **locally**, without waiting for the phone, so protection continues if Wi-Fi drops.
 
+The firmware enforces this with a **dual-task FreeRTOS architecture**:
+
+| Task | Core / priority | Responsibility |
+|---|---|---|
+| `safety` | CPU1 / 3, fixed **10 ms** period | Reads both ToF sensors, evaluates the reflex, drives the motors, recovers failed sensors |
+| `loop()` | CPU1 / 1 | Wi-Fi, WebSocket and camera capture/upload |
+
+- **Isolation from the network.** Network libraries can block for several seconds on a weak or
+  half-open link. Because sensing and the reflex live in their own high-priority task, obstacle
+  detection and reflex vibration keep running on schedule even if Wi-Fi or the WebSocket stalls.
+- **Minimal shared state.** The tasks share only the latest ToF readings (spinlock-protected) and a
+  queue of haptic commands from the phone; the safety task never waits on either.
+- **Reflex priority.** The proximity reflex always overrides phone haptic commands, which cannot
+  mask it. When the connection drops, phone-driven vibration stops while the reflex keeps running.
+- **Watchdog.** The safety task is subscribed to the ESP-IDF **Task Watchdog** (TWDT, backed by a
+  hardware timer) with a **1 s** timeout: if it ever hangs, for example on an I2C lock-up, the
+  device resets.
+- **Sensor recovery.** A ToF sensor that reports an I2C error or stops delivering data for 500 ms
+  is reset through its XSHUT pin and re-initialized, one sensor per attempt, so recovery stays
+  well inside the watchdog window.
+
 ## Machine Learning & Vision Pipeline
 
 - **Model:** Ultralytics **YOLO26n** (COCO, 80 classes) through the `ultralytics_yolo` plugin,
@@ -94,6 +115,11 @@ See [`docs/device_protocol.md`](docs/device_protocol.md).
 - **Dummy-frame warm-up:** after loading, the model is fed a black 640×480 JPEG so the one-time
   initialization cost is paid **while the system is idle** (≈ 430 ms measured at startup)
   instead of on the first real obstacle.
+- **On-glasses capture stability:** the OV2640 is initialized at **SVGA**, so its JPEG buffers
+  are large enough for SVGA requests (used by text reading), and immediately switched to **VGA**
+  for obstacle frames. Resolution changes do not block; frames still in the queue at the old
+  size (**stale frames**) are discarded by a size check before upload. The upload buffer is
+  allocated once in PSRAM, keeping internal RAM free for the Wi-Fi stack.
 - **Model tooling:** [`ai_vision_models/`](ai_vision_models) contains the export script
   (PyTorch → INT8 TFLite), a webcam test and a benchmark.
 
@@ -163,7 +189,7 @@ vibration. The item is reported whenever it is in view, regardless of the obstac
 | Run metrics (`[METRICS]` console log) | Implemented |
 | Phone-only mode (camera, vibration, vision-based distance) | **Implemented, not yet run on a device** |
 | Live Vision Debugger, Text Reading (OCR), Find My Item | **Implemented, not yet run on a device** |
-| ESP32-S3 firmware (PlatformIO, C++) | **In progress** — skeleton written, not yet compiled or run on hardware |
+| ESP32-S3 firmware (PlatformIO, C++) | **Compiled successfully (FreeRTOS architecture applied).** Awaiting hardware validation |
 | iPhone validation | **Planned** — the Core ML model path is not yet resolved |
 | Real glasses end-to-end (`EYECON_ENV=device`) | Waiting for hardware |
 
