@@ -138,6 +138,17 @@ class ModeObserver {
   void _announceOverride(ModeState previous, ModeState next) {
     switch (next.overrideKind) {
       case ModeOverride.lowBattery:
+        if (previous.overrideKind == ModeOverride.critical) {
+          // Kritikten çıkış %8'de olur; pil hâlâ düşük bölgededir.
+          _say(
+            'override:recovered',
+            'Pil kritik seviyeden çıktı ama hâlâ düşük. '
+                'Gözlük yeniden bağlanıyor.',
+            AnnouncementPriority.high,
+          );
+          return;
+        }
+
         _say(
           'override:low',
           next.userMode == OperatingMode.full
