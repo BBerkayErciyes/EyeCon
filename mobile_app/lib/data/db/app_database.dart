@@ -1,0 +1,119 @@
+import 'package:sqflite/sqflite.dart';
+
+/// Tek bir şema sürümüne geçiş. `apply`, `version` sürümünü kurar.
+class SchemaMigration {
+  final int version;
+  final Future<void> Function(DatabaseExecutor db) apply;
+
+  const SchemaMigration(this.version, this.apply);
+}
+
+/// docs/architecture_plan.md §6. Sürüm 1: UserSettings, Device, EventLog,
+/// RecognitionResult. Eski sürümlerden yükseltme için yeni bir
+/// `SchemaMigration` eklenir; var olanlar asla değiştirilmez.
+final List<SchemaMigration> schemaMigrations = [
+  SchemaMigration(1, _createV1),
+];
+
+Future<void> _createV1(DatabaseExecutor db) async {
+  await db.execute('''
+    CREATE TABLE UserSettings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      language TEXT NOT NULL DEFAULT 'tr-TR',
+      tts_rate REAL NOT NULL,
+      tts_volume REAL NOT NULL,
+      haptic_intensity INTEGER NOT NULL,
+      last_user_mode INTEGER NOT NULL,
+      emergency_name TEXT NOT NULL DEFAULT '',
+      emergency_number TEXT NOT NULL DEFAULT '',
+      emergency_verified_at INTEGER,
+      active_device_id INTEGER,
+      updated_at INTEGER NOT NULL
+    )
+  ''');
+
+  // PSK burada tutulmaz; `psk_key` işletim sistemi güvenli deposuna işaret eder.
+  await db.execute('''
+    CREATE TABLE Device (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      hw_id TEXT NOT NULL UNIQUE,
+      ssid TEXT NOT NULL,
+      psk_key TEXT,
+      firmware TEXT,
+      proto_version INTEGER,
+      paired_at INTEGER NOT NULL,
+      last_connected_at INTEGER,
+      last_battery_pct INTEGER
+    )
+  ''');
+
+  await db.execute('''
+    CREATE TABLE EventLog (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      device_id INTEGER REFERENCES Device(id),
+      payload TEXT NOT NULL DEFAULT '{}'
+    )
+  ''');
+  await db.execute('CREATE INDEX idx_eventlog_ts ON EventLog (ts)');
+  await db.execute('CREATE INDEX idx_eventlog_type_ts ON EventLog (type, ts)');
+
+  await db.execute('''
+    CREATE TABLE RecognitionResult (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      device_id INTEGER REFERENCES Device(id),
+      kind TEXT NOT NULL,
+      trigger TEXT NOT NULL,
+      mode INTEGER,
+      request_id INTEGER,
+      frame_seq INTEGER,
+      summary TEXT NOT NULL,
+      payload TEXT NOT NULL DEFAULT '{}',
+      confidence REAL,
+      tof_left_mm INTEGER,
+      tof_right_mm INTEGER,
+      latency_ms INTEGER
+    )
+  ''');
+  await db.execute('CREATE INDEX idx_recognition_ts ON RecognitionResult (ts)');
+}
+
+/// Veritabanını açar ve gerekirse yükseltir. `factory` testlerde
+/// `sqflite_common_ffi` olabilir.
+abstract final class AppDatabase {
+  static Future<Database> open({
+    required DatabaseFactory factory,
+    required String path,
+    List<SchemaMigration>? migrations,
+    bool singleInstance = true,
+  }) {
+    final steps = [...(migrations ?? schemaMigrations)]
+      ..sort((a, b) => a.version.compareTo(b.version));
+    final target = steps.last.version;
+
+    return factory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: target,
+        singleInstance: singleInstance,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, version) => _run(db, steps, 0, version),
+        onUpgrade: (db, from, to) => _run(db, steps, from, to),
+      ),
+    );
+  }
+
+  static Future<void> _run(
+    Database db,
+    List<SchemaMigration> steps,
+    int from,
+    int to,
+  ) async {
+    for (final step in steps) {
+      if (step.version > from && step.version <= to) await step.apply(db);
+    }
+  }
+}
