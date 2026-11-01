@@ -1,0 +1,202 @@
+import 'dart:async';
+
+import '../../domain/entities/announcement.dart';
+import '../../domain/entities/operating_mode.dart';
+import '../../domain/entities/persistence.dart';
+import '../../domain/ports/mode_ports.dart';
+import '../../domain/ports/repositories.dart';
+import '../logging/event_logger.dart';
+import '../speech/announcement_queue.dart';
+
+/// `ModePort` durum değişimlerini kullanıcıya sesli bildirir, olay günlüğüne
+/// yazar ve son kullanıcı modunu kalıcılaştırır.
+class ModeObserver {
+  final ModePort _mode;
+  final AnnouncementQueue _announcements;
+  final EventLogger? _logger;
+  final SettingsRepository? _settings;
+
+  ModeState? _previous;
+  StreamSubscription<ModeState>? _subscription;
+
+  ModeObserver({
+    required ModePort mode,
+    required AnnouncementQueue announcements,
+    EventLogger? logger,
+    SettingsRepository? settings,
+  })  : _mode = mode,
+        _announcements = announcements,
+        _logger = logger,
+        _settings = settings;
+
+  /// Kayıtlı son kullanıcı modunu cihaza uygular (firmware yeniden başladıysa
+  /// protokoldeki `cause=boot` durumuna karşılık gelir) ve dinlemeye başlar.
+  Future<void> start() async {
+    if (_subscription != null) return;
+
+    _previous = _mode.state;
+    _subscription = _mode.states.listen(_onState);
+
+    final settings = _settings;
+
+    if (settings == null) return;
+
+    try {
+      final saved = (await settings.load()).lastUserMode;
+
+      if (saved != _mode.state.userMode) await _mode.setMode(saved);
+    } catch (_) {
+      // Kayıtlı mod okunamazsa mevcut mod korunur.
+    }
+  }
+
+  Future<void> stop() async {
+    await _subscription?.cancel();
+    _subscription = null;
+  }
+
+  void _onState(ModeState next) {
+    final previous = _previous ?? next;
+
+    _previous = next;
+
+    _log(previous, next);
+    _persist(previous, next);
+    _announce(previous, next);
+  }
+
+  void _log(ModeState previous, ModeState next) {
+    if (previous.overrideKind != next.overrideKind) {
+      _logger?.log(
+        EventType.override,
+        severity: next.overrideKind == ModeOverride.critical
+            ? EventSeverity.critical
+            : EventSeverity.warning,
+        payload: {
+          'from': previous.overrideKind.name,
+          'to': next.overrideKind.name,
+          'power': next.power.name,
+        },
+      );
+    }
+
+    if (previous.userMode != next.userMode ||
+        previous.effective != next.effective) {
+      _logger?.log(
+        EventType.modeChange,
+        payload: {
+          'user': next.userMode.name,
+          'effective': next.effective.name,
+          'cause': next.cause.name,
+        },
+      );
+    }
+  }
+
+  void _persist(ModeState previous, ModeState next) {
+    final settings = _settings;
+
+    if (settings == null || previous.userMode == next.userMode) return;
+
+    unawaited(() async {
+      try {
+        final current = await settings.load();
+
+        await settings.save(current.copyWith(lastUserMode: next.userMode));
+      } catch (_) {
+        // Kalıcılaştırma başarısızlığı mod değişimini engellemez.
+      }
+    }());
+  }
+
+  OperatingMode _shown(ModeState state) =>
+      state.power == PowerState.active ? state.effective : state.userMode;
+
+  void _announce(ModeState previous, ModeState next) {
+    if (previous.overrideKind != next.overrideKind) {
+      _announceOverride(previous, next);
+      return;
+    }
+
+    if (previous.power != next.power && next.power == PowerState.sosWindow) {
+      _say(
+        'power:sos',
+        'Acil durum penceresi açık. SOS için düğmeyi basılı tutun.',
+        AnnouncementPriority.critical,
+      );
+      return;
+    }
+
+    final shown = _shown(next);
+
+    if (_shown(previous) != shown) {
+      _say('mode:${shown.name}', _modeText(shown), AnnouncementPriority.high);
+    }
+  }
+
+  void _announceOverride(ModeState previous, ModeState next) {
+    switch (next.overrideKind) {
+      case ModeOverride.lowBattery:
+        _say(
+          'override:low',
+          next.userMode == OperatingMode.full
+              ? 'Pil düşük. Tam mod yerine tasarruf modu kullanılıyor.'
+              : 'Pil düşük.',
+          AnnouncementPriority.high,
+        );
+      case ModeOverride.critical:
+        _say(
+          'override:critical',
+          'Pil kritik. Bağlantı kapatıldı, yalnızca engel uyarısı açık. '
+              'Acil durum için düğmeyi basılı tutun.',
+          AnnouncementPriority.critical,
+        );
+      case ModeOverride.offlineReflex:
+        _say(
+          'override:offline',
+          'Telefon bağlantısı yok. Yalnızca engel uyarısı açık.',
+          AnnouncementPriority.high,
+        );
+      case ModeOverride.none:
+        switch (previous.overrideKind) {
+          case ModeOverride.critical:
+            _say(
+              'override:recovered',
+              'Pil yeterli. Gözlük yeniden bağlanıyor.',
+              AnnouncementPriority.high,
+            );
+          case ModeOverride.offlineReflex:
+            _say(
+              'override:awake',
+              'Gözlük uyandı.',
+              AnnouncementPriority.high,
+            );
+          case ModeOverride.lowBattery:
+            _say(
+              'override:recovered',
+              'Pil yeterli.',
+              AnnouncementPriority.normal,
+            );
+          case ModeOverride.none:
+            break;
+        }
+    }
+  }
+
+  String _modeText(OperatingMode mode) {
+    switch (mode) {
+      case OperatingMode.home:
+        return 'Ev modu. Kamera kapalı.';
+      case OperatingMode.saver:
+        return 'Tasarruf modu. Yakın engelde görüntü alınır.';
+      case OperatingMode.full:
+        return 'Tam mod. Kamera sürekli açık.';
+    }
+  }
+
+  void _say(String key, String text, AnnouncementPriority priority) {
+    _announcements.enqueue(
+      Announcement(key: key, text: text, priority: priority),
+    );
+  }
+}
