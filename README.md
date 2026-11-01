@@ -189,7 +189,12 @@ vibration. The item is reported whenever it is in view, regardless of the obstac
 | Run metrics (`[METRICS]` console log) | Implemented |
 | Phone-only mode (camera, vibration, vision-based distance) | **Implemented, not yet run on a device** |
 | Live Vision Debugger, Text Reading (OCR), Find My Item | **Implemented, not yet run on a device** |
-| ESP32-S3 firmware (PlatformIO, C++) | **Compiled successfully (FreeRTOS architecture applied).** Awaiting hardware validation |
+| v2 modes (Home / Saver / Full + Low-Battery, Critical, Offline-Reflex overrides), mobile side | **Implemented against a local simulation** (`ModeController`, `LocalModePort`) and mock scenarios; covered by unit and end-to-end tests. Not yet connected to real glasses: the v2 WebSocket transport (SoftAP client, handshake) is not implemented, so `device` mode still speaks protocol v1 |
+| Button actions (single = recognise, double = read text, triple = cycle mode) | Implemented and tested with mock `BUTTON_EVENT`s |
+| SOS (`SosController`, `EmergencyCallPort`) | Implemented and tested with fakes. Android adapter (`ACTION_CALL` through `MainActivity`, falls back to the dialer without `CALL_PHONE`) and iOS adapter (`tel:`, system confirmation) **not yet run on a device**; the Kotlin channel is compiled only by the Android build |
+| Local SQLite (`UserSettings`, `Device`, `EventLog`, `RecognitionResult`) | Schema, migrations and repositories for settings / event log / recognition results are implemented and tested; the `Device` table exists but has no repository yet. Obstacle announcements, mode changes, buttons and SOS are logged |
+| Settings page (speech rate, volume, haptic intensity, emergency contact) | Implemented with Semantics labels and widget tests. Contact "verification" is currently a format check plus an explicit confirmation dialog |
+| ESP32-S3 firmware (PlatformIO, C++) | **Compiled successfully (FreeRTOS architecture applied).** Awaiting hardware validation. Still v1 (phone hotspot client); v2 firmware changes are planned in `docs/architecture_plan.md` |
 | iPhone validation | **Planned** — the Core ML model path is not yet resolved |
 | Real glasses end-to-end (`EYECON_ENV=device`) | Waiting for hardware |
 
