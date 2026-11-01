@@ -12,6 +12,7 @@ import 'package:mobile_app/domain/ports/emergency_call_port.dart';
 import 'package:mobile_app/domain/ports/mode_ports.dart';
 import 'package:mobile_app/domain/entities/distance_reading.dart';
 import 'package:mobile_app/domain/entities/haptic_command.dart';
+import 'package:mobile_app/domain/ports/device_network_port.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/object_detector_port.dart';
 import 'package:mobile_app/domain/ports/signal_source_port.dart';
@@ -404,5 +405,53 @@ class FakeBackground implements BackgroundServicePort, NotificationPermissionPor
     if (grantOnRequest) notification = NotificationPermission.granted;
 
     return grantOnRequest;
+  }
+}
+
+/// Ağ katılımı: çağrıları kaydeder; başarısızlık ve ağ olayları elle tetiklenir.
+class FakeDeviceNetwork implements DeviceNetworkPort {
+  final StreamController<NetworkState> controller =
+      StreamController<NetworkState>.broadcast();
+  final List<({String ssid, String passphrase})> joins = [];
+  int leaveCount = 0;
+
+  /// Doluysa `join` bu hatayı fırlatır.
+  NetworkJoinException? failWith;
+
+  /// Doluysa `join` bu tamamlanana kadar bekler.
+  Completer<void>? gate;
+
+  @override
+  NetworkState state = NetworkState.idle;
+
+  @override
+  Stream<NetworkState> get states => controller.stream;
+
+  void emit(NetworkState next) {
+    state = next;
+    controller.add(next);
+  }
+
+  @override
+  Future<void> join({required String ssid, required String passphrase}) async {
+    joins.add((ssid: ssid, passphrase: passphrase));
+    emit(NetworkState.joining);
+
+    await gate?.future;
+
+    final error = failWith;
+
+    if (error != null) {
+      emit(NetworkState.failed);
+      throw error;
+    }
+
+    emit(NetworkState.joined);
+  }
+
+  @override
+  Future<void> leave() async {
+    leaveCount++;
+    emit(NetworkState.idle);
   }
 }

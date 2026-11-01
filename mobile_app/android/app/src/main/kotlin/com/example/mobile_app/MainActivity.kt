@@ -7,11 +7,20 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     /** İzin istek kodu -> bekleyen Flutter sonucu. */
     private val pending = mutableMapOf<Int, MethodChannel.Result>()
+
+    private var networkEvents: EventChannel.EventSink? = null
+    private var networkJoiner: NetworkJoiner? = null
+
+    /** Uygulama bağlamıyla çalışır; Activity yeniden oluşsa da ağ isteği sürer. */
+    private fun joiner(): NetworkJoiner =
+        networkJoiner ?: NetworkJoiner(applicationContext) { event -> networkEvents?.success(event) }
+            .also { networkJoiner = it }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -28,6 +37,34 @@ class MainActivity : FlutterActivity() {
                     CALL_PERMISSION_REQUEST,
                     result,
                 )
+                else -> result.notImplemented()
+            }
+        }
+
+        // Gözlük ağına katılım (WifiNetworkSpecifier + bindProcessToNetwork).
+        EventChannel(messenger, NETWORK_EVENTS_CHANNEL).setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    networkEvents = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    networkEvents = null
+                }
+            },
+        )
+
+        MethodChannel(messenger, NETWORK_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "join" -> joiner().join(
+                    call.argument<String>("ssid"),
+                    call.argument<String>("passphrase"),
+                    result,
+                )
+                "leave" -> {
+                    joiner().leave()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -104,6 +141,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val EMERGENCY_CALL_CHANNEL = "eyecon/emergency_call"
         private const val BACKGROUND_CHANNEL = "eyecon/background"
+        private const val NETWORK_CHANNEL = "eyecon/network"
+        private const val NETWORK_EVENTS_CHANNEL = "eyecon/network_events"
         private const val CALL_PERMISSION_REQUEST = 4711
         private const val NOTIFICATION_PERMISSION_REQUEST = 4712
     }
