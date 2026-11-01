@@ -1,0 +1,136 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/buttons/button_action_controller.dart';
+import '../../application/mode/mode_observer.dart';
+import '../../application/recognition/recognition_controller.dart';
+import '../../application/sos/sos_controller.dart';
+import '../../application/text/text_reading_controller.dart';
+import '../../data/local/local_mode_port.dart';
+import '../../data/local/no_device_events.dart';
+import '../../data/mocks/mock_device_ports.dart';
+import '../../data/mocks/mock_emergency_call.dart';
+import '../../data/phone/emergency_call_adapters.dart';
+import '../../domain/entities/persistence.dart';
+import '../../domain/ports/emergency_call_port.dart';
+import '../../domain/ports/mode_ports.dart';
+import '../../domain/services/mode_controller.dart';
+import '../app_environment.dart';
+import 'device_providers.dart';
+import 'mock_providers.dart';
+import 'persistence_providers.dart';
+import 'speech_providers.dart';
+import 'vision_providers.dart';
+
+final modeControllerProvider = Provider<ModeController>((ref) {
+  final controller = ModeController();
+
+  ref.onDispose(controller.dispose);
+
+  return controller;
+});
+
+final mockDeviceEventsProvider = Provider<MockDeviceEvents>(
+  (ref) => MockDeviceEvents(ref.watch(scenarioEngineProvider)),
+);
+
+/// Düğme/SOS olayları: mock'ta senaryodan, diğerlerinde yok (protokol v2
+/// taşıması bağlanınca gerçek cihaz adaptörü buraya girer).
+final deviceEventPortProvider = Provider<DeviceEventPort>((ref) {
+  switch (ref.watch(appEnvironmentProvider)) {
+    case AppEnvironment.mock:
+      return ref.watch(mockDeviceEventsProvider);
+    case AppEnvironment.phone:
+    case AppEnvironment.device:
+      return const NoDeviceEvents();
+  }
+});
+
+final Provider<DeviceStatusPort> deviceStatusPortProvider =
+    Provider<DeviceStatusPort>((ref) {
+  switch (ref.watch(appEnvironmentProvider)) {
+    case AppEnvironment.mock:
+      return MockDeviceStatus(ref.watch(scenarioEngineProvider));
+    case AppEnvironment.phone:
+    case AppEnvironment.device:
+      return const NoDeviceStatus();
+  }
+});
+
+/// Yerel simülasyon; başlatma/durdurma `AssistantController`'ın işidir.
+final Provider<LocalModePort> localModePortProvider = Provider<LocalModePort>((ref) {
+  final port = LocalModePort(
+    ref.watch(modeControllerProvider),
+    status: ref.watch(deviceStatusPortProvider),
+    connection: ref.watch(deviceConnectionProvider),
+  );
+
+  ref.onDispose(port.stop);
+
+  return port;
+});
+
+final Provider<ModePort> modePortProvider = Provider<ModePort>(
+  (ref) => ref.watch(localModePortProvider),
+);
+
+final emergencyCallPortProvider = Provider<EmergencyCallPort>((ref) {
+  if (ref.watch(appEnvironmentProvider) == AppEnvironment.mock) {
+    return MockEmergencyCall();
+  }
+
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.android:
+      return AndroidCallAdapter();
+    case TargetPlatform.iOS:
+      return IosCallAdapter();
+    default:
+      return const UnsupportedCallAdapter();
+  }
+});
+
+final recognitionControllerProvider = Provider<RecognitionController>((ref) {
+  return RecognitionController(
+    frames: ref.watch(frameSourceProvider),
+    detector: ref.watch(objectDetectorProvider),
+    announcements: ref.watch(announcementQueueProvider),
+    repository: ref.watch(recognitionRepositoryProvider),
+    mode: ref.watch(modePortProvider),
+  );
+});
+
+final modeObserverProvider = Provider<ModeObserver>((ref) {
+  return ModeObserver(
+    mode: ref.watch(modePortProvider),
+    announcements: ref.watch(announcementQueueProvider),
+    logger: ref.watch(eventLoggerProvider),
+    settings: ref.watch(settingsRepositoryProvider),
+  );
+});
+
+final buttonActionControllerProvider = Provider<ButtonActionController>((ref) {
+  return ButtonActionController(
+    buttons: ref.watch(deviceEventPortProvider).buttons,
+    mode: ref.watch(modePortProvider),
+    announcements: ref.watch(announcementQueueProvider),
+    logger: ref.watch(eventLoggerProvider),
+    onRecognise: () => ref.read(recognitionControllerProvider).recognise(),
+    onReadText: () => ref
+        .read(textReadingControllerProvider.notifier)
+        .readText(trigger: RecognitionTrigger.buttonDouble),
+  );
+});
+
+final sosControllerProvider = Provider<SosController>((ref) {
+  final device = ref.watch(deviceEventPortProvider);
+
+  return SosController(
+    events: device.sosEvents,
+    device: device,
+    call: ref.watch(emergencyCallPortProvider),
+    settings: ref.watch(settingsRepositoryProvider),
+    announcements: ref.watch(announcementQueueProvider),
+    logger: ref.watch(eventLoggerProvider),
+    mode: ref.watch(modePortProvider),
+  );
+});

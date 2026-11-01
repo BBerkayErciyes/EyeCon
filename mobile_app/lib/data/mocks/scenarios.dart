@@ -1,3 +1,4 @@
+import '../../domain/entities/device_events.dart';
 import 'scenario.dart';
 
 Duration _s(double seconds) => Duration(milliseconds: (seconds * 1000).round());
@@ -59,11 +60,84 @@ abstract final class Scenarios {
     ],
   );
 
+  static final Scenario modeCycle = Scenario(
+    name: 'Mod döngüsü',
+    description: 'Üçlü basışla Ev → Tasarruf → Tam → Ev. Ev\'de kare yok, '
+        'Tasarruf\'ta yakın engelde kare, Tam\'da sürekli akış.',
+    duration: _s(14),
+    image: ScenarioImage.scene,
+    keyframes: [
+      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
+      ScenarioKeyframe(_s(2), leftMm: 3500, rightMm: 3500),
+      ScenarioKeyframe(_s(3), leftMm: 1200, rightMm: 3500),
+      ScenarioKeyframe(_s(14), leftMm: 1200, rightMm: 3500),
+    ],
+    events: [
+      ScenarioEvent.button(_s(1), ButtonGesture.triple),
+      ScenarioEvent.button(_s(6), ButtonGesture.triple),
+      ScenarioEvent.button(_s(11), ButtonGesture.triple),
+    ],
+  );
+
+  static final Scenario lowBattery = Scenario(
+    name: 'Pil azalıyor',
+    description: 'Tam mod → %14 (Tasarruf\'a düşer) → %18 (Tam\'a döner) → '
+        '%4 (kritik, bağlantı kapanır) → %9 (toparlanır).',
+    duration: _s(11),
+    image: ScenarioImage.scene,
+    keyframes: [
+      ScenarioKeyframe(_s(0), leftMm: 1200, rightMm: 3500),
+    ],
+    events: [
+      ScenarioEvent.button(_s(0.5), ButtonGesture.triple),
+      ScenarioEvent.button(_s(1), ButtonGesture.triple),
+      ScenarioEvent.battery(_s(2), 40),
+      ScenarioEvent.battery(_s(3), 14),
+      ScenarioEvent.battery(_s(4), 17),
+      ScenarioEvent.battery(_s(5), 18),
+      ScenarioEvent.battery(_s(6), 4),
+      ScenarioEvent.battery(_s(8), 9),
+    ],
+  );
+
+  static final Scenario sosCall = Scenario(
+    name: 'SOS',
+    description: 'Gözlük SOS gönderir; telefon doğrulanmış kişiyi arar.',
+    duration: _s(5),
+    image: ScenarioImage.scene,
+    keyframes: [
+      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
+    ],
+    events: [
+      ScenarioEvent.sos(_s(1)),
+    ],
+  );
+
+  static final Scenario sosCritical = Scenario(
+    name: 'Kritik pilde SOS',
+    description: 'Pil %4: erişim noktası kapanır. Düğmeyle uyandırılır, SOS '
+        'penceresinde arama yapılır.',
+    duration: _s(8),
+    image: ScenarioImage.scene,
+    keyframes: [
+      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
+    ],
+    events: [
+      ScenarioEvent.battery(_s(1), 4),
+      ScenarioEvent.button(_s(3), ButtonGesture.single),
+      ScenarioEvent.sos(_s(4)),
+    ],
+  );
+
   static final List<Scenario> all = [
     emptyCorridor,
     approachingLeft,
     personAhead,
     glassDoor,
     sensorDropout,
+    modeCycle,
+    lowBattery,
+    sosCall,
+    sosCritical,
   ];
 }

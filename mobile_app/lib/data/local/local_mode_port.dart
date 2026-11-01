@@ -17,6 +17,7 @@ class LocalModePort implements ModePort {
 
   StreamSubscription<Object?>? _statusSubscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
+  StreamSubscription<ModeState>? _modeSubscription;
   Timer? _timer;
 
   LocalModePort(
@@ -29,7 +30,7 @@ class LocalModePort implements ModePort {
 
   /// Tekrar çağrılması zararsızdır.
   void start({bool autoTick = true}) {
-    if (_statusSubscription != null || _connectionSubscription != null) return;
+    if (_modeSubscription != null) return;
 
     final connection = _connection;
 
@@ -42,6 +43,18 @@ class LocalModePort implements ModePort {
       final battery = status.batteryPercent;
 
       if (battery != null) _controller.onBattery(battery);
+    });
+
+    // Erişim noktası yeniden açılınca (uyanma, pil toparlanması, SOS penceresi)
+    // telefon ağa tekrar katılır: bağlı bir bağlantı varsa istemci döner.
+    _modeSubscription = _controller.changes.listen((state) {
+      final awaitingClient = state.power == PowerState.grace ||
+          state.power == PowerState.sosWindow;
+
+      if (awaitingClient &&
+          _connection?.state == DeviceConnectionState.connected) {
+        _controller.onClientConnected();
+      }
     });
 
     if (autoTick) _timer ??= Timer.periodic(tickInterval, (_) => tick());
@@ -62,10 +75,12 @@ class LocalModePort implements ModePort {
     _timer?.cancel();
     _timer = null;
 
-    await _statusSubscription?.cancel();
-    await _connectionSubscription?.cancel();
+    unawaited(_statusSubscription?.cancel());
+    unawaited(_connectionSubscription?.cancel());
+    unawaited(_modeSubscription?.cancel());
 
     _statusSubscription = null;
+    _modeSubscription = null;
     _connectionSubscription = null;
   }
 

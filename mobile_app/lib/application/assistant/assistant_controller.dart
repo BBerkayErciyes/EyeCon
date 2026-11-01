@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/device_providers.dart';
+import '../../app/providers/mode_providers.dart';
 import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../app/providers/speech_providers.dart';
@@ -97,6 +98,9 @@ class AssistantController extends Notifier<AssistantState> {
       _speechSubscription = queue.started
           .listen((event) => _metrics.addSpeech(event.announcement, event.at));
       _connectionSubscription = connection.states.listen(_onConnection);
+
+      // Kaynak başlamadan dinlemeye geçilir; ilk düğme/SOS olayı kaçmasın.
+      await _startInteraction();
 
       await source.start();
 
@@ -239,8 +243,28 @@ class AssistantController extends Notifier<AssistantState> {
         );
   }
 
+  /// Mod simülasyonu, mod bildirimi, düğme eylemleri ve SOS.
+  Future<void> _startInteraction() async {
+    ref.read(localModePortProvider).start();
+    await ref.read(modeObserverProvider).start();
+    ref.read(buttonActionControllerProvider).start();
+    ref.read(sosControllerProvider).start();
+  }
+
+  Future<void> _stopInteraction() async {
+    try {
+      await ref.read(sosControllerProvider).stop();
+      await ref.read(buttonActionControllerProvider).stop();
+      await ref.read(modeObserverProvider).stop();
+      await ref.read(localModePortProvider).stop();
+    } catch (_) {
+      // Kapatma sırasında hata temizliği durdurmamalı.
+    }
+  }
+
   Future<void> _shutdown() async {
     _cancelSubscriptions();
+    await _stopInteraction();
 
     try {
       await ref.read(signalSourceProvider).stop();

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import '../../domain/entities/camera_frame.dart';
+import '../../domain/entities/device_events.dart';
 import '../../domain/entities/distance_reading.dart';
 import '../../domain/entities/haptic_command.dart';
 import '../../domain/ports/device_ports.dart';
+import '../../domain/ports/mode_ports.dart';
 import 'scenario_engine.dart';
 
 class MockDistanceSensor implements DistanceSensorPort {
@@ -79,4 +81,32 @@ class MockDeviceConnection implements DeviceConnectionPort {
   }
 
   Future<void> dispose() => _states.close();
+}
+
+/// Senaryo motorundan gelen düğme ve SOS olayları; SOS_ACK'ler kaydedilir.
+class MockDeviceEvents implements DeviceEventPort {
+  final ScenarioEngine _engine;
+
+  /// Telefonun gönderdiği SOS_ACK sonuçları (testler ve ekran için).
+  final List<SosOutcome> acks = [];
+
+  MockDeviceEvents(this._engine);
+
+  @override
+  Stream<ButtonEvent> get buttons => _engine.buttons;
+
+  @override
+  Stream<SosEvent> get sosEvents => _engine.sosEvents;
+
+  @override
+  Future<void> ackSos(SosOutcome outcome) async => acks.add(outcome);
+}
+
+class MockDeviceStatus implements DeviceStatusPort {
+  final ScenarioEngine _engine;
+
+  MockDeviceStatus(this._engine);
+
+  @override
+  Stream<DeviceStatus> get statuses => _engine.statuses;
 }
