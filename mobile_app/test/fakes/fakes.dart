@@ -5,6 +5,10 @@ import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/camera_frame.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/detection_result.dart';
+import 'package:mobile_app/domain/entities/device_events.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
+import 'package:mobile_app/domain/ports/emergency_call_port.dart';
+import 'package:mobile_app/domain/ports/mode_ports.dart';
 import 'package:mobile_app/domain/entities/distance_reading.dart';
 import 'package:mobile_app/domain/entities/haptic_command.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
@@ -263,4 +267,95 @@ class FakeSignalSource implements SignalSourcePort {
     stopCount++;
     finish();
   }
+}
+
+class FakeEmergencyCall implements EmergencyCallPort {
+  final List<String> calls = [];
+  SosOutcome result = SosOutcome.callPlaced;
+  bool permissionGranted = true;
+  int prepareCount = 0;
+
+  /// Doluysa `call` bu tamamlanana kadar bekler.
+  Completer<void>? gate;
+
+  @override
+  Future<bool> prepare() async {
+    prepareCount++;
+
+    return permissionGranted;
+  }
+
+  @override
+  Future<SosOutcome> call(String number) async {
+    calls.add(number);
+
+    await gate?.future;
+
+    return result;
+  }
+}
+
+class FakeDeviceEvents implements DeviceEventPort {
+  final StreamController<ButtonEvent> buttonController =
+      StreamController<ButtonEvent>.broadcast();
+  final StreamController<SosEvent> sosController =
+      StreamController<SosEvent>.broadcast();
+  final List<SosOutcome> acks = [];
+
+  @override
+  Stream<ButtonEvent> get buttons => buttonController.stream;
+
+  @override
+  Stream<SosEvent> get sosEvents => sosController.stream;
+
+  @override
+  Future<void> ackSos(SosOutcome outcome) async => acks.add(outcome);
+
+  void press(ButtonGesture gesture) =>
+      buttonController.add(ButtonEvent(gesture: gesture, at: DateTime.now()));
+
+  void sos([int attempt = 1]) =>
+      sosController.add(SosEvent(at: DateTime.now(), attempt: attempt));
+}
+
+/// Sabit durumlu `ModePort`; çağrıları kaydeder.
+class FakeModePort implements ModePort {
+  final StreamController<ModeState> controller =
+      StreamController<ModeState>.broadcast();
+  final List<OperatingMode> setModes = [];
+  int cycleCount = 0;
+  int sosAckCount = 0;
+  bool wake = false;
+  OperatingMode? cycleResult = OperatingMode.saver;
+
+  @override
+  ModeState state = const ModeState(power: PowerState.active);
+
+  @override
+  Stream<ModeState> get states => controller.stream;
+
+  void emit(ModeState next) {
+    state = next;
+    controller.add(next);
+  }
+
+  @override
+  Future<bool> setMode(OperatingMode mode) async {
+    setModes.add(mode);
+
+    return true;
+  }
+
+  @override
+  Future<OperatingMode?> cycle() async {
+    cycleCount++;
+
+    return cycleResult;
+  }
+
+  @override
+  Future<bool> wakeFromButton() async => wake;
+
+  @override
+  Future<void> sosAcknowledged() async => sosAckCount++;
 }
