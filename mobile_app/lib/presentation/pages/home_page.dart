@@ -19,6 +19,7 @@ enum _HomeStatus {
   starting,
   running,
   disconnected,
+  incompatible,
   stopping,
   stopped,
   failed,
@@ -31,9 +32,15 @@ _HomeStatus _statusOf(AssistantState state) {
     case AssistantPhase.starting:
       return _HomeStatus.starting;
     case AssistantPhase.running:
-      return state.connection == DeviceConnectionState.listening
-          ? _HomeStatus.disconnected
-          : _HomeStatus.running;
+      switch (state.connection) {
+        case DeviceConnectionState.listening:
+          return _HomeStatus.disconnected;
+        case DeviceConnectionState.incompatible:
+          return _HomeStatus.incompatible;
+        case DeviceConnectionState.connected:
+        case null:
+          return _HomeStatus.running;
+      }
     case AssistantPhase.stopping:
       return _HomeStatus.stopping;
     case AssistantPhase.stopped:
@@ -233,6 +240,9 @@ class _StatusCard extends StatelessWidget {
         return 'Engel uyarıları açık.';
       case _HomeStatus.disconnected:
         return 'Gözlük bağlı değil; gözlükten gelen uyarılar alınamıyor.';
+      case _HomeStatus.incompatible:
+        return 'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
+            'gözlük yazılımını güncelleyin.';
       case _HomeStatus.stopping:
         return 'Sistem kapatılıyor.';
       case _HomeStatus.stopped:
@@ -274,6 +284,13 @@ class _StatusCard extends StatelessWidget {
         return (
           title: 'Bağlantı hatası',
           icon: Icons.bluetooth_disabled,
+          background: scheme.errorContainer,
+          foreground: scheme.onErrorContainer,
+        );
+      case _HomeStatus.incompatible:
+        return (
+          title: 'Uyumsuz gözlük',
+          icon: Icons.system_update,
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
         );

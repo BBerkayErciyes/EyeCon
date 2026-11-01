@@ -9,6 +9,7 @@ import '../../domain/ports/mode_ports.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../../domain/ports/repositories.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
+import '../capture/capture_frame.dart';
 import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
 
@@ -59,14 +60,12 @@ class RecognitionController {
     _busy = true;
 
     final started = _clock();
-    Future<CameraFrame>? nextFrame;
-
     try {
-      nextFrame = _frames.frames.first.timeout(frameTimeout);
-
-      await _frames.requestCapture(CaptureResolution.vga);
-
-      final frame = await nextFrame;
+      final frame = await captureFrame(
+        _frames,
+        CaptureResolution.vga,
+        timeout: frameTimeout,
+      );
       final result = await _detector.detect(frame.jpegBytes);
 
       if (result == null) {
@@ -86,13 +85,10 @@ class RecognitionController {
         latency: _clock().difference(started),
       );
     } on TimeoutException {
-      nextFrame?.ignore();
       _say('Kamera karesi alınamadı.');
     } on StateError {
-      nextFrame?.ignore();
       _say('Önce asistanı başlatın.');
     } catch (_) {
-      nextFrame?.ignore();
       _say('Tanıma başarısız oldu.');
     } finally {
       _busy = false;

@@ -1,0 +1,51 @@
+import 'dart:async';
+
+import '../../domain/entities/camera_frame.dart';
+import '../../domain/ports/device_ports.dart';
+
+/// İstenen tek kareyi yakalar.
+///
+/// Kaynak istek kimliği döndürüyorsa (gözlük, protokol v2) yalnızca o kimliği
+/// taşıyan kare kabul edilir; böylece Full modda akan bir kare yanlışlıkla
+/// OCR/tanıma girdisi olmaz. Kimlik kullanmayan kaynaklarda (telefon kamerası,
+/// mock) istekten sonra gelen ilk kare alınır.
+///
+/// Kare isteğin cevabı dönmeden de gelebileceğinden dinleme istekten ÖNCE
+/// başlar ve erken kareler saklanır. Süre dolarsa `TimeoutException`, istek
+/// hata verirse o hata fırlatılır.
+Future<CameraFrame> captureFrame(
+  FrameSourcePort source,
+  CaptureResolution resolution, {
+  required Duration timeout,
+}) async {
+  final completer = Completer<CameraFrame>();
+  final early = <CameraFrame>[];
+
+  int? wanted;
+  var requested = false;
+
+  bool matches(CameraFrame frame) => wanted == null || frame.requestId == wanted;
+
+  final subscription = source.frames.listen((frame) {
+    if (completer.isCompleted) return;
+
+    if (!requested) {
+      early.add(frame);
+    } else if (matches(frame)) {
+      completer.complete(frame);
+    }
+  });
+
+  try {
+    wanted = await source.requestCapture(resolution);
+    requested = true;
+
+    for (final frame in early) {
+      if (!completer.isCompleted && matches(frame)) completer.complete(frame);
+    }
+
+    return await completer.future.timeout(timeout);
+  } finally {
+    unawaited(subscription.cancel());
+  }
+}

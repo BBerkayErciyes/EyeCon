@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers/background_providers.dart';
 import '../../app/providers/device_providers.dart';
 import '../../app/providers/mode_providers.dart';
+import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../settings/user_settings_controller.dart';
 import '../../domain/entities/announcement.dart';
+import '../../domain/entities/persistence.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/tts_port.dart';
 import '../../app/providers/metrics_providers.dart';
@@ -222,19 +224,33 @@ class AssistantController extends Notifier<AssistantState> {
 
     if (!state.isRunning) return;
 
-    if (connection == DeviceConnectionState.connected) {
-      _say(
-        'system:connected',
-        'Gözlük bağlandı.',
-        AnnouncementPriority.high,
-        interruptible: true,
-      );
-    } else {
-      _say(
-        'system:disconnected',
-        'Gözlük bağlantısı koptu.',
-        AnnouncementPriority.critical,
-      );
+    final logger = ref.read(eventLoggerProvider);
+
+    switch (connection) {
+      case DeviceConnectionState.connected:
+        logger.log(EventType.connect);
+        _say(
+          'system:connected',
+          'Gözlük bağlandı.',
+          AnnouncementPriority.high,
+          interruptible: true,
+        );
+      case DeviceConnectionState.listening:
+        logger.log(EventType.disconnect, severity: EventSeverity.warning);
+        _say(
+          'system:disconnected',
+          'Gözlük bağlantısı koptu.',
+          AnnouncementPriority.critical,
+        );
+      case DeviceConnectionState.incompatible:
+        // Sürüm uyuşmazlığı yeniden denemeyle düzelmez: kullanıcı bilgilendirilir.
+        logger.log(EventType.handshakeFail, severity: EventSeverity.critical);
+        _say(
+          'system:incompatible',
+          'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
+              'gözlük yazılımını güncelleyin.',
+          AnnouncementPriority.critical,
+        );
     }
   }
 
@@ -258,7 +274,7 @@ class AssistantController extends Notifier<AssistantState> {
 
   /// Mod simülasyonu, mod bildirimi, düğme eylemleri ve SOS.
   Future<void> _startInteraction() async {
-    ref.read(localModePortProvider).start();
+    ref.read(modePortProvider).start();
     await ref.read(modeObserverProvider).start();
     ref.read(buttonActionControllerProvider).start();
     ref.read(sosControllerProvider).start();
@@ -269,7 +285,7 @@ class AssistantController extends Notifier<AssistantState> {
       await ref.read(sosControllerProvider).stop();
       await ref.read(buttonActionControllerProvider).stop();
       await ref.read(modeObserverProvider).stop();
-      await ref.read(localModePortProvider).stop();
+      await ref.read(modePortProvider).stop();
     } catch (_) {
       // Kapatma sırasında hata temizliği durdurmamalı.
     }

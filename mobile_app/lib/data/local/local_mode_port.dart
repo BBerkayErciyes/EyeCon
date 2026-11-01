@@ -29,6 +29,7 @@ class LocalModePort implements ModePort {
         _connection = connection;
 
   /// Tekrar çağrılması zararsızdır.
+  @override
   void start({bool autoTick = true}) {
     if (_modeSubscription != null) return;
 
@@ -71,6 +72,7 @@ class LocalModePort implements ModePort {
     }
   }
 
+  @override
   Future<void> stop() async {
     _timer?.cancel();
     _timer = null;

@@ -30,8 +30,11 @@ class MockFrameSource implements FrameSourcePort {
       _engine.acknowledge(sequence);
 
   @override
-  Future<void> requestCapture(CaptureResolution resolution) async =>
-      _engine.captureNow();
+  Future<int?> requestCapture(CaptureResolution resolution) async {
+    _engine.captureNow();
+
+    return null;
+  }
 }
 
 /// Gönderilen titreşimleri kaydeder (ekranda gösterim ve testler için).

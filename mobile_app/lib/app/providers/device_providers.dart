@@ -1,35 +1,52 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/device/device_link.dart';
+import '../../data/device/android_network_adapter.dart';
 import '../../data/device/device_signal_source.dart';
-import '../../data/device/websocket_server.dart';
+import '../../data/device/websocket_client_link.dart';
+import '../../data/device/ws_channel.dart';
 import '../../data/device/ws_device_ports.dart';
 import '../../data/mocks/mock_device_ports.dart';
 import '../../data/mocks/mock_signal_source.dart';
+import '../../domain/entities/operating_mode.dart';
+import '../../domain/ports/device_network_port.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/signal_source_port.dart';
 import '../app_environment.dart';
 import 'mock_providers.dart';
+import 'mode_providers.dart';
+import 'persistence_providers.dart';
 import 'phone_providers.dart';
 import 'vision_providers.dart';
 
-final webSocketServerProvider = Provider<WebSocketServer>((ref) {
-  return WebSocketServer();
-});
+/// Gerçek WebSocket bağlantısı; testlerde sahte bağlantıyla geçersiz kılınır.
+final Provider<WsConnector> wsConnectorProvider =
+    Provider<WsConnector>((ref) => connectDartIoWebSocket);
 
-final deviceLinkProvider = Provider<DeviceLink>((ref) {
-  final link = DeviceLink(ref.watch(webSocketServerProvider));
+/// Protokol v2 istemcisi (gözlük = sunucu, `ws://192.168.4.1:8765/ws`).
+final Provider<WebSocketClientLink> webSocketClientLinkProvider =
+    Provider<WebSocketClientLink>((ref) {
+  final link = WebSocketClientLink(connector: ref.watch(wsConnectorProvider));
 
-  ref.onDispose(link.stop);
+  ref.onDispose(link.dispose);
 
   return link;
 });
 
+/// Android'de `WifiNetworkSpecifier` + `bindProcessToNetwork`; diğer
+/// platformlarda katılım yok (iOS'ta kullanıcı ağa Ayarlar'dan bağlanır).
+final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
+    Provider<DeviceNetworkPort>((ref) {
+  return Platform.isAndroid ? AndroidNetworkAdapter() : PassthroughNetwork();
+});
+
 AppEnvironment _environment(Ref ref) => ref.watch(appEnvironmentProvider);
 
-/// Ortama göre telefon kamerası, senaryo motoru ya da WebSocket sunucusu.
-/// Başlatma/durdurma `AssistantController`'ın işidir.
-final signalSourceProvider = Provider<SignalSourcePort>((ref) {
+/// Ortama göre telefon kamerası, senaryo motoru ya da gözlük. Başlatma/durdurma
+/// `AssistantController`'ın işidir.
+final Provider<SignalSourcePort> signalSourceProvider =
+    Provider<SignalSourcePort>((ref) {
   switch (_environment(ref)) {
     case AppEnvironment.phone:
       return ref.watch(phoneCameraAdapterProvider);
@@ -39,18 +56,23 @@ final signalSourceProvider = Provider<SignalSourcePort>((ref) {
         selected: () => ref.read(selectedScenarioProvider),
       );
     case AppEnvironment.device:
-      return DeviceSignalSource(ref.watch(deviceLinkProvider));
+      return DeviceSignalSource(
+        link: ref.watch(webSocketClientLinkProvider),
+        network: ref.watch(deviceNetworkPortProvider),
+        store: ref.watch(pairedDeviceStoreProvider),
+      );
   }
 });
 
-final deviceConnectionProvider = Provider<DeviceConnectionPort>((ref) {
+final Provider<DeviceConnectionPort> deviceConnectionProvider =
+    Provider<DeviceConnectionPort>((ref) {
   switch (_environment(ref)) {
     case AppEnvironment.phone:
       return ref.watch(localDeviceConnectionProvider);
     case AppEnvironment.mock:
       return ref.watch(mockDeviceConnectionProvider);
     case AppEnvironment.device:
-      return WsDeviceConnection(ref.watch(deviceLinkProvider));
+      return WsDeviceConnection(ref.watch(webSocketClientLinkProvider));
   }
 });
 
@@ -61,18 +83,24 @@ final distanceSensorProvider = Provider<DistanceSensorPort>((ref) {
     case AppEnvironment.mock:
       return MockDistanceSensor(ref.watch(scenarioEngineProvider));
     case AppEnvironment.device:
-      return WsDistanceSensor(ref.watch(deviceLinkProvider));
+      return WsDistanceSensor(ref.watch(webSocketClientLinkProvider));
   }
 });
 
-final frameSourceProvider = Provider<FrameSourcePort>((ref) {
+final Provider<FrameSourcePort> frameSourceProvider =
+    Provider<FrameSourcePort>((ref) {
   switch (_environment(ref)) {
     case AppEnvironment.phone:
       return ref.watch(phoneCameraAdapterProvider);
     case AppEnvironment.mock:
       return MockFrameSource(ref.watch(scenarioEngineProvider));
     case AppEnvironment.device:
-      return WsFrameSource(ref.watch(deviceLinkProvider));
+      return WsFrameSource(
+        ref.watch(webSocketClientLinkProvider),
+        // Full modda FRAME_DONE gönderilmez; mod her karede güncel okunur.
+        ackEnabled: () =>
+            ref.read(modePortProvider).state.effective != OperatingMode.full,
+      );
   }
 });
 
@@ -83,6 +111,6 @@ final hapticProvider = Provider<HapticPort>((ref) {
     case AppEnvironment.mock:
       return ref.watch(mockHapticDriverProvider);
     case AppEnvironment.device:
-      return WsHapticDriver(ref.watch(deviceLinkProvider));
+      return WsHapticDriver(ref.watch(webSocketClientLinkProvider));
   }
 });

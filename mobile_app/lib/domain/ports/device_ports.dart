@@ -37,8 +37,10 @@ abstract class FrameSourcePort {
   /// sonra gönderilir (geri basınç).
   Future<void> acknowledge(int sequence);
 
-  /// OCR gibi isteğe bağlı çekimler için.
-  Future<void> requestCapture(CaptureResolution resolution);
+  /// OCR gibi isteğe bağlı çekimler için. İsteğin kimliğini döner: gözlük bu
+  /// kimliği yanıt karesinde `CameraFrame.requestId` olarak taşır (akıştaki
+  /// kareden ayırt etmek için). Kimlik kullanmayan kaynaklar null döner.
+  Future<int?> requestCapture(CaptureResolution resolution);
 }
 
 abstract class HapticPort {

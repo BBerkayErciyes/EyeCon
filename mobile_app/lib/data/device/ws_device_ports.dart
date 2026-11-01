@@ -1,11 +1,13 @@
 import '../../domain/entities/camera_frame.dart';
+import '../../domain/entities/device_events.dart';
 import '../../domain/entities/distance_reading.dart';
 import '../../domain/entities/haptic_command.dart';
 import '../../domain/ports/device_ports.dart';
-import 'device_link.dart';
+import '../../domain/ports/mode_ports.dart';
+import 'websocket_client_link.dart';
 
 class WsDeviceConnection implements DeviceConnectionPort {
-  final DeviceLink _link;
+  final WebSocketClientLink _link;
 
   WsDeviceConnection(this._link);
 
@@ -17,7 +19,7 @@ class WsDeviceConnection implements DeviceConnectionPort {
 }
 
 class WsDistanceSensor implements DistanceSensorPort {
-  final DeviceLink _link;
+  final WebSocketClientLink _link;
 
   WsDistanceSensor(this._link);
 
@@ -26,29 +28,50 @@ class WsDistanceSensor implements DistanceSensorPort {
 }
 
 class WsFrameSource implements FrameSourcePort {
-  final DeviceLink _link;
+  final WebSocketClientLink _link;
 
-  WsFrameSource(this._link);
+  /// FRAME_DONE gönderilsin mi? Full modda gönderilmez (gönderen eski kareyi
+  /// atar, onay beklenmez); Saver/Home ve istek karelerinde gönderilir.
+  final bool Function() _ackEnabled;
+
+  WsFrameSource(this._link, {required bool Function() ackEnabled})
+      : _ackEnabled = ackEnabled;
 
   @override
   Stream<CameraFrame> get frames => _link.frames;
 
-  // Bağlantı yoksa onay anlamsız; sessizce yok sayılır.
+  // Bağlantı yoksa ya da Full moddaysa onay anlamsız; sessizce yok sayılır.
   @override
   Future<void> acknowledge(int sequence) async {
-    _link.sendFrameDone(sequence);
+    if (_ackEnabled()) _link.sendFrameDone(sequence);
   }
 
   @override
-  Future<void> requestCapture(CaptureResolution resolution) async {
-    if (!_link.sendCaptureRequest(resolution)) {
-      throw StateError('Cihaz bağlı değil.');
-    }
+  Future<int?> requestCapture(CaptureResolution resolution) async {
+    final id = _link.sendCaptureRequest(resolution);
+
+    if (id == null) throw StateError('Cihaz bağlı değil.');
+
+    return id;
+  }
+
+  /// STREAM_CONTROL (Full mod): işlem yetişmiyorsa ya da uygulama arka plana
+  /// geçince akışı kısmak için. Gönderildiyse true.
+  bool setStream({
+    required bool paused,
+    required int fpsMax,
+    required int jpegQuality,
+  }) {
+    return _link.sendStreamControl(
+      paused: paused,
+      fpsMax: fpsMax,
+      jpegQuality: jpegQuality,
+    );
   }
 }
 
 class WsHapticDriver implements HapticPort {
-  final DeviceLink _link;
+  final WebSocketClientLink _link;
 
   WsHapticDriver(this._link);
 
@@ -58,4 +81,28 @@ class WsHapticDriver implements HapticPort {
       throw StateError('Cihaz bağlı değil.');
     }
   }
+}
+
+class WsDeviceEvents implements DeviceEventPort {
+  final WebSocketClientLink _link;
+
+  WsDeviceEvents(this._link);
+
+  @override
+  Stream<ButtonEvent> get buttons => _link.buttons;
+
+  @override
+  Stream<SosEvent> get sosEvents => _link.sosEvents;
+
+  @override
+  Future<void> ackSos(SosOutcome outcome) async => _link.ackSos(outcome);
+}
+
+class WsDeviceStatus implements DeviceStatusPort {
+  final WebSocketClientLink _link;
+
+  WsDeviceStatus(this._link);
+
+  @override
+  Stream<DeviceStatus> get statuses => _link.statuses;
 }

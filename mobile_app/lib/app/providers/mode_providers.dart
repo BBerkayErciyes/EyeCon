@@ -6,6 +6,8 @@ import '../../application/mode/mode_observer.dart';
 import '../../application/recognition/recognition_controller.dart';
 import '../../application/sos/sos_controller.dart';
 import '../../application/text/text_reading_controller.dart';
+import '../../data/device/ws_device_ports.dart';
+import '../../data/device/ws_mode_port.dart';
 import '../../data/local/local_mode_port.dart';
 import '../../data/local/no_device_events.dart';
 import '../../data/mocks/mock_device_ports.dart';
@@ -34,14 +36,16 @@ final mockDeviceEventsProvider = Provider<MockDeviceEvents>(
   (ref) => MockDeviceEvents(ref.watch(scenarioEngineProvider)),
 );
 
-/// Düğme/SOS olayları: mock'ta senaryodan, diğerlerinde yok (protokol v2
-/// taşıması bağlanınca gerçek cihaz adaptörü buraya girer).
-final deviceEventPortProvider = Provider<DeviceEventPort>((ref) {
+/// Düğme/SOS olayları: mock'ta senaryodan, gerçek cihazda protokol v2
+/// bağlantısından, telefon modunda yok.
+final Provider<DeviceEventPort> deviceEventPortProvider =
+    Provider<DeviceEventPort>((ref) {
   switch (ref.watch(appEnvironmentProvider)) {
     case AppEnvironment.mock:
       return ref.watch(mockDeviceEventsProvider);
-    case AppEnvironment.phone:
     case AppEnvironment.device:
+      return WsDeviceEvents(ref.watch(webSocketClientLinkProvider));
+    case AppEnvironment.phone:
       return const NoDeviceEvents();
   }
 });
@@ -51,13 +55,14 @@ final Provider<DeviceStatusPort> deviceStatusPortProvider =
   switch (ref.watch(appEnvironmentProvider)) {
     case AppEnvironment.mock:
       return MockDeviceStatus(ref.watch(scenarioEngineProvider));
-    case AppEnvironment.phone:
     case AppEnvironment.device:
+      return WsDeviceStatus(ref.watch(webSocketClientLinkProvider));
+    case AppEnvironment.phone:
       return const NoDeviceStatus();
   }
 });
 
-/// Yerel simülasyon; başlatma/durdurma `AssistantController`'ın işidir.
+/// Yerel simülasyon (`phone`/`mock`); başlatma/durdurma `AssistantController`'ın işidir.
 final Provider<LocalModePort> localModePortProvider = Provider<LocalModePort>((ref) {
   final port = LocalModePort(
     ref.watch(modeControllerProvider),
@@ -70,9 +75,20 @@ final Provider<LocalModePort> localModePortProvider = Provider<LocalModePort>((r
   return port;
 });
 
-final Provider<ModePort> modePortProvider = Provider<ModePort>(
-  (ref) => ref.watch(localModePortProvider),
-);
+/// Gerçek gözlükte mod yetkisi firmware'dedir; yalnızca `MODE_STATE` yansıtılır.
+final Provider<WsModePort> wsModePortProvider = Provider<WsModePort>((ref) {
+  final port = WsModePort(ref.watch(webSocketClientLinkProvider));
+
+  ref.onDispose(port.stop);
+
+  return port;
+});
+
+final Provider<ModePort> modePortProvider = Provider<ModePort>((ref) {
+  return ref.watch(appEnvironmentProvider) == AppEnvironment.device
+      ? ref.watch(wsModePortProvider)
+      : ref.watch(localModePortProvider);
+});
 
 final emergencyCallPortProvider = Provider<EmergencyCallPort>((ref) {
   // Mock ortamında gerçek arama yapılmaz; ekran kapalı elle testi için
