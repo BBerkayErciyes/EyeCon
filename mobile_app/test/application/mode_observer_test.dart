@@ -173,6 +173,23 @@ void main() {
       expect(tts.spoken.last, 'Gözlük uyandı.');
     });
 
+    test('kritikten çıkış düşük bölgeye ise bunu söyler', () async {
+      mode.emit(
+        state(
+          override: ModeOverride.critical,
+          power: PowerState.criticalStandby,
+        ),
+      );
+      await settle();
+      mode.emit(
+        state(override: ModeOverride.lowBattery, power: PowerState.grace),
+      );
+      await settle();
+
+      expect(tts.spoken.last, contains('hâlâ düşük'));
+      expect(tts.spoken.last, contains('yeniden bağlanıyor'));
+    });
+
     test('pil toparlanınca bildirilir', () async {
       mode.emit(
         state(
