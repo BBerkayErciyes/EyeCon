@@ -9,6 +9,7 @@ import '../../domain/ports/mode_ports.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../../domain/ports/repositories.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
+import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
 
 /// "Tanı" (tek basış): o anki kareyi yakalar, nesneleri bulur, özetini sesli
@@ -23,6 +24,7 @@ class RecognitionController {
   final ModePort? _mode;
   final ObstacleAnnouncementFormatter _formatter;
   final DateTime Function() _clock;
+  final AnnouncementKeyFactory _keys;
   final Duration frameTimeout;
 
   bool _busy = false;
@@ -36,6 +38,7 @@ class RecognitionController {
     ObstacleAnnouncementFormatter formatter =
         const ObstacleAnnouncementFormatter(),
     DateTime Function()? clock,
+    AnnouncementKeyFactory? keys,
     this.frameTimeout = const Duration(seconds: 4),
   })  : _frames = frames,
         _detector = detector,
@@ -43,6 +46,7 @@ class RecognitionController {
         _repository = repository,
         _mode = mode,
         _formatter = formatter,
+        _keys = keys ?? AnnouncementKeyFactory.shared,
         _clock = clock ?? DateTime.now;
 
   bool get isBusy => _busy;
@@ -159,7 +163,7 @@ class RecognitionController {
   void _say(String text) {
     _announcements.enqueue(
       Announcement(
-        key: 'recognise:${_clock().microsecondsSinceEpoch}',
+        key: _keys.next('recognise'),
         text: text,
         priority: AnnouncementPriority.critical,
       ),

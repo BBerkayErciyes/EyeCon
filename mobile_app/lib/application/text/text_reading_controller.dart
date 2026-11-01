@@ -8,6 +8,7 @@ import '../../app/providers/ocr_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
+import '../speech/announcement_keys.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/ports/device_ports.dart';
@@ -138,7 +139,7 @@ class TextReadingController extends Notifier<TextReadingState> {
     ref.read(announcementQueueProvider).enqueue(
           Announcement(
             // Her okuma benzersiz anahtar kullanır; cooldown tekrar okumayı engellemesin.
-            key: 'ocr:${DateTime.now().microsecondsSinceEpoch}',
+            key: AnnouncementKeyFactory.shared.next('ocr'),
             text: text,
             priority: AnnouncementPriority.critical,
           ),

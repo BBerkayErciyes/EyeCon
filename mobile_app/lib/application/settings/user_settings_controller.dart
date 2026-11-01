@@ -6,6 +6,7 @@ import '../../app/providers/mode_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
+import '../speech/announcement_keys.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 
@@ -87,7 +88,7 @@ class UserSettingsController extends Notifier<UserSettings> {
   void previewSpeech() {
     ref.read(announcementQueueProvider).enqueue(
           Announcement(
-            key: 'settings:preview:${DateTime.now().microsecondsSinceEpoch}',
+            key: AnnouncementKeyFactory.shared.next('settings:preview'),
             text: 'Bu, konuşma hızı ve ses düzeyi örneğidir.',
             priority: AnnouncementPriority.high,
           ),
