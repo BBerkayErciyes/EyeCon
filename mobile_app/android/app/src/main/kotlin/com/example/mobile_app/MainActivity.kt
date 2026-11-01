@@ -1,9 +1,8 @@
 package com.example.mobile_app
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -11,66 +10,83 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private var pendingPermission: MethodChannel.Result? = null
+    /** İzin istek kodu -> bekleyen Flutter sonucu. */
+    private val pending = mutableMapOf<Int, MethodChannel.Result>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EMERGENCY_CALL_CHANNEL)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "call" -> placeCall(call.argument<String>("number"), result)
-                    "prepare" -> prepare(result)
-                    else -> result.notImplemented()
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, EMERGENCY_CALL_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                // Arama Activity'ye değil uygulama bağlamına bağlıdır (ekran kapalıyken de çalışır).
+                "call" -> result.success(EmergencyCaller.call(applicationContext, call.argument<String>("number")))
+                "hasPermission" -> result.success(EmergencyCaller.hasCallPermission(this))
+                "prepare" -> requestPermission(
+                    Manifest.permission.CALL_PHONE,
+                    CALL_PERMISSION_REQUEST,
+                    result,
+                )
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(messenger, BACKGROUND_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    try {
+                        EyeconForegroundService.start(applicationContext)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        // Ör. Android 12+ arka plandan başlatma yasağı.
+                        result.success(false)
+                    }
                 }
+                "stop" -> {
+                    EyeconForegroundService.stop(applicationContext)
+                    result.success(null)
+                }
+                "notificationStatus" -> result.success(notificationStatus())
+                "requestNotification" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        result.success(true)
+                    } else {
+                        requestPermission(
+                            Manifest.permission.POST_NOTIFICATIONS,
+                            NOTIFICATION_PERMISSION_REQUEST,
+                            result,
+                        )
+                    }
+                }
+                else -> result.notImplemented()
             }
-    }
-
-    private fun hasCallPermission() =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
-            PackageManager.PERMISSION_GRANTED
-
-    /**
-     * "placed": ACTION_CALL ile onaysız arama başlatıldı.
-     * "dialer": izin yok; numara çevirici ekranında hazır (kullanıcı arama tuşuna basar).
-     * "failed": hiçbiri olmadı.
-     */
-    private fun placeCall(number: String?, result: MethodChannel.Result) {
-        if (number.isNullOrBlank()) {
-            result.success("failed")
-            return
-        }
-
-        val uri = Uri.fromParts("tel", number, null)
-
-        try {
-            if (hasCallPermission()) {
-                startActivity(Intent(Intent.ACTION_CALL, uri))
-                result.success("placed")
-            } else {
-                startActivity(Intent(Intent.ACTION_DIAL, uri))
-                result.success("dialer")
-            }
-        } catch (e: Exception) {
-            result.success("failed")
         }
     }
 
-    /** Acil durum kişisi kaydedilirken çağrılır; SOS anında izin sorulmasın diye. */
-    private fun prepare(result: MethodChannel.Result) {
-        if (hasCallPermission()) {
+    /** "notRequired" (Android 12 ve altı), "granted" veya "denied". */
+    private fun notificationStatus(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return "notRequired"
+
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+
+        return if (granted) "granted" else "denied"
+    }
+
+    /** İzin zaten varsa hemen true; yoksa sistem penceresini açar, sonuç gelince döner. */
+    private fun requestPermission(permission: String, code: Int, result: MethodChannel.Result) {
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
             result.success(true)
             return
         }
 
-        pendingPermission?.success(false)
-        pendingPermission = result
+        pending.remove(code)?.success(false)
+        pending[code] = result
 
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.CALL_PHONE),
-            CALL_PERMISSION_REQUEST,
-        )
+        ActivityCompat.requestPermissions(this, arrayOf(permission), code)
     }
 
     override fun onRequestPermissionsResult(
@@ -80,16 +96,15 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
 
-        if (requestCode == CALL_PERMISSION_REQUEST) {
-            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-
-            pendingPermission?.success(granted)
-            pendingPermission = null
-        }
+        pending.remove(requestCode)?.success(
+            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
+        )
     }
 
     companion object {
         private const val EMERGENCY_CALL_CHANNEL = "eyecon/emergency_call"
+        private const val BACKGROUND_CHANNEL = "eyecon/background"
         private const val CALL_PERMISSION_REQUEST = 4711
+        private const val NOTIFICATION_PERMISSION_REQUEST = 4712
     }
 }
