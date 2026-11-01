@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
+import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/domain/entities/device_record.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
@@ -15,11 +17,15 @@ void main() {
   late InMemorySettingsRepository repository;
   late FakeTts tts;
   late FakeEmergencyCall call;
+  late InMemoryDeviceRepository devices;
+  late InMemorySecretStore secrets;
 
   setUp(() {
     repository = InMemorySettingsRepository();
     tts = FakeTts();
     call = FakeEmergencyCall();
+    devices = InMemoryDeviceRepository();
+    secrets = InMemorySecretStore();
   });
 
   Future<void> pumpSettings(WidgetTester tester, {Widget? home}) async {
@@ -33,6 +39,8 @@ void main() {
           settingsRepositoryProvider.overrideWithValue(repository),
           ttsProvider.overrideWithValue(tts),
           emergencyCallPortProvider.overrideWithValue(call),
+          deviceRepositoryProvider.overrideWithValue(devices),
+          secretStoreProvider.overrideWithValue(secrets),
         ],
         child: MaterialApp(home: home ?? const SettingsPage()),
       ),
@@ -170,9 +178,96 @@ void main() {
       await tester.tap(find.text('Kişiyi sil'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('tanımlı değil'), findsOneWidget);
+      expect(find.textContaining('Acil durum kişisi tanımlı değil'), findsOneWidget);
       expect((await repository.load()).hasVerifiedContact, isFalse);
       expect(find.text('Ayşe'), findsNothing);
+    });
+  });
+
+  group('gözlük eşleştirme', () {
+    Finder ssidField() => find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)');
+    Finder passphraseField() =>
+        find.widgetWithText(TextField, 'Gözlük Wi-Fi parolası');
+
+    testWidgets('başlangıçta tanımlı değil; parola alanı gizli', (tester) async {
+      await pumpSettings(tester);
+
+      expect(find.textContaining('Gözlük tanımlı değil'), findsOneWidget);
+      expect(tester.widget<TextField>(passphraseField()).obscureText, isTrue);
+    });
+
+    testWidgets('kaydedilir: SSID Device kaydında, parola güvenli depoda',
+        (tester) async {
+      await pumpSettings(tester);
+
+      await tester.enterText(ssidField(), 'EyeCon-A1B2');
+      await tester.enterText(passphraseField(), 'gizli-parola');
+      await tester.tap(find.text('Gözlüğü kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(devices.records.single.ssid, 'EyeCon-A1B2');
+      expect(secrets.values.values, ['gizli-parola']);
+      expect(find.text('Kayıtlı gözlük: EyeCon-A1B2'), findsOneWidget);
+
+      // Parola alanı temizlenir; değer ekranda kalmaz.
+      expect(tester.widget<TextField>(passphraseField()).controller!.text, isEmpty);
+    });
+
+    testWidgets('geçersiz bilgi hata gösterir ve kaydedilmez', (tester) async {
+      await pumpSettings(tester);
+
+      await tester.enterText(ssidField(), '');
+      await tester.enterText(passphraseField(), 'kisa');
+      await tester.tap(find.text('Gözlüğü kaydet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gözlüğün ağ adını girin.'), findsOneWidget);
+      expect(find.text('Parola 8 ile 63 karakter arasında olmalı.'), findsOneWidget);
+      expect(devices.records, isEmpty);
+      expect(secrets.values, isEmpty);
+    });
+
+    testWidgets('kayıtlı gözlük açılışta gösterilir; silinince temizlenir',
+        (tester) async {
+      await secrets.write('device_psk:EyeCon-A1B2', 'gizli-parola');
+      await devices.save(
+        DeviceRecord(
+          hwId: 'EyeCon-A1B2',
+          ssid: 'EyeCon-A1B2',
+          pskKey: 'device_psk:EyeCon-A1B2',
+          pairedAt: DateTime(2026, 1, 1),
+        ),
+      );
+
+      await pumpSettings(tester);
+
+      expect(find.text('Kayıtlı gözlük: EyeCon-A1B2'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(ssidField()).controller!.text,
+        'EyeCon-A1B2',
+      );
+
+      await tester.tap(find.text('Gözlüğü sil'));
+      await tester.pumpAndSettle();
+
+      expect(devices.records, isEmpty);
+      expect(secrets.values, isEmpty);
+      expect(find.textContaining('Gözlük tanımlı değil'), findsOneWidget);
+    });
+
+    testWidgets('etiketler ekran okuyucu için vardır', (tester) async {
+      final handle = tester.ensureSemantics();
+
+      await pumpSettings(tester);
+
+      expect(find.bySemanticsLabel('Gözlük ağ adı (SSID)'), findsOneWidget);
+      expect(find.bySemanticsLabel('Gözlük Wi-Fi parolası'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('^Gözlüğün ağ adını ve parolasını kaydet')),
+        findsOneWidget,
+      );
+
+      handle.dispose();
     });
   });
 

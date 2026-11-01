@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/bootstrap.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
+import 'package:mobile_app/data/db/sqlite_device_repository.dart';
 import 'package:mobile_app/data/db/sqlite_repositories.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
@@ -19,6 +20,7 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(settingsRepositoryProvider), isA<SqliteSettingsRepository>());
+    expect(container.read(deviceRepositoryProvider), isA<SqliteDeviceRepository>());
     expect(container.read(eventLogRepositoryProvider), isA<SqliteEventLogRepository>());
     expect(
       container.read(recognitionRepositoryProvider),

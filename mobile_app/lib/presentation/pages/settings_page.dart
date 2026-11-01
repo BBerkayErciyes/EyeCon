@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../../domain/services/wifi_credentials.dart';
 import '../widgets/big_button.dart';
 
 /// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
@@ -17,6 +19,8 @@ class SettingsPage extends ConsumerStatefulWidget {
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _number = TextEditingController();
+  final TextEditingController _ssid = TextEditingController();
+  final TextEditingController _passphrase = TextEditingController();
 
   /// Kaydırıcı sürüklenirken gösterilen değerler (bırakılınca kaydedilir).
   double? _rate;
@@ -24,6 +28,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   double? _haptic;
 
   String? _numberError;
+  String? _ssidError;
+  String? _passphraseError;
 
   @override
   void initState() {
@@ -33,14 +39,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     _name.text = settings.emergencyName;
     _number.text = settings.emergencyNumber;
+    _ssid.text = ref.read(devicePairingControllerProvider).ssid ?? '';
   }
 
   @override
   void dispose() {
     _name.dispose();
     _number.dispose();
+    _ssid.dispose();
+    _passphrase.dispose();
     super.dispose();
   }
+
+  DevicePairingController get _pairing =>
+      ref.read(devicePairingControllerProvider.notifier);
 
   UserSettingsController get _controller =>
       ref.read(userSettingsControllerProvider.notifier);
@@ -60,7 +72,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       }
     });
 
+    ref.listen(devicePairingControllerProvider, (previous, next) {
+      if (previous?.ssid != next.ssid &&
+          next.ssid != null &&
+          _ssid.text != next.ssid) {
+        _ssid.text = next.ssid!;
+      }
+    });
+
     final settings = ref.watch(userSettingsControllerProvider);
+    final pairing = ref.watch(devicePairingControllerProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
@@ -172,6 +193,78 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 label: const Text('Kişiyi sil'),
               ),
             ],
+            const SizedBox(height: 24),
+            _sectionTitle(context, 'Gözlük'),
+            Text(
+              'Gözlüğün Wi-Fi ağ adı (EyeCon-XXXX) ve parolası. Gözlüğün '
+              'üzerindeki etikette yazar. Parola yalnızca telefonun güvenli '
+              'deposunda saklanır.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ssid,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Gözlük ağ adı (SSID)',
+                hintText: 'EyeCon-A1B2',
+                errorText: _ssidError,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                if (_ssidError != null) setState(() => _ssidError = null);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passphrase,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: 'Gözlük Wi-Fi parolası',
+                helperText:
+                    pairing.hasPassphrase ? 'Kayıtlı parola gizli tutuluyor.' : null,
+                errorText: _passphraseError,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                if (_passphraseError != null) {
+                  setState(() => _passphraseError = null);
+                }
+              },
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                pairing.isPaired
+                    ? 'Kayıtlı gözlük: ${pairing.ssid}'
+                    : 'Gözlük tanımlı değil. Gözlükle bağlanmak için bilgileri girin.',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(height: 12),
+            BigButton(
+              label: 'Gözlüğü kaydet',
+              icon: Icons.bluetooth_connected,
+              semanticsLabel:
+                  'Gözlüğün ağ adını ve parolasını kaydet. Başlat\'a basınca bu ağa bağlanılır.',
+              onPressed: _savePairing,
+            ),
+            if (pairing.isPaired) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await _pairing.forget();
+                  _ssid.clear();
+                  _passphrase.clear();
+                },
+                icon: const Icon(Icons.link_off),
+                label: const Text('Gözlüğü sil'),
+              ),
+            ],
           ],
         ),
       ),
@@ -186,6 +279,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: Text(text, style: Theme.of(context).textTheme.titleLarge),
       ),
     );
+  }
+
+  Future<void> _savePairing() async {
+    final errors = await _pairing.save(
+      ssid: _ssid.text,
+      passphrase: _passphrase.text,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _ssidError = switch (errors.ssid) {
+        WifiCredentialError.emptySsid => 'Gözlüğün ağ adını girin.',
+        WifiCredentialError.ssidTooLong => 'Ağ adı en fazla 32 bayt olabilir.',
+        _ => null,
+      };
+      _passphraseError = switch (errors.passphrase) {
+        WifiCredentialError.passphraseLength =>
+          'Parola 8 ile 63 karakter arasında olmalı.',
+        WifiCredentialError.passphraseCharacters =>
+          'Parola yalnızca ASCII karakterler içerebilir.',
+        _ => null,
+      };
+    });
+
+    // Parola alanı kayıttan sonra temizlenir; değer yalnızca güvenli depoda kalır.
+    if (errors.ssid == null && errors.passphrase == null) _passphrase.clear();
   }
 
   Future<void> _saveContact() async {

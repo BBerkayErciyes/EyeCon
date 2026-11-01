@@ -3,7 +3,9 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../data/db/app_database.dart';
+import '../data/db/sqlite_device_repository.dart';
 import '../data/db/sqlite_repositories.dart';
+import '../data/secure/secure_storage_secret_store.dart';
 import 'providers/persistence_providers.dart';
 
 /// Olay günlüğünde tutulacak en uzun süre ve en çok satır.
@@ -38,6 +40,9 @@ Future<List<Override>> persistenceOverrides({
       eventLogRepositoryProvider.overrideWithValue(eventLog),
       recognitionRepositoryProvider
           .overrideWithValue(SqliteRecognitionRepository(db)),
+      deviceRepositoryProvider.overrideWithValue(SqliteDeviceRepository(db)),
+      // Gözlük parolası SQLite'a değil Keystore/Keychain'e yazılır.
+      secretStoreProvider.overrideWithValue(SecureStorageSecretStore()),
     ];
   } catch (_) {
     return const [];
