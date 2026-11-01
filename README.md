@@ -284,3 +284,7 @@ flutter build apk --release
 - **Out of MVP scope:** Voice commands and microphone input were removed to keep the MVP lean and
   will be re-added to the current architecture once the hardware is in place.
 - **Search mode disables obstacle warnings by design.** Use it only when the surroundings are safe.
+
+### Device link (protocol v2) status
+
+The phone side of protocol v2 is implemented: `WebSocketClientLink` (HELLO version check, backoff reconnect, liveness, `requestId` capture, SOS_ACK), `DeviceNetworkPort` (Android `WifiNetworkSpecifier` + `bindProcessToNetwork`), the `Device` repository with the passphrase kept in the OS secure store, and pairing in Settings. `EYECON_ENV=device` uses them. Not yet verified: the Kotlin `NetworkJoiner` / secure-storage plugin build (no APK build was run after adding them), a real phone, and any firmware (it still speaks v1, so the app will report it as incompatible).
