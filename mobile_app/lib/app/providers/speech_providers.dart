@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/pipeline/obstacle_reporter.dart';
+import '../../application/settings/scaled_haptic_port.dart';
+import '../../application/settings/user_settings_controller.dart';
 import '../../application/speech/announcement_queue.dart';
 import '../../data/speech/flutter_tts_engine.dart';
 import '../../domain/ports/tts_port.dart';
@@ -24,7 +26,10 @@ final announcementQueueProvider = Provider<AnnouncementQueue>((ref) {
 final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
   final reporter = ObstacleReporter(
     reports: ref.watch(obstaclePipelineProvider).reports,
-    haptic: ref.watch(hapticProvider),
+    haptic: ScaledHapticPort(
+      ref.watch(hapticProvider),
+      () => ref.read(userSettingsControllerProvider).hapticIntensity,
+    ),
     logger: ref.watch(eventLoggerProvider),
     announcements: ref.watch(announcementQueueProvider),
     // Her raporda güncel değer okunur; arama modu çalışırken değiştirilebilir.

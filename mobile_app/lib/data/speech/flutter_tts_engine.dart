@@ -26,6 +26,10 @@ class FlutterTtsEngine implements TtsPort {
   final FlutterTts _tts;
   final TtsConfig _config;
 
+  /// Kullanıcı ayarı; başlangıçta `TtsConfig` değerleri.
+  late double _rate = _config.speechRate;
+  late double _volume = _config.volume;
+
   Future<void>? _configuring;
   Completer<void>? _utterance;
 
@@ -73,8 +77,8 @@ class FlutterTtsEngine implements TtsPort {
     }
 
     await _tts.setLanguage(_config.language);
-    await _tts.setSpeechRate(_config.speechRate);
-    await _tts.setVolume(_config.volume);
+    await _tts.setSpeechRate(_rate);
+    await _tts.setVolume(_volume);
     await _tts.setPitch(_config.pitch);
   }
 
@@ -94,6 +98,26 @@ class FlutterTtsEngine implements TtsPort {
     if (result != 1) _finishUtterance();
 
     return utterance.future;
+  }
+
+  /// İlk konuşmadan önce çağrılırsa değerler başlangıç yapılandırmasında
+  /// uygulanır; sonra çağrılırsa motora hemen iletilir.
+  @override
+  Future<void> configure({required double rate, required double volume}) async {
+    _rate = rate;
+    _volume = volume;
+
+    final configuring = _configuring;
+
+    if (configuring == null) return;
+
+    try {
+      await configuring;
+      await _tts.setSpeechRate(rate);
+      await _tts.setVolume(volume);
+    } catch (_) {
+      // Başlatma başarısızsa değerler bir sonraki denemede kullanılır.
+    }
   }
 
   @override
