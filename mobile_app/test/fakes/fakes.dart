@@ -36,13 +36,18 @@ class FakeFrameSource implements FrameSourcePort {
   /// Doluysa `requestCapture` bu hatayı fırlatır (kamera çalışmıyor senaryosu).
   Object? requestCaptureError;
 
+  /// `requestCapture`ın döndüreceği istek kimliği (null: kimlik kullanmayan kaynak).
+  int? captureRequestId;
+
   @override
-  Future<void> requestCapture(CaptureResolution resolution) async {
+  Future<int?> requestCapture(CaptureResolution resolution) async {
     final error = requestCaptureError;
 
     if (error != null) throw error;
 
     onRequestCapture?.call();
+
+    return captureRequestId;
   }
 }
 
@@ -148,6 +153,7 @@ CameraFrame frameAt(
   DateTime receivedAt, {
   int? tofLeftMm,
   int? tofRightMm,
+  int? requestId,
 }) {
   return CameraFrame(
     sequence: sequence,
@@ -157,6 +163,7 @@ CameraFrame frameAt(
     height: 480,
     tofLeftMm: tofLeftMm,
     tofRightMm: tofRightMm,
+    requestId: requestId,
   );
 }
 
@@ -340,6 +347,14 @@ class FakeModePort implements ModePort {
   int sosAckCount = 0;
   bool wake = false;
   OperatingMode? cycleResult = OperatingMode.saver;
+  int startCount = 0;
+  int stopCount = 0;
+
+  @override
+  void start() => startCount++;
+
+  @override
+  Future<void> stop() async => stopCount++;
 
   @override
   ModeState state = const ModeState(power: PowerState.active);

@@ -212,10 +212,12 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
 
   /// Çözünürlük yok sayılır; telefon kamerası tek ayarla çalışır.
   @override
-  Future<void> requestCapture(CaptureResolution resolution) async {
+  Future<int?> requestCapture(CaptureResolution resolution) async {
     if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
 
     if (!_capturing) await _captureAndEmit();
+
+    return null;
   }
 
   Future<void> _captureAndEmit() async {

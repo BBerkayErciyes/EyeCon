@@ -64,6 +64,29 @@ class ModeObserver {
     _log(previous, next);
     _persist(previous, next);
     _announce(previous, next);
+    _restoreAfterBoot(next);
+  }
+
+  /// Gözlük yeniden başlamışsa (`cause=boot`) kayıtlı kullanıcı modu geri
+  /// verilir; aksi halde gözlüğün modu olduğu gibi benimsenir (protokol §3).
+  void _restoreAfterBoot(ModeState state) {
+    final settings = _settings;
+
+    if (settings == null ||
+        state.cause != ModeCause.boot ||
+        state.power != PowerState.active) {
+      return;
+    }
+
+    unawaited(() async {
+      try {
+        final saved = (await settings.load()).lastUserMode;
+
+        if (saved != _mode.state.userMode) await _mode.setMode(saved);
+      } catch (_) {
+        // Geri yükleme başarısızsa gözlüğün modu kalır.
+      }
+    }());
   }
 
   void _log(ModeState previous, ModeState next) {
@@ -97,7 +120,13 @@ class ModeObserver {
   void _persist(ModeState previous, ModeState next) {
     final settings = _settings;
 
-    if (settings == null || previous.userMode == next.userMode) return;
+    // `cause=boot` durumu kullanıcının seçimi değil, gözlüğün varsayılanıdır;
+    // yazılırsa geri yüklenecek kayıtlı mod ezilirdi.
+    if (settings == null ||
+        previous.userMode == next.userMode ||
+        next.cause == ModeCause.boot) {
+      return;
+    }
 
     unawaited(() async {
       try {

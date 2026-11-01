@@ -8,6 +8,7 @@ import '../../app/providers/ocr_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
+import '../capture/capture_frame.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/persistence.dart';
@@ -55,17 +56,13 @@ class TextReadingController extends Notifier<TextReadingState> {
 
     state = const TextReadingState(phase: TextReadingPhase.capturing);
 
-    Future<CameraFrame>? nextFrame;
-
     try {
-      final frames = ref.read(frameSourceProvider);
-
-      // Yakalama isteğinden önce dinlemeye başla; kare hemen gelebilir.
-      nextFrame = frames.frames.first.timeout(frameTimeout);
-
-      await frames.requestCapture(CaptureResolution.svga);
-
-      final frame = await nextFrame;
+      // İstek kimliğiyle eşleşen kare beklenir; akıştaki kare yanlışlıkla okunmaz.
+      final frame = await captureFrame(
+        ref.read(frameSourceProvider),
+        CaptureResolution.svga,
+        timeout: frameTimeout,
+      );
 
       state = const TextReadingState(phase: TextReadingPhase.recognizing);
 
@@ -85,10 +82,6 @@ class TextReadingController extends Notifier<TextReadingState> {
       _say(_forSpeech(text));
       _record(trigger, frame, text);
     } catch (error) {
-      // Başlamamış `first` future'ının sonradan fırlatacağı zaman aşımı hatası
-      // yakalanmamış hata olmasın.
-      nextFrame?.ignore();
-
       final message = _messageFor(error);
 
       state = TextReadingState(phase: TextReadingPhase.failed, message: message);
