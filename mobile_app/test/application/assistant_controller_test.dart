@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_environment.dart';
+import 'package:mobile_app/app/providers/background_providers.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/mock_providers.dart';
@@ -20,6 +21,16 @@ import 'package:mobile_app/domain/ports/signal_source_port.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
 
 import '../fakes/fakes.dart';
+
+/// Konuşmayı beklemeden bitiren TTS (izin açıklaması konuşma bitmesini bekler).
+class _InstantTts extends FakeTts {
+  @override
+  Future<void> speak(String text) {
+    spoken.add(text);
+
+    return Future<void>.value();
+  }
+}
 
 /// Senaryo motorunu elle tick'lemek için kaynak.
 class _ManualScenarioSource implements SignalSourcePort {
@@ -52,7 +63,7 @@ void main() {
   late ProviderContainer container;
   late List<String> logLines;
 
-  ProviderContainer makeContainer() {
+  ProviderContainer makeContainer({List<Override> extra = const []}) {
     return ProviderContainer(
       overrides: [
         appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
@@ -64,6 +75,7 @@ void main() {
         deviceConnectionProvider.overrideWithValue(connection),
         signalSourceProvider.overrideWithValue(source),
         metricsLogProvider.overrideWithValue(logLines.add),
+        ...extra,
       ],
     );
   }
@@ -342,5 +354,68 @@ void main() {
     );
     expect(tts.spoken.any((text) => text.contains('Solda sandalye')), isTrue);
     expect(current().lastReport, isNotNull);
+  });
+
+  group('ekran kapalıyken çalışma (ön plan servisi)', () {
+    late List<String> order;
+    late FakeBackground background;
+
+    setUp(() {
+      container.dispose();
+      order = [];
+      tts = _InstantTts();
+      background = FakeBackground(order);
+      source.onStart = () => order.add('source:start');
+      container = makeContainer(
+        extra: [
+          backgroundServiceProvider.overrideWithValue(background),
+          notificationPermissionProvider.overrideWithValue(background),
+        ],
+      );
+    });
+
+    test('Başlat izinleri açıklar, servisi başlatır, sonra kaynağı açar',
+        () async {
+      await controller().start();
+      await pumpEventQueue();
+
+      // Bildirim izni sesli açıklamadan sonra istenir; servis izinden sonra,
+      // sinyal kaynağından önce başlar.
+      expect(order, [
+        'notification:request',
+        'service:start',
+        'source:start',
+      ]);
+      expect(
+        tts.spoken.any((t) => t.contains('bildirim izni gerekiyor')),
+        isTrue,
+      );
+    });
+
+    test('Durdur servisi kapatır', () async {
+      await controller().start();
+      await controller().stop();
+
+      expect(order.last, 'service:stop');
+      expect(order.where((e) => e == 'service:stop'), hasLength(1));
+    });
+
+    test('servis başlatılamasa da asistan çalışır', () async {
+      background.startResult = false;
+
+      await controller().start();
+
+      expect(current().phase, AssistantPhase.running);
+    });
+
+    test('başlatma başarısız olursa servis kapatılır', () async {
+      source.failOnStart = StateError('kaynak yok');
+
+      await controller().start();
+
+      expect(current().phase, AssistantPhase.failed);
+      expect(order.contains('service:start'), isTrue);
+      expect(order.last, 'service:stop');
+    });
   });
 }

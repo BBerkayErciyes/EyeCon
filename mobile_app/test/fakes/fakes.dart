@@ -7,6 +7,7 @@ import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/detection_result.dart';
 import 'package:mobile_app/domain/entities/device_events.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
+import 'package:mobile_app/domain/ports/background_ports.dart';
 import 'package:mobile_app/domain/ports/emergency_call_port.dart';
 import 'package:mobile_app/domain/ports/mode_ports.dart';
 import 'package:mobile_app/domain/entities/distance_reading.dart';
@@ -287,6 +288,9 @@ class FakeEmergencyCall implements EmergencyCallPort {
   Completer<void>? gate;
 
   @override
+  Future<bool> hasPermission() async => permissionGranted;
+
+  @override
   Future<bool> prepare() async {
     prepareCount++;
 
@@ -366,4 +370,39 @@ class FakeModePort implements ModePort {
 
   @override
   Future<void> sosAcknowledged() async => sosAckCount++;
+}
+
+/// Ön plan servisi + bildirim izni; çağrıları sırayla `log`a yazar.
+class FakeBackground implements BackgroundServicePort, NotificationPermissionPort {
+  final List<String> log;
+
+  NotificationPermission notification = NotificationPermission.denied;
+  bool grantOnRequest = true;
+  bool startResult = true;
+  int requestCount = 0;
+
+  FakeBackground([List<String>? log]) : log = log ?? [];
+
+  @override
+  Future<bool> start() async {
+    log.add('service:start');
+
+    return startResult;
+  }
+
+  @override
+  Future<void> stop() async => log.add('service:stop');
+
+  @override
+  Future<NotificationPermission> status() async => notification;
+
+  @override
+  Future<bool> request() async {
+    requestCount++;
+    log.add('notification:request');
+
+    if (grantOnRequest) notification = NotificationPermission.granted;
+
+    return grantOnRequest;
+  }
 }

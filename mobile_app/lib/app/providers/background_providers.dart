@@ -1,0 +1,35 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/background/background_permission_coordinator.dart';
+import '../../data/phone/android_background_adapter.dart';
+import '../../domain/ports/background_ports.dart';
+import 'mode_providers.dart';
+import 'persistence_providers.dart';
+import 'speech_providers.dart';
+
+/// Yalnızca gerçek Android'de; masaüstü testlerinde ve iOS'ta servis yoktur.
+final backgroundAdapterProvider = Provider<Object>((ref) {
+  return Platform.isAndroid
+      ? AndroidBackgroundAdapter()
+      : const NoBackgroundSupport();
+});
+
+final backgroundServiceProvider = Provider<BackgroundServicePort>(
+  (ref) => ref.watch(backgroundAdapterProvider) as BackgroundServicePort,
+);
+
+final notificationPermissionProvider = Provider<NotificationPermissionPort>(
+  (ref) => ref.watch(backgroundAdapterProvider) as NotificationPermissionPort,
+);
+
+final backgroundPermissionCoordinatorProvider =
+    Provider<BackgroundPermissionCoordinator>((ref) {
+  return BackgroundPermissionCoordinator(
+    notifications: ref.watch(notificationPermissionProvider),
+    call: ref.watch(emergencyCallPortProvider),
+    settings: ref.watch(settingsRepositoryProvider),
+    announcements: ref.watch(announcementQueueProvider),
+  );
+});

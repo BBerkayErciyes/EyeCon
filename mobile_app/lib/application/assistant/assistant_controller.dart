@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers/background_providers.dart';
 import '../../app/providers/device_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/pipeline_providers.dart';
@@ -67,6 +68,14 @@ class AssistantController extends Notifier<AssistantState> {
 
       // Kayıtlı konuşma hızı/ses düzeyi ilk anonstan önce uygulanır.
       await ref.read(userSettingsControllerProvider.notifier).load();
+
+      // Ekran kapalıyken çalışma: izinler (sesli açıklamayla), sonra ön plan
+      // servisi. Başlat'a basılmış olması servisin güvenle başlatılabildiği
+      // "ön plan" anıdır.
+      await ref
+          .read(backgroundPermissionCoordinatorProvider)
+          .ensure(speak: _speechEnabled);
+      await ref.read(backgroundServiceProvider).start();
       _metrics = RunMetrics();
       _startedAt = DateTime.now();
       queue.resetCounters();
@@ -263,6 +272,12 @@ class AssistantController extends Notifier<AssistantState> {
       await ref.read(localModePortProvider).stop();
     } catch (_) {
       // Kapatma sırasında hata temizliği durdurmamalı.
+    }
+
+    try {
+      await ref.read(backgroundServiceProvider).stop();
+    } catch (_) {
+      // Servis kapatılamazsa uygulama kapanırken sistem temizler.
     }
   }
 

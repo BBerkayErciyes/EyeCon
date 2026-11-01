@@ -10,6 +10,9 @@ class MockEmergencyCall implements EmergencyCallPort {
   MockEmergencyCall({this.result = SosOutcome.callPlaced});
 
   @override
+  Future<bool> hasPermission() async => true;
+
+  @override
   Future<bool> prepare() async => true;
 
   @override
