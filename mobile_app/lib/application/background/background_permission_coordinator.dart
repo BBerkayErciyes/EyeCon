@@ -4,6 +4,7 @@ import '../../domain/entities/announcement.dart';
 import '../../domain/ports/background_ports.dart';
 import '../../domain/ports/emergency_call_port.dart';
 import '../../domain/ports/repositories.dart';
+import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
 
 /// Ekran kapalıyken çalışmak için gereken çalışma anı izinlerini, kullanıcı
@@ -23,12 +24,11 @@ class BackgroundPermissionCoordinator {
   final SettingsRepository _settings;
   final AnnouncementQueue _announcements;
   final Duration speakTimeout;
+  final AnnouncementKeyFactory _keys;
 
   bool _askedNotifications = false;
   bool _askedCall = false;
 
-  /// Her mesaj benzersiz anahtar alır; aynı anahtar cooldown'a takılırdı.
-  int _sequence = 0;
 
   BackgroundPermissionCoordinator({
     required NotificationPermissionPort notifications,
@@ -36,10 +36,12 @@ class BackgroundPermissionCoordinator {
     required SettingsRepository settings,
     required AnnouncementQueue announcements,
     this.speakTimeout = const Duration(seconds: 12),
+    AnnouncementKeyFactory? keys,
   })  : _notifications = notifications,
         _call = call,
         _settings = settings,
-        _announcements = announcements;
+        _announcements = announcements,
+        _keys = keys ?? AnnouncementKeyFactory.shared;
 
   /// `speak` false ise (TTS yok) açıklama okunmaz, izinler yine istenir.
   Future<void> ensure({required bool speak}) async {
@@ -105,7 +107,7 @@ class BackgroundPermissionCoordinator {
   Future<void> _say(String text, {bool wait = true}) async {
     _announcements.enqueue(
       Announcement(
-        key: 'permission:${_sequence++}',
+        key: _keys.next('permission'),
         text: text,
         priority: AnnouncementPriority.critical,
       ),

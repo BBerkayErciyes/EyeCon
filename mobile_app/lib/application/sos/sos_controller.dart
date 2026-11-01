@@ -7,6 +7,7 @@ import '../../domain/ports/emergency_call_port.dart';
 import '../../domain/ports/mode_ports.dart';
 import '../../domain/ports/repositories.dart';
 import '../logging/event_logger.dart';
+import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
 
 /// SOS_EVENT -> doğrulanmış kişiyi ara -> SOS_ACK.
@@ -24,6 +25,7 @@ class SosController {
   final ModePort? _mode;
   final DateTime Function() _clock;
   final Duration dedupeWindow;
+  final AnnouncementKeyFactory _keys;
 
   StreamSubscription<SosEvent>? _subscription;
   bool _inProgress = false;
@@ -39,6 +41,7 @@ class SosController {
     EventLogger? logger,
     ModePort? mode,
     DateTime Function()? clock,
+    AnnouncementKeyFactory? keys,
     this.dedupeWindow = const Duration(seconds: 30),
   })  : _events = events,
         _device = device,
@@ -47,6 +50,7 @@ class SosController {
         _announcements = announcements,
         _logger = logger,
         _mode = mode,
+        _keys = keys ?? AnnouncementKeyFactory.shared,
         _clock = clock ?? DateTime.now;
 
   void start() {
@@ -150,7 +154,7 @@ class SosController {
   void _say(String text) {
     _announcements.enqueue(
       Announcement(
-        key: 'sos:${_clock().microsecondsSinceEpoch}:$text',
+        key: _keys.next('sos'),
         text: text,
         priority: AnnouncementPriority.critical,
       ),
