@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/device_providers.dart';
+import '../../app/providers/mode_providers.dart';
 import '../../app/providers/ocr_providers.dart';
+import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/entities/camera_frame.dart';
+import '../../domain/entities/persistence.dart';
 import '../../domain/ports/device_ports.dart';
 
 enum TextReadingPhase { idle, capturing, recognizing, done, failed }
@@ -44,7 +47,9 @@ class TextReadingController extends Notifier<TextReadingState> {
   @override
   TextReadingState build() => const TextReadingState();
 
-  Future<void> readText() async {
+  Future<void> readText({
+    RecognitionTrigger trigger = RecognitionTrigger.ui,
+  }) async {
     if (state.isBusy) return;
 
     state = const TextReadingState(phase: TextReadingPhase.capturing);
@@ -77,6 +82,7 @@ class TextReadingController extends Notifier<TextReadingState> {
 
       state = TextReadingState(phase: TextReadingPhase.done, text: text);
       _say(_forSpeech(text));
+      _record(trigger, frame, text);
     } catch (error) {
       // Başlamamış `first` future'ının sonradan fırlatacağı zaman aşımı hatası
       // yakalanmamış hata olmasın.
@@ -87,6 +93,27 @@ class TextReadingController extends Notifier<TextReadingState> {
       state = TextReadingState(phase: TextReadingPhase.failed, message: message);
       _say(message);
     }
+  }
+
+  /// Okunan metni `RecognitionResult` olarak kaydeder; hata okumayı bozmaz.
+  void _record(RecognitionTrigger trigger, CameraFrame frame, String text) {
+    unawaited(
+      ref
+          .read(recognitionRepositoryProvider)
+          .add(
+            RecognitionRecord(
+              at: DateTime.now(),
+              kind: RecognitionKind.text,
+              trigger: trigger,
+              mode: ref.read(modePortProvider).state.effective,
+              summary: _forSpeech(text),
+              payload: {'text': text},
+              tofLeftMm: frame.tofLeftMm,
+              tofRightMm: frame.tofRightMm,
+            ),
+          )
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 
   String _messageFor(Object error) {

@@ -51,7 +51,8 @@ class ModeObserver {
   }
 
   Future<void> stop() async {
-    await _subscription?.cancel();
+    // İptalin tamamlanmasını beklemek gerekmez (kapatma yolunu yavaşlatır).
+    unawaited(_subscription?.cancel());
     _subscription = null;
   }
 
