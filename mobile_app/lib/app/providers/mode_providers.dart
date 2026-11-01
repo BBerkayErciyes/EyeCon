@@ -75,7 +75,11 @@ final Provider<ModePort> modePortProvider = Provider<ModePort>(
 );
 
 final emergencyCallPortProvider = Provider<EmergencyCallPort>((ref) {
-  if (ref.watch(appEnvironmentProvider) == AppEnvironment.mock) {
+  // Mock ortamında gerçek arama yapılmaz; ekran kapalı elle testi için
+  // `--dart-define=EYECON_REAL_CALL=true` ile platform adaptörü seçilir.
+  const realCall = bool.fromEnvironment('EYECON_REAL_CALL');
+
+  if (ref.watch(appEnvironmentProvider) == AppEnvironment.mock && !realCall) {
     return MockEmergencyCall();
   }
 

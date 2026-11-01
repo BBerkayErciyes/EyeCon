@@ -17,6 +17,17 @@ class AndroidCallAdapter implements EmergencyCallPort {
       : _channel = channel ?? defaultChannel;
 
   @override
+  Future<bool> hasPermission() async {
+    try {
+      return await _channel.invokeMethod<bool>('hasPermission') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
   Future<bool> prepare() async {
     try {
       return await _channel.invokeMethod<bool>('prepare') ?? false;
@@ -60,6 +71,9 @@ class IosCallAdapter implements EmergencyCallPort {
       : _launch = launcher ?? ((uri) => launchUrl(uri));
 
   @override
+  Future<bool> hasPermission() async => true;
+
+  @override
   Future<bool> prepare() async => true;
 
   @override
@@ -77,6 +91,9 @@ class IosCallAdapter implements EmergencyCallPort {
 /// Telefon platformu olmayan ortamlar (masaüstü, web).
 class UnsupportedCallAdapter implements EmergencyCallPort {
   const UnsupportedCallAdapter();
+
+  @override
+  Future<bool> hasPermission() async => false;
 
   @override
   Future<bool> prepare() async => false;

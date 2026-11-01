@@ -3,6 +3,9 @@ import '../entities/device_events.dart';
 /// Acil durum kişisini arar. Android'de onaysız doğrudan arama, iOS'ta sistem
 /// onay ekranı (kullanıcı onaylamadan arama başlamaz).
 abstract class EmergencyCallPort {
+  /// Arama izni şu an var mı? İzin istemez; hata atmaz.
+  Future<bool> hasPermission();
+
   /// Arama izni gibi önkoşulları SOS anından önce, kişi kaydedilirken ister.
   /// Hazırsa true; hata atmaz.
   Future<bool> prepare();

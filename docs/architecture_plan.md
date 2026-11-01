@@ -273,7 +273,7 @@ Update `config.h` and `embedded_esp32/README.md` together, and only after the wi
 | R11 | Mode races (button vs MODE_SET) | UI shows wrong mode | Firmware authoritative, no optimistic UI, MODE_STATE on every change |
 | R12 | Camera cold start for on-demand capture in Home; stale frames after resolution switch | Slow/old frames | Warm standby; keep `grab()` size check; `requestId` matching |
 | R13 | SoftAP security: PSK distribution, single-client takeover | Stranger can join | Unique per-device PSK (label/QR), `max_connection=1`, PSK in secure store |
-| R14 | Foreground service/permissions on Android 13–15 | App killed | Declare `connectedDevice` service type; battery-optimisation guidance |
+| R14 | Foreground service/permissions on Android 13–15 | App killed | Done: `connectedDevice` foreground service started on Başlat, partial wake lock, native `TelecomManager.placeCall`, spoken permission flow. Open: OEM task killers (battery guidance in `manual_test_sos_background.md`); swiping the app from recents destroys the Flutter engine (needs a service-owned cached engine) |
 | R15 | Arduino-ESP32 2.x (C++11) limits for new modules | Build issues | Keep logic plain C++11; host-test pure modules |
 | R16 | No desktop test env for firmware (needs gcc) | Untested logic | Install toolchain for `pio test -e native`, or run pure modules via a small host harness |
 | R17 | Light sleep in the safety task: LEDC stops, ToF/WDT timing changes, reflex latency grows | Missed or late obstacle warning | No sleep while motors active; sleep period ≤ ToF period; WDT fed; measure latency in F8 |

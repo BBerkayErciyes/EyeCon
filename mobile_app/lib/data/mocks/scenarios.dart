@@ -113,6 +113,22 @@ abstract final class Scenarios {
     ],
   );
 
+  /// Elle test için: Başlat'a bas, ekranı kapat, telefonu cebe koy; SOS 20 sn
+  /// sonra gelir ve arama ekran kapalıyken başlamalıdır
+  /// (docs/manual_test_sos_background.md).
+  static final Scenario sosScreenOff = Scenario(
+    name: 'SOS (20 sn sonra, ekran kapalı testi)',
+    description: 'Ekranı kapatıp telefonu cebe koyun; 20 sn sonra SOS gelir.',
+    duration: _s(40),
+    image: ScenarioImage.blank,
+    keyframes: [
+      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
+    ],
+    events: [
+      ScenarioEvent.sos(_s(20)),
+    ],
+  );
+
   static final Scenario sosCritical = Scenario(
     name: 'Kritik pilde SOS',
     description: 'Pil %4: erişim noktası kapanır. Düğmeyle uyandırılır, SOS '
@@ -138,6 +154,7 @@ abstract final class Scenarios {
     modeCycle,
     lowBattery,
     sosCall,
+    sosScreenOff,
     sosCritical,
   ];
 }
