@@ -1,3 +1,5 @@
+> **Superseded by [`device_protocol_v2.md`](device_protocol_v2.md).** The phone app now speaks v2 only; the firmware in `embedded_esp32/` still implements v1 until its v2 work lands.
+
 # EyeCon ESP32 ↔ Telefon Protokolü (v1)
 
 - **Topoloji:** Telefon hotspot açar ve WebSocket **sunucusudur**. ESP32 istemcidir ve
