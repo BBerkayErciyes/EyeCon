@@ -8,6 +8,7 @@ import '../../application/assistant/assistant_state.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../widgets/big_button.dart';
+import 'settings_page.dart';
 import '../widgets/developer_panel.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/read_text_section.dart';
@@ -103,7 +104,18 @@ class HomePage extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('EyeCon')),
+      appBar: AppBar(
+        title: const Text('EyeCon'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Ayarlar',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {

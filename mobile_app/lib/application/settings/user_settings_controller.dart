@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers/mode_providers.dart';
+import '../../app/providers/persistence_providers.dart';
+import '../../app/providers/speech_providers.dart';
+import '../../domain/entities/announcement.dart';
+import '../../domain/entities/persistence.dart';
+import '../../domain/services/phone_number.dart';
+
+enum ContactSaveResult { saved, invalidNumber }
+
+/// Kullanıcı ayarları (konuşma hızı/sesi, titreşim şiddeti, acil durum kişisi).
+///
+/// Depo tek doğruluk kaynağıdır: her değişiklik depodan okunan son değer
+/// üzerine uygulanır; böylece `ModeObserver`'ın yazdığı `lastUserMode` ezilmez.
+class UserSettingsController extends Notifier<UserSettings> {
+  static const double minRate = 0.3;
+  static const double maxRate = 1.0;
+  static const int minHaptic = 10;
+  static const int maxHaptic = 100;
+
+  @override
+  UserSettings build() {
+    unawaited(load());
+
+    return const UserSettings();
+  }
+
+  /// Kayıtlı ayarları okur ve TTS'e uygular. Uygulama açılışında da çağrılır.
+  Future<void> load() async {
+    try {
+      final stored = await ref.read(settingsRepositoryProvider).load();
+
+      state = stored;
+
+      await _applyAudio(stored);
+    } catch (_) {
+      // Okunamazsa varsayılanlarla devam edilir.
+    }
+  }
+
+  Future<void> setSpeechRate(double rate) =>
+      _update((s) => s.copyWith(ttsRate: rate.clamp(minRate, maxRate)));
+
+  Future<void> setVolume(double volume) =>
+      _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
+
+  Future<void> setHapticIntensity(int percent) => _update(
+        (s) => s.copyWith(hapticIntensity: percent.clamp(minHaptic, maxHaptic)),
+      );
+
+  /// Numarayı doğrular, arama iznini şimdiden ister ve kişiyi kaydeder.
+  /// Çağıran, kullanıcıdan onay aldıktan sonra çağırmalıdır: kaydedilen kişi
+  /// doğrulanmış sayılır ve SOS'ta aranır.
+  Future<ContactSaveResult> saveEmergencyContact({
+    required String name,
+    required String number,
+  }) async {
+    final normalized = normalizePhoneNumber(number);
+
+    if (normalized == null) return ContactSaveResult.invalidNumber;
+
+    await ref.read(emergencyCallPortProvider).prepare();
+
+    await _update(
+      (s) => s.copyWith(
+        emergencyName: name.trim(),
+        emergencyNumber: normalized,
+        emergencyVerifiedAt: DateTime.now(),
+      ),
+    );
+
+    return ContactSaveResult.saved;
+  }
+
+  Future<void> clearEmergencyContact() => _update(
+        (s) => s.copyWith(
+          emergencyName: '',
+          emergencyNumber: '',
+          clearVerification: true,
+        ),
+      );
+
+  /// Güncel hız ve ses düzeyiyle örnek cümle okutur.
+  void previewSpeech() {
+    ref.read(announcementQueueProvider).enqueue(
+          Announcement(
+            key: 'settings:preview:${DateTime.now().microsecondsSinceEpoch}',
+            text: 'Bu, konuşma hızı ve ses düzeyi örneğidir.',
+            priority: AnnouncementPriority.high,
+          ),
+        );
+  }
+
+  Future<void> _update(UserSettings Function(UserSettings) change) async {
+    final repository = ref.read(settingsRepositoryProvider);
+    final next = change(await repository.load());
+
+    await repository.save(next);
+
+    state = next;
+
+    await _applyAudio(next);
+  }
+
+  Future<void> _applyAudio(UserSettings settings) async {
+    try {
+      await ref.read(ttsProvider).configure(
+            rate: settings.ttsRate,
+            volume: settings.ttsVolume,
+          );
+    } catch (_) {
+      // Ses ayarı uygulanamazsa uyarılar yine mevcut ayarla okunur.
+    }
+  }
+}
+
+final userSettingsControllerProvider =
+    NotifierProvider<UserSettingsController, UserSettings>(
+  UserSettingsController.new,
+);

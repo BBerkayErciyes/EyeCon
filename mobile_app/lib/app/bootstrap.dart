@@ -1,0 +1,45 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+import '../data/db/app_database.dart';
+import '../data/db/sqlite_repositories.dart';
+import 'providers/persistence_providers.dart';
+
+/// Olay günlüğünde tutulacak en uzun süre ve en çok satır.
+const Duration eventLogRetention = Duration(days: 30);
+const int eventLogMaxRows = 5000;
+
+/// SQLite'ı açar ve depo sağlayıcılarını ona bağlayan geçersiz kılmaları döner.
+/// Açılamazsa (desteklenmeyen platform, bozuk dosya) boş liste döner: uygulama
+/// bellek içi depolarla çalışmaya devam eder, kalıcılık olmaz.
+Future<List<Override>> persistenceOverrides({
+  DatabaseFactory? factory,
+  String? path,
+  DateTime Function()? clock,
+}) async {
+  try {
+    final dbFactory = factory ?? databaseFactory;
+    final dbPath = path ?? p.join(await dbFactory.getDatabasesPath(), 'eyecon.db');
+    final db = await AppDatabase.open(factory: dbFactory, path: dbPath);
+
+    final eventLog = SqliteEventLogRepository(db);
+
+    // Açılışta eski satırlar temizlenir; hata uygulamayı durdurmaz.
+    try {
+      await eventLog.prune(
+        before: (clock ?? DateTime.now)().subtract(eventLogRetention),
+        maxRows: eventLogMaxRows,
+      );
+    } catch (_) {}
+
+    return [
+      settingsRepositoryProvider.overrideWithValue(SqliteSettingsRepository(db)),
+      eventLogRepositoryProvider.overrideWithValue(eventLog),
+      recognitionRepositoryProvider
+          .overrideWithValue(SqliteRecognitionRepository(db)),
+    ];
+  } catch (_) {
+    return const [];
+  }
+}

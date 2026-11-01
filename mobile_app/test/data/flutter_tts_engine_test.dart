@@ -95,6 +95,38 @@ void main() {
     await second;
   });
 
+  test('configure: ilk konuşmadan önce çağrılırsa başlangıçta uygulanır',
+      () async {
+    await engine.configure(rate: 0.9, volume: 0.4);
+
+    final speaking = engine.speak('merhaba');
+    await pumpEventQueue();
+    await nativeEvent('speak.onComplete');
+    await speaking;
+
+    expect(
+      calls.firstWhere((c) => c.method == 'setSpeechRate').arguments,
+      0.9,
+    );
+    expect(calls.firstWhere((c) => c.method == 'setVolume').arguments, 0.4);
+  });
+
+  test('configure: başlatıldıktan sonra hız ve ses motora hemen iletilir',
+      () async {
+    final speaking = engine.speak('merhaba');
+    await pumpEventQueue();
+    await nativeEvent('speak.onComplete');
+    await speaking;
+    calls.clear();
+
+    await engine.configure(rate: 0.5, volume: 0.7);
+
+    expect(
+      calls.map((c) => '${c.method}:${c.arguments}'),
+      ['setSpeechRate:0.5', 'setVolume:0.7'],
+    );
+  });
+
   test('yapılandırma yalnızca bir kez yapılır', () async {
     for (final text in ['bir', 'iki']) {
       final speaking = engine.speak(text);

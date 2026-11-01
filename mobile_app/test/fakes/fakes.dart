@@ -175,6 +175,14 @@ class FakeTts implements TtsPort {
 
   Completer<void>? _current;
 
+  /// `configure` çağrıları: (hız, ses).
+  final List<(double, double)> configured = [];
+
+  @override
+  Future<void> configure({required double rate, required double volume}) async {
+    configured.add((rate, volume));
+  }
+
   @override
   Future<TtsStatus> checkStatus() async => status;
 

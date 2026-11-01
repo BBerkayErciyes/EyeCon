@@ -7,6 +7,7 @@ import '../../app/providers/mode_providers.dart';
 import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../app/providers/speech_providers.dart';
+import '../settings/user_settings_controller.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/tts_port.dart';
@@ -63,6 +64,9 @@ class AssistantController extends Notifier<AssistantState> {
       final source = ref.read(signalSourceProvider);
 
       _speechEnabled = status == TtsStatus.ready;
+
+      // Kayıtlı konuşma hızı/ses düzeyi ilk anonstan önce uygulanır.
+      await ref.read(userSettingsControllerProvider.notifier).load();
       _metrics = RunMetrics();
       _startedAt = DateTime.now();
       queue.resetCounters();

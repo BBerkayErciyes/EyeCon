@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/settings/user_settings_controller.dart';
+import '../widgets/big_button.dart';
+
+/// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
+/// Her denetim ekran okuyucu için etiketlidir; kaydırıcılar bırakıldığında
+/// kaydedilir.
+class SettingsPage extends ConsumerStatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _number = TextEditingController();
+
+  /// Kaydırıcı sürüklenirken gösterilen değerler (bırakılınca kaydedilir).
+  double? _rate;
+  double? _volume;
+  double? _haptic;
+
+  String? _numberError;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final settings = ref.read(userSettingsControllerProvider);
+
+    _name.text = settings.emergencyName;
+    _number.text = settings.emergencyNumber;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _number.dispose();
+    super.dispose();
+  }
+
+  UserSettingsController get _controller =>
+      ref.read(userSettingsControllerProvider.notifier);
+
+  @override
+  Widget build(BuildContext context) {
+    // Depodan geç gelen ya da silinen kişi alanlara yansıtılır.
+    ref.listen(userSettingsControllerProvider, (previous, next) {
+      if (previous?.emergencyName != next.emergencyName &&
+          _name.text != next.emergencyName) {
+        _name.text = next.emergencyName;
+      }
+
+      if (previous?.emergencyNumber != next.emergencyNumber &&
+          _number.text != next.emergencyNumber) {
+        _number.text = next.emergencyNumber;
+      }
+    });
+
+    final settings = ref.watch(userSettingsControllerProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayarlar')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _sectionTitle(context, 'Ses ve titreşim'),
+            _SliderTile(
+              label: 'Konuşma hızı',
+              value: _rate ?? settings.ttsRate,
+              min: UserSettingsController.minRate,
+              max: UserSettingsController.maxRate,
+              divisions: 14,
+              display: (v) => '%${(v * 100).round()}',
+              onChanged: (v) => setState(() => _rate = v),
+              onChangeEnd: (v) async {
+                await _controller.setSpeechRate(v);
+                setState(() => _rate = null);
+              },
+            ),
+            _SliderTile(
+              label: 'Ses düzeyi',
+              value: _volume ?? settings.ttsVolume,
+              min: 0,
+              max: 1,
+              divisions: 10,
+              display: (v) => '%${(v * 100).round()}',
+              onChanged: (v) => setState(() => _volume = v),
+              onChangeEnd: (v) async {
+                await _controller.setVolume(v);
+                setState(() => _volume = null);
+              },
+            ),
+            _SliderTile(
+              label: 'Titreşim şiddeti',
+              value: _haptic ?? settings.hapticIntensity.toDouble(),
+              min: UserSettingsController.minHaptic.toDouble(),
+              max: UserSettingsController.maxHaptic.toDouble(),
+              divisions: 9,
+              display: (v) => '%${v.round()}',
+              onChanged: (v) => setState(() => _haptic = v),
+              onChangeEnd: (v) async {
+                await _controller.setHapticIntensity(v.round());
+                setState(() => _haptic = null);
+              },
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _controller.previewSpeech,
+              icon: const Icon(Icons.volume_up),
+              label: const Text('Örnek konuş'),
+            ),
+            const SizedBox(height: 24),
+            _sectionTitle(context, 'Acil durum kişisi'),
+            Text(
+              'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
+              'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _name,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Kişi adı',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _number,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: 'Telefon numarası',
+                hintText: '+90 555 111 22 33',
+                errorText: _numberError,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                if (_numberError != null) setState(() => _numberError = null);
+              },
+            ),
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                settings.hasVerifiedContact
+                    ? 'Doğrulandı: '
+                        '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
+                        ', ${settings.emergencyNumber}'
+                    : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(height: 12),
+            BigButton(
+              label: 'Kaydet ve doğrula',
+              icon: Icons.verified_user,
+              semanticsLabel:
+                  'Acil durum kişisini kaydet ve doğrula. SOS bu numarayı arar.',
+              onPressed: _saveContact,
+            ),
+            if (settings.emergencyNumber.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _controller.clearEmergencyContact,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Kişiyi sil'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+      ),
+    );
+  }
+
+  Future<void> _saveContact() async {
+    final number = _number.text.trim();
+    final name = _name.text.trim();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kişi kaydedilsin mi?'),
+        content: Text(
+          '${name.isEmpty ? 'Bu numara' : name} ($number) acil durum kişisi '
+          'olarak kaydedilecek. SOS gönderildiğinde aranacak.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Evet, kaydet'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final result = await _controller.saveEmergencyContact(
+      name: name,
+      number: number,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _numberError = result == ContactSaveResult.invalidNumber
+          ? 'Geçerli bir telefon numarası girin.'
+          : null;
+    });
+  }
+}
+
+class _SliderTile extends StatelessWidget {
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String Function(double value) display;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double> onChangeEnd;
+
+  const _SliderTile({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.display,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Text(
+              '$label: ${display(value)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          // Etiket kaydırıcının kendi düğümüne birleşir; değer yalnızca yüzdedir.
+          Semantics(
+            label: label,
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: divisions,
+              label: display(value),
+              semanticFormatterCallback: display,
+              onChanged: onChanged,
+              onChangeEnd: onChangeEnd,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
