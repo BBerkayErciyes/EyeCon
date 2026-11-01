@@ -6,6 +6,7 @@ import '../../data/speech/flutter_tts_engine.dart';
 import '../../domain/ports/tts_port.dart';
 import 'device_providers.dart';
 import 'phone_providers.dart';
+import 'persistence_providers.dart';
 import 'pipeline_providers.dart';
 import 'search_providers.dart';
 
@@ -24,6 +25,7 @@ final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
   final reporter = ObstacleReporter(
     reports: ref.watch(obstaclePipelineProvider).reports,
     haptic: ref.watch(hapticProvider),
+    logger: ref.watch(eventLoggerProvider),
     announcements: ref.watch(announcementQueueProvider),
     // Her raporda güncel değer okunur; arama modu çalışırken değiştirilebilir.
     searchTarget: () => ref.read(searchTargetProvider)?.className,

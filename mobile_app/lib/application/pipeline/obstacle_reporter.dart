@@ -3,11 +3,14 @@ import 'dart:async';
 import '../../domain/entities/detection.dart';
 import '../../domain/entities/direction.dart';
 import '../../domain/entities/fused_obstacle.dart';
+import '../../domain/entities/persistence.dart';
+import '../../domain/entities/threat_level.dart';
 import '../../domain/entities/haptic_command.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/item_finder.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../../domain/services/spatial_haptic_decider.dart';
+import '../logging/event_logger.dart';
 import '../speech/announcement_queue.dart';
 import 'obstacle_report.dart';
 
@@ -41,6 +44,12 @@ class ObstacleReporter {
   /// Aranan nesne için titreşimin tekrar edebileceği en kısa aralık.
   final Duration foundHapticInterval;
 
+  final EventLogger? _logger;
+
+  /// Aynı engelin olay günlüğüne tekrar yazılabilmesi için gereken süre.
+  final Duration logCooldown;
+
+  final Map<String, DateTime> _lastLogged = {};
   final Map<(HapticSide, HapticPattern), DateTime> _lastSent = {};
   DateTime? _lastFoundHapticAt;
 
@@ -59,10 +68,13 @@ class ObstacleReporter {
     ItemFinder itemFinder = const ItemFinder(),
     String? Function()? searchTarget,
     int? Function(Detection detection)? distanceOf,
+    EventLogger? logger,
     this.maxAnnouncementsPerReport = 2,
     this.foundHapticInterval = const Duration(milliseconds: 1500),
+    this.logCooldown = const Duration(seconds: 4),
     DateTime Function()? clock,
   })  : _reports = reports,
+        _logger = logger,
         _haptic = haptic,
         _announcements = announcements,
         _decider = decider,
@@ -215,7 +227,37 @@ class ObstacleReporter {
       if (announcement == null) continue;
 
       _announcements.enqueue(announcement.withTrigger(triggeredAt));
+      _logObstacle(obstacle, announcement.key);
       queued++;
     }
+  }
+
+  void _logObstacle(FusedObstacle obstacle, String key) {
+    final logger = _logger;
+
+    if (logger == null) return;
+
+    final now = _clock();
+    final last = _lastLogged[key];
+
+    if (last != null && now.difference(last) < logCooldown) return;
+
+    _lastLogged[key] = now;
+
+    logger.log(
+      EventType.obstacle,
+      severity: switch (obstacle.level) {
+        ThreatLevel.danger => EventSeverity.critical,
+        ThreatLevel.warning => EventSeverity.warning,
+        _ => EventSeverity.info,
+      },
+      payload: {
+        'direction': obstacle.direction.name,
+        'level': obstacle.level.name,
+        'class': obstacle.className,
+        'distanceMm': obstacle.distanceMm,
+        'source': obstacle.source.name,
+      },
+    );
   }
 }
