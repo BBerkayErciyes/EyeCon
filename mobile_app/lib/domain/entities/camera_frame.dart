@@ -14,6 +14,10 @@ class CameraFrame {
   final int? tofLeftMm;
   final int? tofRightMm;
 
+  /// `CAPTURE_REQUEST`ın kimliği; akış/patlama karelerinde null. İstenen kareyi
+  /// akıştaki kareden ayırmak için kullanılır.
+  final int? requestId;
+
   const CameraFrame({
     required this.sequence,
     required this.receivedAt,
@@ -22,5 +26,6 @@ class CameraFrame {
     required this.height,
     this.tofLeftMm,
     this.tofRightMm,
+    this.requestId,
   });
 }

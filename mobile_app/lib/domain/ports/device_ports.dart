@@ -3,9 +3,15 @@ import '../entities/distance_reading.dart';
 import '../entities/haptic_command.dart';
 
 enum DeviceConnectionState {
-  /// Sunucu dinliyor, ESP32 henüz bağlı değil (ya da koptu).
+  /// Gözlükle bağlantı yok (henüz kurulmadı, koptu ya da yeniden deneniyor).
   listening,
+
+  /// El sıkışma tamamlandı; veri akıyor.
   connected,
+
+  /// Protokol sürümleri uyuşmuyor: yeniden bağlanma denenmez, uygulama ya da
+  /// gözlük yazılımı güncellenmelidir.
+  incompatible,
 }
 
 enum CaptureResolution {
