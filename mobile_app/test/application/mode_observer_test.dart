@@ -1,0 +1,250 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/application/logging/event_logger.dart';
+import 'package:mobile_app/application/mode/mode_observer.dart';
+import 'package:mobile_app/application/speech/announcement_queue.dart';
+import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
+import 'package:mobile_app/domain/entities/persistence.dart';
+
+import '../fakes/fakes.dart';
+
+void main() {
+  late FakeModePort mode;
+  late FakeTts tts;
+  late AnnouncementQueue queue;
+  late InMemorySettingsRepository settings;
+  late InMemoryEventLogRepository log;
+  late ModeObserver observer;
+
+  /// Her bildirimin bitmesini bekleyerek sırayla okunanları toplar.
+  Future<void> settle() async {
+    for (var i = 0; i < 4; i++) {
+      await pumpEventQueue();
+      tts.finishCurrent();
+    }
+  }
+
+  setUp(() async {
+    mode = FakeModePort();
+    tts = FakeTts();
+    queue = AnnouncementQueue(tts: tts, cooldown: Duration.zero);
+    settings = InMemorySettingsRepository();
+    log = InMemoryEventLogRepository();
+    observer = ModeObserver(
+      mode: mode,
+      announcements: queue,
+      logger: EventLogger(log),
+      settings: settings,
+    );
+    await observer.start();
+  });
+
+  tearDown(() async {
+    await observer.stop();
+    await queue.dispose();
+  });
+
+  ModeState state({
+    OperatingMode user = OperatingMode.home,
+    ModeOverride override = ModeOverride.none,
+    PowerState power = PowerState.active,
+    OperatingMode? effective,
+    ModeCause cause = ModeCause.button,
+  }) {
+    return ModeState(
+      userMode: user,
+      overrideKind: override,
+      power: power,
+      effective: effective ?? user,
+      cause: cause,
+    );
+  }
+
+  group('mod bildirimleri', () {
+    test('Home -> Saver -> Full -> Home', () async {
+      mode.emit(state(user: OperatingMode.saver));
+      await settle();
+      mode.emit(state(user: OperatingMode.full));
+      await settle();
+      mode.emit(state());
+      await settle();
+
+      expect(tts.spoken, [
+        'Tasarruf modu. Yakın engelde görüntü alınır.',
+        'Tam mod. Kamera sürekli açık.',
+        'Ev modu. Kamera kapalı.',
+      ]);
+    });
+
+    test('değişiklik yoksa bildirim yok', () async {
+      mode.emit(state(cause: ModeCause.sync));
+      await settle();
+
+      expect(tts.spoken, isEmpty);
+    });
+
+    test('Grace sırasında seçilen mod (kullanıcı modu) bildirilir', () async {
+      mode.emit(state(user: OperatingMode.saver, power: PowerState.grace));
+      await settle();
+
+      expect(tts.spoken.single, startsWith('Tasarruf modu'));
+    });
+  });
+
+  group('otomatik geçersiz kılma bildirimleri', () {
+    test('düşük pil: Full ise tasarrufa düşüş söylenir', () async {
+      mode.emit(
+        state(
+          user: OperatingMode.full,
+          override: ModeOverride.lowBattery,
+          effective: OperatingMode.saver,
+          cause: ModeCause.override,
+        ),
+      );
+      await settle();
+
+      expect(tts.spoken.single, contains('tasarruf modu kullanılıyor'));
+    });
+
+    test('düşük pil: Home/Saver için yalnızca "Pil düşük."', () async {
+      mode.emit(
+        state(
+          user: OperatingMode.saver,
+          override: ModeOverride.lowBattery,
+          cause: ModeCause.override,
+        ),
+      );
+      await settle();
+
+      expect(tts.spoken, ['Pil düşük.']);
+    });
+
+    test('kritik pil kritik öncelikle ve SOS yönlendirmesiyle bildirilir',
+        () async {
+      mode.emit(
+        state(
+          override: ModeOverride.critical,
+          power: PowerState.criticalStandby,
+          cause: ModeCause.override,
+        ),
+      );
+      await settle();
+
+      expect(tts.spoken.single, contains('Pil kritik'));
+      expect(tts.spoken.single, contains('basılı tutun'));
+    });
+
+    test('SosWindow açılışı bildirilir', () async {
+      mode.emit(
+        state(
+          override: ModeOverride.critical,
+          power: PowerState.criticalStandby,
+        ),
+      );
+      await settle();
+      tts.spoken.clear();
+
+      mode.emit(
+        state(
+          override: ModeOverride.critical,
+          power: PowerState.sosWindow,
+        ),
+      );
+      await settle();
+
+      expect(tts.spoken.single, contains('Acil durum penceresi'));
+    });
+
+    test('Offline-Reflex ve uyanma', () async {
+      mode.emit(
+        state(
+          override: ModeOverride.offlineReflex,
+          power: PowerState.offlineReflex,
+          cause: ModeCause.override,
+        ),
+      );
+      await settle();
+
+      expect(tts.spoken.single, contains('Telefon bağlantısı yok'));
+
+      mode.emit(state(power: PowerState.grace));
+      await settle();
+
+      expect(tts.spoken.last, 'Gözlük uyandı.');
+    });
+
+    test('pil toparlanınca bildirilir', () async {
+      mode.emit(
+        state(
+          override: ModeOverride.critical,
+          power: PowerState.criticalStandby,
+        ),
+      );
+      await settle();
+      mode.emit(state(power: PowerState.grace));
+      await settle();
+
+      expect(tts.spoken.last, 'Pil yeterli. Gözlük yeniden bağlanıyor.');
+    });
+  });
+
+  group('günlük ve kalıcılık', () {
+    test('mod ve override değişimi günlüğe yazılır', () async {
+      mode.emit(
+        state(
+          user: OperatingMode.full,
+          override: ModeOverride.lowBattery,
+          effective: OperatingMode.saver,
+          cause: ModeCause.override,
+        ),
+      );
+      await pumpEventQueue();
+
+      final types = log.entries.map((e) => e.type).toList();
+
+      expect(types, containsAll([EventType.override, EventType.modeChange]));
+      expect(
+        log.entries.firstWhere((e) => e.type == EventType.override).severity,
+        EventSeverity.warning,
+      );
+    });
+
+    test('son kullanıcı modu kalıcılaştırılır', () async {
+      mode.emit(state(user: OperatingMode.saver));
+      await pumpEventQueue();
+
+      expect((await settings.load()).lastUserMode, OperatingMode.saver);
+    });
+
+    test('başlangıçta kayıtlı mod cihaza uygulanır', () async {
+      await observer.stop();
+      await settings.save(const UserSettings(lastUserMode: OperatingMode.full));
+
+      final other = ModeObserver(
+        mode: mode,
+        announcements: queue,
+        settings: settings,
+      );
+      addTearDown(other.stop);
+
+      await other.start();
+
+      expect(mode.setModes, [OperatingMode.full]);
+    });
+
+    test('kayıtlı mod zaten güncelse MODE_SET gönderilmez', () async {
+      await observer.stop();
+
+      final other = ModeObserver(
+        mode: mode,
+        announcements: queue,
+        settings: settings,
+      );
+      addTearDown(other.stop);
+
+      await other.start();
+
+      expect(mode.setModes, isEmpty);
+    });
+  });
+}
