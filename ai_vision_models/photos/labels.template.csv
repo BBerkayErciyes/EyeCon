@@ -1,0 +1,11 @@
+image,classes_present
+# Her satir: dosya adi, fotografta GERCEKTEN bulunan COCO siniflari (noktali virgulle). Bos = ilgili hicbir sey yok.
+# Siniflar: person, chair, couch, bed, dining table, potted plant, tv, laptop, refrigerator, microwave, oven, sink, toilet, bottle, cup, ...
+kitchen_1.jpg,refrigerator;microwave;sink
+kitchen_2.jpg,microwave;dining table;chair
+hallway_1.jpg,person
+hallway_2.jpg,
+living_room_1.jpg,couch;tv;potted plant
+living_room_2.jpg,couch;chair;person
+bedroom_1.jpg,bed;chair
+empty_wall_1.jpg,

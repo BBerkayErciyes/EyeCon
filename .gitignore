@@ -70,3 +70,11 @@ Thumbs.db
 # ESP32 firmware
 embedded_esp32/.pio/
 embedded_esp32/src/secrets.h
+
+# Model karsilastirma
+ai_vision_models/weights/variants/
+ai_vision_models/*_saved_model/
+ai_vision_models/yolo26s.pt
+ai_vision_models/photos/*
+!ai_vision_models/photos/labels.template.csv
+!ai_vision_models/photos/README.txt
