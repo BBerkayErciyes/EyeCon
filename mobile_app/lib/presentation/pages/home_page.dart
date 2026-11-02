@@ -7,6 +7,7 @@ import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
+import '../widgets/activity_cards.dart';
 import '../widgets/big_button.dart';
 import 'settings_page.dart';
 import '../widgets/developer_panel.dart';
@@ -119,6 +120,8 @@ class HomePage extends ConsumerWidget {
         const SearchSelector(),
         const SizedBox(height: 16),
         const _AnalysisCard(),
+        const LastResultCard(),
+        const RecentActivityCard(),
         if (environment != AppEnvironment.device) ...[
           const SizedBox(height: 16),
           const DeveloperTools(),

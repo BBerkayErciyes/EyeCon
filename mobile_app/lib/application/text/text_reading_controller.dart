@@ -207,7 +207,7 @@ class TextReadingController extends Notifier<TextReadingState> {
   }) {
     unawaited(
       ref
-          .read(recognitionRepositoryProvider)
+          .read(recognitionFeedProvider)
           .add(
             RecognitionRecord(
               at: DateTime.now(),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/device/paired_device_store.dart';
 import '../../application/logging/event_logger.dart';
+import '../../application/logging/recognition_feed.dart';
 import '../../data/memory/in_memory_device_repository.dart';
 import '../../data/memory/in_memory_repositories.dart';
 import '../../domain/ports/device_repository.dart';
@@ -37,6 +38,20 @@ final pairedDeviceStoreProvider = Provider<PairedDeviceStore>(
   ),
 );
 
-final eventLoggerProvider = Provider<EventLogger>(
-  (ref) => EventLogger(ref.watch(eventLogRepositoryProvider)),
-);
+final eventLoggerProvider = Provider<EventLogger>((ref) {
+  final logger = EventLogger(ref.watch(eventLogRepositoryProvider));
+
+  ref.onDispose(logger.dispose);
+
+  return logger;
+});
+
+/// Tanıma kayıtlarını yazan ve yeni kayıtları duyuran sarmalayıcı; denetleyiciler
+/// ham depo yerine bunu kullanır, böylece ana ekran "Son sonuç" canlı güncellenir.
+final recognitionFeedProvider = Provider<RecognitionFeed>((ref) {
+  final feed = RecognitionFeed(ref.watch(recognitionRepositoryProvider));
+
+  ref.onDispose(feed.dispose);
+
+  return feed;
+});
