@@ -267,6 +267,68 @@ void main() {
 
     expect(tts.spoken, ['bir']);
   });
+
+  group('okuma (exclusive) ve Danger (urgent)', () {
+    const reading = Announcement(
+      key: 'ocr',
+      text: 'uzun okuma',
+      priority: AnnouncementPriority.critical,
+      exclusive: true,
+    );
+
+    test('exclusive okuma, bekleme süresi dolsa da bayat sayılıp atılmaz',
+        () async {
+      queue.enqueue(_say('busy', 'meşgul', AnnouncementPriority.critical));
+      queue.enqueue(reading);
+
+      now = now.add(const Duration(seconds: 10));
+      tts.finishCurrent();
+      await pumpEventQueue();
+
+      expect(tts.spoken, ['meşgul', 'uzun okuma']);
+      expect(queue.droppedStale, 0);
+    });
+
+    test('okumayı normal kritik mesaj kesmez', () async {
+      queue.enqueue(reading);
+      queue.enqueue(_say('mode', 'mod değişti', AnnouncementPriority.critical));
+
+      expect(tts.stopCount, 0);
+      expect(tts.spoken, ['uzun okuma']);
+    });
+
+    test('okumayı yalnızca urgent (Danger) keser ve interrupted yayınlanır',
+        () async {
+      final cut = <String>[];
+
+      queue.interrupted.listen((a) => cut.add(a.key));
+      queue.enqueue(reading);
+      queue.enqueue(
+        const Announcement(
+          key: 'danger',
+          text: 'Dikkat! Önde sandalye',
+          priority: AnnouncementPriority.critical,
+          urgent: true,
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(tts.stopCount, 1);
+      expect(cut, ['ocr']);
+      expect(tts.spoken, ['uzun okuma', 'Dikkat! Önde sandalye']);
+    });
+
+    test('dropPending: eşleşmeyen bekleyenler silinir, konuşan kalır', () {
+      queue.enqueue(_say('speaking', 'konuşan'));
+      queue.enqueue(_say('old', 'eski engel'));
+      queue.enqueue(const Announcement(key: 'd', text: 'd', urgent: true));
+
+      final dropped = queue.dropPending((a) => a.urgent || a.exclusive);
+
+      expect(dropped, 1);
+      expect(queue.pendingCount, 1);
+    });
+  });
 }
 
 class _FailingOnceTts extends FakeTts {

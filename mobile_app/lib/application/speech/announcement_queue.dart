@@ -30,9 +30,14 @@ class AnnouncementQueue {
   final StreamController<({Announcement announcement, DateTime at})> _started =
       StreamController<({Announcement announcement, DateTime at})>.broadcast();
 
+  final StreamController<Announcement> _interrupted =
+      StreamController<Announcement>.broadcast();
+
   Completer<void>? _idle;
   AnnouncementPriority? _speakingPriority;
+  Announcement? _speaking;
   bool _speakingInterruptible = false;
+  bool _speakingExclusive = false;
   bool _draining = false;
   bool _disposed = false;
   int _order = 0;
@@ -59,6 +64,19 @@ class AnnouncementQueue {
     if (!_draining && _pending.isEmpty) return Future<void>.value();
 
     return (_idle ??= Completer<void>()).future;
+  }
+
+  /// Konuşurken başka bir mesaj tarafından kesilen mesajlar (günlük/teşhis için).
+  Stream<Announcement> get interrupted => _interrupted.stream;
+
+  /// Bekleyenlerden [test]'i sağlamayanları siler (konuşan mesaja dokunmaz).
+  /// Okuma başlarken eski engel mesajlarının okumadan sonra bayat konuşulmasını önler.
+  int dropPending(bool Function(Announcement announcement) keep) {
+    final before = _pending.length;
+
+    _pending.removeWhere((p) => !keep(p.announcement));
+
+    return before - _pending.length;
   }
 
   void resetCounters() {
@@ -95,8 +113,15 @@ class AnnouncementQueue {
               speaking != AnnouncementPriority.critical;
       final overInterruptible =
           _speakingInterruptible && !announcement.interruptible;
+      final urgentOverExclusive = _speakingExclusive && announcement.urgent;
 
-      if (criticalOverNormal || overInterruptible) unawaited(_tts.stop());
+      if (criticalOverNormal || overInterruptible || urgentOverExclusive) {
+        final cut = _speaking;
+
+        if (cut != null && !_interrupted.isClosed) _interrupted.add(cut);
+
+        unawaited(_tts.stop());
+      }
     }
 
     if (!_draining) unawaited(_drain());
@@ -113,6 +138,8 @@ class AnnouncementQueue {
 
         _speakingPriority = next.announcement.priority;
         _speakingInterruptible = next.announcement.interruptible;
+        _speakingExclusive = next.announcement.exclusive;
+        _speaking = next.announcement;
         _started.add((announcement: next.announcement, at: _clock()));
 
         try {
@@ -121,6 +148,8 @@ class AnnouncementQueue {
           // Başarısız konuşma kuyruğu durdurmamalı.
         } finally {
           _speakingPriority = null;
+          _speaking = null;
+          _speakingExclusive = false;
         }
       }
     } finally {
@@ -146,7 +175,8 @@ class AnnouncementQueue {
 
       final candidate = _pending.removeAt(0);
 
-      if (now.difference(candidate.createdAt) > maxAge) {
+      if (!candidate.announcement.exclusive &&
+          now.difference(candidate.createdAt) > maxAge) {
         droppedStale++;
         continue;
       }
@@ -173,5 +203,6 @@ class AnnouncementQueue {
 
     await _tts.stop();
     await _started.close();
+    await _interrupted.close();
   }
 }

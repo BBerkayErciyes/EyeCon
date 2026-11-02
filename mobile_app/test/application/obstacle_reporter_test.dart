@@ -42,8 +42,10 @@ void main() {
   late FakeTts tts;
   late AnnouncementQueue queue;
   late ObstacleReporter reporter;
+  var held = false;
 
   setUp(() {
+    held = false;
     now = DateTime(2026, 1, 1, 12);
     reports = StreamController<ObstacleReport>.broadcast();
     haptic = FakeHaptic();
@@ -53,6 +55,7 @@ void main() {
       reports: reports.stream,
       haptic: haptic,
       announcements: queue,
+      isHeld: () => held,
       clock: () => now,
     )..start();
   });
@@ -168,5 +171,43 @@ void main() {
 
     expect(haptic.sent, isEmpty);
     expect(tts.spoken, isEmpty);
+  });
+
+  group('okuma sürerken tutma', () {
+    test('uyarı ve bilgi anonsları tutulur, Danger geçer, titreşim sürer',
+        () async {
+      held = true;
+
+      reports.add(
+        _vision([
+          _obstacle(Direction.left, ThreatLevel.warning, className: 'chair'),
+          _obstacle(Direction.right, ThreatLevel.info, className: 'person'),
+          _obstacle(Direction.center, ThreatLevel.danger, className: 'door'),
+        ]),
+      );
+      await pumpEventQueue();
+
+      expect(tts.spoken, hasLength(1));
+      expect(tts.spoken.single, startsWith('Dikkat!'));
+      expect(haptic.sent, isNotEmpty);
+    });
+
+    test('tutma bırakılınca anonslar yeniden konuşulur', () async {
+      held = true;
+      reports.add(
+        _vision([_obstacle(Direction.left, ThreatLevel.warning, className: 'chair')]),
+      );
+      await pumpEventQueue();
+
+      expect(tts.spoken, isEmpty);
+
+      held = false;
+      reports.add(
+        _vision([_obstacle(Direction.left, ThreatLevel.warning, className: 'chair')]),
+      );
+      await pumpEventQueue();
+
+      expect(tts.spoken, hasLength(1));
+    });
   });
 }

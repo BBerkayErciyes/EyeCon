@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/pipeline/obstacle_reporter.dart';
 import '../../application/settings/scaled_haptic_port.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../../application/speech/announcement_hold.dart';
 import '../../application/speech/announcement_queue.dart';
 import '../../data/speech/flutter_tts_engine.dart';
 import '../../domain/ports/tts_port.dart';
@@ -22,6 +23,11 @@ final announcementQueueProvider = Provider<AnnouncementQueue>((ref) {
   return queue;
 });
 
+/// Metin/barkod okuması sürerken engel anonslarını bekletir.
+final announcementHoldProvider = Provider<AnnouncementHold>(
+  (ref) => AnnouncementHold(),
+);
+
 /// Başlatma (`start()`) uygulama açılışındaki kontrolcünün işidir.
 final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
   final reporter = ObstacleReporter(
@@ -34,6 +40,7 @@ final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
     announcements: ref.watch(announcementQueueProvider),
     // Her raporda güncel değer okunur; arama modu çalışırken değiştirilebilir.
     searchTarget: () => ref.read(searchTargetProvider)?.className,
+    isHeld: () => ref.read(announcementHoldProvider).active,
     distanceOf: ref.watch(detectionDistanceProvider),
   );
 

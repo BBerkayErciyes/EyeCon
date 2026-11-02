@@ -21,12 +21,21 @@ class Announcement {
   /// uyarı onun bitmesini beklemez.
   final bool interruptible;
 
+  /// Yakın tehlike (Danger): okuma gibi `exclusive` bir konuşmayı bile keser.
+  final bool urgent;
+
+  /// Bölünmemesi gereken uzun okuma (OCR, barkod): yalnızca `urgent` mesaj
+  /// keser ve bekleme süresi nedeniyle bayat sayılıp atılmaz.
+  final bool exclusive;
+
   const Announcement({
     required this.key,
     required this.text,
     this.priority = AnnouncementPriority.normal,
     this.triggeredAt,
     this.interruptible = false,
+    this.urgent = false,
+    this.exclusive = false,
   });
 
   Announcement withTrigger(DateTime? triggeredAt) {
@@ -36,6 +45,8 @@ class Announcement {
       priority: priority,
       triggeredAt: triggeredAt,
       interruptible: interruptible,
+      urgent: urgent,
+      exclusive: exclusive,
     );
   }
 }

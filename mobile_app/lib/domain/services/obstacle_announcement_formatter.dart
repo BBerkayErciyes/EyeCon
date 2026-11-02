@@ -61,6 +61,7 @@ class ObstacleAnnouncementFormatter {
       key: '${obstacle.direction.name}:$label',
       text: obstacle.level == ThreatLevel.danger ? 'Dikkat! $sentence' : sentence,
       priority: priority,
+      urgent: obstacle.level == ThreatLevel.danger,
     );
   }
 
