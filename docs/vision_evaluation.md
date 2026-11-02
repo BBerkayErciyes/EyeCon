@@ -34,10 +34,11 @@ fails if they differ; `evaluate_photos.py` reads the same file).
 
 | Mechanism | Setting | Effect |
 |---|---|---|
-| Class allowlist / denylist | `obstacleClasses`, `ignoredClasses` | `microwave`, `oven`, `clock`, ... are never announced as obstacles. They are still detected, drawn on the overlay and findable in **Eşya Bul**. Denylist wins over allowlist. |
-| Per-class confidence | `classMinConfidence`, `defaultMinConfidence` | e.g. person 0.45, tv/refrigerator 0.50, others 0.35 (INT8 scale). |
+| Confidence tiers | `highConfidence` 0.50 (+ `classHighConfidence`: person 0.55, tv/refrigerator 0.60, ...), `mediumConfidence` 0.35, `mediumStyle` | `>= high`: the class is spoken ("sandalye"). `medium..high`: "muhtemelen sandalye" (`hedged`) or just "engel" (`generic`). Below medium: no class name and the detection is not an obstacle (ToF-only obstacles are unaffected and still say "engel"). |
+| Class allow / deny lists | `obstacleClasses`, `ignoredClasses` | A class outside the allowlist (e.g. `microwave`) is never *named*. With confidence `>= genericMinConfidence` (0.45) it is still reported as a generic "engel" and still drives the distance estimate and vibration in phone mode; it is not silently dropped. It stays drawn on the overlay and findable in **Eşya Bul**. |
 | Temporal smoothing | `smoothingWindow` 3, `smoothingRequired` 2, `instantConfidence` 0.60 | A class must be seen in 2 of the last 3 frames; a very confident detection passes at once. |
-| Fusion thresholds | `defaultMinConfidence`, `visionOnlyMinConfidence` | `FusionConfig` is derived from the policy. |
+| Danger bypass | `dangerBypassMm` 500 | A detection whose estimated distance is `<= 500 mm` (phone mode, from the box) skips smoothing. With glasses the ToF reading already produces the Danger obstacle independent of any class confirmation. |
+| Fusion thresholds | `mediumConfidence`, `visionOnlyMinConfidence`, `dangerBypassMm` | `FusionConfig` is derived from the policy. |
 
 Applied in `PolicyDetector` (wraps the model): `DetectionResult.detections` stays raw (overlay, Eşya Bul),
 `obstacleDetections` is what fusion and the phone distance estimator use. At ~1.6 frames/s, 2-of-3 delays a first announcement by
@@ -134,7 +135,7 @@ Options: `--variants n_int8,s_pt`, `--thresholds 0.20,0.25,...`, `--ref-threshol
 It runs every available variant once at the lowest threshold, then sweeps the thresholds in memory, and rewrites the block between
 the `RESULTS` markers below with: variant sizes and PC latency; precision / recall / FP per image per threshold; per-class
 precision/recall/FP; the confidence distribution of false positives (quartiles and 0.1-wide bins); and a recommended
-`classMinConfidence` per variant (lowest threshold with precision >= target, only for classes with >= `min-support` photos).
+`classHighConfidence` per variant (lowest threshold with precision >= target, only for classes with >= `min-support` photos).
 
 Evaluation is at (photo, class) presence level: a class counts as found if any detection of it passes the threshold; there is no box
 matching or object counting. That keeps labelling to a class list but means two chairs and one are not distinguished.

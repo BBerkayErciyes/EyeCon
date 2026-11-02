@@ -20,7 +20,9 @@ dosyalar bir kare dizisi sayılır ve politika pencereyle uygulanır. Öneksiz
 dosyalar tek karedir (tek karede yalnızca `instantConfidence` üstü geçer).
 
 ESKİ = model güveni >= 0.25, tüm sınıflar (uygulamanın önceki davranışı).
-YENİ = DetectionPolicy: izin/yasak listesi + sınıf eşiği + N/M doğrulama.
+YENİ = DetectionPolicy'nin SINIF ADI söylenen katmanı: izin/yasak listesi + yüksek
+       güven eşiği (highConfidence / classHighConfidence) + N/M doğrulama. Orta
+       güven ("muhtemelen X") ve genel "engel" katmanları burada sayılmaz.
 """
 import argparse
 import csv
@@ -39,8 +41,8 @@ class Policy:
         with open(path, encoding="utf-8") as f:
             raw = json.load(f)
         self.model_conf = raw.get("modelConfidence", 0.20)
-        self.default_min = raw.get("defaultMinConfidence", 0.35)
-        self.per_class = raw.get("classMinConfidence", {})
+        self.default_min = raw.get("highConfidence", 0.50)
+        self.per_class = raw.get("classHighConfidence", {})
         self.allow = set(raw.get("obstacleClasses", []))
         self.deny = set(raw.get("ignoredClasses", []))
         self.window = raw.get("smoothingWindow", 3)

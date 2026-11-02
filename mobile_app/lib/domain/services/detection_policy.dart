@@ -3,29 +3,53 @@ import 'dart:convert';
 import '../entities/threat_level.dart';
 import 'fusion_config.dart';
 
+/// Orta güven bandının nasıl söylendiği.
+enum MediumStyle {
+  /// "muhtemelen sandalye"
+  hedged,
+
+  /// yalnızca "engel"
+  generic,
+}
+
 /// Engel olarak duyurulacak tespitlerin TÜM eşikleri ve sınıf listeleri tek
 /// yerde. Varsayılanlar `assets/config/detection_policy.json` ile aynıdır
-/// (testle doğrulanır); Python değerlendirme betiği de aynı dosyayı okur.
+/// (testle doğrulanır); Python betikleri de aynı dosyayı okur.
 ///
-/// Skorlar INT8 `yolo26n` ölçeğindedir: aynı sahnede en yüksek güven ~0.69
-/// iken float modelde ~0.89 (oran ~0.78). Eşikler bu sıkışmaya göre seçilmiştir.
+/// Güven katmanları (bir tespit için):
+/// - `>= high` (sınıfa özel olabilir): sınıf adı söylenir,
+/// - `medium .. high`: "muhtemelen X" ya da genel "engel" ([mediumStyle]),
+/// - `< medium`: sınıf adı yok; tespit engel sayılmaz (ToF-only engeller etkilenmez).
+/// İzin listesi dışındaki (ör. mikrodalga) sınıflar [genericMinConfidence]
+/// üstünde genel "engel" olarak bildirilir; sessizce atılmaz.
+///
+/// Skorlar INT8 `yolo26n` ölçeğindedir (aynı sahnede en yüksek güven ~0.69,
+/// float ~0.88).
 class DetectionPolicy {
   /// Modele verilen en düşük güven (eşya arama için gevşek bırakılır).
   final double modelConfidence;
 
-  /// Engel olarak sayılmak için sınıfa özel eşik yoksa gereken güven.
-  final double defaultMinConfidence;
+  final double mediumConfidence;
+  final double highConfidence;
+  final MediumStyle mediumStyle;
+
+  /// İzin listesi dışındaki sınıfın genel "engel" sayılması için gereken güven.
+  final double genericMinConfidence;
 
   /// Yalnızca görüntüden (ToF doğrulaması olmadan) engel sayılmak için güven.
   final double visionOnlyMinConfidence;
 
-  final Map<String, double> classMinConfidence;
+  /// Bu mesafe ve altındaki (Danger) tespit zamansal doğrulamayı beklemez.
+  final int dangerBypassMm;
 
-  /// Engel sayılabilen sınıflar (iç mekân). Dışındakiler engel olarak
-  /// duyurulmaz; "Eşya Bul" modunda yine aranabilir.
+  /// Sınıfa özel "sınıf adı söylenir" eşiği; yoksa [highConfidence].
+  final Map<String, double> classHighConfidence;
+
+  /// Engel sayılabilen sınıflar (iç mekân).
   final Set<String> obstacleClasses;
 
-  /// İzin listesinde olsa bile her zaman yok sayılan sınıflar.
+  /// İzin listesinde olsa bile adı hiçbir zaman söylenmeyen sınıflar (güvenlik
+  /// ağı): yalnızca genel "engel" olabilirler.
   final Set<String> ignoredClasses;
 
   /// Bir sınıf, son [smoothingWindow] karenin en az [smoothingRequired]
@@ -38,17 +62,21 @@ class DetectionPolicy {
 
   const DetectionPolicy({
     this.modelConfidence = 0.20,
-    this.defaultMinConfidence = 0.35,
+    this.mediumConfidence = 0.35,
+    this.highConfidence = 0.50,
+    this.mediumStyle = MediumStyle.hedged,
+    this.genericMinConfidence = 0.45,
     this.visionOnlyMinConfidence = 0.45,
-    this.classMinConfidence = const {
-      'person': 0.45,
-      'tv': 0.50,
-      'refrigerator': 0.50,
-      'laptop': 0.45,
-      'toilet': 0.45,
-      'sink': 0.45,
-      'bench': 0.40,
-      'potted plant': 0.40,
+    this.dangerBypassMm = 500,
+    this.classHighConfidence = const {
+      'person': 0.55,
+      'tv': 0.60,
+      'refrigerator': 0.60,
+      'laptop': 0.55,
+      'toilet': 0.55,
+      'sink': 0.55,
+      'bench': 0.50,
+      'potted plant': 0.50,
     },
     this.obstacleClasses = const {
       'person', 'bicycle', 'car', 'motorcycle', 'bus', 'truck', //
@@ -64,20 +92,23 @@ class DetectionPolicy {
     this.smoothingRequired = 2,
     this.instantConfidence = 0.60,
   })  : assert(smoothingRequired >= 1),
-        assert(smoothingRequired <= smoothingWindow);
+        assert(smoothingRequired <= smoothingWindow),
+        assert(mediumConfidence <= highConfidence);
 
   static const DetectionPolicy defaults = DetectionPolicy();
 
+  /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
   bool isObstacleClass(String className) =>
       obstacleClasses.contains(className) && !ignoredClasses.contains(className);
 
-  double minConfidenceFor(String className) =>
-      classMinConfidence[className] ?? defaultMinConfidence;
+  double highFor(String className) =>
+      classHighConfidence[className] ?? highConfidence;
 
   /// Füzyon eşikleri bu politikadan türetilir (tek kaynak).
   FusionConfig toFusionConfig() {
     return FusionConfig(
-      minDetectionConfidence: defaultMinConfidence,
+      dangerMm: dangerBypassMm,
+      minDetectionConfidence: mediumConfidence,
       visionOnlyMinConfidence: visionOnlyMinConfidence,
       visionOnlyLevel: ThreatLevel.info,
     );
@@ -93,20 +124,29 @@ class DetectionPolicy {
     Set<String> names(String key, Set<String> fallback) =>
         (json[key] as List?)?.map((e) => '$e').toSet() ?? fallback;
 
-    final perClass = json['classMinConfidence'];
+    final perClass = json['classHighConfidence'];
+    final style = json['mediumStyle'];
 
     return DetectionPolicy(
       modelConfidence: number('modelConfidence', base.modelConfidence),
-      defaultMinConfidence:
-          number('defaultMinConfidence', base.defaultMinConfidence),
+      mediumConfidence: number('mediumConfidence', base.mediumConfidence),
+      highConfidence: number('highConfidence', base.highConfidence),
+      mediumStyle: style == 'generic'
+          ? MediumStyle.generic
+          : style == 'hedged'
+              ? MediumStyle.hedged
+              : base.mediumStyle,
+      genericMinConfidence:
+          number('genericMinConfidence', base.genericMinConfidence),
       visionOnlyMinConfidence:
           number('visionOnlyMinConfidence', base.visionOnlyMinConfidence),
-      classMinConfidence: perClass is Map
+      dangerBypassMm: integer('dangerBypassMm', base.dangerBypassMm),
+      classHighConfidence: perClass is Map
           ? {
               for (final e in perClass.entries)
                 '${e.key}': (e.value as num).toDouble(),
             }
-          : base.classMinConfidence,
+          : base.classHighConfidence,
       obstacleClasses: names('obstacleClasses', base.obstacleClasses),
       ignoredClasses: names('ignoredClasses', base.ignoredClasses),
       smoothingWindow: integer('smoothingWindow', base.smoothingWindow),

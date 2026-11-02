@@ -17,8 +17,12 @@ class FusedObstacle {
   final ThreatLevel level;
   final ObstacleSource source;
   final int? distanceMm;
+  /// Söylenecek sınıf adı; null ise genel "engel".
   final String? className;
   final double? confidence;
+
+  /// Orta güven: sınıf adı "muhtemelen" ile söylenir.
+  final bool hedged;
 
   const FusedObstacle({
     required this.direction,
@@ -27,5 +31,6 @@ class FusedObstacle {
     this.distanceMm,
     this.className,
     this.confidence,
+    this.hedged = false,
   });
 }

@@ -1,17 +1,21 @@
 {
-  "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/evaluate_photos.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir: ayni sahnede en yuksek guven ~0.69 iken float modelde ~0.89 (oran ~0.78); esikler bu sikismaya gore secilmistir, modeli float'a gecirirseniz yeniden kalibre edin.",
+  "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/*.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir (ayni sahnede en yuksek guven ~0.69, float ~0.88). Katmanlar: guven >= highConfidence -> sinif adi; mediumConfidence <= guven < high -> 'muhtemelen X' (mediumStyle=hedged) ya da genel 'engel' (mediumStyle=generic); medium altinda sinif adi yok ve tespit engel sayilmaz. Izin listesi disindaki siniflar genericMinConfidence ustunde genel 'engel' olarak bildirilir (titresim dahil), sessizce dusurulmez.",
   "modelConfidence": 0.20,
-  "defaultMinConfidence": 0.35,
+  "mediumConfidence": 0.35,
+  "highConfidence": 0.50,
+  "mediumStyle": "hedged",
+  "genericMinConfidence": 0.45,
   "visionOnlyMinConfidence": 0.45,
-  "classMinConfidence": {
-    "person": 0.45,
-    "tv": 0.50,
-    "refrigerator": 0.50,
-    "laptop": 0.45,
-    "toilet": 0.45,
-    "sink": 0.45,
-    "bench": 0.40,
-    "potted plant": 0.40
+  "dangerBypassMm": 500,
+  "classHighConfidence": {
+    "person": 0.55,
+    "tv": 0.60,
+    "refrigerator": 0.60,
+    "laptop": 0.55,
+    "toilet": 0.55,
+    "sink": 0.55,
+    "bench": 0.50,
+    "potted plant": 0.50
   },
   "obstacleClasses": [
     "person", "bicycle", "car", "motorcycle", "bus", "truck",
