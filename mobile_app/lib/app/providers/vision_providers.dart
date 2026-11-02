@@ -13,6 +13,7 @@ import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/model_variant.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../app_environment.dart';
+import 'metrics_providers.dart';
 
 /// Engel eşikleri ve sınıf listeleri. `main()` `assets/config/detection_policy.json`
 /// ile geçersiz kılar; testlerde varsayılan kullanılır.
@@ -100,7 +101,10 @@ final visionConfigProvider = Provider<VisionConfig>(
 /// `objectDetectorProvider` (diğer ortamlar) olduğundan kapatmayı onlar yapar.
 final _rawDetectorProvider = Provider<ObjectDetectorPort>((ref) {
   final scale = ref.watch(activeConfidenceScaleProvider);
-  final model = VisionModelManager(config: ref.watch(visionConfigProvider));
+  final model = VisionModelManager(
+    config: ref.watch(visionConfigProvider),
+    log: ref.read(metricsLogProvider),
+  );
 
   return PolicyDetector(
     // Ölçek 1.0 iken sarmalayıcı yok: varsayılan davranış birebir aynı.

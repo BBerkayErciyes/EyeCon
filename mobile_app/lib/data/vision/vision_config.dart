@@ -32,6 +32,16 @@ class VisionConfig {
     );
   }
 
+  /// Aynı ayarlarla başka bir model dosyası (karşılaştırma/benchmark dizisi için).
+  VisionConfig withModelPath(String path) => VisionConfig(
+        modelPath: path,
+        useGpu: useGpu,
+        confidenceThreshold: confidenceThreshold,
+        iouThreshold: iouThreshold,
+        maxDetections: maxDetections,
+        warmupRuns: warmupRuns,
+      );
+
   const VisionConfig({
     this.modelPath = 'assets/models/yolo26n_int8.tflite',
     this.useGpu = false,
