@@ -10,6 +10,7 @@ import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../widgets/big_button.dart';
 import 'settings_page.dart';
 import '../widgets/developer_panel.dart';
+import '../widgets/device_status_card.dart';
 import '../widgets/developer_tools.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/read_text_section.dart';
@@ -94,6 +95,7 @@ class HomePage extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _StatusCard(state: state),
+        const DeviceStatusCard(),
         for (final issue in state.issues) _IssueBanner(text: issue.message),
         const SizedBox(height: 24),
         BigButton(

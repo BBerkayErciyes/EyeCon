@@ -91,12 +91,12 @@ abstract final class Scenarios {
     events: [
       ScenarioEvent.button(_s(0.5), ButtonGesture.triple),
       ScenarioEvent.button(_s(1), ButtonGesture.triple),
-      ScenarioEvent.battery(_s(2), 40),
-      ScenarioEvent.battery(_s(3), 14),
-      ScenarioEvent.battery(_s(4), 17),
-      ScenarioEvent.battery(_s(5), 18),
-      ScenarioEvent.battery(_s(6), 4),
-      ScenarioEvent.battery(_s(8), 9),
+      ScenarioEvent.battery(_s(2), 40, rssiDbm: -52),
+      ScenarioEvent.battery(_s(3), 14, rssiDbm: -68),
+      ScenarioEvent.battery(_s(4), 17, rssiDbm: -70),
+      ScenarioEvent.battery(_s(5), 18, rssiDbm: -72),
+      ScenarioEvent.battery(_s(6), 4, rssiDbm: -82),
+      ScenarioEvent.battery(_s(8), 9, rssiDbm: -78),
     ],
   );
 
