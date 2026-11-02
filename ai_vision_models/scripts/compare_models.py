@@ -17,7 +17,7 @@ FP güveni = o sınıfın o fotoğraftaki en yüksek tespit güveni.
 
 Varyantlar (bulunanlar karşılaştırılır; eksikler atlanır):
     n_int8   weights/yolo26n_int8.tflite        (uygulamadaki mevcut model)
-    n_fp16   weights/variants/yolo26n_fp16.tflite      (deneysel; bkz. COLAB.md)
+    n_fp16   weights/variants/yolo26n_float16.tflite      (deneysel; bkz. COLAB.md)
     n_w8a32  weights/variants/yolo26n_w8a32.tflite     (yalnızca ağırlık INT8)
     n_fp32   weights/variants/yolo26n_float32.tflite
     n_pt     yolo26n.pt                          (PyTorch float, referans)
@@ -36,12 +36,12 @@ from ultralytics import YOLO
 
 VARIANTS = {
     "n_int8": "weights/yolo26n_int8.tflite",
-    "n_fp16": "weights/variants/yolo26n_fp16.tflite",
+    "n_fp16": "weights/variants/yolo26n_float16.tflite",
     "n_w8a32": "weights/variants/yolo26n_w8a32.tflite",
     "n_fp32": "weights/variants/yolo26n_float32.tflite",
     "n_pt": "yolo26n.pt",
     "s_int8": "weights/variants/yolo26s_int8.tflite",
-    "s_fp16": "weights/variants/yolo26s_fp16.tflite",
+    "s_fp16": "weights/variants/yolo26s_float16.tflite",
     "s_w8a32": "weights/variants/yolo26s_w8a32.tflite",
     "s_fp32": "weights/variants/yolo26s_float32.tflite",
     "s_pt": "yolo26s.pt",
