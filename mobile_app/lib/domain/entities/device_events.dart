@@ -28,10 +28,16 @@ class SosEvent {
 /// 2 başarısız / doğrulanmış kişi yok).
 enum SosOutcome { callPlaced, awaitingUser, failed }
 
-/// STATUS: pil yüzdesi (`null` = bilinmiyor).
+/// STATUS: pil yüzdesi (`null` = bilinmiyor), şarj durumu ve Wi-Fi sinyal gücü
+/// (RSSI, dBm; `null` = bilinmiyor).
 class DeviceStatus {
   final int? batteryPercent;
   final bool charging;
+  final int? rssiDbm;
 
-  const DeviceStatus({this.batteryPercent, this.charging = false});
+  const DeviceStatus({
+    this.batteryPercent,
+    this.charging = false,
+    this.rssiDbm,
+  });
 }

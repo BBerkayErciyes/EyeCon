@@ -178,7 +178,12 @@ class ScenarioEngine {
         case ButtonScenarioEvent():
           _buttons.add(ButtonEvent(gesture: event.gesture, at: now));
         case BatteryScenarioEvent():
-          _statuses.add(DeviceStatus(batteryPercent: event.percent));
+          _statuses.add(
+            DeviceStatus(
+              batteryPercent: event.percent,
+              rssiDbm: event.rssiDbm,
+            ),
+          );
         case SosScenarioEvent():
           _sos.add(SosEvent(at: now));
         case ConnectionScenarioEvent():

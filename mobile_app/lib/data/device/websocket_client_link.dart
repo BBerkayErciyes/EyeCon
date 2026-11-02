@@ -394,6 +394,7 @@ class WebSocketClientLink {
           DeviceStatus(
             batteryPercent: message.batteryPercent,
             charging: message.charging,
+            rssiDbm: message.rssi == 0 ? null : message.rssi,
           ),
         );
       case V2ModeState():

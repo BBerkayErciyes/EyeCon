@@ -28,7 +28,11 @@ sealed class ScenarioEvent {
   const factory ScenarioEvent.button(Duration at, ButtonGesture gesture) =
       ButtonScenarioEvent;
 
-  const factory ScenarioEvent.battery(Duration at, int percent) =
+  const factory ScenarioEvent.battery(
+    Duration at,
+    int percent, {
+    int? rssiDbm,
+  }) =
       BatteryScenarioEvent;
 
   const factory ScenarioEvent.sos(Duration at) = SosScenarioEvent;
@@ -47,7 +51,9 @@ class ButtonScenarioEvent extends ScenarioEvent {
 class BatteryScenarioEvent extends ScenarioEvent {
   final int percent;
 
-  const BatteryScenarioEvent(super.at, this.percent);
+  final int? rssiDbm;
+
+  const BatteryScenarioEvent(super.at, this.percent, {this.rssiDbm});
 }
 
 class SosScenarioEvent extends ScenarioEvent {
