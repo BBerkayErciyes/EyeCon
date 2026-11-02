@@ -1,3 +1,4 @@
+import '../widgets/mode_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -89,6 +90,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _sectionTitle(context, 'Çalışma modu'),
+            const ModeSelector(),
+            const SizedBox(height: 16),
             _sectionTitle(context, 'Ses ve titreşim'),
             _SliderTile(
               label: 'Konuşma hızı',
