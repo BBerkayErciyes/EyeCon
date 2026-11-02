@@ -141,7 +141,7 @@ class VisionBasedDistanceEstimator
   Future<DetectionResult?> detect(Uint8List jpegBytes) async {
     final result = await _inner.detect(jpegBytes);
 
-    if (result != null) _publish(result.detections);
+    if (result != null) _publish(result.obstacleDetections);
 
     return result;
   }

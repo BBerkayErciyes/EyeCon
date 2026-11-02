@@ -72,6 +72,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/models/yolo26n_int8.tflite
+    - assets/config/detection_policy.json
     - assets/benchmark/bus_640x480.jpg
     - assets/benchmark/blank_640x480.jpg
 

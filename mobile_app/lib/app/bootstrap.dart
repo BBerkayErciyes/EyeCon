@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -6,7 +7,22 @@ import '../data/db/app_database.dart';
 import '../data/db/sqlite_device_repository.dart';
 import '../data/db/sqlite_repositories.dart';
 import '../data/secure/secure_storage_secret_store.dart';
+import '../domain/services/detection_policy.dart';
 import 'providers/persistence_providers.dart';
+
+/// Eşik dosyası; okunamazsa ya da bozuksa derlenmiş varsayılanlar kullanılır.
+Future<DetectionPolicy> loadDetectionPolicy({
+  Future<String> Function(String key)? loader,
+}) async {
+  try {
+    final source =
+        await (loader ?? rootBundle.loadString)('assets/config/detection_policy.json');
+
+    return DetectionPolicy.fromJsonString(source);
+  } catch (_) {
+    return DetectionPolicy.defaults;
+  }
+}
 
 /// Olay günlüğünde tutulacak en uzun süre ve en çok satır.
 const Duration eventLogRetention = Duration(days: 30);

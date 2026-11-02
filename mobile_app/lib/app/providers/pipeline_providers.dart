@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/pipeline/obstacle_pipeline.dart';
+import '../../domain/services/sensor_fusion_evaluator.dart';
 import 'device_providers.dart';
 import 'vision_providers.dart';
 
@@ -11,6 +12,9 @@ final obstaclePipelineProvider = Provider<ObstaclePipeline>((ref) {
     frames: ref.watch(frameSourceProvider),
     sensors: ref.watch(distanceSensorProvider),
     detector: ref.watch(objectDetectorProvider),
+    evaluator: SensorFusionEvaluator(
+      config: ref.watch(detectionPolicyProvider).toFusionConfig(),
+    ),
   );
 
   ref.onDispose(pipeline.stop);

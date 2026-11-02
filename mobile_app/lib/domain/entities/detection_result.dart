@@ -15,11 +15,20 @@ class StageTimings {
 }
 
 class DetectionResult {
+  /// Ham tespitler: kutu çizimi ve "Eşya Bul" bunları kullanır.
   final List<Detection> detections;
   final StageTimings timings;
+
+  final List<Detection>? _obstacleDetections;
 
   const DetectionResult({
     required this.detections,
     required this.timings,
-  });
+    List<Detection>? obstacleDetections,
+  }) : _obstacleDetections = obstacleDetections;
+
+  /// Engel politikasından (sınıf listesi, eşik, zamansal doğrulama) geçen
+  /// tespitler; füzyon ve mesafe tahmini bunları kullanır. Politika
+  /// uygulanmadıysa ham tespitlerle aynıdır.
+  List<Detection> get obstacleDetections => _obstacleDetections ?? detections;
 }
