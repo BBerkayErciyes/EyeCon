@@ -8,12 +8,10 @@ import 'app/bootstrap.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Tespit kutuları kamera karesinin ham (yatay) yönüne göre hesaplanır.
-  // Yatay kilit, önizleme ile karenin aynı yönde olmasını ve sol/sağ ayrımının
-  // doğru çıkmasını garanti eder.
+  // Dikey kilit: telefon elde ya da cepte kullanılır. Kamera karelerinin yönü
+  // `PhoneCameraAdapter` içinde dik hale getirilir (bkz. jpeg_normalizer.dart).
   await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
+    DeviceOrientation.portraitUp,
   ]);
 
   runApp(
