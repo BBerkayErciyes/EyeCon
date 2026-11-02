@@ -249,6 +249,65 @@ void main() {
       expect(mode.setModes, [OperatingMode.full]);
     });
 
+    group('firmware yeniden başlatması (cause=boot)', () {
+      setUp(() async {
+        await settings
+            .save(const UserSettings(lastUserMode: OperatingMode.full));
+        mode.setModes.clear();
+      });
+
+      test('kayıtlı kullanıcı modu boot sonrası geri verilir', () async {
+        mode.emit(state(cause: ModeCause.boot));
+        await pumpEventQueue();
+
+        expect(mode.setModes, [OperatingMode.full]);
+      });
+
+      test('boot durumu kayıtlı modu ezmez', () async {
+        mode.emit(state(cause: ModeCause.boot));
+        await pumpEventQueue();
+        mode.emit(state(user: OperatingMode.saver, cause: ModeCause.boot));
+        await pumpEventQueue();
+
+        expect((await settings.load()).lastUserMode, OperatingMode.full);
+      });
+
+      test('boot dışındaki nedenlerde geri verilmez', () async {
+        for (final cause in [
+          ModeCause.phone,
+          ModeCause.button,
+          ModeCause.override,
+          ModeCause.sync,
+        ]) {
+          mode.emit(state(cause: cause));
+          mode.emit(state(user: OperatingMode.saver, cause: cause));
+          await pumpEventQueue();
+        }
+
+        expect(mode.setModes, isEmpty);
+      });
+
+      test('pil kritik/SOS penceresinde (aktif değil) geri verilmez', () async {
+        mode.emit(
+          state(
+            override: ModeOverride.critical,
+            power: PowerState.sosWindow,
+            cause: ModeCause.boot,
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(mode.setModes, isEmpty);
+      });
+
+      test('kayıtlı mod zaten güncelse geri verme gönderilmez', () async {
+        mode.emit(state(user: OperatingMode.full, cause: ModeCause.boot));
+        await pumpEventQueue();
+
+        expect(mode.setModes, isEmpty);
+      });
+    });
+
     test('kayıtlı mod zaten güncelse MODE_SET gönderilmez', () async {
       await observer.stop();
 
