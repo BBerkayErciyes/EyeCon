@@ -76,28 +76,30 @@ void main() {
       expect(p.basename(first.filePath), contains(first.sha256.substring(0, 16)));
     });
 
-    test('gerçek paket dosyaları: varsayılan ve variants/yolo26n_int8 farklı sha256 ve yol', () async {
-      const files = [defaultAsset, variantAsset];
+    test('gerçek dosyalar: eski varsayılan (arşiv, coco8) ve variants/yolo26n_int8 farklı sha256 ve yol', () async {
+      // Eski varsayılan artık pakette değil; arşiv kopyası aynı adla (başka klasör) yüklenir.
+      const archived = '../ai_vision_models/weights/yolo26n_int8.tflite';
+      final disk = {defaultAsset: archived, variantAsset: variantAsset};
 
-      if (!files.every((f) => File(f).existsSync())) {
-        markTestSkipped('paketteki model dosyaları bu ortamda yok');
+      if (!disk.values.every((f) => File(f).existsSync())) {
+        markTestSkipped('model dosyaları bu ortamda yok');
         return;
       }
 
       final stager = ModelFileStager(
         stagingDirectory: () async => staging,
-        loadAsset: (path) async => File(path).readAsBytes(),
+        loadAsset: (path) async => File(disk[path]!).readAsBytes(),
       );
       final first = await stager.stage(defaultAsset);
       final second = await stager.stage(variantAsset);
 
       expect(first.sha256, isNot(second.sha256));
       expect(first.filePath, isNot(second.filePath));
-      expect(first.sizeBytes, File(defaultAsset).lengthSync());
+      expect(first.sizeBytes, File(archived).lengthSync());
       expect(second.sizeBytes, File(variantAsset).lengthSync());
       expect(
         File(first.filePath).readAsBytesSync(),
-        File(defaultAsset).readAsBytesSync(),
+        File(archived).readAsBytesSync(),
       );
       expect(
         File(second.filePath).readAsBytesSync(),

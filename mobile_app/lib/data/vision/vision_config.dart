@@ -43,7 +43,7 @@ class VisionConfig {
       );
 
   const VisionConfig({
-    this.modelPath = 'assets/models/yolo26n_int8.tflite',
+    this.modelPath = 'assets/models/variants/yolo26n_w8a32.tflite',
     this.useGpu = false,
     this.confidenceThreshold = 0.20,
     this.iouThreshold = 0.45,

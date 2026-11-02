@@ -74,7 +74,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/models/yolo26n_int8.tflite
     - assets/config/detection_policy.json
     - assets/models/variants/
     - assets/benchmark/bus_640x480.jpg

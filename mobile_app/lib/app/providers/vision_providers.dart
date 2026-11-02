@@ -11,6 +11,7 @@ import '../../data/vision/vision_model_manager.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/model_variant.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../app_environment.dart';
 import 'metrics_providers.dart';
@@ -21,11 +22,39 @@ final detectionPolicyProvider = Provider<DetectionPolicy>(
   (ref) => DetectionPolicy.defaults,
 );
 
-/// Seçili model profili (ayarlarda kalıcı; geliştirici panelinden değiştirilir).
+/// Asistan başlarken gözlenen düşük pil geçersiz kılması (profil seçimi için).
+final profileOverrideProvider =
+    StateProvider<ModeOverride>((ref) => ModeOverride.none);
+
+/// Ayarlardan ve güç modundan ÇÖZÜLEN profil: otomatik açıkken
+/// `powerModeProfiles` (Saver/düşük pil: fast, Home/Full: balanced), kapalıyken
+/// elle sabitlenen profil. `accurate` yalnızca elle gelir.
+final resolvedModelProfileProvider = Provider<ModelProfile>((ref) {
+  final auto = ref.watch(
+    userSettingsControllerProvider.select((s) => s.modelProfileAuto),
+  );
+  final pinned = ref.watch(
+    userSettingsControllerProvider.select((s) => s.modelProfile),
+  );
+
+  if (!auto) return pinned;
+
+  return ref.watch(detectionPolicyProvider).profileForMode(
+        ref.watch(
+          userSettingsControllerProvider.select((s) => s.lastUserMode),
+        ),
+        ref.watch(profileOverrideProvider),
+      );
+});
+
+/// Asistan çalışırken profil SABİTLENİR: mod/pil değişse de çalışan model değişmez
+/// (yeni profil bir sonraki Başlat'ta uygulanır). Boşta null.
+final modelProfileLatchProvider = StateProvider<ModelProfile?>((ref) => null);
+
+/// Gerçekte kullanılan profil: asistan çalışırken sabitlenmiş, değilse çözülen.
 final modelProfileProvider = Provider<ModelProfile>(
-  (ref) => ref.watch(
-    userSettingsControllerProvider.select((settings) => settings.modelProfile),
-  ),
+  (ref) =>
+      ref.watch(modelProfileLatchProvider) ?? ref.watch(resolvedModelProfileProvider),
 );
 
 /// Seçili profilin eşik geçersiz kılmaları uygulanmış politika.

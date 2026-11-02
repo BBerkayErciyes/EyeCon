@@ -2,6 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
+import 'package:mobile_app/domain/entities/model_profile.dart';
+import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/application/settings/user_settings_controller.dart';
+import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/background_providers.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
@@ -277,8 +283,11 @@ void main() {
 
     expect(summary, contains('[DETECT] eşikler: $thresholds'));
     expect(summary, contains('[METRICS] eşikler: $thresholds'));
-    expect(summary, contains('[DETECT] model: yolo26n_int8 (dosya: assets/models/yolo26n_int8.tflite, güven ölçeği 1.00, kapalı)'));
-    expect(summary, contains('[METRICS] model: yolo26n_int8 (dosya: assets/models/yolo26n_int8.tflite, güven ölçeği 1.00, kapalı)'));
+    const model = 'variants/yolo26n_w8a32 (profil balanced [otomatik: mod=home], '
+        'dosya: assets/models/variants/yolo26n_w8a32.tflite, güven ölçeği 1.00, kapalı)';
+
+    expect(summary, contains('[DETECT] model: $model'));
+    expect(summary, contains('[METRICS] model: $model'));
 
     // Kare başına [DETECT]: ham / overlay / anons katman sayıları + kısa eşikler.
     final detect = logLines.where((l) => l.startsWith('[DETECT] #'));
@@ -289,7 +298,7 @@ void main() {
       allOf(
         contains('[DETECT] #1 ham=1 overlay=1 >=medium=1 >=high=1'),
         contains('en-yüksek=chair@0.80'),
-        contains('v=yolo26n_int8 ov=0.40 med=0.40 hi=0.60'),
+        contains('v=variants/yolo26n_w8a32 ov=0.40 med=0.40 hi=0.60'),
         endsWith('ölçek=1.00'),
       ),
     );
@@ -381,6 +390,75 @@ void main() {
     );
     expect(tts.spoken.any((text) => text.contains('Solda sandalye')), isTrue);
     expect(current().lastReport, isNotNull);
+  });
+
+  group('model profili: güç moduna göre, başlarken sabitlenir', () {
+    ProviderContainer withSettings(UserSettings settings) {
+      container.dispose();
+
+      return container = makeContainer(
+        extra: [
+          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository(settings)),
+        ],
+      );
+    }
+
+    String detectModelLine() => logLines.firstWhere((l) => l.startsWith('[DETECT] model: '));
+
+    test('Saver -> fast; çalışırken profil sabit, durdurunca kilit kalkar', () async {
+      withSettings(const UserSettings(lastUserMode: OperatingMode.saver));
+
+      await controller().start();
+      await pumpEventQueue();
+
+      expect(detectModelLine(), contains('variants/yolo26n_int8 (profil fast [otomatik: mod=saver]'));
+      expect(container.read(modelProfileLatchProvider), ModelProfile.fast);
+
+      // Çalışırken mod Full'a dönse de çalışan model değişmez.
+      await container.read(userSettingsControllerProvider.notifier).setModelProfileAuto(true);
+      container.read(userSettingsControllerProvider.notifier).state =
+          container.read(userSettingsControllerProvider).copyWith(lastUserMode: OperatingMode.full);
+
+      expect(container.read(resolvedModelProfileProvider), ModelProfile.balanced);
+      expect(container.read(modelProfileProvider), ModelProfile.fast, reason: 'sabitlenmiş');
+
+      await controller().stop();
+
+      expect(container.read(modelProfileLatchProvider), isNull);
+      expect(container.read(modelProfileProvider), ModelProfile.balanced, reason: 'boşta yeniden çözülür');
+    });
+
+    test('Full -> balanced', () async {
+      withSettings(const UserSettings(lastUserMode: OperatingMode.full));
+
+      await controller().start();
+      await pumpEventQueue();
+
+      expect(detectModelLine(), contains('variants/yolo26n_w8a32 (profil balanced [otomatik: mod=full]'));
+    });
+
+    test('elle seçilen accurate otomatik değil, "elle" yazılır ve yolo26s w8a32 yüklenir', () async {
+      withSettings(
+        const UserSettings(modelProfile: ModelProfile.accurate, modelProfileAuto: false),
+      );
+
+      await controller().start();
+      await pumpEventQueue();
+
+      expect(detectModelLine(), contains('variants/yolo26s_w8a32 (profil accurate [elle]'));
+      expect(detectModelLine(), contains('dosya: assets/models/variants/yolo26s_w8a32.tflite'));
+    });
+
+    test('başlatma başarısız olsa da kilit kalkar', () async {
+      withSettings(const UserSettings(lastUserMode: OperatingMode.saver));
+      source.onStart = () => throw StateError('kaynak açılamadı');
+
+      await controller().start();
+      await pumpEventQueue();
+
+      expect(current().phase, AssistantPhase.failed);
+      expect(container.read(modelProfileLatchProvider), isNull);
+    });
   });
 
   group('ekran kapalıyken çalışma (ön plan servisi)', () {

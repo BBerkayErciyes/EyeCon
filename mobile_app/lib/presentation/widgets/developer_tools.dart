@@ -9,6 +9,7 @@ import '../../application/bench/benchmark_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/model_variant.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/services/detection_policy.dart';
 
 /// Geliştirici araçları: model profili (fast/balanced), kamera çözünürlüğü ve
@@ -19,6 +20,7 @@ class DeveloperTools extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(userSettingsControllerProvider);
+    final profile = ref.watch(modelProfileProvider);
     final policy = ref.watch(detectionPolicyProvider);
     final bench = ref.watch(benchmarkControllerProvider);
     final showAll = ref.watch(showAllDetectionsProvider);
@@ -45,22 +47,35 @@ class DeveloperTools extends ConsumerWidget {
         children: [
           Text('Model profili', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Otomatik (güç moduna göre)'),
+            subtitle: Text(
+              'Saver ve düşük pil: ${policy.modelProfiles[policy.profileForMode(OperatingMode.saver)]?.label}; '
+              'Home/Full: ${policy.modelProfiles[policy.profileForMode(OperatingMode.full)]?.label}. '
+              'Asistan başlarken sabitlenir. "Doğru" yalnızca elle seçilir.',
+            ),
+            value: settings.modelProfileAuto,
+            onChanged: busy ? null : settingsController.setModelProfileAuto,
+          ),
           SegmentedButton<ModelProfile>(
             segments: [
-              for (final profile in ModelProfile.values)
+              for (final p in ModelProfile.values)
                 ButtonSegment(
-                  value: profile,
-                  label: Text(policy.modelProfiles[profile]?.label ?? profile.name),
+                  value: p,
+                  label: Text(policy.modelProfiles[p]?.label ?? p.name),
                 ),
             ],
-            selected: {settings.modelProfile},
-            onSelectionChanged: busy
+            selected: {profile},
+            onSelectionChanged: busy || settings.modelProfileAuto
                 ? null
                 : (value) => settingsController.setModelProfile(value.single),
           ),
           const SizedBox(height: 4),
           Text(
-            'Profil dosyası: ${policy.modelPathFor(settings.modelProfile)}',
+            'Etkin profil: ${profile.name} '
+            '(${settings.modelProfileAuto ? 'otomatik' : 'elle'}) · '
+            'Profil dosyası: ${policy.modelPathFor(profile)}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -69,7 +84,7 @@ class DeveloperTools extends ConsumerWidget {
           _VariantSelector(
             selected: settings.modelVariant,
             profileModelName: DetectionPolicy.modelNameOf(
-              policy.modelPathFor(settings.modelProfile),
+              policy.modelPathFor(profile),
             ),
             variants: variants,
             enabled: !busy,
@@ -84,9 +99,10 @@ class DeveloperTools extends ConsumerWidget {
             contentPadding: EdgeInsets.zero,
             title: const Text('Güven ölçeğini uygula'),
             subtitle: Text(
-              'Varyanta göre skor düzeltmesi (skor\' = min(1, skor x ölçek)); '
-              'eşikler varyantlar arasında aynı anlama gelsin diye. Önerilen '
-              '$activeModel: x${policy.confidenceScaleFor(activeModel, enabled: true).toStringAsFixed(2)}. '
+              'Deneysel: skor\' = min(1, skor x ölçek). Varsayılan ve JSON\'da her varyant '
+              '1.00 (INT8 sıkıştırması nesneye göre 1.0x-1.7x değiştiği için tek çarpan '
+              'geçerli değil; docs §6.4). Bu model için JSON değeri: '
+              'x${policy.confidenceScaleFor(activeModel, enabled: true).toStringAsFixed(2)}. '
               'Kapalıyken 1.00; kaydedilmez.',
             ),
             value: scaleEnabled,

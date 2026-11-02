@@ -15,6 +15,7 @@ import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/detection_result.dart';
 import 'package:mobile_app/domain/entities/model_profile.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/ports/object_detector_port.dart';
 import 'package:camera/camera.dart' show ResolutionPreset;
@@ -200,7 +201,7 @@ void main() {
       final state = container.read(benchmarkControllerProvider);
 
       expect(state.running, isFalse);
-      expect(state.lines.first, contains('profil=fast'));
+      expect(state.lines.first, contains('profil=balanced'));
       expect(logs.where((l) => l.startsWith('[BENCH]')), isNotEmpty);
       expect(detector.disposed, isTrue);
       expect(camera.opened, isFalse);
@@ -242,58 +243,145 @@ void main() {
     });
   });
 
-  group('model profili ve çözünürlük ayarı', () {
-    test('varsayılan profil fast = yolo26n; balanced = yolo26s yolu', () {
+  group('model profili: çözümleme (otomatik güç modu / elle / sabitleme)', () {
+    const fastPath = 'assets/models/variants/yolo26n_int8.tflite';
+    const balancedPath = 'assets/models/variants/yolo26n_w8a32.tflite';
+    const accuratePath = 'assets/models/variants/yolo26s_w8a32.tflite';
+
+    ProviderContainer make([UserSettings settings = const UserSettings(), InMemorySettingsRepository? repo]) {
       final container = ProviderContainer(
         overrides: [
-          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository()),
+          settingsRepositoryProvider
+              .overrideWithValue(repo ?? InMemorySettingsRepository(settings)),
         ],
       );
       addTearDown(container.dispose);
 
-      expect(container.read(modelProfileProvider), ModelProfile.fast);
-      expect(
-        container.read(visionConfigProvider).modelPath,
-        'assets/models/yolo26n_int8.tflite',
-      );
+      return container;
+    }
+
+    Future<ProviderContainer> loaded(UserSettings settings) async {
+      final container = make(settings);
+
+      await container.read(userSettingsControllerProvider.notifier).load();
+
+      return container;
+    }
+
+    test('varsayılan: otomatik, Home -> balanced = yolo26n w8a32', () {
+      final container = make();
+
+      expect(const UserSettings().modelProfileAuto, isTrue);
+      expect(container.read(modelProfileProvider), ModelProfile.balanced);
+      expect(container.read(visionConfigProvider).modelPath, balancedPath);
     });
 
-    test('profil seçimi kalıcıdır ve model yolunu değiştirir', () async {
-      final repo = InMemorySettingsRepository();
-      final container = ProviderContainer(
-        overrides: [settingsRepositoryProvider.overrideWithValue(repo)],
-      );
-      addTearDown(container.dispose);
+    test('otomatik: Saver -> fast, Home ve Full -> balanced', () async {
+      final saver = await loaded(const UserSettings(lastUserMode: OperatingMode.saver));
+      final full = await loaded(const UserSettings(lastUserMode: OperatingMode.full));
+      final home = await loaded(const UserSettings(lastUserMode: OperatingMode.home));
 
-      await container
-          .read(userSettingsControllerProvider.notifier)
-          .setModelProfile(ModelProfile.balanced);
+      expect(saver.read(modelProfileProvider), ModelProfile.fast);
+      expect(saver.read(visionConfigProvider).modelPath, fastPath);
+      expect(full.read(modelProfileProvider), ModelProfile.balanced);
+      expect(home.read(modelProfileProvider), ModelProfile.balanced);
+    });
 
-      expect((await repo.load()).modelProfile, ModelProfile.balanced);
+    test('otomatik: düşük pil geçersiz kılması Full\'u bile fast yapar', () async {
+      final container = await loaded(const UserSettings(lastUserMode: OperatingMode.full));
+
       expect(container.read(modelProfileProvider), ModelProfile.balanced);
-      expect(
-        container.read(visionConfigProvider).modelPath,
-        'assets/models/variants/yolo26s_int8.tflite',
+
+      container.read(profileOverrideProvider.notifier).state = ModeOverride.lowBattery;
+
+      expect(container.read(modelProfileProvider), ModelProfile.fast);
+      expect(container.read(visionConfigProvider).modelPath, fastPath);
+    });
+
+    test('otomatik seçim ASLA accurate vermez (kayıtlı elle seçim yok sayılır)', () async {
+      for (final mode in OperatingMode.values) {
+        final container = await loaded(
+          UserSettings(
+            lastUserMode: mode,
+            modelProfile: ModelProfile.accurate,
+            modelProfileAuto: true,
+          ),
+        );
+
+        expect(container.read(modelProfileProvider), isNot(ModelProfile.accurate), reason: mode.name);
+
+        container.read(profileOverrideProvider.notifier).state = ModeOverride.lowBattery;
+
+        expect(container.read(modelProfileProvider), isNot(ModelProfile.accurate));
+      }
+    });
+
+    test('elle seçim otomatiği kapatır, kalıcıdır; accurate yalnızca böyle seçilir', () async {
+      final repo = InMemorySettingsRepository();
+      final container = make(const UserSettings(), repo);
+      final controller = container.read(userSettingsControllerProvider.notifier);
+
+      await controller.setModelProfile(ModelProfile.accurate);
+
+      final saved = await repo.load();
+
+      expect(saved.modelProfile, ModelProfile.accurate);
+      expect(saved.modelProfileAuto, isFalse);
+      expect(container.read(modelProfileProvider), ModelProfile.accurate);
+      expect(container.read(visionConfigProvider).modelPath, accuratePath);
+
+      container.read(profileOverrideProvider.notifier).state = ModeOverride.lowBattery;
+
+      expect(container.read(modelProfileProvider), ModelProfile.accurate, reason: 'elle seçim güç modundan etkilenmez');
+    });
+
+    test('otomatiğe dönünce mod yeniden belirler', () async {
+      final repo = InMemorySettingsRepository(const UserSettings(lastUserMode: OperatingMode.saver));
+      final container = make(const UserSettings(), repo);
+      final controller = container.read(userSettingsControllerProvider.notifier);
+
+      await controller.load();
+      await controller.setModelProfile(ModelProfile.accurate);
+      await controller.setModelProfileAuto(true);
+
+      expect((await repo.load()).modelProfileAuto, isTrue);
+      expect(container.read(modelProfileProvider), ModelProfile.fast);
+    });
+
+    test('kayıtlı elle profil asistan başlamadan yüklenir', () async {
+      final container = await loaded(
+        const UserSettings(modelProfile: ModelProfile.fast, modelProfileAuto: false, lastUserMode: OperatingMode.full),
       );
+
+      expect(container.read(modelProfileProvider), ModelProfile.fast);
+    });
+
+    test('sabitleme: çalışırken mod/pil/ayar değişse de profil değişmez; kalkınca yeniden çözülür', () async {
+      final container = await loaded(const UserSettings(lastUserMode: OperatingMode.full));
+      final seen = <ModelProfile>[];
+
+      container.listen(modelProfileProvider, (_, next) => seen.add(next));
+
+      container.read(modelProfileLatchProvider.notifier).state =
+          container.read(resolvedModelProfileProvider);
+
+      expect(container.read(modelProfileProvider), ModelProfile.balanced);
+
+      container.read(profileOverrideProvider.notifier).state = ModeOverride.lowBattery;
+      await container.read(userSettingsControllerProvider.notifier).setModelProfileAuto(true);
+
+      expect(container.read(resolvedModelProfileProvider), ModelProfile.fast);
+      expect(container.read(modelProfileProvider), ModelProfile.balanced, reason: 'sabitlenmiş');
+      expect(seen, isEmpty, reason: 'model sağlayıcı zinciri yeniden kurulmaz');
+
+      container.read(modelProfileLatchProvider.notifier).state = null;
+
+      expect(container.read(modelProfileProvider), ModelProfile.fast);
     });
 
     test('çözünürlük ayarı camera ön ayarına eşlenir', () {
       expect(resolutionFor(CapturePreset.medium), ResolutionPreset.medium);
       expect(resolutionFor(CapturePreset.high), ResolutionPreset.high);
-    });
-
-    test('kayıtlı profil asistan başlamadan yüklenir', () async {
-      final repo = InMemorySettingsRepository(
-        const UserSettings(modelProfile: ModelProfile.balanced),
-      );
-      final container = ProviderContainer(
-        overrides: [settingsRepositoryProvider.overrideWithValue(repo)],
-      );
-      addTearDown(container.dispose);
-
-      await container.read(userSettingsControllerProvider.notifier).load();
-
-      expect(container.read(modelProfileProvider), ModelProfile.balanced);
     });
   });
 }

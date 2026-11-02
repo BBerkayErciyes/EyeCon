@@ -55,6 +55,7 @@ class SqliteSettingsRepository implements SettingsRepository {
           ? null
           : DateTime.fromMillisecondsSinceEpoch(verified),
       modelProfile: ModelProfile.parse(row['model_profile'] as String?),
+      modelProfileAuto: (row['model_profile_auto'] as int? ?? 1) != 0,
       capturePreset: CapturePreset.parse(row['capture_preset'] as String?),
       modelVariant: row['model_variant'] as String?,
       onboardingDone: (row['onboarding_done'] as int? ?? 0) != 0,
@@ -76,6 +77,7 @@ class SqliteSettingsRepository implements SettingsRepository {
         'emergency_verified_at':
             settings.emergencyVerifiedAt?.millisecondsSinceEpoch,
         'model_profile': settings.modelProfile.name,
+        'model_profile_auto': settings.modelProfileAuto ? 1 : 0,
         'capture_preset': settings.capturePreset.name,
         'model_variant': settings.modelVariant,
         'onboarding_done': settings.onboardingDone ? 1 : 0,

@@ -36,7 +36,7 @@ final benchDetectorForPathProvider =
 final benchReversedProvider = StateProvider<bool>((ref) => false);
 
 final benchProfileProvider = Provider<ModelProfile>(
-  (ref) => ref.read(userSettingsControllerProvider).modelProfile,
+  (ref) => ref.read(modelProfileProvider),
 );
 
 final benchPresetProvider = Provider<CapturePreset>(

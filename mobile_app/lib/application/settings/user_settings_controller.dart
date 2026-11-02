@@ -49,8 +49,13 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setVolume(double volume) =>
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
 
+  /// Profili ELLE sabitler (otomatik seçimi kapatır). `accurate` yalnızca böyle seçilir.
   Future<void> setModelProfile(ModelProfile profile) =>
-      _update((s) => s.copyWith(modelProfile: profile));
+      _update((s) => s.copyWith(modelProfile: profile, modelProfileAuto: false));
+
+  /// Açık: profil güç moduna göre seçilir; kapalı: [setModelProfile] ile sabitlenen profil.
+  Future<void> setModelProfileAuto(bool auto) =>
+      _update((s) => s.copyWith(modelProfileAuto: auto));
 
   /// `null` profilin varsayılan modeline döner.
   Future<void> setModelVariant(String? fileName) => _update(

@@ -29,13 +29,12 @@
     "teddy bear", "scissors", "toothbrush", "remote", "keyboard", "mouse"
   ],
   "confidenceScale": {
-    "_note": "Varyanta gore guven olcegi: skor' = min(1, skor * olcek). INT8 varyantlar float'a gore dusuk skor verir; olcek = 1 / (varyant skoru / float32 skoru). Asagidaki degerler ONERIDIR: tek ornek goruntude (bus.jpg) olculen oranlardan turetildi (n int8 0.87, s int8 0.93, w8a32 1.00) ve yalnizca 'enabled' true iken ya da gelistirici panelindeki 'Guven olcegi' anahtari aciksa uygulanir. Anahtar = assets/models/ altindaki yol: 'yolo26n_int8' varsayilan model (8 goruntulu coco8 kalibrasyonu, oran ~0.78 -> 1.27), 'variants/yolo26n_int8' 300+ goruntu kalibrasyonlu varyant. Kapaliyken tum varyantlar 1.0'dir. Kalibrasyon: docs/vision_evaluation.md 6.",
+    "_note": "KAPALI ve tum varyantlar 1.0. Telefon olcumu (n_int8 vs n_w8a32, ayni sahne): laptop 0.79/0.91, sol sise 0.79/0.80, sag sise 0.50/0.85, fare 0.50/0.85. INT8 skorlari nesneye gore 1.0x ile 1.7x arasinda DEGISEN oranda sikistirir; tek bir carpan gecerli degildir (docs/vision_evaluation.md 6.4). Mekanizma deney icin duruyor: 'enabled' true ya da gelistirici paneli anahtari ile degerler 1.0 disinda verilirse uygulanir. Anahtar = assets/models/ altindaki yol.",
     "enabled": false,
     "default": 1.0,
     "variants": {
-      "yolo26n_int8": 1.27,
-      "variants/yolo26n_int8": 1.15,
-      "variants/yolo26s_int8": 1.08,
+      "variants/yolo26n_int8": 1.0,
+      "variants/yolo26s_int8": 1.0,
       "variants/yolo26n_w8a32": 1.0,
       "variants/yolo26s_w8a32": 1.0,
       "variants/yolo26n_float16": 1.0,
@@ -44,18 +43,31 @@
       "variants/yolo26s_float32": 1.0
     }
   },
-  "defaultModelProfile": "fast",
+  "defaultModelProfile": "balanced",
   "modelProfiles": {
+    "_note": "fast = kalibre yolo26n INT8 (~145 ms). balanced = yolo26n w8a32 (~195 ms, varsayilan). accurate = yolo26s w8a32 (~400 ms), YALNIZCA elle secilir. Geri almak icin yalniz modelPath satirlarini degistirin.",
     "fast": {
-      "label": "Hızlı (yolo26n)",
-      "modelPath": "assets/models/yolo26n_int8.tflite",
+      "label": "Hızlı (yolo26n INT8)",
+      "modelPath": "assets/models/variants/yolo26n_int8.tflite",
       "overrides": {}
     },
     "balanced": {
-      "label": "Dengeli (yolo26s)",
-      "modelPath": "assets/models/variants/yolo26s_int8.tflite",
+      "label": "Dengeli (yolo26n w8a32)",
+      "modelPath": "assets/models/variants/yolo26n_w8a32.tflite",
+      "overrides": {}
+    },
+    "accurate": {
+      "label": "Doğru (yolo26s w8a32, elle)",
+      "modelPath": "assets/models/variants/yolo26s_w8a32.tflite",
       "overrides": {}
     }
+  },
+  "powerModeProfiles": {
+    "_note": "Otomatik profil (asistan baslarken sabitlenir). Dusuk pil gecersiz kilmasi modu ezer. 'accurate' buraya yazilsa bile yok sayilir: yalnizca elle secilir.",
+    "home": "balanced",
+    "full": "balanced",
+    "saver": "fast",
+    "lowBattery": "fast"
   },
   "smoothingWindow": 3,
   "smoothingRequired": 2,

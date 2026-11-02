@@ -199,6 +199,13 @@ void main() {
   });
 
   group('BenchmarkController: çoklu model + karşılaştırma', () {
+    // Gerçek profil eşlemesi: fast, balanced, accurate + yalnızca seçicideki yolo26s_int8.
+    const fast = 'assets/models/variants/yolo26n_int8.tflite';
+    const balanced = 'assets/models/variants/yolo26n_w8a32.tflite';
+    const accurate = 'assets/models/variants/yolo26s_w8a32.tflite';
+    const selectorOnly = 'assets/models/variants/yolo26s_int8.tflite';
+    const all = [fast, balanced, accurate, selectorOnly];
+
     late List<String> logs;
     late List<String> events;
     late Map<String, _Detector> byPath;
@@ -209,7 +216,7 @@ void main() {
           settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository()),
           metricsLogProvider.overrideWithValue(logs.add),
           benchDetectorForPathProvider.overrideWithValue((path) => byPath[path]!),
-          benchDetectorFactoryProvider.overrideWithValue(() => byPath[defaultPath]!),
+          benchDetectorFactoryProvider.overrideWithValue(() => byPath[balanced]!),
           benchAssetFrameProvider.overrideWithValue(() async => Uint8List(64)),
           modelVariantSourceProvider.overrideWithValue(_Variants()),
           modelMetadataReaderProvider.overrideWithValue(
@@ -227,36 +234,38 @@ void main() {
       logs = [];
       events = [];
       byPath = {
-        defaultPath: _Detector(defaultPath, [det('person', 0.69)], events: events),
-        smallPath: _Detector(smallPath, [det('person', 0.85)], events: events),
-        variantPath: _Detector(variantPath, [det('person', 0.79)], events: events),
+        fast: _Detector(fast, [det('person', 0.79)], events: events),
+        balanced: _Detector(balanced, [det('person', 0.91)], events: events),
+        accurate: _Detector(accurate, [det('person', 0.93)], events: events),
+        selectorOnly: _Detector(selectorOnly, [det('person', 0.85)], events: events),
       };
     });
 
     List<String> initOrder() =>
         events.where((e) => e.startsWith('init ')).map((e) => e.substring(5)).toList();
 
-    test('hedefler: profil varsayılanları (fast, balanced) + variants/, yinelenenler yok', () async {
+    test('hedefler: üç profil modeli + seçicideki yolo26s_int8, yinelenenler yok', () async {
       final targets = await make().read(benchmarkControllerProvider.notifier).targets();
 
-      expect(targets.map((t) => t.assetPath), [defaultPath, smallPath, variantPath]);
+      expect(targets.map((t) => t.assetPath), [fast, balanced, accurate, selectorOnly]);
       expect(targets.map((t) => t.name), [
-        'yolo26n_int8',
-        'variants/yolo26s_int8',
         'variants/yolo26n_int8',
+        'variants/yolo26n_w8a32',
+        'variants/yolo26s_w8a32',
+        'variants/yolo26s_int8',
       ]);
     });
 
-    test('ileri sıra: varsayılan önce; sıra, kaynak ve süre [BENCH] satırlarında', () async {
+    test('ileri sıra: fast önce; sıra, kaynak ve süre [BENCH] satırlarında', () async {
       await make().read(benchmarkControllerProvider.notifier).runAllModels(frames: 3);
 
-      expect(initOrder(), [defaultPath, smallPath, variantPath]);
+      expect(initOrder(), all);
 
       final text = logs.join('\n');
 
-      expect(text, contains('[BENCH] sıra: ileri | 3 model: yolo26n_int8 -> variants/yolo26s_int8 -> variants/yolo26n_int8'));
-      expect(text, contains('sıra=ileri 1/3 t+'));
-      expect(text, contains('sıra=ileri 3/3 t+'));
+      expect(text, contains('[BENCH] sıra: ileri | 4 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32 -> variants/yolo26s_int8'));
+      expect(text, contains('sıra=ileri 1/4 t+'));
+      expect(text, contains('sıra=ileri 4/4 t+'));
       expect(text, isNot(contains('sıra=ters')));
     });
 
@@ -267,13 +276,13 @@ void main() {
 
       await container.read(benchmarkControllerProvider.notifier).runAllModels(frames: 3);
 
-      expect(initOrder(), [variantPath, smallPath, defaultPath]);
+      expect(initOrder(), all.reversed.toList());
 
       final text = logs.join('\n');
 
-      expect(text, contains('[BENCH] sıra: ters | 3 model: variants/yolo26n_int8 -> variants/yolo26s_int8 -> yolo26n_int8'));
-      expect(text, contains('sıra=ters 1/3 t+'));
-      expect(text, contains('sıra=ters 3/3 t+'));
+      expect(text, contains('[BENCH] sıra: ters | 4 model: variants/yolo26s_int8 -> variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8'));
+      expect(text, contains('sıra=ters 1/4 t+'));
+      expect(text, contains('sıra=ters 4/4 t+'));
     });
 
     test('tek model ölçümü ters sıra anahtarından etkilenmez', () async {
@@ -291,9 +300,9 @@ void main() {
 
       final modelLines = logs.where((l) => l.startsWith('[BENCH] model: ')).toList();
 
-      expect(modelLines, hasLength(3));
+      expect(modelLines, hasLength(4));
 
-      for (final path in [defaultPath, smallPath, variantPath]) {
+      for (final path in all) {
         final line = modelLines.firstWhere((l) => l.contains('asset=$path '));
 
         expect(line, contains('boyut='));
@@ -302,10 +311,9 @@ void main() {
         expect(line, contains('exporter=8.4.183'));
       }
 
-      // Farklı dosyalar farklı sha256 verir.
       final shas = modelLines.map((l) => RegExp(r'sha256=(\S+)').firstMatch(l)!.group(1)).toSet();
 
-      expect(shas, hasLength(3));
+      expect(shas, hasLength(4));
     });
 
     test('dizi sonunda kopyalanabilir özet tablosu (başlık + her model, ölçülen sırada)', () async {
@@ -319,14 +327,14 @@ void main() {
       final rows = logs.skip(headerIndex + 1).where((l) => l.startsWith('[BENCH] dizi-özet: ')).toList();
 
       expect(logs[headerIndex], '[BENCH] dizi-özet başlık: ${BenchmarkResult.summaryHeader}');
-      expect(rows, hasLength(3));
-      expect(rows.first, contains('variants/yolo26n_int8 | '));
-      expect(rows.last, contains('yolo26n_int8 | '));
-      expect(rows.first, contains('| ters 1/3 t+'));
+      expect(rows, hasLength(4));
+      expect(rows.first, contains('variants/yolo26s_int8 | '));
+      expect(rows.last, contains('variants/yolo26n_int8 | '));
+      expect(rows.first, contains('| ters 1/4 t+'));
     });
 
     test('bir model yüklenemezse HATA yazılır ve dizi sürer', () async {
-      byPath[smallPath] = _Detector(smallPath, const [], failWith: StateError('bozuk'), events: events);
+      byPath[accurate] = _Detector(accurate, const [], failWith: StateError('bozuk'), events: events);
 
       await make().read(benchmarkControllerProvider.notifier).runAllModels(frames: 3);
 
@@ -334,7 +342,7 @@ void main() {
 
       expect(text, contains('HATA'));
       expect(text, contains('bozuk'));
-      expect(text, contains('sıra=ileri 3/3'));
+      expect(text, contains('sıra=ileri 4/4'));
     });
 
     test('compareAll: sabit kare, [COMPARE] satırları state ve günlükte; kare saklanır', () async {
@@ -349,8 +357,8 @@ void main() {
       expect(state.lines.where((l) => l.startsWith('[COMPARE]')), isNotEmpty);
       expect(state.lines, logs);
       expect(logs.first, contains('kare=sabit'));
-      expect(logs.where((l) => RegExp(r'\[COMPARE\] \d/3 ').hasMatch(l)), hasLength(3));
-      expect(logs, contains('[COMPARE] tablo: person | 0.69 | 0.85 | 0.79'));
+      expect(logs.where((l) => RegExp(r'\[COMPARE\] \d/4 ').hasMatch(l)), hasLength(4));
+      expect(logs, contains('[COMPARE] tablo: person | 0.79 | 0.91 | 0.93 | 0.85'));
     });
   });
 }
@@ -360,12 +368,12 @@ class _Variants implements ModelVariantSource {
   Future<List<ModelVariant>> list() async => const [
         ModelVariant(
           fileName: 'yolo26n_int8.tflite',
-          assetPath: variantPath,
+          assetPath: 'assets/models/variants/yolo26n_int8.tflite',
           sizeBytes: 2931009,
         ),
         ModelVariant(
           fileName: 'yolo26s_int8.tflite',
-          assetPath: smallPath,
+          assetPath: 'assets/models/variants/yolo26s_int8.tflite',
           sizeBytes: 10241009,
         ),
       ];

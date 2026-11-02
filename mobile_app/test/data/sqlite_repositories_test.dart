@@ -19,7 +19,7 @@ void main() {
   tearDown(() => db.close());
 
   group('şema ve geçiş', () {
-    test('dört tabloyu ve dizinleri kurar (sürüm 3)', () async {
+    test('dört tabloyu ve dizinleri kurar (sürüm 4)', () async {
       final tables = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' "
         "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
@@ -39,7 +39,26 @@ void main() {
         indexes.map((r) => r['name']),
         containsAll(['idx_eventlog_ts', 'idx_eventlog_type_ts']),
       );
-      expect(await db.getVersion(), 3);
+      expect(await db.getVersion(), 4);
+    });
+
+    test('v4: model_profile_auto varsayılan 1; otomatik/elle profil kaydedilir ve okunur', () async {
+      final repo = SqliteSettingsRepository(db);
+
+      expect(await repo.load(), const UserSettings(), reason: 'satır yokken varsayılan: balanced + otomatik');
+      expect(const UserSettings().modelProfile, ModelProfile.balanced);
+      expect(const UserSettings().modelProfileAuto, isTrue);
+
+      await repo.save(const UserSettings());
+
+      expect((await repo.load()).modelProfileAuto, isTrue);
+
+      await repo.save(const UserSettings(modelProfile: ModelProfile.accurate, modelProfileAuto: false));
+
+      final pinned = await repo.load();
+
+      expect(pinned.modelProfile, ModelProfile.accurate);
+      expect(pinned.modelProfileAuto, isFalse);
     });
 
     test('UserSettings tek satırla sınırlıdır', () async {
@@ -81,14 +100,14 @@ void main() {
         migrations: [
           ...schemaMigrations,
           SchemaMigration(
-            4,
+            5,
             (db) => db.execute('ALTER TABLE EventLog ADD COLUMN note TEXT'),
           ),
         ],
       );
       addTearDown(v2.close);
 
-      expect(await v2.getVersion(), 4);
+      expect(await v2.getVersion(), 5);
 
       final rows = await v2.query('EventLog');
 

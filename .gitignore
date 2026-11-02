@@ -80,3 +80,7 @@ ai_vision_models/photos/*
 !ai_vision_models/photos/README.txt
 mobile_app/assets/models/variants/*
 !mobile_app/assets/models/variants/.gitkeep
+# Profil modelleri (detection_policy.json) depoda olmali; digerleri (yolo26s_int8 ...) yerel.
+!mobile_app/assets/models/variants/yolo26n_int8.tflite
+!mobile_app/assets/models/variants/yolo26n_w8a32.tflite
+!mobile_app/assets/models/variants/yolo26s_w8a32.tflite
