@@ -241,13 +241,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect((await repo.load()).modelVariant, 'yolo26s_w8a32.tflite');
-      expect(container.read(activeModelNameProvider), 'yolo26s_w8a32');
+      expect(container.read(activeModelNameProvider), 'variants/yolo26s_w8a32');
       expect(
         container.read(activeModelPathProvider),
         'assets/models/variants/yolo26s_w8a32.tflite',
       );
       expect(container.read(modelProfileProvider), ModelProfile.fast);
-      expect(find.textContaining('Etkin model: yolo26s_w8a32'), findsOneWidget);
+      expect(find.textContaining('Etkin model: variants/yolo26s_w8a32'), findsOneWidget);
 
       await tester.tap(find.byType(DropdownButton<String?>));
       await tester.pumpAndSettle();
@@ -300,8 +300,8 @@ void main() {
       await tester.tap(find.text('Benchmark: model (30 kare)'));
       await tester.pumpAndSettle();
 
-      expect(logs.any((l) => l.startsWith('[BENCH] varyant=yolo26s_w8a32 ')), isTrue);
-      expect(logs.any((l) => l.startsWith('[BENCH] özet: yolo26s_w8a32 | ')), isTrue);
+      expect(logs.any((l) => l.startsWith('[BENCH] varyant=variants/yolo26s_w8a32 ')), isTrue);
+      expect(logs.any((l) => l.startsWith('[BENCH] özet: variants/yolo26s_w8a32 | ')), isTrue);
     });
   });
 
@@ -320,8 +320,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(confidenceScaleEnabledProvider), isTrue);
-      expect(container.read(activeConfidenceScaleProvider), 1.15, reason: 'yolo26n_int8');
-      expect(find.textContaining('güven ölçeği x1.15'), findsOneWidget);
+      expect(container.read(activeConfidenceScaleProvider), 1.27, reason: 'varsayılan yolo26n_int8');
+      expect(find.textContaining('güven ölçeği x1.27'), findsOneWidget);
       expect(await repo.load(), const UserSettings(), reason: 'kaydedilmez');
     });
 

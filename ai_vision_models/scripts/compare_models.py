@@ -16,7 +16,9 @@ sayısı yoktur (el ile yalnızca sınıf listesi yazmak yeterli olsun diye).
 FP güveni = o sınıfın o fotoğraftaki en yüksek tespit güveni.
 
 Varyantlar (bulunanlar karşılaştırılır; eksikler atlanır):
-    n_int8   weights/yolo26n_int8.tflite        (uygulamadaki mevcut model)
+    n_int8   weights/yolo26n_int8.tflite        (uygulamadaki mevcut model; coco8, 8 görüntü kalibrasyonu)
+    n_int8c  weights/variants/yolo26n_int8.tflite  (aynı ad, 300+ görüntü kalibrasyonu; uygulamada
+                                                    `variants/yolo26n_int8`)
     n_fp16   weights/variants/yolo26n_float16.tflite      (deneysel; bkz. COLAB.md)
     n_w8a32  weights/variants/yolo26n_w8a32.tflite     (yalnızca ağırlık INT8)
     n_fp32   weights/variants/yolo26n_float32.tflite
@@ -36,6 +38,7 @@ from ultralytics import YOLO
 
 VARIANTS = {
     "n_int8": "weights/yolo26n_int8.tflite",
+    "n_int8c": "weights/variants/yolo26n_int8.tflite",
     "n_fp16": "weights/variants/yolo26n_float16.tflite",
     "n_w8a32": "weights/variants/yolo26n_w8a32.tflite",
     "n_fp32": "weights/variants/yolo26n_float32.tflite",
@@ -135,6 +138,66 @@ def recommend(detections, labels, thresholds, target_precision, min_support):
     return table
 
 
+def model_name(variant_key):
+    """compare_models anahtarı -> uygulamadaki model anahtarı (`confidenceScale.variants` anahtarı).
+
+    Anahtar, `assets/models/` altındaki yoldur (uzantısız): varsayılan model `yolo26n_int8`,
+    `variants/` altındaki dosyalar `variants/yolo26n_int8` vb. (aynı dosya adı, farklı kalibrasyon
+    karışmasın diye)."""
+    if variant_key == "n_int8":
+        return "yolo26n_int8"
+
+    size, _, kind = variant_key.partition("_")
+    suffix = {
+        "fp32": "float32", "fp16": "float16", "int8": "int8", "int8c": "int8", "w8a32": "w8a32",
+    }.get(kind)
+
+    return f"variants/yolo26{size}_{suffix}" if suffix else None
+
+
+def suggest_scales(results, min_conf=0.30, min_pairs=10):
+    """Varyant başına önerilen `confidenceScale` (detection_policy.json).
+
+    Aynı fotoğrafta hem varyantın hem referansın (aynı boyutun float32 .tflite'ı, yoksa .pt)
+    >= min_conf güvenle bulduğu her (fotoğraf, sınıf) için oran = varyant / referans alınır;
+    ölçek = 1 / medyan(oran). Referansın kendisi ve .pt satırları atlanır.
+    Döner: {model_adı: {"scale", "ratio", "pairs", "reference", "enough"}}
+    """
+    suggestions = {}
+
+    for key, r in results.items():
+        name = model_name(key)
+        size = key.split("_")[0]
+        reference_key = next((k for k in (f"{size}_fp32", f"{size}_pt") if k in results and k != key), None)
+
+        if name is None or reference_key is None or key.endswith("_fp32"):
+            continue
+
+        reference = results[reference_key]["detections"]
+        ratios = []
+
+        for image, found in r["detections"].items():
+            for cls, conf in found.items():
+                ref_conf = reference.get(image, {}).get(cls)
+
+                if ref_conf is not None and conf >= min_conf and ref_conf >= min_conf:
+                    ratios.append(conf / ref_conf)
+
+        if not ratios:
+            continue
+
+        ratio = statistics.median(ratios)
+        suggestions[name] = {
+            "scale": round(1 / ratio, 2),
+            "ratio": round(ratio, 3),
+            "pairs": len(ratios),
+            "reference": reference_key,
+            "enough": len(ratios) >= min_pairs,
+        }
+
+    return suggestions
+
+
 def report(results, labels, thresholds, ref_threshold, target_precision, min_support):
     n_images = len(labels)
     out = [f"_Fotoğraf: {n_images}; düzey: (fotoğraf, sınıf) varlığı; ölçüm tarihi: {time.strftime('%Y-%m-%d')}_\n"]
@@ -198,6 +261,28 @@ def report(results, labels, thresholds, ref_threshold, target_precision, min_sup
             out.append(f"Veri yetersiz (varsayılan eşik kalsın): {', '.join(skipped)}.")
         if unreachable:
             out.append(f"Hedef precision'a hiçbir eşikte ulaşılamadı: {', '.join(unreachable)}.")
+        out.append("")
+
+    suggestions = suggest_scales(results)
+
+    if suggestions:
+        out.append("\n### Önerilen güven ölçeği (`confidenceScale.variants`)\n")
+        out.append(
+            "Ölçek = 1 / medyan(varyant skoru / referans skoru), (fotoğraf, sınıf) çiftleri üzerinden "
+            "(ikisi de >= 0.30). Uygulamaya elle kopyalayın; `enabled` kapalı kalır, geliştirici panelindeki "
+            "anahtarla denenir.\n"
+        )
+        out.append("| Model | Ölçek | Medyan oran | Çift sayısı | Referans | Yeterli? |")
+        out.append("|---|---|---|---|---|---|")
+        for name, v in sorted(suggestions.items()):
+            out.append(
+                f"| {name} | {v['scale']:.2f} | {v['ratio']:.3f} | {v['pairs']} | {v['reference']} | "
+                f"{'evet' if v['enough'] else 'HAYIR (az veri, kullanmayın)'} |"
+            )
+        out.append("")
+        out.append("```json")
+        out.append(json.dumps({n: v["scale"] for n, v in sorted(suggestions.items()) if v["enough"]}, indent=2))
+        out.append("```")
         out.append("")
     return "\n".join(out)
 

@@ -215,7 +215,7 @@ class _VariantSelector extends StatelessWidget {
             for (final file in files)
               if (file.summary != null)
                 Text(
-                  '${file.name}: ${file.inputSize ?? '?'} px · ${file.summary}',
+                  '${file.stem}: ${file.inputSize ?? '?'} px · ${file.summary}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             if (missing)

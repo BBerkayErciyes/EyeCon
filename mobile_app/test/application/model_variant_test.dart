@@ -103,10 +103,19 @@ void main() {
       );
     });
 
-    test('modelNameOf dosya adını uzantısız verir', () {
-      expect(DetectionPolicy.modelNameOf('assets/models/variants/yolo26s_int8.tflite'), 'yolo26s_int8');
+    test('modelNameOf: assets/models/ altındaki yol, uzantısız (varsayılan ile varyant karışmaz)', () {
+      expect(
+        DetectionPolicy.modelNameOf('assets/models/variants/yolo26s_int8.tflite'),
+        'variants/yolo26s_int8',
+      );
       expect(DetectionPolicy.modelNameOf('assets/models/yolo26n_int8.tflite'), 'yolo26n_int8');
+      expect(
+        DetectionPolicy.modelNameOf('assets/models/variants/yolo26n_int8.tflite'),
+        isNot(DetectionPolicy.modelNameOf('assets/models/yolo26n_int8.tflite')),
+        reason: 'aynı dosya adı, farklı kalibrasyon',
+      );
       expect(DetectionPolicy.modelNameOf('x.bin'), 'x.bin');
+      expect(DetectionPolicy.modelNameOf('baska/yer/a.tflite'), 'a');
     });
 
     test('ölçek varsayılan olarak KAPALI: her varyant için 1.0', () {
@@ -120,12 +129,19 @@ void main() {
     });
 
     test('açıkken önerilen değerler: INT8 skorları yükseltir, w8a32 ve float32 1.0', () {
-      expect(policy.confidenceScaleFor('yolo26n_int8', enabled: true), 1.15);
-      expect(policy.confidenceScaleFor('yolo26s_int8', enabled: true), 1.08);
-      expect(policy.confidenceScaleFor('yolo26n_w8a32', enabled: true), 1.0);
-      expect(policy.confidenceScaleFor('yolo26s_w8a32', enabled: true), 1.0);
-      expect(policy.confidenceScaleFor('yolo26n_float32', enabled: true), 1.0);
+      expect(policy.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.15);
+      expect(policy.confidenceScaleFor('variants/yolo26s_int8', enabled: true), 1.08);
+      expect(policy.confidenceScaleFor('variants/yolo26n_w8a32', enabled: true), 1.0);
+      expect(policy.confidenceScaleFor('variants/yolo26s_w8a32', enabled: true), 1.0);
+      expect(policy.confidenceScaleFor('variants/yolo26n_float32', enabled: true), 1.0);
       expect(policy.confidenceScaleFor('bilinmeyen', enabled: true), policy.defaultConfidenceScale);
+    });
+
+    test('varsayılan model (coco8, 8 görüntü) ile aynı adlı varyant AYRI ölçek alır', () {
+      // Varsayılan: en yüksek skor 0.692 / float 0.881 = 0.785 -> 1.27; varyant (300+ görüntü): 0.87 -> 1.15.
+      expect(policy.confidenceScaleFor('yolo26n_int8', enabled: true), 1.27);
+      expect(policy.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.15);
+      expect(double.parse((1 / (0.692 / 0.881)).toStringAsFixed(2)), 1.27);
     });
 
     test('öneriler ölçülen oranlardan türetilir (1 / oran): n int8 0.87, s int8 0.93, w8a32 1.00', () {
@@ -257,7 +273,7 @@ void main() {
       final container = await loaded(const UserSettings(modelVariant: 'yolo26s_int8.tflite'));
 
       expect(container.read(activeModelPathProvider), 'assets/models/variants/yolo26s_int8.tflite');
-      expect(container.read(activeModelNameProvider), 'yolo26s_int8');
+      expect(container.read(activeModelNameProvider), 'variants/yolo26s_int8');
       expect(
         container.read(visionConfigProvider).modelPath,
         'assets/models/variants/yolo26s_int8.tflite',
@@ -283,6 +299,19 @@ void main() {
       );
 
       expect(container.read(confidenceScaleEnabledProvider), isTrue);
+      expect(
+        container.read(activeConfidenceScaleProvider),
+        1.27,
+        reason: 'etkin model varsayılan yolo26n_int8 (varyant değil)',
+      );
+    });
+
+    test('aynı dosya adlı varyant seçilince ölçek varyantın değeridir, varsayılanınki değil', () async {
+      final container = await loaded(const UserSettings(modelVariant: 'yolo26n_int8.tflite'));
+
+      container.read(confidenceScaleEnabledProvider.notifier).state = true;
+
+      expect(container.read(activeModelNameProvider), 'variants/yolo26n_int8');
       expect(container.read(activeConfidenceScaleProvider), 1.15);
     });
 
@@ -517,7 +546,7 @@ void main() {
 
       final text = logs.join('\n');
 
-      expect(text, contains('varyant=yolo26s_int8 '));
+      expect(text, contains('varyant=variants/yolo26s_int8 '));
       expect(text, contains('güven-ölçeği=1.08'));
       expect(text, contains('(ölçekli x1.08=0.65)'));
     });
@@ -557,7 +586,8 @@ void main() {
       final variants = await AssetModelVariantSource(bundle: bundle).list();
 
       expect(variants.map((v) => v.fileName), ['yolo26n_w8a32.tflite', 'yolo26s_int8.tflite']);
-      expect(variants.first.name, 'yolo26n_w8a32');
+      expect(variants.first.name, 'variants/yolo26n_w8a32');
+      expect(variants.first.stem, 'yolo26n_w8a32');
       expect(variants.first.sizeBytes, real.length);
       expect(variants.first.inputSize, 640);
       expect(variants.first.summary, contains('int8'));

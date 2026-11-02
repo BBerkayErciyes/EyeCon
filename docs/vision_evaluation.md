@@ -146,42 +146,135 @@ Smoke test on two stock images (bus.jpg, zidane.jpg; mechanics only, **not evide
 1.00 -> 0.75 at threshold 0.50 while both float models keep 1.00 (INT8 score compression again); PC medians n_int8 226 ms,
 n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 
-## 6. Model profile, in-app benchmark, capture resolution (C3/C4)
+## 6. Model profile, variant, in-app benchmark, confidence scale, capture resolution
 
-**Profiles** (`assets/config/detection_policy.json` -> `modelProfiles`): `fast` = `assets/models/yolo26n_int8.tflite` (default, unchanged),
-`balanced` = `assets/models/variants/yolo26s_int8.tflite` (file not bundled; produce it with `ai_vision_models/COLAB.md` and copy it to
-`mobile_app/assets/models/variants/`). Each profile may override the thresholds (`overrides`: `mediumConfidence`, `highConfidence`,
-`instantConfidence`, ...), because a different model has a different score scale. The choice is stored in the settings database and is
-changed in **Geliştirici: model ve ölçüm** on the home screen (phone and mock environments; locked while the assistant runs). If the
-selected file is missing the app reports "Görüntü analiz modeli yüklenemedi"; switch back to `fast`.
+### 6.1 Profile and variant (model x precision without renaming files)
 
-**Capture resolution:** the same panel selects `Orta` (default, `ResolutionPreset.medium`) or `Yüksek` (`high`), stored in the settings.
-Frames are still made upright before inference (`[FRAME]` shows the size).
+**Profiles** (`assets/config/detection_policy.json` -> `modelProfiles`): `fast` = `assets/models/yolo26n_int8.tflite` (the default; **unchanged**),
+`balanced` = `assets/models/variants/yolo26s_int8.tflite`. Each profile may override thresholds (`overrides`), because a different model has a
+different score scale. The profile is stored in the settings database and chosen in **Geliştirici: model ve ölçüm** on the home screen (phone
+and mock environments; locked while the assistant runs).
 
-**`[BENCH]` procedure** (release build, assistant stopped, screen on, phone cool; repeat 2-3 times and take the median run):
+**Variant selector** (same panel, "Model dosyası (varyant)"): lists the `.tflite` files that are *actually bundled* in
+`assets/models/variants/` (read from the app's `AssetManifest`, so nothing is hard-coded), each as `name · size MB`, plus the model's own
+metadata (input size, `int8`/`w8a32`, calibration file, exporter version). The first entry, "Profil varsayılanı", keeps the profile's model.
+Picking a file overrides the profile's model and is stored in the settings (schema v3, column `model_variant`; `null` = profile default).
+If the stored file is no longer in the bundle the selector says so; pick the profile default again. The default model and the profile defaults
+are unchanged.
 
-1. Profile `fast`, press **Benchmark: model (30 kare)** -> inference/total p50, p95 on the fixed 640x480 bus frame (no camera).
-2. Switch to `balanced` (after copying the `s` file), repeat. Same for FP16 files by renaming/pointing the profile path.
-3. **Benchmark: kamera (30 kare)** with `Orta`, then with `Yüksek`: each frame is really captured, made upright and run through the model.
-   Compare `yakalama` (capture) p50/p95, `çıkarım`/`toplam` p50/p95, `kare=WxH` and average KB, and the quality line
-   (mean top confidence and mean detections; point the camera at the same static scene both times).
-4. Output lines (also in `adb logcat -s flutter | findstr BENCH`):
-   `[BENCH] <label> kare=N atlanan=K`, `... çıkarım p50= p95= | toplam p50= p95= | yakalama p50= p95= (ms)`,
-   `... kalite: ort. en yüksek güven= ort. tespit= kare= ort. KB`, `... bellek: rss= tepe=`.
-   The first 3 frames are warm-up and are not counted. Memory is the process RSS (`ProcessInfo`), which includes the Flutter engine.
+`pubspec.yaml` declares the whole `assets/models/variants/` directory, so any file copied there is bundled on the next build and the folder may
+also be empty. Verified: `flutter build apk --debug` with only `yolo26n_int8`, `yolo26n_w8a32`, `yolo26s_int8`, `yolo26s_w8a32` in it packs
+exactly those four files (2.9 + 2.9 + 10.2 + 10.1 MB) next to the default model. The variant files are git-ignored.
 
-Measured results on the phone: **pending** (needs the device). Fill this table:
+The active model file is written to the logs:
+`[DETECT] model: <key> (dosya: <asset path>, güven ölçeği x.xx, kapalı|AÇIK)` once per run, `v=<key> ... ölçek=x.xx` on every `[DETECT] #` line,
+`[METRICS] model: ...` in the summary and `varyant=<key>` in the `[BENCH]` lines. `<key>` is the path under `assets/models/` without `.tflite`:
+`yolo26n_int8` = the default model, `variants/yolo26n_int8` = the same-named variant file (the selector shows the short name and size).
 
-| Date | Phone | Profile / model file | Resolution | capture p50/p95 | inference p50/p95 | total p50/p95 | top conf | RSS |
-|---|---|---|---|---|---|---|---|---|
-| | Redmi Note 9 | fast (yolo26n INT8) | medium | | | | | |
-| | Redmi Note 9 | fast (yolo26n INT8) | high | | | | | |
-| | Redmi Note 9 | balanced (yolo26s INT8) | medium | | | | | |
+### 6.2 `[BENCH]` output
 
-**Proposed rule for choosing a profile automatically (NOT implemented; the user picks the profile manually for now):** on first run,
-if the phone has >= 6 GB RAM and a quick `[BENCH]` of `balanced` on the fixed frame gives total p95 <= 250 ms (about 1.5x the current
-`fast` p50 of 160 ms on the Redmi Note 9, within the 600 ms frame period with headroom for fusion/TTS), suggest `balanced`, keep
-`fast` otherwise; never switch silently and re-measure after OS updates. Needs the real numbers above before choosing the threshold.
+Procedure (release build, assistant stopped, screen on, phone cool; repeat 2-3 times and take the median):
+
+1. Pick the variant, press **Benchmark: model (30 kare)**: inference/total p50, p95 on the fixed 640x480 frame (no camera).
+2. Repeat for every variant you want to compare (n/s x int8/w8a32/...). No renaming or rebuilding between variants.
+3. **Benchmark: kamera (30 kare)** with `Orta`, then `Yüksek`: real capture + upright + model. Point at the same static scene.
+
+Lines (also in `adb logcat -s flutter | findstr BENCH`):
+
+```
+[BENCH] model (sabit kare) profil=fast çözünürlük=- kare=30 atlanan=0
+[BENCH] varyant=yolo26n_int8 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)
+[BENCH] çıkarım p50=.. p95=.. ms | toplam p50=.. p95=.. ms [| yakalama p50=.. p95=.. ms]
+[BENCH] kalite: ort. en yüksek güven=0.69 [(ölçekli x1.15=0.79)] ort. tespit=.. kare=WxH ort. .. KB
+[BENCH] bellek: rss=.. MB tepe=.. MB
+[BENCH] özet-başlık: varyant | giriş | kaynak | çıkarım p50/p95 ms | yakalama p50/p95 ms | ort. en yüksek güven | rss MB
+[BENCH] özet: yolo26n_int8 | 640x640 | kamera medium | 150/190 | 420/510 | 0.79 | 410
+```
+
+The last two lines are the copyable table: paste the `özet-başlık` once, then one `özet` row per run. The first 3 frames are warm-up and not
+counted. `giriş` is the model's input size read from its embedded metadata (`bilinmiyor` if absent). `rss` is the process RSS (includes the
+Flutter engine). The benchmark uses the raw model, so `ort. en yüksek güven` is unscaled; when the scale is on, the scaled value is shown too.
+
+Phone results: **pending** (needs the device). Fill:
+
+| Date | Variant | Source | Input | inference p50/p95 | capture p50/p95 | top conf | RSS MB |
+|---|---|---|---|---|---|---|---|
+| | yolo26n_int8 (default) | model | 640x640 | | - | | |
+| | variants/yolo26n_int8 | model | 640x640 | | - | | |
+| | variants/yolo26n_w8a32 | model | 640x640 | | - | | |
+| | variants/yolo26s_int8 | model | 640x640 | | - | | |
+| | variants/yolo26s_w8a32 | model | 640x640 | | - | | |
+| | yolo26n_int8 (default) | kamera medium / high | 640x640 | | | | |
+
+### 6.3 Variants measured on the PC (reference numbers)
+
+Top class score on the same sample image (`bus.jpg`), `ai_edge_litert`, plugin-layout check (`colab_export.py`), run on this PC with the files
+copied to `variants/` (the Colab run reported 0.87 / 0.93 / 1.00 against the float32 `.tflite`; this table is against the float `.pt`):
+
+| File | Size | Layout | Top score | vs float `.pt` | Calibration |
+|---|---|---|---|---|---|
+| float `.pt` yolo26n / yolo26s | 5.5 / 20.4 MB | - | 0.881 / 0.923 | 1.00 | - |
+| current app model `yolo26n_int8` | 2.93 MB | uyumlu-ham | 0.692 | 0.78 | `coco8.yaml` (8 images) |
+| `variants/yolo26n_int8` | 2.93 MB | uyumlu-ham | 0.786 | 0.89 | 300+ images (`calib.yaml`) |
+| `variants/yolo26n_w8a32` | 2.88 MB | uyumlu-ham | 0.900 | 1.02 | none (weight-only) |
+| `variants/yolo26s_int8` | 10.24 MB | uyumlu-ham | 0.859 | 0.93 | 300+ images |
+| `variants/yolo26s_w8a32` | 10.09 MB | uyumlu-ham | 0.932 | 1.01 | none |
+
+So the calibration set alone lifted the `n` INT8 ceiling from 0.69 to 0.79, and the weight-only `w8a32` has no score compression. One image is
+a very small sample; the scale proposals below come from the user's Colab ratios and must be re-measured on the photo set (6.4).
+
+### 6.4 Confidence scale (`confidenceScale` in `detection_policy.json`)
+
+INT8 variants report lower scores than float for the same detection, so one threshold does not mean the same thing across files. The scale maps
+them back: `score' = min(1, score x scale)`, applied to **all** detections (overlay, `[DETECT]`, announcements, fusion) right after the model
+and before any threshold, via a wrapper that exists only when the scale differs from 1.0.
+
+```json
+"confidenceScale": {
+  "enabled": false,                       // master switch; the developer-panel switch overrides it per session
+  "default": 1.0,                         // models not listed
+  "variants": { "yolo26n_int8": 1.27, "variants/yolo26n_int8": 1.15, "variants/yolo26s_int8": 1.08, "variants/yolo26n_w8a32": 1.0, ... }
+}
+```
+
+* **Off by default.** With `enabled: false` and the panel switch ("Güven ölçeğini uygula") off, every variant uses 1.0, so behaviour is
+  byte-for-byte the same as before. The switch is not persisted; it is locked while the assistant runs (the model is rebuilt when it changes).
+* **Keys are the path under `assets/models/`, without `.tflite`**: `yolo26n_int8` is the **default model** (calibrated on 8 images) and
+  `variants/yolo26n_int8` is the same-named **variant file** (300+ image calibration). They are different models with different score
+  levels, so they get different scales (a key of just the file name would have applied one file's scale to the other). The same key is what the
+  logs print (`[DETECT] model:`, `v=`, `[BENCH] varyant=`).
+* **Proposed values** = 1 / measured ratio: variants n int8 0.87 -> **1.15**, s int8 0.93 -> **1.08**, w8a32 1.00 -> **1.0** (Colab, against
+  float32 `.tflite`); default model 0.692 / 0.881 = 0.785 -> **1.27** (measured here against the float `.pt`). All from one sample image;
+  `float16` and `float32` stay 1.0. The panel shows the proposed value for the active model next to the switch.
+* **Limit:** the model's own `modelConfidence` (0.20) cut happens *before* the scale, so a scale above 1 does not revive detections the model
+  already dropped (an INT8 score of 0.18 would have scaled to 0.21 but is never seen). Lower `modelConfidence` for that variant via a
+  `modelProfiles.*.overrides` entry if needed.
+* **Do not enable the scale and retune `classHighConfidence` at the same time**: the per-class table from `compare_models.py` is per file; pick
+  one approach per file (scale the scores, or set per-file thresholds).
+
+**How to calibrate** (once you have the photo set, `ai_vision_models/photos/` + `labels.csv`, and the variants in `weights/variants/` named as in
+`compare_models.py`; `n_int8` is the current default `weights/yolo26n_int8.tflite`, `n_int8c` is the calibrated `weights/variants/yolo26n_int8.tflite`):
+
+```
+cd ai_vision_models
+python scripts/compare_models.py --images photos --labels photos/labels.csv --variants n_fp32,n_int8,n_int8c,n_w8a32,s_fp32,s_int8,s_w8a32 --write-doc ../docs/vision_evaluation.md
+```
+
+The report has a section "Önerilen güven ölçeği": scale = 1 / median(variant score / reference score) over every (photo, class) found by both
+(each >= 0.30), the number of pairs, the reference used (`*_fp32` `.tflite`, else the `.pt`), and a ready JSON block. Rows with fewer than 10
+pairs are marked "HAYIR (az veri, kullanmayın)". Copy the JSON values into `confidenceScale.variants`, rebuild, switch the scale on in the
+panel, and verify with `[DETECT]` (`ölçek=`) and `[BENCH]` (`ölçekli`) that an INT8 file now reaches the same `>=medium`/`>=high` counts as
+float32 on the same scene. Only then consider `enabled: true`.
+
+### 6.5 Capture resolution and automatic profile choice
+
+The panel also selects `Orta` (default, `ResolutionPreset.medium`) or `Yüksek` (`high`); frames are still made upright before inference
+(`[FRAME]` shows the size).
+
+**Proposed rule for choosing a profile automatically (NOT implemented; the user picks manually):** on first run, if the phone has >= 6 GB RAM
+and a quick `[BENCH]` of `balanced` on the fixed frame gives total p95 <= 250 ms (about 1.5x the current `fast` p50 of 160 ms on the Redmi Note 9,
+within the 600 ms frame period with headroom for fusion/TTS), suggest `balanced`; keep `fast` otherwise; never switch silently and re-measure
+after OS updates. It needs the real numbers in 6.2 first.
 
 <!-- RESULTS:START -->
 ## Model comparison (auto-generated)

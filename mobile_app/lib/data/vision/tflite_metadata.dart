@@ -36,7 +36,7 @@ class TfliteMetadata {
         '8' => 'int8',
         final q => q,
       },
-      if (calibrationData != null) 'kalibrasyon $calibrationData',
+      if (calibrationData != null) 'kalibrasyon ${calibrationData!.split('/').last}',
       if (version != null) 'v$version',
     ];
 

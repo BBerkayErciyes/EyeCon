@@ -19,13 +19,16 @@ class ModelVariant {
     this.summary,
   });
 
-  /// `yolo26s_int8` (güven ölçeği anahtarı ve günlüklerdeki ad).
+  /// `variants/yolo26s_int8` (güven ölçeği anahtarı ve günlüklerdeki ad).
   String get name => DetectionPolicy.modelNameOf(assetPath);
+
+  /// Görünen kısa ad: `yolo26s_int8`.
+  String get stem => name.split('/').last;
 
   double get sizeMb => sizeBytes / 1e6;
 
   /// Seçici etiketi: "yolo26s_int8 · 10.2 MB".
-  String get label => '$name · ${sizeMb.toStringAsFixed(1)} MB';
+  String get label => '$stem · ${sizeMb.toStringAsFixed(1)} MB';
 }
 
 abstract class ModelVariantSource {
