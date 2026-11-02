@@ -78,3 +78,5 @@ ai_vision_models/yolo26s.pt
 ai_vision_models/photos/*
 !ai_vision_models/photos/labels.template.csv
 !ai_vision_models/photos/README.txt
+mobile_app/assets/models/variants/*
+!mobile_app/assets/models/variants/.gitkeep
