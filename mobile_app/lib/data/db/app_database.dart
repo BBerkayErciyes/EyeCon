@@ -9,12 +9,18 @@ class SchemaMigration {
 }
 
 /// docs/architecture_plan.md §6. Sürüm 1: UserSettings, Device, EventLog,
-/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Eski sürümlerden yükseltme için yeni bir
+/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Eski sürümlerden yükseltme için yeni bir
 /// `SchemaMigration` eklenir; var olanlar asla değiştirilmez.
 final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(1, _createV1),
   SchemaMigration(2, _addDeveloperAndOnboardingSettings),
+  SchemaMigration(3, _addModelVariant),
 ];
+
+/// Sürüm 3: geliştirici panelinden seçilen model varyantı (null = profil varsayılanı).
+Future<void> _addModelVariant(DatabaseExecutor db) async {
+  await db.execute('ALTER TABLE UserSettings ADD COLUMN model_variant TEXT');
+}
 
 /// Sürüm 2: model profili, kamera çözünürlüğü, ilk açılış kurulumu bayrağı.
 Future<void> _addDeveloperAndOnboardingSettings(DatabaseExecutor db) async {

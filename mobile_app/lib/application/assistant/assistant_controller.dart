@@ -88,6 +88,7 @@ class AssistantController extends Notifier<AssistantState> {
       final log = ref.read(metricsLogProvider);
 
       log('[METRICS] TTS durumu: ${status.name}');
+      log('[DETECT] model: ${_modelTag()}');
       log('[DETECT] eşikler: ${ref.read(activePolicyProvider).describe()}');
 
       // Model yükleme ve ısınma, sinyal kaynağı başlamadan (sistem boştayken)
@@ -193,6 +194,7 @@ class AssistantController extends Notifier<AssistantState> {
     final log = ref.read(metricsLogProvider);
 
     final lines = _metrics.format(
+      model: _modelTag(),
       thresholds: ref.read(activePolicyProvider).describe(),
       source: ref.read(signalSourceProvider).label,
       elapsed: DateTime.now().difference(_startedAt),
@@ -249,10 +251,22 @@ class AssistantController extends Notifier<AssistantState> {
       '[DETECT] #${report.frameSequence ?? _detectLogged} ham=${raw.length} '
       'overlay=$shown >=medium=$medium >=high=$high '
       'engel=${report.obstacles.length} en-yüksek=$top | '
+      'v=${ref.read(activeModelNameProvider)} '
       'ov=${policy.overlayMinConfidence.toStringAsFixed(2)} '
       'med=${policy.mediumConfidence.toStringAsFixed(2)} '
-      'hi=${policy.highConfidence.toStringAsFixed(2)}',
+      'hi=${policy.highConfidence.toStringAsFixed(2)} '
+      'ölçek=${ref.read(activeConfidenceScaleProvider).toStringAsFixed(2)}',
     );
+  }
+
+  /// Etkin model dosyası ve güven ölçeği: `yolo26n_int8 (ölçek 1.00, kapalı)`.
+  String _modelTag() {
+    final scale = ref.read(activeConfidenceScaleProvider);
+    final enabled = ref.read(confidenceScaleEnabledProvider);
+
+    return '${ref.read(activeModelNameProvider)} '
+        '(dosya: ${ref.read(activeModelPathProvider)}, '
+        'güven ölçeği ${scale.toStringAsFixed(2)}, ${enabled ? 'AÇIK' : 'kapalı'})';
   }
 
   void _onConnection(DeviceConnectionState connection) {

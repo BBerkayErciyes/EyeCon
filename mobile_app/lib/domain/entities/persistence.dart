@@ -24,6 +24,10 @@ class UserSettings {
   final ModelProfile modelProfile;
   final CapturePreset capturePreset;
 
+  /// `assets/models/variants/` altından seçilen dosya adı (ör.
+  /// `yolo26s_int8.tflite`); null = profilin varsayılan modeli.
+  final String? modelVariant;
+
   /// İlk açılış kurulumu tamamlandı mı (bir kez çalışır).
   final bool onboardingDone;
 
@@ -37,6 +41,7 @@ class UserSettings {
     this.emergencyVerifiedAt,
     this.modelProfile = ModelProfile.fast,
     this.capturePreset = CapturePreset.medium,
+    this.modelVariant,
     this.onboardingDone = false,
   });
 
@@ -54,6 +59,8 @@ class UserSettings {
     bool clearVerification = false,
     ModelProfile? modelProfile,
     CapturePreset? capturePreset,
+    String? modelVariant,
+    bool clearModelVariant = false,
     bool? onboardingDone,
   }) {
     return UserSettings(
@@ -68,6 +75,7 @@ class UserSettings {
           : (emergencyVerifiedAt ?? this.emergencyVerifiedAt),
       modelProfile: modelProfile ?? this.modelProfile,
       capturePreset: capturePreset ?? this.capturePreset,
+      modelVariant: clearModelVariant ? null : (modelVariant ?? this.modelVariant),
       onboardingDone: onboardingDone ?? this.onboardingDone,
     );
   }
@@ -84,6 +92,7 @@ class UserSettings {
       other.emergencyVerifiedAt == emergencyVerifiedAt &&
       other.modelProfile == modelProfile &&
       other.capturePreset == capturePreset &&
+      other.modelVariant == modelVariant &&
       other.onboardingDone == onboardingDone;
 
   @override
@@ -97,6 +106,7 @@ class UserSettings {
         emergencyVerifiedAt,
         modelProfile,
         capturePreset,
+        modelVariant,
         onboardingDone,
       );
 }

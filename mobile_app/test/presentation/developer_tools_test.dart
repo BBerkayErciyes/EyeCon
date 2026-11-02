@@ -15,6 +15,7 @@ import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/detection_result.dart';
 import 'package:mobile_app/domain/entities/model_profile.dart';
+import 'package:mobile_app/domain/entities/model_variant.dart';
 import 'package:mobile_app/domain/ports/object_detector_port.dart';
 import 'package:mobile_app/presentation/widgets/developer_tools.dart';
 
@@ -44,6 +45,15 @@ class _Detector implements ObjectDetectorPort {
   Future<void> dispose() async {}
 }
 
+class _FakeVariants implements ModelVariantSource {
+  final List<ModelVariant> files;
+
+  _FakeVariants(this.files);
+
+  @override
+  Future<List<ModelVariant>> list() async => files;
+}
+
 class _Assistant extends AssistantController {
   void setPhase(AssistantPhase phase) => state = state.copyWith(phase: phase);
 }
@@ -52,14 +62,25 @@ void main() {
   late InMemorySettingsRepository repo;
   late List<String> logs;
 
-  Future<ProviderContainer> pump(WidgetTester tester) async {
-    repo = InMemorySettingsRepository();
+  Future<ProviderContainer> pump(
+    WidgetTester tester, {
+    List<ModelVariant> variants = const [],
+    UserSettings? settings,
+  }) async {
+    repo = InMemorySettingsRepository(settings ?? const UserSettings());
     logs = [];
+
+    // Panel uzundur; tüm düğmeler görünsün.
+    tester.view.physicalSize = const Size(900, 3200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           settingsRepositoryProvider.overrideWithValue(repo),
+          modelVariantSourceProvider.overrideWithValue(_FakeVariants(variants)),
+          modelMetadataReaderProvider.overrideWithValue((_) async => null),
           metricsLogProvider.overrideWithValue(logs.add),
           assistantControllerProvider.overrideWith(_Assistant.new),
           benchDetectorFactoryProvider.overrideWithValue(_Detector.new),
@@ -79,13 +100,19 @@ void main() {
   testWidgets('profil seçimi kaydedilir; varsayılan hızlı (yolo26n)', (tester) async {
     await pump(tester);
 
-    expect(find.text('assets/models/yolo26n_int8.tflite'), findsOneWidget);
+    expect(
+      find.text('Profil dosyası: assets/models/yolo26n_int8.tflite'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Dengeli (yolo26s)'));
     await tester.pumpAndSettle();
 
     expect((await repo.load()).modelProfile, ModelProfile.balanced);
-    expect(find.text('assets/models/variants/yolo26s_int8.tflite'), findsOneWidget);
+    expect(
+      find.text('Profil dosyası: assets/models/variants/yolo26s_int8.tflite'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('çözünürlük seçimi kaydedilir', (tester) async {
@@ -159,5 +186,168 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(showAllDetectionsProvider), isTrue);
+  });
+
+  const files = [
+    ModelVariant(
+      fileName: 'yolo26n_int8.tflite',
+      assetPath: 'assets/models/variants/yolo26n_int8.tflite',
+      sizeBytes: 2931009,
+      inputSize: 640,
+      summary: 'int8 · kalibrasyon calib.yaml · v8.4.183',
+    ),
+    ModelVariant(
+      fileName: 'yolo26s_w8a32.tflite',
+      assetPath: 'assets/models/variants/yolo26s_w8a32.tflite',
+      sizeBytes: 10086793,
+      inputSize: 640,
+      summary: 'w8a32 · v8.4.183',
+    ),
+  ];
+
+  group('model varyantı seçici', () {
+    testWidgets('yalnızca pakette bulunan dosyalar ad + boyutla listelenir',
+        (tester) async {
+      await pump(tester, variants: files);
+
+      await tester.tap(find.byType(DropdownButton<String?>));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Profil varsayılanı (yolo26n_int8)'), findsWidgets);
+      expect(find.text('yolo26n_int8 · 2.9 MB'), findsWidgets);
+      expect(find.text('yolo26s_w8a32 · 10.1 MB'), findsWidgets);
+      expect(find.textContaining('yolo26s_int8'), findsNothing, reason: 'pakette yok');
+      expect(
+        find.text('yolo26n_int8: 640 px · int8 · kalibrasyon calib.yaml · v8.4.183'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'seçim kaydedilir, etkin model ve yol değişir; varsayılan model/profil değişmez',
+        (tester) async {
+      final container = await pump(tester, variants: files);
+
+      expect(container.read(activeModelNameProvider), 'yolo26n_int8');
+      expect(
+        container.read(activeModelPathProvider),
+        'assets/models/yolo26n_int8.tflite',
+        reason: 'varsayılan model değişmedi',
+      );
+
+      await tester.tap(find.byType(DropdownButton<String?>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('yolo26s_w8a32 · 10.1 MB').last);
+      await tester.pumpAndSettle();
+
+      expect((await repo.load()).modelVariant, 'yolo26s_w8a32.tflite');
+      expect(container.read(activeModelNameProvider), 'yolo26s_w8a32');
+      expect(
+        container.read(activeModelPathProvider),
+        'assets/models/variants/yolo26s_w8a32.tflite',
+      );
+      expect(container.read(modelProfileProvider), ModelProfile.fast);
+      expect(find.textContaining('Etkin model: yolo26s_w8a32'), findsOneWidget);
+
+      await tester.tap(find.byType(DropdownButton<String?>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profil varsayılanı (yolo26n_int8)').last);
+      await tester.pumpAndSettle();
+
+      expect((await repo.load()).modelVariant, isNull);
+      expect(container.read(activeModelNameProvider), 'yolo26n_int8');
+    });
+
+    testWidgets('kayıtlı varyant pakette yoksa uyarılır', (tester) async {
+      await pump(
+        tester,
+        variants: files,
+        settings: const UserSettings(modelVariant: 'yolo26s_float16.tflite'),
+      );
+
+      expect(find.textContaining('pakette YOK'), findsWidgets);
+      expect(find.textContaining('Seçili dosya pakette yok'), findsOneWidget);
+    });
+
+    testWidgets('variants/ boşsa açıklama gösterilir', (tester) async {
+      await pump(tester);
+
+      expect(find.textContaining('içinde .tflite yok'), findsOneWidget);
+    });
+
+    testWidgets('asistan çalışırken seçici kapalıdır', (tester) async {
+      final container = await pump(tester, variants: files);
+
+      (container.read(assistantControllerProvider.notifier) as _Assistant)
+          .setPhase(AssistantPhase.running);
+      await tester.pump();
+
+      final dropdown = tester.widget<DropdownButton<String?>>(
+        find.byType(DropdownButton<String?>),
+      );
+
+      expect(dropdown.onChanged, isNull);
+    });
+
+    testWidgets('benchmark seçili varyantın adını [BENCH] satırlarına yazar',
+        (tester) async {
+      await pump(
+        tester,
+        variants: files,
+        settings: const UserSettings(modelVariant: 'yolo26s_w8a32.tflite'),
+      );
+
+      await tester.tap(find.text('Benchmark: model (30 kare)'));
+      await tester.pumpAndSettle();
+
+      expect(logs.any((l) => l.startsWith('[BENCH] varyant=yolo26s_w8a32 ')), isTrue);
+      expect(logs.any((l) => l.startsWith('[BENCH] özet: yolo26s_w8a32 | ')), isTrue);
+    });
+  });
+
+  group('güven ölçeği anahtarı', () {
+    testWidgets('varsayılan kapalı: ölçek 1.00; açılınca önerilen değer uygulanır',
+        (tester) async {
+      final container = await pump(tester, variants: files);
+
+      expect(container.read(confidenceScaleEnabledProvider), isFalse);
+      expect(container.read(activeConfidenceScaleProvider), 1.0);
+
+      final tile = find.widgetWithText(SwitchListTile, 'Güven ölçeğini uygula');
+
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      expect(container.read(confidenceScaleEnabledProvider), isTrue);
+      expect(container.read(activeConfidenceScaleProvider), 1.15, reason: 'yolo26n_int8');
+      expect(find.textContaining('güven ölçeği x1.15'), findsOneWidget);
+      expect(await repo.load(), const UserSettings(), reason: 'kaydedilmez');
+    });
+
+    testWidgets('w8a32 varyantında açık olsa bile ölçek 1.00', (tester) async {
+      final container = await pump(
+        tester,
+        variants: files,
+        settings: const UserSettings(modelVariant: 'yolo26s_w8a32.tflite'),
+      );
+
+      container.read(confidenceScaleEnabledProvider.notifier).state = true;
+      await tester.pump();
+
+      expect(container.read(activeConfidenceScaleProvider), 1.0);
+    });
+
+    testWidgets('asistan çalışırken anahtar kapalıdır', (tester) async {
+      final container = await pump(tester, variants: files);
+
+      (container.read(assistantControllerProvider.notifier) as _Assistant)
+          .setPhase(AssistantPhase.running);
+      await tester.pump();
+
+      final tile = find.widgetWithText(SwitchListTile, 'Güven ölçeğini uygula');
+
+      expect(tester.widget<SwitchListTile>(tile).onChanged, isNull);
+    });
   });
 }

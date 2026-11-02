@@ -21,6 +21,17 @@ class BenchFrame {
 
 class BenchmarkResult {
   final String label;
+
+  /// Ölçülen model dosyası adı (`yolo26n_int8`) ve model giriş boyutu (`640x640`).
+  final String modelName;
+  final String inputSize;
+
+  /// `model` (sabit kare) ya da `kamera orta|yüksek`.
+  final String source;
+
+  /// Güven ölçeği (1.0 = kapalı); ham skor ölçeklenmeden ölçülür, ölçekli karşılığı ayrıca yazılır.
+  final double confidenceScale;
+
   final int frames;
   final int skipped;
 
@@ -43,6 +54,10 @@ class BenchmarkResult {
 
   const BenchmarkResult({
     required this.label,
+    required this.modelName,
+    required this.inputSize,
+    required this.source,
+    required this.confidenceScale,
     required this.frames,
     required this.skipped,
     required this.inference,
@@ -58,23 +73,50 @@ class BenchmarkResult {
 
   String _ms(Duration d) => (d.inMicroseconds / 1000).toStringAsFixed(0);
 
+  String _pair(LatencyStats? s) => s == null ? '-' : '${_ms(s.p50)}/${_ms(s.p95)}';
+
+  String _mb(int? bytes) =>
+      bytes == null ? '-' : (bytes / 1048576).toStringAsFixed(0);
+
+  /// Panoya kopyalanacak başlık ve tek satırlık özet (sütunlar ` | ` ile ayrılı).
+  static const String summaryHeader =
+      'varyant | giriş | kaynak | çıkarım p50/p95 ms | yakalama p50/p95 ms | '
+      'ort. en yüksek güven | rss MB';
+
+  String get summaryRow => [
+        modelName,
+        inputSize,
+        source,
+        _pair(inference),
+        _pair(capture),
+        meanTopConfidence.toStringAsFixed(2),
+        _mb(rssBytes),
+      ].join(' | ');
+
   /// `[BENCH]` satırları (günlüğe ve ekrana).
   List<String> lines() {
     String stats(String name, LatencyStats? s) => s == null
         ? '$name -'
         : '$name p50=${_ms(s.p50)} p95=${_ms(s.p95)} ms';
 
-    String mb(int? bytes) =>
-        bytes == null ? '-' : '${(bytes / 1048576).toStringAsFixed(0)} MB';
+    final scaled = confidenceScale == 1.0
+        ? ''
+        : ' (ölçekli x${confidenceScale.toStringAsFixed(2)}='
+            '${(meanTopConfidence * confidenceScale).clamp(0.0, 1.0).toStringAsFixed(2)})';
 
     return [
       '[BENCH] $label kare=$frames atlanan=$skipped',
+      '[BENCH] varyant=$modelName giriş=$inputSize kaynak=$source '
+          'güven-ölçeği=${confidenceScale.toStringAsFixed(2)}${confidenceScale == 1.0 ? ' (kapalı)' : ''}',
       '[BENCH] ${stats('çıkarım', inference)} | ${stats('toplam', total)}'
           '${capture == null ? '' : ' | ${stats('yakalama', capture)}'}',
-      '[BENCH] kalite: ort. en yüksek güven=${meanTopConfidence.toStringAsFixed(2)} '
+      '[BENCH] kalite: ort. en yüksek güven=${meanTopConfidence.toStringAsFixed(2)}$scaled '
           'ort. tespit=${meanDetections.toStringAsFixed(1)} '
           'kare=$frameSize ort. ${meanFrameKb.toStringAsFixed(0)} KB',
-      '[BENCH] bellek: rss=${mb(rssBytes)} tepe=${mb(peakRssBytes)}',
+      '[BENCH] bellek: rss=${_mb(rssBytes) == '-' ? '-' : '${_mb(rssBytes)} MB'} '
+          'tepe=${_mb(peakRssBytes) == '-' ? '-' : '${_mb(peakRssBytes)} MB'}',
+      '[BENCH] özet-başlık: $summaryHeader',
+      '[BENCH] özet: $summaryRow',
     ];
   }
 }
@@ -103,6 +145,10 @@ class ModelBenchmark {
   /// [warmup] kare ölçüme katılmaz (ilk çıkarım başlatma maliyeti taşır).
   Future<BenchmarkResult> run({
     required String label,
+    String modelName = '-',
+    String inputSize = '-',
+    String source = 'model',
+    double confidenceScale = 1.0,
     int frames = 30,
     int warmup = 3,
   }) async {
@@ -156,6 +202,10 @@ class ModelBenchmark {
 
     final benchmark = BenchmarkResult(
       label: label,
+      modelName: modelName,
+      inputSize: inputSize,
+      source: source,
+      confidenceScale: confidenceScale,
       frames: measured,
       skipped: skipped,
       inference: measured == 0 ? null : LatencyStats.from(inference),

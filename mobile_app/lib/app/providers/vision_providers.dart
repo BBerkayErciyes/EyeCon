@@ -1,12 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/phone/vision_distance_estimator.dart';
+import '../../data/vision/asset_model_variants.dart';
 import '../../data/vision/policy_detector.dart';
+import '../../data/vision/scaled_detector.dart';
+import '../../data/vision/tflite_metadata.dart';
 import '../../data/vision/vision_config.dart';
 import '../../domain/services/detection_policy.dart';
 import '../../data/vision/vision_model_manager.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/model_profile.dart';
+import '../../domain/entities/model_variant.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../app_environment.dart';
 
@@ -34,26 +38,81 @@ final activePolicyProvider = Provider<DetectionPolicy>(
 /// Kalıcı değildir; uygulama açılışında her zaman kapalıdır.
 final showAllDetectionsProvider = StateProvider<bool>((ref) => false);
 
+/// Geliştirici panelinden seçilen `variants/` dosyası (null = profil varsayılanı).
+final modelVariantFileProvider = Provider<String?>(
+  (ref) => ref.watch(
+    userSettingsControllerProvider.select((settings) => settings.modelVariant),
+  ),
+);
+
+/// Gerçekte yüklenen model dosyası (asset yolu): seçili varyant, yoksa profilin modeli.
+final activeModelPathProvider = Provider<String>(
+  (ref) => ref.watch(detectionPolicyProvider).modelPathFor(
+        ref.watch(modelProfileProvider),
+        variantFile: ref.watch(modelVariantFileProvider),
+      ),
+);
+
+/// Günlüklerde ([BENCH], [METRICS], [DETECT]) yazılan etkin model adı: `yolo26n_int8`.
+final activeModelNameProvider = Provider<String>(
+  (ref) => DetectionPolicy.modelNameOf(ref.watch(activeModelPathProvider)),
+);
+
+/// Geliştirici anahtarı "Güven ölçeği": açılışta JSON'daki `confidenceScale.enabled`
+/// (varsayılan kapalı). Kalıcı değildir.
+final confidenceScaleEnabledProvider = StateProvider<bool>(
+  (ref) => ref.read(detectionPolicyProvider).confidenceScaleEnabled,
+);
+
+/// Etkin güven ölçeği; anahtar kapalıyken her model için 1.0.
+final activeConfidenceScaleProvider = Provider<double>(
+  (ref) => ref.watch(detectionPolicyProvider).confidenceScaleFor(
+        ref.watch(activeModelNameProvider),
+        enabled: ref.watch(confidenceScaleEnabledProvider),
+      ),
+);
+
+final modelVariantSourceProvider = Provider<ModelVariantSource>(
+  (ref) => AssetModelVariantSource(),
+);
+
+/// Pakette gerçekten bulunan `variants/*.tflite` dosyaları (ad + boyut).
+final availableModelVariantsProvider =
+    FutureProvider.autoDispose<List<ModelVariant>>(
+  (ref) => ref.read(modelVariantSourceProvider).list(),
+);
+
+/// Bir model dosyasının metadata'sı (giriş boyutu...) — benchmark için.
+final modelMetadataReaderProvider =
+    Provider<Future<TfliteMetadata?> Function(String assetPath)>(
+  (ref) => readModelMetadata,
+);
+
 final visionConfigProvider = Provider<VisionConfig>(
   (ref) => VisionConfig.fromPolicy(
     ref.watch(detectionPolicyProvider),
     ref.watch(modelProfileProvider),
+    variantFile: ref.watch(modelVariantFileProvider),
   ),
 );
 
 /// Ham YOLO dedektörü. Sahibi `visionDistanceEstimatorProvider` (phone) ya da
 /// `objectDetectorProvider` (diğer ortamlar) olduğundan kapatmayı onlar yapar.
-final _rawDetectorProvider = Provider<ObjectDetectorPort>(
-  (ref) => PolicyDetector(
-    VisionModelManager(config: ref.watch(visionConfigProvider)),
+final _rawDetectorProvider = Provider<ObjectDetectorPort>((ref) {
+  final scale = ref.watch(activeConfidenceScaleProvider);
+  final model = VisionModelManager(config: ref.watch(visionConfigProvider));
+
+  return PolicyDetector(
+    // Ölçek 1.0 iken sarmalayıcı yok: varsayılan davranış birebir aynı.
+    scale == 1.0 ? model : ScaledDetector(model, scale),
     ref.watch(activePolicyProvider),
     // Gerçek ToF olmayan telefon modunda Danger bandı kutudan tahmin edilir;
     // gözlükte Danger zaten ToF'tan gelir (füzyon, sınıf doğrulamasından bağımsız).
     distanceMm: ref.watch(appEnvironmentProvider) == AppEnvironment.phone
         ? const BoxDistanceModel().estimateMm
         : null,
-  ),
-);
+  );
+});
 
 /// Phone-Only modda dedektörü sarar ve tespitlerden sol/sağ mesafe okuması
 /// üretir. Hem dedektör hem mesafe sensörü olarak aynı örnek kullanılır.

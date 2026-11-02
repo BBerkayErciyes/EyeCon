@@ -277,6 +277,8 @@ void main() {
 
     expect(summary, contains('[DETECT] eşikler: $thresholds'));
     expect(summary, contains('[METRICS] eşikler: $thresholds'));
+    expect(summary, contains('[DETECT] model: yolo26n_int8 (dosya: assets/models/yolo26n_int8.tflite, güven ölçeği 1.00, kapalı)'));
+    expect(summary, contains('[METRICS] model: yolo26n_int8 (dosya: assets/models/yolo26n_int8.tflite, güven ölçeği 1.00, kapalı)'));
 
     // Kare başına [DETECT]: ham / overlay / anons katman sayıları + kısa eşikler.
     final detect = logLines.where((l) => l.startsWith('[DETECT] #'));
@@ -287,7 +289,8 @@ void main() {
       allOf(
         contains('[DETECT] #1 ham=1 overlay=1 >=medium=1 >=high=1'),
         contains('en-yüksek=chair@0.80'),
-        endsWith('ov=0.40 med=0.40 hi=0.60'),
+        contains('v=yolo26n_int8 ov=0.40 med=0.40 hi=0.60'),
+        endsWith('ölçek=1.00'),
       ),
     );
 
