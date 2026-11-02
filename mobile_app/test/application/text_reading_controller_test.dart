@@ -5,6 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/ocr_providers.dart';
+import 'package:mobile_app/app/providers/persistence_providers.dart';
+import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/domain/entities/announcement.dart';
@@ -14,6 +18,9 @@ import '../fakes/fakes.dart';
 void main() {
   late FakeFrameSource frames;
   late FakeTextReader reader;
+  late FakeBarcodeReader barcodes;
+  late InMemoryEventLogRepository eventLog;
+  late InMemoryRecognitionRepository recognitions;
   late FakeTts tts;
   late ProviderContainer container;
   late List<String> logs;
@@ -28,11 +35,17 @@ void main() {
       ..onRequestCapture =
           () => frames.controller.add(frameAt(1, DateTime.now()));
     reader = FakeTextReader();
+    barcodes = FakeBarcodeReader();
+    eventLog = InMemoryEventLogRepository();
+    recognitions = InMemoryRecognitionRepository();
     tts = FakeTts();
     logs = [];
     container = ProviderContainer(
       overrides: [
         metricsLogProvider.overrideWithValue(logs.add),
+        barcodeReaderProvider.overrideWithValue(barcodes),
+        eventLogRepositoryProvider.overrideWithValue(eventLog),
+        recognitionRepositoryProvider.overrideWithValue(recognitions),
         frameSourceProvider.overrideWithValue(frames),
         textReaderProvider.overrideWithValue(reader),
         ttsProvider.overrideWithValue(tts),
@@ -286,6 +299,112 @@ void main() {
       expect(text, contains('kuyruğa alındı (13 karakter)'));
       expect(text, contains('konuşma başladı'));
       expect(text, contains('konuşuldu=true kesildi=false'));
+    });
+  });
+
+  group('barkod (metin yoksa, SRS UC-04)', () {
+    bool held() => container.read(announcementHoldProvider).active;
+
+    test('metin varsa barkoda bakılmaz', () async {
+      reader.result = 'Yazı';
+      barcodes.result = const [BarcodeResult(value: '123')];
+
+      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+      await pumpEventQueue();
+
+      expect(barcodes.calls, 0);
+      expect(current().kind, RecognitionKind.text);
+    });
+
+    test('metin yoksa AYNI kare barkoda verilir ve rakamlar tek tek okunur',
+        () async {
+      reader.result = '  ';
+      barcodes.result = const [
+        BarcodeResult(value: '8690504010', format: 'ean13'),
+      ];
+
+      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+      await pumpEventQueue();
+
+      expect(barcodes.seen.single, reader.seen.single);
+      expect(current().phase, TextReadingPhase.done);
+      expect(current().kind, RecognitionKind.barcode);
+      expect(current().text, 'Barkod: 8690504010');
+      expect(tts.spoken.single, 'Barkod: 8 6 9 0 5 0 4 0 1 0');
+    });
+
+    test('QR kod metni/URL olduğu gibi okunur ve etiketlenir', () async {
+      barcodes.result = const [
+        BarcodeResult(value: 'https://eyecon.test/a', format: 'qrCode'),
+      ];
+
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(tts.spoken.single, 'QR kod: https://eyecon.test/a');
+    });
+
+    test('olay günlüğüne ve tanıma kayıtlarına yazılır', () async {
+      barcodes.result = const [BarcodeResult(value: '555', format: 'code128')];
+
+      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+      await pumpEventQueue();
+
+      final entry = eventLog.entries.singleWhere((e) => e.type == EventType.barcode);
+
+      expect(entry.payload['value'], '555');
+      expect(entry.payload['format'], 'code128');
+
+      final records = await recognitions.recent();
+
+      expect(records.single.kind, RecognitionKind.barcode);
+      expect(records.single.trigger, RecognitionTrigger.buttonDouble);
+      expect(records.single.payload['value'], '555');
+    });
+
+    test('ne metin ne barkod: "Metin bulunamadı." ve tutma bırakılır', () async {
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(barcodes.calls, 1);
+      expect(tts.spoken, ['Metin bulunamadı.']);
+
+      tts.finishCurrent();
+      await pumpEventQueue();
+
+      expect(held(), isFalse);
+    });
+
+    test('barkod okuyucu hata verirse "Metin bulunamadı." denir', () async {
+      barcodes.failWith = Exception('ml kit');
+
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(tts.spoken, ['Metin bulunamadı.']);
+      expect(current().phase, TextReadingPhase.done);
+    });
+
+    test('okuma boyunca engel anonsları bekletilir, Danger okumayı keser',
+        () async {
+      barcodes.result = const [BarcodeResult(value: '42')];
+
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(held(), isTrue);
+
+      container.read(announcementQueueProvider).enqueue(
+            const Announcement(
+              key: 'danger',
+              text: 'Dikkat! Önde duvar',
+              priority: AnnouncementPriority.critical,
+              urgent: true,
+            ),
+          );
+      await pumpEventQueue();
+
+      expect(tts.stopCount, 1);
     });
   });
 }

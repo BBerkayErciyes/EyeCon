@@ -111,6 +111,7 @@ enum EventType {
   sos,
   battery,
   obstacle,
+  barcode,
   error,
 }
 

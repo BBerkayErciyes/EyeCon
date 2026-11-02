@@ -8,6 +8,7 @@ import 'package:mobile_app/domain/entities/detection_result.dart';
 import 'package:mobile_app/domain/entities/device_events.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/ports/background_ports.dart';
+import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/domain/ports/emergency_call_port.dart';
 import 'package:mobile_app/domain/ports/mode_ports.dart';
 import 'package:mobile_app/domain/entities/distance_reading.dart';
@@ -469,4 +470,27 @@ class FakeDeviceNetwork implements DeviceNetworkPort {
     leaveCount++;
     emit(NetworkState.idle);
   }
+}
+
+
+class FakeBarcodeReader implements BarcodeReaderPort {
+  List<BarcodeResult> result = const [];
+  Object? failWith;
+  int calls = 0;
+  final List<Uint8List> seen = [];
+
+  @override
+  Future<List<BarcodeResult>> read(Uint8List jpegBytes) async {
+    calls++;
+    seen.add(jpegBytes);
+
+    final error = failWith;
+
+    if (error != null) throw error;
+
+    return result;
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
