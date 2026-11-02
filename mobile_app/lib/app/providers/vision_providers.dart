@@ -24,6 +24,11 @@ final _rawDetectorProvider = Provider<ObjectDetectorPort>(
   (ref) => PolicyDetector(
     VisionModelManager(config: ref.watch(visionConfigProvider)),
     ref.watch(detectionPolicyProvider),
+    // Gerçek ToF olmayan telefon modunda Danger bandı kutudan tahmin edilir;
+    // gözlükte Danger zaten ToF'tan gelir (füzyon, sınıf doğrulamasından bağımsız).
+    distanceMm: ref.watch(appEnvironmentProvider) == AppEnvironment.phone
+        ? const BoxDistanceModel().estimateMm
+        : null,
   ),
 );
 

@@ -185,7 +185,7 @@ def report(results, labels, thresholds, ref_threshold, target_precision, min_sup
     for name, r in results.items():
         rec = recommend(r["detections"], labels, thresholds, target_precision, min_support)
         usable = {c: v for c, v in rec.items() if v["enough"] and v["choice"]}
-        out.append(f"**{name}** — `classMinConfidence` önerisi:\n")
+        out.append(f"**{name}** — `classHighConfidence` önerisi (sınıf adının söylendiği eşik):\n")
         out.append("```json")
         out.append(json.dumps({c: v["choice"][0] for c, v in usable.items()}, ensure_ascii=False, indent=2))
         out.append("```")

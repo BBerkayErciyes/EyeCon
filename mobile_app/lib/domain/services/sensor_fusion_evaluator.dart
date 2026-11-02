@@ -230,8 +230,9 @@ class SensorFusionEvaluator {
       distanceMm: distanceMm,
       source:
           match == null ? ObstacleSource.tofOnly : ObstacleSource.fused,
-      className: match?.className,
+      className: _spokenName(match),
       confidence: match?.confidence,
+      hedged: match?.nameMode == NameMode.hedged,
     );
   }
 
@@ -260,11 +261,19 @@ class SensorFusionEvaluator {
         direction: _directionOf(detection.box),
         level: _config.visionOnlyLevel,
         source: ObstacleSource.visionOnly,
-        className: detection.className,
+        className: _spokenName(detection),
         confidence: detection.confidence,
+        hedged: detection.nameMode == NameMode.hedged,
       );
     }
   }
+
+  /// Sınıf adı yalnızca adlı/"muhtemelen" tespitlerde söylenir; genel "engel"
+  /// için null.
+  String? _spokenName(Detection? detection) =>
+      detection == null || detection.nameMode == NameMode.anonymous
+          ? null
+          : detection.className;
 
   Direction _directionOf(BoundingBox box) {
     if (box.centerX < _config.centerBandStart) return Direction.left;

@@ -65,7 +65,13 @@ class ObstacleAnnouncementFormatter {
     );
   }
 
-  String labelOf(FusedObstacle obstacle) => labelForClass(obstacle.className);
+  String labelOf(FusedObstacle obstacle) {
+    final label = labelForClass(obstacle.className);
+
+    return obstacle.hedged && obstacle.className != null
+        ? 'muhtemelen $label'
+        : label;
+  }
 
   /// COCO sınıf adının Türkçesi; bilinmeyen sınıf olduğu gibi, null "engel".
   String labelForClass(String? className) {

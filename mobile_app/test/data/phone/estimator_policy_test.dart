@@ -17,28 +17,49 @@ void main() {
         box: const BoundingBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
       );
 
-  test('telefon modu: mikrodalga mesafe okuması/titreşim üretmez, insan üretir',
-      () async {
-    final raw = FakeDetector()..autoResult = [det('microwave', 0.95)];
-    final estimator = VisionBasedDistanceEstimator(
+  late FakeDetector raw;
+  late VisionBasedDistanceEstimator estimator;
+  late List<DistanceReading> readings;
+
+  setUp(() {
+    raw = FakeDetector();
+    estimator = VisionBasedDistanceEstimator(
       inner: PolicyDetector(raw, DetectionPolicy.defaults),
     );
-    final readings = <DistanceReading>[];
+    readings = [];
 
     estimator.readings.listen(readings.add);
+  });
 
-    final result = (await estimator.detect(Uint8List.fromList([1])))!;
+  bool hasObstacleReading() =>
+      readings.any((r) => r.distanceMm != null && r.distanceMm! < 4000);
 
-    expect(result.detections, hasLength(1), reason: 'ham tespit overlay için kalır');
-    expect(
-      readings.where((r) => r.distanceMm != null && r.distanceMm! < 4000),
-      isEmpty,
-      reason: 'mikrodalga engel sayılmamalı',
-    );
+  final jpeg = Uint8List.fromList([1]);
 
+  test('telefon modu: yasaklı sınıf (mikrodalga) genel engel olarak mesafe '
+      'okuması üretir, sessizce atılmaz', () async {
+    raw.autoResult = [det('microwave', 0.95)];
+
+    final result = (await estimator.detect(jpeg))!;
+
+    expect(result.detections.single.className, 'microwave');
+    expect(result.obstacleDetections.single.nameMode, NameMode.anonymous);
+    expect(hasObstacleReading(), isTrue, reason: 'titreşim hattı beslenir');
+  });
+
+  test('telefon modu: düşük güvenli yasaklı sınıf gürültü sayılır', () async {
+    raw.autoResult = [det('microwave', 0.30)];
+
+    await estimator.detect(jpeg);
+
+    expect(hasObstacleReading(), isFalse);
+  });
+
+  test('telefon modu: insan mesafe okuması üretir', () async {
     raw.autoResult = [det('person', 0.9)];
-    await estimator.detect(Uint8List.fromList([1]));
 
-    expect(readings.any((r) => r.distanceMm != null && r.distanceMm! < 4000), isTrue);
+    await estimator.detect(jpeg);
+
+    expect(hasObstacleReading(), isTrue);
   });
 }
