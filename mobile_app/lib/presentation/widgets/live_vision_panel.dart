@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/phone_providers.dart';
 import '../../app/providers/search_providers.dart';
+import '../../app/providers/vision_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
 import 'detection_overlay.dart';
@@ -71,7 +72,7 @@ class LiveVisionPanel extends ConsumerWidget {
                               child: RepaintBoundary(
                                 child: CameraPreview(
                                   controller,
-                                  child: const _OverlayLayer(),
+                                  child: const OverlayLayer(),
                                 ),
                               ),
                             ),
@@ -109,8 +110,8 @@ class _Placeholder extends StatelessWidget {
 
 /// Kutu katmanı: her karede değişen rapor yalnızca bu widget'ı yeniden çizer;
 /// kamera önizlemesi ve sayfa yeniden kurulmaz.
-class _OverlayLayer extends ConsumerWidget {
-  const _OverlayLayer();
+class OverlayLayer extends ConsumerWidget {
+  const OverlayLayer({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -122,12 +123,18 @@ class _OverlayLayer extends ConsumerWidget {
     );
     final target = ref.watch(searchTargetProvider);
     final distanceOf = ref.watch(detectionDistanceProvider);
+    final overlayMin = ref.watch(
+      activePolicyProvider.select((policy) => policy.overlayMinConfidence),
+    );
+    final showAll = ref.watch(showAllDetectionsProvider);
 
     final boxes = running && report != null
         ? buildOverlayBoxes(
             detections: report.detections,
             distanceOf: distanceOf,
             targetClass: target?.className,
+            minConfidence: overlayMin,
+            showAll: showAll,
           )
         : const <OverlayBox>[];
 

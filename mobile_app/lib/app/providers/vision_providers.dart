@@ -30,6 +30,10 @@ final activePolicyProvider = Provider<DetectionPolicy>(
       .forProfile(ref.watch(modelProfileProvider)),
 );
 
+/// Geliştirici anahtarı "Tüm tespitleri göster": ham adayların hepsini çizer.
+/// Kalıcı değildir; uygulama açılışında her zaman kapalıdır.
+final showAllDetectionsProvider = StateProvider<bool>((ref) => false);
+
 final visionConfigProvider = Provider<VisionConfig>(
   (ref) => VisionConfig.fromPolicy(
     ref.watch(detectionPolicyProvider),

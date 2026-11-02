@@ -29,6 +29,26 @@ void main() {
     expect(lines.join('\n'), contains('süre: 3.0 sn'));
   });
 
+  test('etkin eşikler özet satırına yazılır; verilmezse satır yok', () {
+    final withThresholds = RunMetrics().format(
+      source: 'test',
+      elapsed: Duration.zero,
+      counters: const RunCounters(),
+      thresholds: 'overlay=0.40 medium=0.40',
+    );
+    final without = RunMetrics().format(
+      source: 'test',
+      elapsed: Duration.zero,
+      counters: const RunCounters(),
+    );
+
+    expect(
+      withThresholds,
+      contains('[METRICS] eşikler: overlay=0.40 medium=0.40'),
+    );
+    expect(without.where((l) => l.contains('eşikler')), isEmpty);
+  });
+
   test('vision raporlarından tespit gecikmesi ve çıkarım süresi toplanır', () {
     final metrics = RunMetrics()
       ..addReport(_vision(200, 150))

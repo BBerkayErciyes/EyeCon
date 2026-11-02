@@ -44,6 +44,7 @@ void main() {
       const defaults = DetectionPolicy.defaults;
 
       expect(fromFile.modelConfidence, defaults.modelConfidence);
+      expect(fromFile.overlayMinConfidence, defaults.overlayMinConfidence);
       expect(fromFile.mediumConfidence, defaults.mediumConfidence);
       expect(fromFile.highConfidence, defaults.highConfidence);
       expect(fromFile.mediumStyle, defaults.mediumStyle);
@@ -93,6 +94,68 @@ void main() {
       expect(policy.modelPathFor(ModelProfile.balanced), 'assets/models/variants/x.tflite');
     });
 
+    List<DetectionPolicy> bothPolicies() => [
+          DetectionPolicy.defaults,
+          DetectionPolicy.fromJsonString(
+            File('assets/config/detection_policy.json').readAsStringSync(),
+          ),
+        ];
+
+    test('üç ayrı eşik: ham 0.20, overlay 0.40, anons orta 0.40 / yüksek 0.60',
+        () {
+      for (final policy in bothPolicies()) {
+        expect(policy.modelConfidence, 0.20);
+        expect(policy.overlayMinConfidence, 0.40);
+        expect(policy.mediumConfidence, 0.40);
+        expect(policy.highConfidence, 0.60);
+      }
+    });
+
+    test('model <= overlay <= orta <= yüksek (varsayılan ve JSON)', () {
+      for (final policy in bothPolicies()) {
+        expect(policy.modelConfidence, lessThanOrEqualTo(policy.overlayMinConfidence));
+        expect(policy.overlayMinConfidence, lessThanOrEqualTo(policy.mediumConfidence));
+        expect(policy.mediumConfidence, lessThanOrEqualTo(policy.highConfidence));
+      }
+    });
+
+    test('overlay eşiği orta eşikten büyük olan yapılandırma reddedilir', () {
+      expect(
+        () => DetectionPolicy.fromJson({
+          'overlayMinConfidence': 0.5,
+          'mediumConfidence': 0.4,
+        }),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+
+    test('sınıfa özel eşikler bu değişiklikte dokunulmadı', () {
+      expect(DetectionPolicy.defaults.classHighConfidence, const {
+        'person': 0.55,
+        'tv': 0.60,
+        'refrigerator': 0.60,
+        'laptop': 0.55,
+        'toilet': 0.55,
+        'sink': 0.55,
+        'bench': 0.50,
+        'potted plant': 0.50,
+      });
+    });
+
+    test('describe() etkin eşikleri günlük için yazar', () {
+      final text = DetectionPolicy.defaults.describe();
+
+      expect(
+        text,
+        startsWith('model=0.20 overlay=0.40 medium=0.40 high=0.60 '),
+      );
+      expect(text, contains('person:0.55'));
+      expect(text, contains('genel-engel=0.45'));
+      expect(text, contains('doğrulama=2/3'));
+      expect(text, contains('tehlike<=500mm'));
+      expect(text, contains('orta-stil=hedged'));
+    });
+
     test('mikrodalga adı söylenemez, sandalye söylenebilir', () {
       const policy = DetectionPolicy.defaults;
 
@@ -133,6 +196,7 @@ void main() {
 
     test('füzyon eşikleri politikadan türetilir (Danger bandı dahil)', () {
       final fusion = const DetectionPolicy(
+        overlayMinConfidence: 0.25,
         mediumConfidence: 0.31,
         visionOnlyMinConfidence: 0.52,
         dangerBypassMm: 450,
@@ -155,8 +219,42 @@ void main() {
 
     setUp(() => filter = ObstacleDetectionFilter());
 
-    test('yüksek güven: sınıf adı söylenir', () {
-      expect(modeOf(twice([det('chair', 0.52)]), 'chair'), NameMode.named);
+    test('yüksek güven (>= 0.60): sınıf adı söylenir', () {
+      expect(modeOf(twice([det('chair', 0.62)]), 'chair'), NameMode.named);
+    });
+
+    test('katman sınırları: 0.39 atılır, 0.40 ve 0.59 hedged, 0.60 adlı', () {
+      expect(twice([det('chair', 0.39)]), isEmpty);
+      filter.reset();
+      expect(modeOf(twice([det('chair', 0.40)]), 'chair'), NameMode.hedged);
+      filter.reset();
+      expect(modeOf(twice([det('chair', 0.59)]), 'chair'), NameMode.hedged);
+      filter.reset();
+      expect(modeOf(twice([det('chair', 0.60)]), 'chair'), NameMode.named);
+    });
+
+    test('overlay eşiği tespit filtresini ve füzyon eşiğini etkilemez', () {
+      const low = DetectionPolicy(overlayMinConfidence: 0.20);
+      const high = DetectionPolicy(overlayMinConfidence: 0.40);
+      final frame = [
+        det('chair', 0.45),
+        det('person', 0.30),
+        det('couch', 0.65),
+      ];
+      final a = ObstacleDetectionFilter(low);
+      final b = ObstacleDetectionFilter(high);
+
+      a.apply(frame);
+      b.apply(frame);
+
+      String summary(List<Detection> list) =>
+          list.map((d) => '${d.className}:${d.nameMode.name}').join(',');
+
+      expect(summary(a.apply(frame)), summary(b.apply(frame)));
+      expect(
+        low.toFusionConfig().minDetectionConfidence,
+        high.toFusionConfig().minDetectionConfidence,
+      );
     });
 
     test('orta güven: "muhtemelen" (hedged)', () {

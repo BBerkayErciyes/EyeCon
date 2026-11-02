@@ -1,8 +1,9 @@
 {
-  "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/*.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir (ayni sahnede en yuksek guven ~0.69, float ~0.88). Katmanlar: guven >= highConfidence -> sinif adi; mediumConfidence <= guven < high -> 'muhtemelen X' (mediumStyle=hedged) ya da genel 'engel' (mediumStyle=generic); medium altinda sinif adi yok ve tespit engel sayilmaz. Izin listesi disindaki siniflar genericMinConfidence ustunde genel 'engel' olarak bildirilir (titresim dahil), sessizce dusurulmez.",
+  "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/*.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir (ayni sahnede en yuksek guven ~0.69, float ~0.88). Uc ayri esik: modelConfidence = ham adaylar (fuzyon, gorsel-yalniz yedek, titresim bunlari kullanir); overlayMinConfidence = ekranda cizilen kutular (yalniz gosterim); medium/high = anons katmanlari. Katmanlar: guven >= highConfidence -> sinif adi; mediumConfidence <= guven < high -> 'muhtemelen X' (mediumStyle=hedged) ya da genel 'engel' (mediumStyle=generic); medium altinda sinif adi yok ve tespit engel sayilmaz. Izin listesi disindaki siniflar genericMinConfidence ustunde genel 'engel' olarak bildirilir (titresim dahil), sessizce dusurulmez.",
   "modelConfidence": 0.20,
-  "mediumConfidence": 0.35,
-  "highConfidence": 0.50,
+  "overlayMinConfidence": 0.40,
+  "mediumConfidence": 0.40,
+  "highConfidence": 0.60,
   "mediumStyle": "hedged",
   "genericMinConfidence": 0.45,
   "visionOnlyMinConfidence": 0.45,

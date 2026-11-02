@@ -65,6 +65,7 @@ class RunMetrics {
     required String source,
     required Duration elapsed,
     required RunCounters counters,
+    String? thresholds,
   }) {
     final seconds = (elapsed.inMilliseconds / 1000).toStringAsFixed(1);
     final first = _speech.isEmpty ? '' : '  ilk anons=${_ms(_speech.first)} ms';
@@ -72,6 +73,7 @@ class RunMetrics {
     return [
       '$_tag ==== Çalışma özeti ====',
       '$_tag kaynak: $source | süre: $seconds sn',
+      if (thresholds != null) '$_tag eşikler: $thresholds',
       '$_tag kare: alınan=${counters.framesOffered} '
           'işlenen=${counters.framesProcessed} '
           'atılan(üzerine yazılan)=${counters.framesOverwritten} '

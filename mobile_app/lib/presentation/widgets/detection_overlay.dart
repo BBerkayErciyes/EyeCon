@@ -12,11 +12,16 @@ class OverlayBox {
   final Color color;
   final bool highlighted;
 
+  /// Gösterim eşiğinin altında kalan ham aday ("Tüm tespitleri göster"):
+  /// soluk çizilir ve güven yüzdesi yazılmaz.
+  final bool faint;
+
   const OverlayBox({
     required this.rect,
     required this.label,
     required this.color,
     this.highlighted = false,
+    this.faint = false,
   });
 }
 
@@ -35,24 +40,42 @@ String shortDistance(int mm) {
 ///
 /// Renk mesafeye göre değişir (≤ 1 m kırmızı, ≤ 2 m turuncu, diğeri yeşil).
 /// Eşya arama modunda aranan sınıf vurgulanır, diğerleri soluk çizilir.
+///
+/// [minConfidence] (`overlayMinConfidence`): bunun altındaki ham adaylar
+/// çizilmez; çizilenlerde güven yüzdesi yazılır. [showAll] doğruysa eşiğin
+/// altındakiler de çizilir ama soluk ve yüzdesiz. Bu yalnızca gösterimdir:
+/// füzyon, anons ve titreşim ham adaylardan beslenmeye devam eder.
 List<OverlayBox> buildOverlayBoxes({
   required List<Detection> detections,
   required int? Function(Detection detection) distanceOf,
   String? targetClass,
+  double minConfidence = 0.0,
+  bool showAll = false,
 }) {
   return [
     for (final detection in detections)
-      _boxFor(detection, distanceOf(detection), targetClass),
+      if (showAll || detection.confidence >= minConfidence)
+        _boxFor(
+          detection,
+          distanceOf(detection),
+          targetClass,
+          showPercent: detection.confidence >= minConfidence,
+        ),
   ];
 }
 
-OverlayBox _boxFor(Detection detection, int? distanceMm, String? targetClass) {
+OverlayBox _boxFor(
+  Detection detection,
+  int? distanceMm,
+  String? targetClass, {
+  required bool showPercent,
+}) {
   final box = detection.box;
   final isTarget = targetClass != null && detection.className == targetClass;
   final percent = (detection.confidence * 100).round();
   final label = [
     _formatter.labelForClass(detection.className),
-    '$percent%',
+    if (showPercent) '$percent%',
     if (distanceMm != null) shortDistance(distanceMm),
   ].join(' · ');
 
@@ -66,6 +89,7 @@ OverlayBox _boxFor(Detection detection, int? distanceMm, String? targetClass) {
     label: label,
     color: _colorFor(distanceMm, isTarget, targetClass != null),
     highlighted: isTarget,
+    faint: !showPercent,
   );
 }
 
@@ -97,8 +121,8 @@ class DetectionOverlayPainter extends CustomPainter {
         rect,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = box.highlighted ? 5 : 3
-          ..color = box.color,
+          ..strokeWidth = box.highlighted ? 5 : (box.faint ? 1.5 : 3)
+          ..color = box.faint ? box.color.withValues(alpha: 0.45) : box.color,
       );
 
       final text = TextPainter(
@@ -121,7 +145,7 @@ class DetectionOverlayPainter extends CustomPainter {
 
       canvas.drawRect(
         Rect.fromLTWH(rect.left, top, text.width + 8, text.height + 4),
-        Paint()..color = box.color,
+        Paint()..color = box.faint ? box.color.withValues(alpha: 0.45) : box.color,
       );
       text.paint(canvas, Offset(rect.left + 4, top + 2));
     }
