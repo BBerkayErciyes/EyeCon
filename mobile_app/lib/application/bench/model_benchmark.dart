@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../core/metrics/latency_stats.dart';
+import '../../domain/entities/loaded_model.dart';
 import '../../domain/ports/object_detector_port.dart';
 
 /// Benchmark için tek bir kare. `capture` kameradan alma süresidir (asset
@@ -32,6 +33,14 @@ class BenchmarkResult {
   /// Güven ölçeği (1.0 = kapalı); ham skor ölçeklenmeden ölçülür, ölçekli karşılığı ayrıca yazılır.
   final double confidenceScale;
 
+  /// Yüklenen dosyanın kimliği (asset yolu, boyut, sha256, kalibrasyon, exporter); dedektör
+  /// bildirmiyorsa null.
+  final LoadedModel? loadedModel;
+
+  /// Ölçüm sırası: `tek`, `ileri 2/5` ya da `ters 1/5`; dizi başlangıcından geçen süre
+  /// (`t+41s`) ısınma/termal etkiyi okumak içindir.
+  final String order;
+
   final int frames;
   final int skipped;
 
@@ -60,6 +69,8 @@ class BenchmarkResult {
     required this.confidenceScale,
     required this.frames,
     required this.skipped,
+    this.loadedModel,
+    this.order = 'tek',
     required this.inference,
     required this.total,
     required this.capture,
@@ -80,13 +91,15 @@ class BenchmarkResult {
 
   /// Panoya kopyalanacak başlık ve tek satırlık özet (sütunlar ` | ` ile ayrılı).
   static const String summaryHeader =
-      'varyant | giriş | kaynak | çıkarım p50/p95 ms | yakalama p50/p95 ms | '
+      'varyant | sha256 | giriş | kaynak | sıra | çıkarım p50/p95 ms | yakalama p50/p95 ms | '
       'ort. en yüksek güven | rss MB';
 
   String get summaryRow => [
         modelName,
+        loadedModel?.shortSha ?? '-',
         inputSize,
         source,
+        order,
         _pair(inference),
         _pair(capture),
         meanTopConfidence.toStringAsFixed(2),
@@ -105,9 +118,10 @@ class BenchmarkResult {
             '${(meanTopConfidence * confidenceScale).clamp(0.0, 1.0).toStringAsFixed(2)})';
 
     return [
-      '[BENCH] $label kare=$frames atlanan=$skipped',
+      '[BENCH] $label kare=$frames atlanan=$skipped sıra=$order',
       '[BENCH] varyant=$modelName giriş=$inputSize kaynak=$source '
           'güven-ölçeği=${confidenceScale.toStringAsFixed(2)}${confidenceScale == 1.0 ? ' (kapalı)' : ''}',
+      '[BENCH] model: ${loadedModel == null ? 'kimlik bildirilmedi (dosya yüklenmedi?)' : loadedModel!.describe()}',
       '[BENCH] ${stats('çıkarım', inference)} | ${stats('toplam', total)}'
           '${capture == null ? '' : ' | ${stats('yakalama', capture)}'}',
       '[BENCH] kalite: ort. en yüksek güven=${meanTopConfidence.toStringAsFixed(2)}$scaled '
@@ -151,6 +165,7 @@ class ModelBenchmark {
     double confidenceScale = 1.0,
     int frames = 30,
     int warmup = 3,
+    String order = 'tek',
   }) async {
     if (frames < 1) throw ArgumentError('En az 1 kare gerekli.');
 
@@ -206,6 +221,10 @@ class ModelBenchmark {
       inputSize: inputSize,
       source: source,
       confidenceScale: confidenceScale,
+      loadedModel: _detector is LoadedModelSource
+          ? (_detector as LoadedModelSource).loadedModel
+          : null,
+      order: order,
       frames: measured,
       skipped: skipped,
       inference: measured == 0 ? null : LatencyStats.from(inference),

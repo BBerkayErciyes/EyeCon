@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers/bench_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
@@ -21,6 +22,7 @@ class DeveloperTools extends ConsumerWidget {
     final policy = ref.watch(detectionPolicyProvider);
     final bench = ref.watch(benchmarkControllerProvider);
     final showAll = ref.watch(showAllDetectionsProvider);
+    final reversed = ref.watch(benchReversedProvider);
     final variants = ref.watch(availableModelVariantsProvider);
     final activeModel = ref.watch(activeModelNameProvider);
     final scale = ref.watch(activeConfidenceScaleProvider);
@@ -133,8 +135,64 @@ class DeveloperTools extends ConsumerWidget {
                 onPressed: busy ? null : benchController.runCamera,
                 child: const Text('Benchmark: kamera (30 kare)'),
               ),
+              FilledButton.tonal(
+                onPressed: busy ? null : benchController.runAllModels,
+                child: const Text('Benchmark: tüm modeller (model)'),
+              ),
+              FilledButton.tonal(
+                onPressed: busy ? null : benchController.runAllModelsCamera,
+                child: const Text('Benchmark: tüm modeller (kamera)'),
+              ),
             ],
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Ters sıra'),
+            subtitle: const Text(
+              '"Tüm modeller" ölçümünü son dosyadan başlatır; ısınma/termal '
+              'kısıtlama etkisini ileri sıradakiyle karşılaştırın. Sıra ve '
+              'dizi başlangıcından geçen süre [BENCH] satırlarında yazar.',
+            ),
+            value: reversed,
+            onChanged: busy
+                ? null
+                : (value) => ref.read(benchReversedProvider.notifier).state = value,
+          ),
+          const SizedBox(height: 8),
+          Text('Model karşılaştırma', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            'Aynı tek kareyi profil varsayılanları ve variants/ içindeki her dosyadan '
+            'sırayla geçirir; sınıf x model tablosu [COMPARE] olarak yazılır. '
+            'Etiket gerekmez; ham tespitler (politika ve güven ölçeği uygulanmaz).',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                onPressed: busy ? null : () => benchController.compareAll(),
+                child: const Text('Aynı kareyi tüm modellerle karşılaştır'),
+              ),
+              OutlinedButton(
+                onPressed:
+                    busy ? null : () => benchController.compareAll(useCamera: false),
+                child: const Text('Karşılaştır: sabit kare'),
+              ),
+            ],
+          ),
+          if (bench.compareFrame != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Image.memory(
+                bench.compareFrame!,
+                height: 140,
+                alignment: Alignment.centerLeft,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
           if (busy && !bench.running)
             const Padding(
               padding: EdgeInsets.only(top: 8),

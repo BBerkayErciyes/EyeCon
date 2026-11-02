@@ -28,6 +28,13 @@ Report anything that differs; a few log lines are enough.
 ## 4. Models, variants and resolution (`[BENCH]`)
 - [ ] Build with the four variants in `mobile_app/assets/models/variants/` (`yolo26n_int8`, `yolo26n_w8a32`, `yolo26s_int8`, `yolo26s_w8a32`).
       Developer panel -> "Model dosyası (varyant)" lists exactly those files with their sizes (and "Profil varsayılanı (yolo26n_int8)" first).
+- [ ] **File identity** (after the loader fix, docs §6.6): run **Benchmark: model** for the default and for `variants/yolo26n_int8`. Each prints
+      `[MODEL] yüklendi: ...` and `[BENCH] model: asset=... sha256=...`. The two `sha256` values must differ
+      (`34dd4c3b...` default, `e49c16c7...` variant) and the files under `.../eyecon_models/` must have different names.
+- [ ] **Tüm modeller (model)** forward, then again with **Ters sıra** on: compare the `özet` rows. A file that is slower only when it runs late
+      points to thermal throttling, not to the model. Note the `t+Ns` of the slow rows.
+- [ ] **Aynı kareyi tüm modellerle karşılaştır** on a scene with a known false positive (e.g. the microwave): read the `[COMPARE] tablo:` rows and
+      the `yalnızca bazı modellerde:` line to see which models invent it.
 - [ ] For each variant: select it, run **Benchmark: model** (assistant stopped). Check `varyant=variants/<name>` matches the selection and `giriş=640x640`.
       Paste the `[BENCH] özet:` rows into the table in `docs/vision_evaluation.md` §6.2 (header once from `özet-başlık`).
 - [ ] **Benchmark: kamera** with `Orta`, then `Yüksek`, for the default and for one `s` variant: compare `yakalama`, `çıkarım`, `kare=WxH`, top conf.

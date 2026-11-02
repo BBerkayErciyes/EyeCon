@@ -450,11 +450,11 @@ void main() {
 
       expect(
         BenchmarkResult.summaryHeader,
-        'varyant | giriş | kaynak | çıkarım p50/p95 ms | yakalama p50/p95 ms | ort. en yüksek güven | rss MB',
+        'varyant | sha256 | giriş | kaynak | sıra | çıkarım p50/p95 ms | yakalama p50/p95 ms | ort. en yüksek güven | rss MB',
       );
-      expect(result.summaryRow, startsWith('yolo26n_int8 | 640x640 | kamera medium | 40/40 | '));
+      expect(result.summaryRow, startsWith('yolo26n_int8 | - | 640x640 | kamera medium | tek | 40/40 | '));
       expect(result.summaryRow, endsWith(' | 0.69 | 410'));
-      expect(result.summaryRow.split(' | '), hasLength(7));
+      expect(result.summaryRow.split(' | '), hasLength(9));
       expect(result.lines().last, '[BENCH] özet: ${result.summaryRow}');
       expect(result.lines()[result.lines().length - 2], '[BENCH] özet-başlık: ${BenchmarkResult.summaryHeader}');
       expect(result.lines().last.contains('\n'), isFalse);
@@ -463,7 +463,7 @@ void main() {
     test('sabit karede yakalama "-" yazılır', () async {
       final result = await measured(camera: false);
 
-      expect(result.summaryRow, contains(' | model | 40/40 | - | 0.69 | 410'));
+      expect(result.summaryRow, contains(' | model | tek | 40/40 | - | 0.69 | 410'));
     });
 
     test('ölçek açıkken ölçekli güven ayrıca yazılır', () async {
@@ -532,7 +532,7 @@ void main() {
       final text = logs.join('\n');
 
       expect(text, contains('[BENCH] varyant=yolo26n_int8 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)'));
-      expect(text, contains('[BENCH] özet: yolo26n_int8 | 640x640 | model | '));
+      expect(text, contains('[BENCH] özet: yolo26n_int8 | - | 640x640 | model | tek | '));
     });
 
     test('seçili varyant ve açık ölçek yansır', () async {
