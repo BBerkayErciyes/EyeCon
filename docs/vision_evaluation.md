@@ -89,3 +89,62 @@ class); float rotated 90°: FP 1 (clock) -> 0.
 `adb logcat -s flutter | findstr "[FRAME] [OCR]"` while running a release build. Expect `exif=6 ... döndürülen=90° dik=WxH` on the
 first frames if the camera plugin reports orientation via EXIF, or `exif=- ... döndürülen=0° ` if it already rotates pixels; either way
 `dik=` must be portrait (height > width). Please send a few lines if anything differs.
+
+## 5. Model comparison harness (C1)
+
+Compares the same photo set across model variants. **Nothing in the app uses these variants yet**; the default model is unchanged
+(`yolo26n_int8.tflite`).
+
+| Variant | Source | Status on this PC (Windows) |
+|---|---|---|
+| `n_int8` | `weights/yolo26n_int8.tflite` (current app model, 2.93 MB) | available |
+| `n_pt` | `yolo26n.pt` PyTorch float (5.54 MB), reference | available |
+| `s_pt` | `yolo26s.pt` PyTorch float (20.42 MB), reference | available (downloaded) |
+| `n_fp32`, `n_fp16`, `s_fp32`, `s_fp16`, `s_int8` | `scripts/export_variants.py` -> `weights/variants/*.tflite` | **not exported**: ultralytics refuses TFLite export on Windows ("LiteRT export only supported on Linux x86 and macOS") |
+
+So the FP16/FP32/`s` INT8 *TFLite* files and their sizes are still to be produced on Linux, WSL2, macOS or Colab:
+
+```
+pip install ultralytics tensorflow onnx2tf
+python scripts/export_variants.py            # n and s, float32 + float16 + int8
+# copy weights/variants/ back to this folder
+```
+(WSL2 Ubuntu exists on this PC but has no `pip` and needs `sudo` to install it, so I did not set it up. FP16 TFLite is
+weight-quantised float and should score like float32; the PyTorch float rows are the accuracy reference meanwhile.)
+For INT8 of the `s` model, `--data your_indoor.yaml` calibrates on your own scenes, which may reduce the score compression.
+
+### Photo set and labels
+
+Put your indoor photos in `ai_vision_models/photos/` (git-ignored) and copy `photos/labels.template.csv` to `photos/labels.csv`:
+
+```csv
+image,classes_present
+kitchen_1.jpg,refrigerator;microwave;sink
+hallway_2.jpg,
+```
+`classes_present` = COCO classes actually in the photo (`;`-separated, empty = nothing relevant). Lines starting with `#` are ignored.
+
+### Run
+
+```
+cd ai_vision_models
+python scripts/compare_models.py --images photos --labels photos/labels.csv --write-doc ../docs/vision_evaluation.md
+```
+Options: `--variants n_int8,s_pt`, `--thresholds 0.20,0.25,...`, `--ref-threshold 0.35`, `--target-precision 0.90`, `--min-support 5`.
+It runs every available variant once at the lowest threshold, then sweeps the thresholds in memory, and rewrites the block between
+the `RESULTS` markers below with: variant sizes and PC latency; precision / recall / FP per image per threshold; per-class
+precision/recall/FP; the confidence distribution of false positives (quartiles and 0.1-wide bins); and a recommended
+`classMinConfidence` per variant (lowest threshold with precision >= target, only for classes with >= `min-support` photos).
+
+Evaluation is at (photo, class) presence level: a class counts as found if any detection of it passes the threshold; there is no box
+matching or object counting. That keeps labelling to a class list but means two chairs and one are not distinguished.
+
+Smoke test on two stock images (bus.jpg, zidane.jpg; mechanics only, **not evidence about indoor accuracy**): `n_int8` recall drops
+1.00 -> 0.75 at threshold 0.50 while both float models keep 1.00 (INT8 score compression again); PC medians n_int8 226 ms,
+n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
+
+<!-- RESULTS:START -->
+## Model comparison (auto-generated)
+
+_Pending: no user photo set yet. Run the command above._
+<!-- RESULTS:END -->
