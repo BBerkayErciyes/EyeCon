@@ -103,18 +103,18 @@ Compares the same photo set across model variants. **Nothing in the app uses the
 | `n_int8` | `weights/yolo26n_int8.tflite` (current app model, 2.93 MB) | available |
 | `n_pt` | `yolo26n.pt` PyTorch float (5.54 MB), reference | available |
 | `s_pt` | `yolo26s.pt` PyTorch float (20.42 MB), reference | available (downloaded) |
-| `n_fp32`, `n_fp16`, `s_fp32`, `s_fp16`, `s_int8` | `scripts/export_variants.py` -> `weights/variants/*.tflite` | **not exported**: ultralytics refuses TFLite export on Windows ("LiteRT export only supported on Linux x86 and macOS") |
+| `n_fp32`, `n_w8a32`, `s_fp32`, `s_int8`, `s_w8a32` (+ experimental `n_fp16`, `s_fp16`) | `scripts/colab_export.py` on Colab -> `weights/variants/*.tflite` | **not exported yet**: Ultralytics' LiteRT export only runs on Linux x86 / macOS, and the Colab script has not been run |
 
-So the FP16/FP32/`s` INT8 *TFLite* files and their sizes are still to be produced on Linux, WSL2, macOS or Colab:
+So those *TFLite* files and their sizes are still to be produced on Colab (or Linux/macOS):
 
 ```
-pip install ultralytics tensorflow onnx2tf
-python scripts/export_variants.py            # n and s, float32 + float16 + int8
-# copy weights/variants/ back to this folder
+# in Colab (see ai_vision_models/COLAB.md for the exact steps, including the mandatory Restart session):
+!pip install -q ultralytics==8.4.183 "litert-torch>=0.9.0" "ai-edge-litert>=2.1.4"
+%run colab_export.py                # n and s: float32, int8 (calibrated), w8a32, experimental fp16
+# copy the downloaded variants back to ai_vision_models/weights/variants/
 ```
-(WSL2 Ubuntu exists on this PC but has no `pip` and needs `sudo` to install it, so I did not set it up. FP16 TFLite is
-weight-quantised float and should score like float32; the PyTorch float rows are the accuracy reference meanwhile.)
-For INT8 of the `s` model, `--data your_indoor.yaml` calibrates on your own scenes, which may reduce the score compression.
+(WSL2 Ubuntu exists on this PC but has no `pip` and needs `sudo` to install it, so I did not set it up. Ultralytics 8.4.183 does not export a separate FP16 file (LiteRT runs the FP32 model in FP16 at runtime), so `*_fp16.tflite` is an experimental conversion; the PyTorch float rows are the accuracy reference meanwhile.)
+For the INT8 variants, `--indoor indoor_photos.zip` adds your own scenes to the 300+ COCO calibration images, which may reduce the score compression; `w8a32` (weight-only INT8) needs no calibration at all.
 
 ### Photo set and labels
 

@@ -17,10 +17,11 @@ FP güveni = o sınıfın o fotoğraftaki en yüksek tespit güveni.
 
 Varyantlar (bulunanlar karşılaştırılır; eksikler atlanır):
     n_int8   weights/yolo26n_int8.tflite        (uygulamadaki mevcut model)
-    n_fp16   weights/variants/yolo26n_float16.tflite
+    n_fp16   weights/variants/yolo26n_fp16.tflite      (deneysel; bkz. COLAB.md)
+    n_w8a32  weights/variants/yolo26n_w8a32.tflite     (yalnızca ağırlık INT8)
     n_fp32   weights/variants/yolo26n_float32.tflite
     n_pt     yolo26n.pt                          (PyTorch float, referans)
-    s_int8 / s_fp16 / s_fp32 / s_pt              (yolo26s, aynı adlandırma)
+    s_int8 / s_fp16 / s_fp32 / s_w8a32 / s_pt    (yolo26s, aynı adlandırma)
 """
 import argparse
 import csv
@@ -35,11 +36,13 @@ from ultralytics import YOLO
 
 VARIANTS = {
     "n_int8": "weights/yolo26n_int8.tflite",
-    "n_fp16": "weights/variants/yolo26n_float16.tflite",
+    "n_fp16": "weights/variants/yolo26n_fp16.tflite",
+    "n_w8a32": "weights/variants/yolo26n_w8a32.tflite",
     "n_fp32": "weights/variants/yolo26n_float32.tflite",
     "n_pt": "yolo26n.pt",
     "s_int8": "weights/variants/yolo26s_int8.tflite",
-    "s_fp16": "weights/variants/yolo26s_float16.tflite",
+    "s_fp16": "weights/variants/yolo26s_fp16.tflite",
+    "s_w8a32": "weights/variants/yolo26s_w8a32.tflite",
     "s_fp32": "weights/variants/yolo26s_float32.tflite",
     "s_pt": "yolo26s.pt",
 }
@@ -241,7 +244,7 @@ def main():
     for name in wanted:
         path = VARIANTS[name]
         if not os.path.exists(path):
-            print(f"[ATLANDI] {name}: {path} yok (scripts/export_variants.py)")
+            print(f"[ATLANDI] {name}: {path} yok (ai_vision_models/COLAB.md)")
             continue
         print(f"[RUN] {name} ...")
         detections, median_ms = run_variant(path, args.images, files, min(thresholds))
