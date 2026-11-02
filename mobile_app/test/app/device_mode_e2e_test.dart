@@ -6,11 +6,14 @@ import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
+import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
+import 'package:mobile_app/data/device/device_protocol_v2.dart';
+import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/device_events.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
@@ -38,6 +41,10 @@ class _Rig {
   final tts = _InstantTts();
   final call = FakeEmergencyCall();
   final log = InMemoryEventLogRepository();
+  final recognitions = InMemoryRecognitionRepository();
+  final detector = FakeDetector()..autoResult = [detectionAt('chair', 0.1, 0.5)];
+  final reader = FakeTextReader();
+  final barcodes = FakeBarcodeReader();
   final settings = InMemorySettingsRepository(
     UserSettings(
       emergencyName: 'Ayşe',
@@ -55,8 +62,10 @@ class _Rig {
         wsConnectorProvider.overrideWithValue(connector.call),
         deviceNetworkPortProvider.overrideWithValue(network),
         ttsProvider.overrideWithValue(tts),
-        objectDetectorProvider
-            .overrideWithValue(FakeDetector()..autoResult = []),
+        objectDetectorProvider.overrideWithValue(detector),
+        textReaderProvider.overrideWithValue(reader),
+        barcodeReaderProvider.overrideWithValue(barcodes),
+        recognitionRepositoryProvider.overrideWithValue(recognitions),
         emergencyCallPortProvider.overrideWithValue(call),
         settingsRepositoryProvider.overrideWithValue(settings),
         eventLogRepositoryProvider.overrideWithValue(log),
@@ -89,6 +98,13 @@ class _Rig {
     glasses.receive(bytes ?? helloBytes(fw: '2.0.0'));
     await pumpEventQueue();
   }
+
+  /// Firmware MODE_STATE gönderir: bağlantı "active" olur (düğme eylemleri için gerekli).
+  Future<void> activate() => fromGlasses(modeStateBytes());
+
+  /// Telefonun istediği kareyi gözlük olarak yollar.
+  Future<void> answerCapture(int requestId) =>
+      fromGlasses(frameBytes(requestId: requestId, reason: 2));
 
   Future<void> fromGlasses(Uint8List bytes) async {
     glasses.receive(bytes);
@@ -220,6 +236,119 @@ void main() {
 
       expect(rig.call.calls, hasLength(1));
       expect(rig.glasses.sentOfType(0x86), hasLength(2));
+    });
+  });
+
+  group('tek ve çift basış', () {
+    test('tek basış: VGA kare istenir, nesneler okunur, kayda geçer', () async {
+      await rig.start();
+      await rig.hello();
+      await rig.activate();
+
+      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
+
+      final request = rig.glasses.sentOfType(0x82).single;
+
+      expect(
+        request.toList(),
+        DeviceProtocolV2.encodeCaptureRequest(CaptureResolution.vga, 1).toList(),
+      );
+
+      await rig.answerCapture(1);
+
+      expect(rig.tts.spoken, contains('Görüntüde: sandalye.'));
+
+      final record = rig.recognitions.records.single;
+
+      expect(record.kind, RecognitionKind.object);
+      expect(record.trigger, RecognitionTrigger.buttonSingle);
+      expect(rig.log.entries.map((e) => e.type), contains(EventType.button));
+    });
+
+    test('tek basış: akıştaki başka kimlikli kare yok sayılır, doğru kare beklenir',
+        () async {
+      await rig.start();
+      await rig.hello();
+      await rig.activate();
+      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
+
+      // Akış karesi engel hattına gider ama tanıma isteğinin cevabı sayılmaz.
+      await rig.fromGlasses(frameBytes(requestId: 0, reason: 1));
+      expect(rig.recognitions.records, isEmpty);
+      expect(rig.tts.spoken.where((t) => t.startsWith('Görüntüde')), isEmpty);
+
+      await rig.answerCapture(1);
+
+      expect(rig.recognitions.records, hasLength(1));
+    });
+
+    test('çift basış: SVGA kare istenir, yazı OCR ile sesli okunur', () async {
+      rig.reader.result = 'Çıkış';
+
+      await rig.start();
+      await rig.hello();
+      await rig.activate();
+      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.double.index));
+
+      expect(
+        rig.glasses.sentOfType(0x82).single.toList(),
+        DeviceProtocolV2.encodeCaptureRequest(CaptureResolution.svga, 1).toList(),
+      );
+
+      await rig.answerCapture(1);
+
+      expect(rig.tts.spoken, contains('Çıkış'));
+
+      final record = rig.recognitions.records.single;
+
+      expect(record.kind, RecognitionKind.text);
+      expect(record.trigger, RecognitionTrigger.buttonDouble);
+      expect(record.payload['text'], 'Çıkış');
+      expect(rig.barcodes.calls, 0, reason: 'metin varsa barkoda bakılmaz');
+    });
+
+    test('çift basış: metin yoksa aynı kareden barkod okunur (UC-04)', () async {
+      rig.reader.result = '';
+      rig.barcodes.result = const [BarcodeResult(value: '8690504', format: 'ean13')];
+
+      await rig.start();
+      await rig.hello();
+      await rig.activate();
+      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.double.index));
+      await rig.answerCapture(1);
+
+      expect(rig.tts.spoken, contains('Barkod: 8 6 9 0 5 0 4'));
+      expect(rig.barcodes.seen.single, rig.reader.seen.single);
+      expect(rig.recognitions.records.single.kind, RecognitionKind.barcode);
+      expect(rig.log.entries.map((e) => e.type), contains(EventType.barcode));
+    });
+
+    test('bağlantı etkin değilken (MODE_STATE gelmeden) basış "bağlı değil" der',
+        () async {
+      await rig.start();
+      await rig.hello();
+
+      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
+
+      expect(rig.tts.spoken, contains('Gözlük bağlı değil.'));
+      expect(rig.glasses.sentOfType(0x82), isEmpty);
+    });
+
+    test('okuma sürerken (çift basış) normal engel anonsları bekler', () async {
+      rig.reader.result = 'Uzun yazı';
+
+      await rig.start();
+      await rig.hello();
+      await rig.activate();
+      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.double.index));
+
+      expect(rig.container.read(announcementHoldProvider).active, isTrue);
+
+      await rig.answerCapture(1);
+      await pumpEventQueue();
+
+      expect(rig.container.read(announcementHoldProvider).active, isFalse,
+          reason: 'konuşma bitince serbest (anlık TTS)');
     });
   });
 

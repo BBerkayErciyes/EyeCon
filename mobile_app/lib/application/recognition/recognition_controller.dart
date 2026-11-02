@@ -8,6 +8,7 @@ import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/mode_ports.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../../domain/ports/repositories.dart';
+import '../../domain/services/detection_policy.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../capture/capture_frame.dart';
 import '../speech/announcement_keys.dart';
@@ -28,6 +29,10 @@ class RecognitionController {
   final AnnouncementKeyFactory _keys;
   final Duration frameTimeout;
 
+  /// Güven katmanları: medium altındaki tespit söylenmez, medium..high arası
+  /// "muhtemelen" ile söylenir (ham düşük güvenli tespitler asla okunmaz).
+  final DetectionPolicy _policy;
+
   bool _busy = false;
 
   RecognitionController({
@@ -41,7 +46,9 @@ class RecognitionController {
     DateTime Function()? clock,
     AnnouncementKeyFactory? keys,
     this.frameTimeout = const Duration(seconds: 4),
-  })  : _frames = frames,
+    DetectionPolicy policy = DetectionPolicy.defaults,
+  })  : _policy = policy,
+        _frames = frames,
         _detector = detector,
         _announcements = announcements,
         _repository = repository,
@@ -96,21 +103,28 @@ class RecognitionController {
   }
 
   String _summarise(List<Detection> detections) {
-    if (detections.isEmpty) return 'Tanınan bir şey yok.';
-
     final counts = <String, int>{};
 
     for (final detection in detections) {
-      counts.update(detection.className, (n) => n + 1, ifAbsent: () => 1);
+      if (detection.confidence < _policy.mediumConfidence) continue;
+
+      final hedged = detection.confidence < _policy.highFor(detection.className);
+      final label = _formatter.labelForClass(detection.className);
+
+      counts.update(
+        hedged ? 'muhtemelen $label' : label,
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
     }
+
+    if (counts.isEmpty) return 'Tanınan bir şey yok.';
 
     final ordered = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final parts = [
       for (final entry in ordered.take(maxSpokenGroups))
-        entry.value == 1
-            ? _formatter.labelForClass(entry.key)
-            : '${entry.value} ${_formatter.labelForClass(entry.key)}',
+        entry.value == 1 ? entry.key : '${entry.value} ${entry.key}',
     ];
 
     return 'Görüntüde: ${parts.join(', ')}.';
