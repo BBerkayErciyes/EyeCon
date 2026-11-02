@@ -12,7 +12,8 @@ Report anything that differs; a few log lines are enough.
 - [ ] Text and barcode reading work with the phone held upright.
 
 ## 2. Detection accuracy (needs `docs/vision_evaluation.md` §3)
-- [ ] Point at a microwave/oven: no spoken "mikrodalga". If it is confident (>= 0.45) you hear a generic **"engel"** with vibration.
+- [ ] Boxes below 40 % are not drawn and drawn boxes show a percentage; the developer switch **Tüm tespitleri göster** draws the faint 20-40 % candidates (no percentage). `[DETECT]` lines show `ham` vs `overlay` counts and the thresholds.
+- [ ] Point at a microwave/oven: no spoken "mikrodalga". If it is confident (>= 0.45) and stable you hear a generic **"engel"** with vibration.
 - [ ] A person/chair at medium confidence is announced as **"muhtemelen ..."**; a clear one by name.
 - [ ] A close object (< 0.5 m) is announced immediately (no 2-of-3 wait).
 - [ ] Single press / **Tanı** does not read 0.2-0.3 junk ("Tanınan bir şey yok.").

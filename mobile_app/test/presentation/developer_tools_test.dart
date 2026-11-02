@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/providers/bench_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
+import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
@@ -118,5 +120,44 @@ void main() {
 
     expect(button.onPressed, isNull);
     expect(find.text('Ölçüm için asistanı durdurun.'), findsOneWidget);
+  });
+
+  testWidgets('"Tüm tespitleri göster": varsayılan kapalı, açılır, kalıcı değil',
+      (tester) async {
+    final container = await pump(tester);
+
+    expect(container.read(showAllDetectionsProvider), isFalse);
+
+    final tile = find.widgetWithText(SwitchListTile, 'Tüm tespitleri göster');
+
+    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(container.read(showAllDetectionsProvider), isTrue);
+    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+
+    // Ayarlara yazılmaz: depo değişmedi, yeni bir kapsayıcıda yine kapalıdır.
+    expect(await repo.load(), const UserSettings());
+    expect(ProviderContainer().read(showAllDetectionsProvider), isFalse);
+  });
+
+  testWidgets('asistan çalışırken de açılıp kapanabilir (yalnızca gösterim)',
+      (tester) async {
+    final container = await pump(tester);
+
+    (container.read(assistantControllerProvider.notifier) as _Assistant)
+        .setPhase(AssistantPhase.running);
+    await tester.pump();
+
+    final tile = find.widgetWithText(SwitchListTile, 'Tüm tespitleri göster');
+
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(container.read(showAllDetectionsProvider), isTrue);
   });
 }

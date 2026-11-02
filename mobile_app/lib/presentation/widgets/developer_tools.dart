@@ -18,6 +18,7 @@ class DeveloperTools extends ConsumerWidget {
     final settings = ref.watch(userSettingsControllerProvider);
     final policy = ref.watch(detectionPolicyProvider);
     final bench = ref.watch(benchmarkControllerProvider);
+    final showAll = ref.watch(showAllDetectionsProvider);
     final phase = ref.watch(
       assistantControllerProvider.select((state) => state.phase),
     );
@@ -54,7 +55,21 @@ class DeveloperTools extends ConsumerWidget {
             policy.modelPathFor(settings.modelProfile),
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Tüm tespitleri göster'),
+            subtitle: Text(
+              'Ham adayların hepsini (güven >= '
+              '${policy.modelConfidence.toStringAsFixed(2)}) çizer; '
+              'eşiğin altındakiler soluk ve yüzdesizdir. Yalnızca gösterim; '
+              'kaydedilmez.',
+            ),
+            value: showAll,
+            onChanged: (value) =>
+                ref.read(showAllDetectionsProvider.notifier).state = value,
+          ),
+          const SizedBox(height: 8),
           Text('Kamera çözünürlüğü', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           SegmentedButton<CapturePreset>(

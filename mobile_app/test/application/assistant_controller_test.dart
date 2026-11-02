@@ -263,9 +263,33 @@ void main() {
 
     await controller().stop();
 
-    expect(logLines.every((line) => line.startsWith('[METRICS]')), isTrue);
+    expect(
+      logLines.every(
+        (line) => line.startsWith('[METRICS]') || line.startsWith('[DETECT]'),
+      ),
+      isTrue,
+    );
 
     final summary = logLines.join('\n');
+
+    // Etkin eşikler hem [DETECT] başlığında hem [METRICS] özetinde yazılır.
+    const thresholds = 'model=0.20 overlay=0.40 medium=0.40 high=0.60';
+
+    expect(summary, contains('[DETECT] eşikler: $thresholds'));
+    expect(summary, contains('[METRICS] eşikler: $thresholds'));
+
+    // Kare başına [DETECT]: ham / overlay / anons katman sayıları + kısa eşikler.
+    final detect = logLines.where((l) => l.startsWith('[DETECT] #'));
+
+    expect(detect, hasLength(1));
+    expect(
+      detect.single,
+      allOf(
+        contains('[DETECT] #1 ham=1 overlay=1 >=medium=1 >=high=1'),
+        contains('en-yüksek=chair@0.80'),
+        endsWith('ov=0.40 med=0.40 hi=0.60'),
+      ),
+    );
 
     expect(summary, contains('kaynak: fake'));
     expect(summary, contains('kare: alınan=1 işlenen=1'));

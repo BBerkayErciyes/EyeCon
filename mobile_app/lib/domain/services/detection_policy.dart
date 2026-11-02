@@ -15,7 +15,7 @@ enum MediumStyle {
 
 /// Bir model profilinin (fast/balanced) model dosyası ve eşik geçersiz kılmaları.
 /// `overrides` anahtarları: `modelConfidence`, `mediumConfidence`,
-/// `highConfidence`, `genericMinConfidence`, `visionOnlyMinConfidence`,
+/// `highConfidence`, `overlayMinConfidence`, `genericMinConfidence`, `visionOnlyMinConfidence`,
 /// `instantConfidence` (farklı model, farklı skor ölçeği demektir).
 class ModelProfileConfig {
   final String label;
@@ -43,8 +43,14 @@ class ModelProfileConfig {
 /// Skorlar INT8 `yolo26n` ölçeğindedir (aynı sahnede en yüksek güven ~0.69,
 /// float ~0.88).
 class DetectionPolicy {
-  /// Modele verilen en düşük güven (eşya arama için gevşek bırakılır).
+  /// Modele verilen en düşük güven: ham adaylar (eşya arama için gevşek
+  /// bırakılır). Füzyon, görüntü-yalnız yedek ve titreşim bunlardan beslenir.
   final double modelConfidence;
+
+  /// Ekranda kutu çizmek için en düşük güven. YALNIZCA gösterimi etkiler;
+  /// füzyonu, anonsları ve titreşimi etkilemez. Güven yüzdesi de yalnızca bu
+  /// eşiğin üstündeki kutularda yazılır.
+  final double overlayMinConfidence;
 
   final double mediumConfidence;
   final double highConfidence;
@@ -83,8 +89,9 @@ class DetectionPolicy {
 
   const DetectionPolicy({
     this.modelConfidence = 0.20,
-    this.mediumConfidence = 0.35,
-    this.highConfidence = 0.50,
+    this.overlayMinConfidence = 0.40,
+    this.mediumConfidence = 0.40,
+    this.highConfidence = 0.60,
     this.mediumStyle = MediumStyle.hedged,
     this.genericMinConfidence = 0.45,
     this.visionOnlyMinConfidence = 0.45,
@@ -125,7 +132,8 @@ class DetectionPolicy {
     },
   })  : assert(smoothingRequired >= 1),
         assert(smoothingRequired <= smoothingWindow),
-        assert(mediumConfidence <= highConfidence);
+        assert(mediumConfidence <= highConfidence),
+        assert(overlayMinConfidence <= mediumConfidence);
 
   static const DetectionPolicy defaults = DetectionPolicy();
 
@@ -141,6 +149,7 @@ class DetectionPolicy {
 
     return DetectionPolicy(
       modelConfidence: o['modelConfidence'] ?? modelConfidence,
+      overlayMinConfidence: o['overlayMinConfidence'] ?? overlayMinConfidence,
       mediumConfidence: o['mediumConfidence'] ?? mediumConfidence,
       highConfidence: o['highConfidence'] ?? highConfidence,
       mediumStyle: mediumStyle,
@@ -157,6 +166,24 @@ class DetectionPolicy {
       defaultModelProfile: defaultModelProfile,
       modelProfiles: modelProfiles,
     );
+  }
+
+  /// Günlüklerde (`[METRICS]`, `[DETECT]`) yazılan etkin eşikler; sonuçlar
+  /// farklı ayarlarla karşılaştırılabilsin diye.
+  String describe() {
+    String f(double v) => v.toStringAsFixed(2);
+
+    final perClass = classHighConfidence.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+
+    return 'model=${f(modelConfidence)} overlay=${f(overlayMinConfidence)} '
+        'medium=${f(mediumConfidence)} high=${f(highConfidence)} '
+        'sınıfa-özel-high={${perClass.map((e) => '${e.key}:${f(e.value)}').join(',')}} '
+        'genel-engel=${f(genericMinConfidence)} '
+        'görüntü-yalnız=${f(visionOnlyMinConfidence)} '
+        'doğrulama=$smoothingRequired/$smoothingWindow '
+        'anlık=${f(instantConfidence)} tehlike<=${dangerBypassMm}mm '
+        'orta-stil=${mediumStyle.name}';
   }
 
   /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
@@ -191,6 +218,8 @@ class DetectionPolicy {
 
     return DetectionPolicy(
       modelConfidence: number('modelConfidence', base.modelConfidence),
+      overlayMinConfidence:
+          number('overlayMinConfidence', base.overlayMinConfidence),
       mediumConfidence: number('mediumConfidence', base.mediumConfidence),
       highConfidence: number('highConfidence', base.highConfidence),
       mediumStyle: style == 'generic'

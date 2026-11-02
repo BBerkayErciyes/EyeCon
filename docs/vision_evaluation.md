@@ -34,7 +34,9 @@ fails if they differ; `evaluate_photos.py` reads the same file).
 
 | Mechanism | Setting | Effect |
 |---|---|---|
-| Confidence tiers | `highConfidence` 0.50 (+ `classHighConfidence`: person 0.55, tv/refrigerator 0.60, ...), `mediumConfidence` 0.35, `mediumStyle` | `>= high`: the class is spoken ("sandalye"). `medium..high`: "muhtemelen sandalye" (`hedged`) or just "engel" (`generic`). Below medium: no class name and the detection is not an obstacle (ToF-only obstacles are unaffected and still say "engel"). |
+| Raw candidates | `modelConfidence` 0.20 | Everything the model returns at or above this is a *candidate*. Fusion, the vision-only fallback, haptics and "Eşya Bul" work on candidates, unchanged by the two thresholds below. |
+| Overlay (display only) | `overlayMinConfidence` 0.40 | Boxes below it are not drawn; the confidence percentage is written only on drawn boxes. Developer switch **Tüm tespitleri göster** (not persisted, default off) draws all raw candidates faintly, without percentage. Must satisfy `model <= overlay <= medium <= high` (tested for the Dart defaults and the JSON). |
+| Confidence tiers | `highConfidence` 0.60 (+ `classHighConfidence`: person 0.55, tv/refrigerator 0.60, ... — unchanged, still waiting for the evaluation data), `mediumConfidence` 0.40, `mediumStyle` | `>= high`: the class is spoken ("sandalye"). `medium..high`: "muhtemelen sandalye" (`hedged`) or just "engel" (`generic`). Below medium: no class name and the detection is not an obstacle (ToF-only obstacles are unaffected and still say "engel"). |
 | Class allow / deny lists | `obstacleClasses`, `ignoredClasses` | A class outside the allowlist (e.g. `microwave`) is never *named*. With confidence `>= genericMinConfidence` (0.45) it is still reported as a generic "engel" and still drives the distance estimate and vibration in phone mode; it is not silently dropped. It stays drawn on the overlay and findable in **Eşya Bul**. |
 | Temporal smoothing | `smoothingWindow` 3, `smoothingRequired` 2, `instantConfidence` 0.60 | A class must be seen in 2 of the last 3 frames; a very confident detection passes at once. |
 | Danger bypass | `dangerBypassMm` 500 | A detection whose estimated distance is `<= 500 mm` (phone mode, from the box) skips smoothing. With glasses the ToF reading already produces the Danger obstacle independent of any class confirmation. |
@@ -186,3 +188,10 @@ if the phone has >= 6 GB RAM and a quick `[BENCH]` of `balanced` on the fixed fr
 
 _Pending: no user photo set yet. Run the command above._
 <!-- RESULTS:END -->
+
+### Comparing runs: `[DETECT]` and `[METRICS]` threshold lines
+
+Every run logs the active thresholds so results can be compared across settings:
+`[DETECT] eşikler: model=0.20 overlay=0.40 medium=0.40 high=0.60 sınıfa-özel-high={...} genel-engel=0.45 görüntü-yalnız=0.45 doğrulama=2/3 anlık=0.60 tehlike<=500mm orta-stil=hedged`
+once at start, one `[DETECT] #<frame> ham=N overlay=N >=medium=N >=high=N engel=N en-yüksek=class@conf,... | ov=0.40 med=0.40 hi=0.60`
+line per analysed frame, and the same threshold string as `[METRICS] eşikler: ...` in the end-of-run summary.

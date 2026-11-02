@@ -37,6 +37,7 @@ class AssistantController extends Notifier<AssistantState> {
   RunMetrics _metrics = RunMetrics();
 
   bool _speechEnabled = false;
+  int _detectLogged = 0;
 
   /// Senaryo bittiğinde son anonsun bitmesi için beklenecek en uzun süre.
   static const Duration _drainTimeout = Duration(seconds: 5);
@@ -81,11 +82,13 @@ class AssistantController extends Notifier<AssistantState> {
       await ref.read(backgroundServiceProvider).start();
       _metrics = RunMetrics();
       _startedAt = DateTime.now();
+      _detectLogged = 0;
       queue.resetCounters();
 
       final log = ref.read(metricsLogProvider);
 
       log('[METRICS] TTS durumu: ${status.name}');
+      log('[DETECT] eşikler: ${ref.read(activePolicyProvider).describe()}');
 
       // Model yükleme ve ısınma, sinyal kaynağı başlamadan (sistem boştayken)
       // yapılır; ilk gerçek kare ısınma maliyetini ödemez.
@@ -109,6 +112,7 @@ class AssistantController extends Notifier<AssistantState> {
 
         if (report.kind == ReportKind.vision) {
           state = state.copyWith(lastReport: report);
+          _logDetect(report);
         }
       });
       _speechSubscription = queue.started
@@ -189,6 +193,7 @@ class AssistantController extends Notifier<AssistantState> {
     final log = ref.read(metricsLogProvider);
 
     final lines = _metrics.format(
+      thresholds: ref.read(activePolicyProvider).describe(),
       source: ref.read(signalSourceProvider).label,
       elapsed: DateTime.now().difference(_startedAt),
       counters: RunCounters(
@@ -218,6 +223,36 @@ class AssistantController extends Notifier<AssistantState> {
       case TtsStatus.unavailable:
         return const [AssistantIssue.ttsUnavailable];
     }
+  }
+
+  /// Kare başına tek `[DETECT]` satırı: ham aday sayısı, gösterilen (overlay
+  /// eşiği üstü) ve anons katmanlarına göre sayılar, en yüksek aday ve etkin
+  /// eşikler. Sonuçlar farklı eşiklerle karşılaştırılabilsin diye her satırda
+  /// kısa eşik özeti vardır.
+  void _logDetect(ObstacleReport report) {
+    final policy = ref.read(activePolicyProvider);
+    final raw = report.detections;
+    final shown =
+        raw.where((d) => d.confidence >= policy.overlayMinConfidence).length;
+    final medium = raw.where((d) => d.confidence >= policy.mediumConfidence).length;
+    final high = raw.where((d) => d.confidence >= policy.highFor(d.className)).length;
+    final top = raw.isEmpty
+        ? '-'
+        : (raw.toList()..sort((a, b) => b.confidence.compareTo(a.confidence)))
+            .take(3)
+            .map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}')
+            .join(',');
+
+    _detectLogged++;
+
+    ref.read(metricsLogProvider)(
+      '[DETECT] #${report.frameSequence ?? _detectLogged} ham=${raw.length} '
+      'overlay=$shown >=medium=$medium >=high=$high '
+      'engel=${report.obstacles.length} en-yüksek=$top | '
+      'ov=${policy.overlayMinConfidence.toStringAsFixed(2)} '
+      'med=${policy.mediumConfidence.toStringAsFixed(2)} '
+      'hi=${policy.highConfidence.toStringAsFixed(2)}',
+    );
   }
 
   void _onConnection(DeviceConnectionState connection) {
