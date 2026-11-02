@@ -11,6 +11,24 @@ abstract class BackgroundServicePort {
   Future<void> stop();
 }
 
+/// Pil iyileştirmesi (Doze/uygulama bekletme) durumu. Kısıtlıysa sistem
+/// uygulamayı ekran kapalıyken durdurabilir (SOS ve engel uyarısı kesilir).
+enum BatteryOptimization { exempt, restricted, notRequired }
+
+abstract class BatteryOptimizationPort {
+  Future<BatteryOptimization> optimizationStatus();
+
+  /// Sistemin "pil kısıtlamasını kaldır" penceresini açar. Pencere açıldıysa
+  /// true; kullanıcının seçimi için sonra `optimizationStatus()` yeniden okunmalıdır.
+  Future<bool> requestExemption();
+}
+
+/// Kamera çalışma anı izni.
+abstract class CameraPermissionPort {
+  /// İzin verildiyse (ya da zaten varsa) true.
+  Future<bool> request();
+}
+
 /// Ön plan servis bildirimi için çalışma anı izni (Android 13+).
 abstract class NotificationPermissionPort {
   Future<NotificationPermission> status();

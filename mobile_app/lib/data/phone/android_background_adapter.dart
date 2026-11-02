@@ -6,7 +6,10 @@ import '../../domain/ports/background_ports.dart';
 /// `eyecon/background`). Kanal yoksa (eklenti/platform yok) hata atmaz:
 /// başlatma `false`, izin `denied` döner.
 class AndroidBackgroundAdapter
-    implements BackgroundServicePort, NotificationPermissionPort {
+    implements
+        BackgroundServicePort,
+        NotificationPermissionPort,
+        BatteryOptimizationPort {
   static const MethodChannel defaultChannel = MethodChannel('eyecon/background');
 
   final MethodChannel _channel;
@@ -64,11 +67,45 @@ class AndroidBackgroundAdapter
       return false;
     }
   }
+
+  @override
+  Future<BatteryOptimization> optimizationStatus() async => _batteryStatus();
+
+  Future<BatteryOptimization> _batteryStatus() async {
+    try {
+      switch (await _channel.invokeMethod<String>('batteryOptimizationStatus')) {
+        case 'exempt':
+          return BatteryOptimization.exempt;
+        case 'notRequired':
+          return BatteryOptimization.notRequired;
+        default:
+          return BatteryOptimization.restricted;
+      }
+    } on PlatformException {
+      return BatteryOptimization.restricted;
+    } on MissingPluginException {
+      return BatteryOptimization.restricted;
+    }
+  }
+
+  @override
+  Future<bool> requestExemption() async {
+    try {
+      return await _channel.invokeMethod<bool>('requestBatteryExemption') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 }
 
 /// Android dışı platformlar ve testler: servis yok, izin gerekmez.
 class NoBackgroundSupport
-    implements BackgroundServicePort, NotificationPermissionPort {
+    implements
+        BackgroundServicePort,
+        NotificationPermissionPort,
+        BatteryOptimizationPort {
   const NoBackgroundSupport();
 
   @override
@@ -83,4 +120,11 @@ class NoBackgroundSupport
 
   @override
   Future<bool> request() async => true;
+
+  @override
+  Future<BatteryOptimization> optimizationStatus() async =>
+      BatteryOptimization.notRequired;
+
+  @override
+  Future<bool> requestExemption() async => true;
 }

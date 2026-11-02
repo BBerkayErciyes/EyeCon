@@ -1,3 +1,4 @@
+import '../../application/onboarding/onboarding_controller.dart';
 import '../widgets/mode_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,6 +91,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _sectionTitle(context, 'Kurulum'),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.replay),
+              label: const Text('Kurulumu yeniden çalıştır'),
+              onPressed: () async {
+                final navigator = Navigator.of(context);
+
+                await _controller.setOnboardingDone(false);
+                ref.invalidate(onboardingDoneProvider);
+                navigator.popUntil((route) => route.isFirst);
+              },
+            ),
+            const SizedBox(height: 16),
             _sectionTitle(context, 'Çalışma modu'),
             const ModeSelector(),
             const SizedBox(height: 16),

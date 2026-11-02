@@ -1,8 +1,13 @@
 package com.example.mobile_app
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -85,6 +90,8 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 "notificationStatus" -> result.success(notificationStatus())
+                "batteryOptimizationStatus" -> result.success(batteryOptimizationStatus())
+                "requestBatteryExemption" -> result.success(requestBatteryExemption())
                 "requestNotification" -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                         result.success(true)
@@ -111,6 +118,38 @@ class MainActivity : FlutterActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         return if (granted) "granted" else "denied"
+    }
+
+    /** "notRequired" (Android 5 ve altı), "exempt" veya "restricted". */
+    private fun batteryOptimizationStatus(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return "notRequired"
+
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+
+        return if (power.isIgnoringBatteryOptimizations(packageName)) "exempt" else "restricted"
+    }
+
+    /**
+     * Sistemin "pil kısıtlamasını kaldır" penceresini açar (kullanıcı onaylar).
+     * Doğrudan istek açılamazsa genel pil iyileştirme ayarları açılır.
+     */
+    private fun requestBatteryExemption(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+
+        return try {
+            startActivity(
+                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .setData(Uri.parse("package:$packageName")),
+            )
+            true
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                true
+            } catch (e2: Exception) {
+                false
+            }
+        }
     }
 
     /** İzin zaten varsa hemen true; yoksa sistem penceresini açar, sonuç gelince döner. */
