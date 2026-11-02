@@ -368,11 +368,14 @@ class FakeModePort implements ModePort {
     controller.add(next);
   }
 
+  /// `setMode` cevabı (reddi simüle etmek için).
+  bool setModeResult = true;
+
   @override
   Future<bool> setMode(OperatingMode mode) async {
     setModes.add(mode);
 
-    return true;
+    return setModeResult;
   }
 
   @override
