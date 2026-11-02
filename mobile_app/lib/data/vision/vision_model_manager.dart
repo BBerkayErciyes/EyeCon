@@ -5,7 +5,9 @@ import 'package:ultralytics_yolo/ultralytics_yolo.dart';
 import '../../domain/entities/bounding_box.dart';
 import '../../domain/entities/detection.dart';
 import '../../domain/entities/detection_result.dart';
+import '../../domain/entities/loaded_model.dart';
 import '../../domain/ports/object_detector_port.dart';
+import 'model_file_stager.dart';
 import 'vision_config.dart';
 import 'warmup_frame.dart';
 
@@ -15,21 +17,31 @@ import 'warmup_frame.dart';
 ///
 /// `initialize()` modeli yükler ve siyah bir kareyle ısıtır; ilk çıkarımın
 /// başlatma maliyeti (cihazda ~1 sn) sistem boştayken ödenir.
-class VisionModelManager implements ObjectDetectorPort {
+///
+/// Model dosyası eklentiye `assets/...` yoluyla DEĞİL, [ModelFileStager]'ın hazırladığı
+/// içerik adresli mutlak yolla verilir: eklenti asset'leri dosya adına göre önbelleğe
+/// alıp içeriğe bakmadan yeniden kullandığından, aynı adlı iki model karışıyordu.
+class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
   final VisionConfig config;
+  final void Function(String line)? _log;
+  late final ModelFileStager _stager;
 
-  late final YOLO _model = YOLO(
-    modelPath: config.modelPath,
-    task: YOLOTask.detect,
-    useGpu: config.useGpu,
-    numItemsThreshold: config.maxDetections,
-  );
-
+  YOLO? _model;
+  LoadedModel? _loadedModel;
   Future<void>? _loading;
   bool _busy = false;
   bool _disposed = false;
 
-  VisionModelManager({this.config = const VisionConfig()});
+  VisionModelManager({
+    this.config = const VisionConfig(),
+    ModelFileStager? stager,
+    void Function(String line)? log,
+  }) : _log = log {
+    _stager = stager ?? ModelFileStager.platform();
+  }
+
+  @override
+  LoadedModel? get loadedModel => _loadedModel;
 
   @override
   String get name => 'ultralytics/${config.useGpu ? 'gpu' : 'cpu'}';
@@ -50,9 +62,33 @@ class VisionModelManager implements ObjectDetectorPort {
   }
 
   Future<void> _loadAndWarmUp() async {
-    final loaded = await _model.loadModel();
+    var pluginPath = config.modelPath;
+
+    if (pluginPath.startsWith('assets/')) {
+      _loadedModel = await _stager.stage(pluginPath);
+      pluginPath = _loadedModel!.filePath;
+    }
+
+    if (_disposed) throw StateError('VisionModelManager kapatıldı.');
+
+    final model = _model = YOLO(
+      modelPath: pluginPath,
+      task: YOLOTask.detect,
+      useGpu: config.useGpu,
+      numItemsThreshold: config.maxDetections,
+    );
+    final loaded = await model.loadModel();
 
     if (!loaded) throw StateError('Model yüklenemedi: ${config.modelPath}');
+
+    final info = _loadedModel;
+
+    _log?.call(
+      info == null
+          ? '[MODEL] yüklendi: dosya=$pluginPath'
+          : '[MODEL] yüklendi: varyant=${info.name} ${info.describe()}'
+              '${info.reusedFile ? ' (hazır dosya yeniden kullanıldı)' : ' (yeni yazıldı)'}',
+    );
 
     for (var run = 0; run < config.warmupRuns; run++) {
       try {
@@ -65,7 +101,7 @@ class VisionModelManager implements ObjectDetectorPort {
   }
 
   Future<Map<String, dynamic>> _predict(Uint8List jpegBytes) {
-    return _model.predict(
+    return _model!.predict(
       jpegBytes,
       confidenceThreshold: config.confidenceThreshold,
       iouThreshold: config.iouThreshold,
@@ -132,6 +168,6 @@ class VisionModelManager implements ObjectDetectorPort {
 
     _disposed = true;
 
-    if (_loading != null) await _model.dispose();
+    await _model?.dispose();
   }
 }
