@@ -85,6 +85,19 @@ void main() {
       expect(meta.summary, 'int8 · kalibrasyon calib.yaml · v8.4.183');
     });
 
+    test('kalibrasyon yolunun yalnızca dosya adı özette görünür', () {
+      final meta = TfliteMetadata.parse(
+        storedZipAfter(
+          prefix,
+          'metadata.json',
+          utf8.encode('{"args":{"quantize":8,"data":"/content/calib/calib.yaml"}}'),
+        ),
+      )!;
+
+      expect(meta.calibrationData, '/content/calib/calib.yaml');
+      expect(meta.summary, 'int8 · kalibrasyon calib.yaml');
+    });
+
     test('quantize yoksa float32; w8a32 olduğu gibi yazılır', () {
       final f32 = TfliteMetadata.parse(
         storedZipAfter(prefix, 'metadata.json', utf8.encode('{"imgsz":[640,640],"names":{}}')),

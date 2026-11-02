@@ -89,8 +89,8 @@ class DetectionPolicy {
 
   /// Varyanta göre güven ölçeği (skor' = min(1, skor * ölçek)). Yalnızca
   /// [confidenceScaleEnabled] doğruyken (ya da geliştirici anahtarı açıkken)
-  /// uygulanır; kapalıyken her varyant 1.0'dır. Anahtar: dosya adı (uzantısız),
-  /// ör. `yolo26n_int8`.
+  /// uygulanır; kapalıyken her varyant 1.0'dır. Anahtar: [modelNameOf] (ör.
+  /// `yolo26n_int8` = varsayılan model, `variants/yolo26n_int8` = varyant dosyası).
   final bool confidenceScaleEnabled;
   final double defaultConfidenceScale;
   final Map<String, double> confidenceScaleByModel;
@@ -131,14 +131,15 @@ class DetectionPolicy {
     this.confidenceScaleEnabled = false,
     this.defaultConfidenceScale = 1.0,
     this.confidenceScaleByModel = const {
-      'yolo26n_int8': 1.15,
-      'yolo26s_int8': 1.08,
-      'yolo26n_w8a32': 1.0,
-      'yolo26s_w8a32': 1.0,
-      'yolo26n_float16': 1.0,
-      'yolo26s_float16': 1.0,
-      'yolo26n_float32': 1.0,
-      'yolo26s_float32': 1.0,
+      'yolo26n_int8': 1.27,
+      'variants/yolo26n_int8': 1.15,
+      'variants/yolo26s_int8': 1.08,
+      'variants/yolo26n_w8a32': 1.0,
+      'variants/yolo26s_w8a32': 1.0,
+      'variants/yolo26n_float16': 1.0,
+      'variants/yolo26s_float16': 1.0,
+      'variants/yolo26n_float32': 1.0,
+      'variants/yolo26s_float32': 1.0,
     },
     this.modelProfiles = const {
       ModelProfile.fast: ModelProfileConfig(
@@ -171,11 +172,21 @@ class DetectionPolicy {
         .modelPath;
   }
 
-  /// Model adı: asset yolunun dosya adı, uzantısız (`yolo26n_int8`).
-  static String modelNameOf(String assetPath) {
-    final file = assetPath.split('/').last;
+  static const String modelsDirectory = 'assets/models/';
 
-    return file.endsWith('.tflite') ? file.substring(0, file.length - 7) : file;
+  /// Model anahtarı: `assets/models/` altındaki yol, uzantısız. Varsayılan model
+  /// `yolo26n_int8`, `variants/` altındaki aynı adlı dosya `variants/yolo26n_int8`
+  /// olur; böylece 8 görüntüyle kalibre edilmiş varsayılan model ile 300+ görüntüyle
+  /// kalibre edilmiş varyant (aynı dosya adı) birbirine karışmaz. Günlüklerde ve
+  /// `confidenceScale` anahtarı olarak bu ad kullanılır.
+  static String modelNameOf(String assetPath) {
+    final relative = assetPath.startsWith(modelsDirectory)
+        ? assetPath.substring(modelsDirectory.length)
+        : assetPath.split('/').last;
+
+    return relative.endsWith('.tflite')
+        ? relative.substring(0, relative.length - 7)
+        : relative;
   }
 
   /// Bu model adı için güven ölçeği. [enabled] verilmezse JSON'daki `enabled`

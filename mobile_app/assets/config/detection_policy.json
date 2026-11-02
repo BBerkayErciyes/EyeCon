@@ -29,18 +29,19 @@
     "teddy bear", "scissors", "toothbrush", "remote", "keyboard", "mouse"
   ],
   "confidenceScale": {
-    "_note": "Varyanta gore guven olcegi: skor' = min(1, skor * olcek). INT8 varyantlar float'a gore dusuk skor verir; olcek = 1 / (varyant skoru / float32 skoru). Asagidaki degerler ONERIDIR: tek ornek goruntude (bus.jpg) olculen oranlardan turetildi (n int8 0.87, s int8 0.93, w8a32 1.00) ve yalnizca 'enabled' true iken ya da gelistirici panelindeki 'Guven olcegi' anahtari aciksa uygulanir. Kapaliyken tum varyantlar 1.0'dir. Kalibrasyon: docs/vision_evaluation.md 6.",
+    "_note": "Varyanta gore guven olcegi: skor' = min(1, skor * olcek). INT8 varyantlar float'a gore dusuk skor verir; olcek = 1 / (varyant skoru / float32 skoru). Asagidaki degerler ONERIDIR: tek ornek goruntude (bus.jpg) olculen oranlardan turetildi (n int8 0.87, s int8 0.93, w8a32 1.00) ve yalnizca 'enabled' true iken ya da gelistirici panelindeki 'Guven olcegi' anahtari aciksa uygulanir. Anahtar = assets/models/ altindaki yol: 'yolo26n_int8' varsayilan model (8 goruntulu coco8 kalibrasyonu, oran ~0.78 -> 1.27), 'variants/yolo26n_int8' 300+ goruntu kalibrasyonlu varyant. Kapaliyken tum varyantlar 1.0'dir. Kalibrasyon: docs/vision_evaluation.md 6.",
     "enabled": false,
     "default": 1.0,
     "variants": {
-      "yolo26n_int8": 1.15,
-      "yolo26s_int8": 1.08,
-      "yolo26n_w8a32": 1.0,
-      "yolo26s_w8a32": 1.0,
-      "yolo26n_float16": 1.0,
-      "yolo26s_float16": 1.0,
-      "yolo26n_float32": 1.0,
-      "yolo26s_float32": 1.0
+      "yolo26n_int8": 1.27,
+      "variants/yolo26n_int8": 1.15,
+      "variants/yolo26s_int8": 1.08,
+      "variants/yolo26n_w8a32": 1.0,
+      "variants/yolo26s_w8a32": 1.0,
+      "variants/yolo26n_float16": 1.0,
+      "variants/yolo26s_float16": 1.0,
+      "variants/yolo26n_float32": 1.0,
+      "variants/yolo26s_float32": 1.0
     }
   },
   "defaultModelProfile": "fast",

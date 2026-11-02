@@ -25,12 +25,17 @@ Report anything that differs; a few log lines are enough.
 - [ ] Nothing to read -> "Metin bulunamadı."; a product barcode / QR code -> "Barkod: 8 6 9 ..." / "QR kod: ...".
 - [ ] Logs: `[OCR] ... konuşuldu=true kesildi=false`, `[BARCODE] ...`.
 
-## 4. Models and resolution (`[BENCH]`)
-- [ ] Developer panel: **Benchmark: model** for `fast` (record `çıkarım` and `toplam` p50/p95, RSS).
-- [ ] Export `yolo26s_int8.tflite` etc. with `ai_vision_models/COLAB.md`, copy to `mobile_app/assets/models/variants/`, rebuild, select
-      `Dengeli`, benchmark again. If the file is missing the app says the vision model could not load; select `Hızlı` again.
-- [ ] **Benchmark: kamera** with `Orta`, then `Yüksek`: compare `yakalama`, `çıkarım`, frame size and the quality line on the same scene.
-- [ ] Fill the table in `docs/vision_evaluation.md` §6. Default stays `fast`/`Orta` until you decide.
+## 4. Models, variants and resolution (`[BENCH]`)
+- [ ] Build with the four variants in `mobile_app/assets/models/variants/` (`yolo26n_int8`, `yolo26n_w8a32`, `yolo26s_int8`, `yolo26s_w8a32`).
+      Developer panel -> "Model dosyası (varyant)" lists exactly those files with their sizes (and "Profil varsayılanı (yolo26n_int8)" first).
+- [ ] For each variant: select it, run **Benchmark: model** (assistant stopped). Check `varyant=variants/<name>` matches the selection and `giriş=640x640`.
+      Paste the `[BENCH] özet:` rows into the table in `docs/vision_evaluation.md` §6.2 (header once from `özet-başlık`).
+- [ ] **Benchmark: kamera** with `Orta`, then `Yüksek`, for the default and for one `s` variant: compare `yakalama`, `çıkarım`, `kare=WxH`, top conf.
+- [ ] A variant loads in the live assistant: select `yolo26s_int8`, Başlat; the log shows `[DETECT] model: variants/yolo26s_int8 (dosya: assets/models/variants/...`
+      and boxes are in the right place (the files are layout-compatible by test, not yet by phone). Select "Profil varsayılanı" to go back.
+- [ ] Confidence scale (optional): switch **Güven ölçeğini uygula** on for an INT8 file; `[DETECT]` lines show `ölçek=1.15`/`1.08`; the same scene
+      should reach about the same `>=medium`/`>=high` counts as `w8a32`. It is off after every app start.
+- [ ] Fill the tables in `docs/vision_evaluation.md` §6. The default stays `fast` / `Orta` / scale off until you decide.
 
 ## 5. First-run setup (onboarding)
 - [ ] Fresh install (or Settings -> **Kurulumu yeniden çalıştır**): the explanation is spoken on every step.
