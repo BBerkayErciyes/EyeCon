@@ -87,18 +87,28 @@ Detection _det(String name, double confidence) => Detection(
     );
 
 void main() {
+  // Ölçek MEKANİZMASINI sınamak için deneysel değerler (varsayılan ve JSON'da hepsi 1.0).
+  const experimental = DetectionPolicy(
+    confidenceScaleByModel: {
+      'variants/yolo26n_int8': 1.15,
+      'variants/yolo26s_int8': 1.08,
+      'variants/yolo26n_w8a32': 1.0,
+      'variants/yolo26s_w8a32': 1.0,
+    },
+  );
+
   group('DetectionPolicy: varyant yolu, ad ve güven ölçeği', () {
     const policy = DetectionPolicy.defaults;
 
     test('varyant dosyası profilin modelinin yerine geçer; yoksa profil modeli', () {
-      expect(policy.modelPathFor(ModelProfile.fast), 'assets/models/yolo26n_int8.tflite');
+      expect(policy.modelPathFor(ModelProfile.fast), 'assets/models/variants/yolo26n_int8.tflite');
       expect(
         policy.modelPathFor(ModelProfile.fast, variantFile: 'yolo26s_int8.tflite'),
         'assets/models/variants/yolo26s_int8.tflite',
       );
       expect(
         policy.modelPathFor(ModelProfile.balanced, variantFile: ''),
-        'assets/models/variants/yolo26s_int8.tflite',
+        'assets/models/variants/yolo26n_w8a32.tflite',
         reason: 'boş ad = varyant yok',
       );
     });
@@ -128,20 +138,19 @@ void main() {
       expect(policy.confidenceScaleFor('bilinmeyen'), 1.0);
     });
 
-    test('açıkken önerilen değerler: INT8 skorları yükseltir, w8a32 ve float32 1.0', () {
-      expect(policy.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.15);
-      expect(policy.confidenceScaleFor('variants/yolo26s_int8', enabled: true), 1.08);
-      expect(policy.confidenceScaleFor('variants/yolo26n_w8a32', enabled: true), 1.0);
-      expect(policy.confidenceScaleFor('variants/yolo26s_w8a32', enabled: true), 1.0);
-      expect(policy.confidenceScaleFor('variants/yolo26n_float32', enabled: true), 1.0);
+    test('KARAR: anahtar açılsa bile varsayılan/JSON değerlerinin hepsi 1.0 (tek çarpan geçerli değil)', () {
+      for (final name in policy.confidenceScaleByModel.keys) {
+        expect(policy.confidenceScaleFor(name, enabled: true), 1.0, reason: name);
+      }
+
       expect(policy.confidenceScaleFor('bilinmeyen', enabled: true), policy.defaultConfidenceScale);
     });
 
-    test('varsayılan model (coco8, 8 görüntü) ile aynı adlı varyant AYRI ölçek alır', () {
-      // Varsayılan: en yüksek skor 0.692 / float 0.881 = 0.785 -> 1.27; varyant (300+ görüntü): 0.87 -> 1.15.
-      expect(policy.confidenceScaleFor('yolo26n_int8', enabled: true), 1.27);
-      expect(policy.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.15);
-      expect(double.parse((1 / (0.692 / 0.881)).toStringAsFixed(2)), 1.27);
+    test('mekanizma: model anahtarına göre değer verilince uygulanır (deneysel politika)', () {
+      expect(experimental.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.15);
+      expect(experimental.confidenceScaleFor('variants/yolo26s_int8', enabled: true), 1.08);
+      expect(experimental.confidenceScaleFor('variants/yolo26n_w8a32', enabled: true), 1.0);
+      expect(experimental.confidenceScaleFor('variants/yolo26n_int8'), 1.0, reason: 'kapalı');
     });
 
     test('öneriler ölçülen oranlardan türetilir (1 / oran): n int8 0.87, s int8 0.93, w8a32 1.00', () {
@@ -260,13 +269,16 @@ void main() {
       return container;
     }
 
-    test('varsayılan: yolo26n_int8, profil yolu, ölçek 1.0', () {
+    test('varsayılan: balanced = yolo26n w8a32, profil yolu, ölçek 1.0', () {
       final container = make();
 
-      expect(container.read(activeModelPathProvider), 'assets/models/yolo26n_int8.tflite');
-      expect(container.read(activeModelNameProvider), 'yolo26n_int8');
+      expect(container.read(activeModelPathProvider), 'assets/models/variants/yolo26n_w8a32.tflite');
+      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
       expect(container.read(activeConfidenceScaleProvider), 1.0);
-      expect(container.read(visionConfigProvider).modelPath, 'assets/models/yolo26n_int8.tflite');
+      expect(
+        container.read(visionConfigProvider).modelPath,
+        'assets/models/variants/yolo26n_w8a32.tflite',
+      );
     });
 
     test('kayıtlı varyant model yolunu ve VisionConfig\'i belirler', () async {
@@ -278,11 +290,14 @@ void main() {
         container.read(visionConfigProvider).modelPath,
         'assets/models/variants/yolo26s_int8.tflite',
       );
-      expect(container.read(modelProfileProvider), ModelProfile.fast);
+      expect(container.read(modelProfileProvider), ModelProfile.balanced);
     });
 
     test('ölçek yalnızca anahtar açıkken ve varyanta göre uygulanır', () async {
-      final container = await loaded(const UserSettings(modelVariant: 'yolo26s_int8.tflite'));
+      final container = await loaded(
+        const UserSettings(modelVariant: 'yolo26s_int8.tflite'),
+        policy: experimental,
+      );
 
       expect(container.read(activeConfidenceScaleProvider), 1.0);
 
@@ -294,20 +309,26 @@ void main() {
     test('JSON\'da enabled=true ise anahtar başlangıçta açıktır', () {
       final container = make(
         policy: DetectionPolicy.fromJson({
-          'confidenceScale': {'enabled': true},
+          'confidenceScale': {
+            'enabled': true,
+            'variants': {'variants/yolo26n_w8a32': 1.3},
+          },
         }),
       );
 
       expect(container.read(confidenceScaleEnabledProvider), isTrue);
       expect(
         container.read(activeConfidenceScaleProvider),
-        1.27,
-        reason: 'etkin model varsayılan yolo26n_int8 (varyant değil)',
+        1.3,
+        reason: 'etkin model balanced = variants/yolo26n_w8a32',
       );
     });
 
-    test('aynı dosya adlı varyant seçilince ölçek varyantın değeridir, varsayılanınki değil', () async {
-      final container = await loaded(const UserSettings(modelVariant: 'yolo26n_int8.tflite'));
+    test('seçilen varyantın kendi ölçeği uygulanır', () async {
+      final container = await loaded(
+        const UserSettings(modelVariant: 'yolo26n_int8.tflite'),
+        policy: experimental,
+      );
 
       container.read(confidenceScaleEnabledProvider.notifier).state = true;
 
@@ -330,7 +351,7 @@ void main() {
       await controller.setModelVariant(null);
 
       expect((await repo.load()).modelVariant, isNull);
-      expect(container.read(activeModelNameProvider), 'yolo26n_int8');
+      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
     });
   });
 
@@ -377,8 +398,9 @@ void main() {
       addTearDown(upgraded.close);
       final loaded = await SqliteSettingsRepository(upgraded).load();
 
-      expect(await upgraded.getVersion(), 3);
+      expect(await upgraded.getVersion(), 4);
       expect(loaded.modelProfile, ModelProfile.balanced);
+      expect(loaded.modelProfileAuto, isTrue, reason: 'mevcut satırlar otomatik profile geçer');
       expect(loaded.lastUserMode, OperatingMode.saver);
       expect(loaded.modelVariant, isNull);
     });
@@ -502,9 +524,14 @@ void main() {
   group('BenchmarkController: etkin varyant, giriş boyutu ve ölçek', () {
     late List<String> logs;
 
-    ProviderContainer make({UserSettings settings = const UserSettings(), bool scaleOn = false}) {
+    ProviderContainer make({
+      UserSettings settings = const UserSettings(),
+      bool scaleOn = false,
+      DetectionPolicy? policy,
+    }) {
       final container = ProviderContainer(
         overrides: [
+          if (policy != null) detectionPolicyProvider.overrideWithValue(policy),
           settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository(settings)),
           metricsLogProvider.overrideWithValue(logs.add),
           benchDetectorFactoryProvider.overrideWithValue(() => _FixedDetector([_det('chair', 0.60)])),
@@ -524,21 +551,22 @@ void main() {
 
     setUp(() => logs = []);
 
-    test('varsayılan: yolo26n_int8, giriş 640x640 (metadata\'dan), ölçek kapalı', () async {
+    test('varsayılan: balanced = yolo26n w8a32, giriş 640x640 (metadata\'dan), ölçek kapalı', () async {
       final container = make();
 
       await container.read(benchmarkControllerProvider.notifier).runModel(frames: 4);
 
       final text = logs.join('\n');
 
-      expect(text, contains('[BENCH] varyant=yolo26n_int8 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)'));
-      expect(text, contains('[BENCH] özet: yolo26n_int8 | - | 640x640 | model | tek | '));
+      expect(text, contains('[BENCH] varyant=variants/yolo26n_w8a32 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)'));
+      expect(text, contains('[BENCH] özet: variants/yolo26n_w8a32 | - | 640x640 | model | tek | '));
     });
 
     test('seçili varyant ve açık ölçek yansır', () async {
       final container = make(
         settings: const UserSettings(modelVariant: 'yolo26s_int8.tflite'),
         scaleOn: true,
+        policy: experimental,
       );
 
       await container.read(userSettingsControllerProvider.notifier).load();
@@ -570,7 +598,7 @@ void main() {
   });
 
   group('AssetModelVariantSource', () {
-    final real = File('assets/models/yolo26n_int8.tflite').readAsBytesSync();
+    final real = File('assets/models/variants/yolo26n_int8.tflite').readAsBytesSync();
 
     test('yalnızca variants/ altındaki .tflite dosyalarını ada göre sıralı, boyut ve metadata ile listeler',
         () async {
@@ -579,7 +607,7 @@ void main() {
         'assets/models/variants/yolo26n_w8a32.tflite': real,
         'assets/models/variants/.gitkeep': Uint8List(0),
         'assets/models/variants/notlar.txt': Uint8List.fromList([1, 2]),
-        'assets/models/yolo26n_int8.tflite': real,
+        'assets/models/baska.tflite': real,
         'assets/config/detection_policy.json': Uint8List.fromList([1]),
       });
 

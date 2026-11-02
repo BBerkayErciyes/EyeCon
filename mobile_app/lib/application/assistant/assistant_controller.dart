@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers/background_providers.dart';
 import '../../app/providers/device_providers.dart';
 import '../../app/providers/mode_providers.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
@@ -63,6 +64,10 @@ class AssistantController extends Notifier<AssistantState> {
     try {
       // Kayıtlı model profili ve çözünürlük, bağımlı sağlayıcılar kurulmadan önce.
       await ref.read(userSettingsControllerProvider.notifier).load();
+
+      // Model profili bu çalıştırma için SABİTLENİR (güç moduna göre otomatikse
+      // burada çözülür); mod/pil sonradan değişse de çalışan model değişmez.
+      _latchModelProfile();
 
       final status = await ref.read(ttsProvider).checkStatus();
       final issues = [..._issuesFor(status)];
@@ -264,8 +269,16 @@ class AssistantController extends Notifier<AssistantState> {
     final scale = ref.read(activeConfidenceScaleProvider);
     final enabled = ref.read(confidenceScaleEnabledProvider);
 
+    final settings = ref.read(userSettingsControllerProvider);
+    final profile = ref.read(modelProfileProvider);
+    final how = settings.modelProfileAuto
+        ? 'otomatik: mod=${settings.lastUserMode.name}'
+            '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
+        : 'elle';
+
     return '${ref.read(activeModelNameProvider)} '
-        '(dosya: ${ref.read(activeModelPathProvider)}, '
+        '(profil ${profile.name} [$how], '
+        'dosya: ${ref.read(activeModelPathProvider)}, '
         'güven ölçeği ${scale.toStringAsFixed(2)}, ${enabled ? 'AÇIK' : 'kapalı'})';
   }
 
@@ -364,6 +377,16 @@ class AssistantController extends Notifier<AssistantState> {
     // Pipeline ve reporter tek kullanımlıktır; yeni başlatma yenilerini kurar.
     ref.invalidate(obstacleReporterProvider);
     ref.invalidate(obstaclePipelineProvider);
+
+    // Profil kilidi kalkar: boşta profil yeniden ayar/moddan çözülür.
+    ref.read(modelProfileLatchProvider.notifier).state = null;
+  }
+
+  void _latchModelProfile() {
+    ref.read(profileOverrideProvider.notifier).state =
+        ref.read(modePortProvider).state.overrideKind;
+    ref.read(modelProfileLatchProvider.notifier).state =
+        ref.read(resolvedModelProfileProvider);
   }
 
   void _cancelSubscriptions() {

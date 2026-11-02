@@ -9,13 +9,21 @@ class SchemaMigration {
 }
 
 /// docs/architecture_plan.md §6. Sürüm 1: UserSettings, Device, EventLog,
-/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Eski sürümlerden yükseltme için yeni bir
+/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Eski sürümlerden yükseltme için yeni bir
 /// `SchemaMigration` eklenir; var olanlar asla değiştirilmez.
 final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(1, _createV1),
   SchemaMigration(2, _addDeveloperAndOnboardingSettings),
   SchemaMigration(3, _addModelVariant),
+  SchemaMigration(4, _addModelProfileAuto),
 ];
+
+/// Sürüm 4: profil güç moduna göre otomatik seçilsin mi (1 = evet; mevcut satırlar da otomatik olur).
+Future<void> _addModelProfileAuto(DatabaseExecutor db) async {
+  await db.execute(
+    'ALTER TABLE UserSettings ADD COLUMN model_profile_auto INTEGER NOT NULL DEFAULT 1',
+  );
+}
 
 /// Sürüm 3: geliştirici panelinden seçilen model varyantı (null = profil varsayılanı).
 Future<void> _addModelVariant(DatabaseExecutor db) async {

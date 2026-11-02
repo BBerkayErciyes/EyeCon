@@ -10,6 +10,7 @@ import 'package:mobile_app/domain/entities/direction.dart';
 import 'package:mobile_app/domain/entities/distance_reading.dart';
 import 'package:mobile_app/domain/entities/fused_obstacle.dart';
 import 'package:mobile_app/domain/entities/model_profile.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/threat_level.dart';
 import 'package:mobile_app/domain/services/detection_policy.dart';
 import 'package:mobile_app/domain/services/obstacle_announcement_formatter.dart';
@@ -58,6 +59,9 @@ void main() {
       expect(fromFile.smoothingRequired, defaults.smoothingRequired);
       expect(fromFile.instantConfidence, defaults.instantConfidence);
       expect(fromFile.defaultModelProfile, defaults.defaultModelProfile);
+      expect(fromFile.powerModeProfiles, defaults.powerModeProfiles);
+      expect(fromFile.confidenceScaleByModel, defaults.confidenceScaleByModel);
+      expect(fromFile.confidenceScaleEnabled, defaults.confidenceScaleEnabled);
 
       for (final profile in ModelProfile.values) {
         expect(fromFile.modelPathFor(profile), defaults.modelPathFor(profile));
@@ -68,12 +72,105 @@ void main() {
       }
     });
 
-    test('model profilleri: varsayılan fast = yolo26n; balanced = yolo26s', () {
+    List<DetectionPolicy> profilePolicies() => [
+          DetectionPolicy.defaults,
+          DetectionPolicy.fromJsonString(
+            File('assets/config/detection_policy.json').readAsStringSync(),
+          ),
+        ];
+
+    test('profil -> model: fast = kalibre yolo26n INT8, balanced (varsayılan) = yolo26n w8a32, accurate = yolo26s w8a32', () {
+      for (final policy in profilePolicies()) {
+        expect(policy.defaultModelProfile, ModelProfile.balanced);
+        expect(policy.modelPathFor(ModelProfile.fast), 'assets/models/variants/yolo26n_int8.tflite');
+        expect(policy.modelPathFor(ModelProfile.balanced), 'assets/models/variants/yolo26n_w8a32.tflite');
+        expect(policy.modelPathFor(ModelProfile.accurate), 'assets/models/variants/yolo26s_w8a32.tflite');
+      }
+    });
+
+    test('yolo26s_int8 hiçbir profilde yok (yalnızca geliştirici seçicisinde)', () {
+      for (final policy in profilePolicies()) {
+        expect(
+          policy.modelProfiles.values.map((p) => p.modelPath),
+          isNot(contains('assets/models/variants/yolo26s_int8.tflite')),
+        );
+      }
+    });
+
+    test('her profil modeli pakette gerçekten bulunur; eski varsayılan dosya paketlenmez', () {
+      for (final policy in profilePolicies()) {
+        for (final profile in ModelProfile.values) {
+          expect(File(policy.modelPathFor(profile)).existsSync(), isTrue, reason: policy.modelPathFor(profile));
+        }
+      }
+
+      expect(File('assets/models/yolo26n_int8.tflite').existsSync(), isFalse);
+      expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('assets/models/yolo26n_int8.tflite')));
+    });
+
+    test('güç moduna göre profil: Saver ve düşük pil fast; Home ve Full balanced', () {
+      for (final policy in profilePolicies()) {
+        expect(policy.profileForMode(OperatingMode.saver), ModelProfile.fast);
+        expect(policy.profileForMode(OperatingMode.home), ModelProfile.balanced);
+        expect(policy.profileForMode(OperatingMode.full), ModelProfile.balanced);
+        expect(policy.profileForMode(OperatingMode.full, ModeOverride.lowBattery), ModelProfile.fast);
+        expect(policy.profileForMode(OperatingMode.home, ModeOverride.lowBattery), ModelProfile.fast);
+      }
+    });
+
+    test('critical/offlineReflex geçersiz kılmaları profili etkilemez (mod belirler)', () {
       const policy = DetectionPolicy.defaults;
 
-      expect(policy.defaultModelProfile, ModelProfile.fast);
-      expect(policy.modelPathFor(ModelProfile.fast), contains('yolo26n'));
-      expect(policy.modelPathFor(ModelProfile.balanced), contains('yolo26s'));
+      expect(policy.profileForMode(OperatingMode.full, ModeOverride.critical), ModelProfile.balanced);
+      expect(policy.profileForMode(OperatingMode.saver, ModeOverride.offlineReflex), ModelProfile.fast);
+    });
+
+    test('accurate hiçbir güç modundan otomatik seçilmez; JSON yazsa bile yok sayılır', () {
+      for (final mode in OperatingMode.values) {
+        for (final override in ModeOverride.values) {
+          expect(
+            DetectionPolicy.defaults.profileForMode(mode, override),
+            isNot(ModelProfile.accurate),
+          );
+        }
+      }
+
+      final tampered = DetectionPolicy.fromJson({
+        'powerModeProfiles': {'home': 'accurate', 'full': 'accurate', 'saver': 'accurate', 'lowBattery': 'accurate'},
+      });
+
+      for (final mode in OperatingMode.values) {
+        for (final override in ModeOverride.values) {
+          expect(tampered.profileForMode(mode, override), isNot(ModelProfile.accurate));
+        }
+      }
+
+      expect(tampered.profileForMode(OperatingMode.saver), ModelProfile.fast);
+    });
+
+    test('JSON güç modu eşlemesi değiştirilebilir (tek satırlık geri alma)', () {
+      final policy = DetectionPolicy.fromJson({
+        'powerModeProfiles': {'full': 'fast', 'lowBattery': 'balanced'},
+      });
+
+      expect(policy.profileForMode(OperatingMode.full), ModelProfile.fast);
+      expect(policy.profileForMode(OperatingMode.full, ModeOverride.lowBattery), ModelProfile.balanced);
+      expect(policy.profileForMode(OperatingMode.home), ModelProfile.balanced, reason: 'verilmeyen anahtar varsayılan kalır');
+    });
+
+    test('güven ölçeği kapalı ve her varyant 1.0 (INT8 sıkıştırması tek çarpanla düzeltilemez)', () {
+      for (final policy in profilePolicies()) {
+        expect(policy.confidenceScaleEnabled, isFalse);
+        expect(policy.defaultConfidenceScale, 1.0);
+        expect(policy.confidenceScaleByModel.values.toSet(), {1.0});
+        expect(policy.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.0);
+      }
+    });
+
+    test('bilinmeyen profil adı varsayılan balanced olur', () {
+      expect(ModelProfile.parse('nope'), ModelProfile.balanced);
+      expect(ModelProfile.parse(null), ModelProfile.balanced);
+      expect(ModelProfile.parse('accurate'), ModelProfile.accurate);
     });
 
     test('profil geçersiz kılmaları eşikleri değiştirir, geri kalanı korur', () {

@@ -144,8 +144,8 @@ void main() {
   });
 
   group('gerçek model dosyaları (deflate sıkıştırmalı, Python zipfile ile eklenmiş)', () {
-    test('uygulamadaki varsayılan model: 640, 80 sınıf, int8, coco8 kalibrasyonu', () {
-      final bytes = File('assets/models/yolo26n_int8.tflite').readAsBytesSync();
+    test('arşivlenmiş eski varsayılan (ai_vision_models/weights): 640, 80 sınıf, int8, coco8 kalibrasyonu', () {
+      final bytes = File('../ai_vision_models/weights/yolo26n_int8.tflite').readAsBytesSync();
       final meta = TfliteMetadata.parse(bytes)!;
 
       expect(meta.inputSize, 640);
@@ -154,6 +154,17 @@ void main() {
       expect(meta.quantize, '8');
       expect(meta.calibrationData, 'coco8.yaml');
       expect(meta.version, '8.4.183');
+    });
+
+    test('fast profili (variants/yolo26n_int8): coco8 DEĞİL, 300+ görüntülük kalibrasyon', () {
+      final meta = TfliteMetadata.parse(
+        File('assets/models/variants/yolo26n_int8.tflite').readAsBytesSync(),
+      )!;
+
+      expect(meta.inputSize, 640);
+      expect(meta.quantize, '8');
+      expect(meta.calibrationData, isNot('coco8.yaml'));
+      expect(meta.calibrationData, isNotNull);
     });
 
     test('variants/ klasöründeki dosyalar (varsa) okunur', () {

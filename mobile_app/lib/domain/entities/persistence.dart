@@ -20,8 +20,15 @@ class UserSettings {
   /// Kişi doğrulandığında dolar; boşsa SOS araması yapılmaz.
   final DateTime? emergencyVerifiedAt;
 
-  /// Dedektör modeli ve kamera çözünürlüğü (geliştirici ayarı).
+  /// Elle seçilen model profili; yalnızca [modelProfileAuto] KAPALIYKEN kullanılır.
+  /// `accurate` ancak buradan (elle) seçilebilir.
   final ModelProfile modelProfile;
+
+  /// Açıkken profil güç moduna göre seçilir (Saver/düşük pil: fast, Home/Full:
+  /// balanced); [modelProfile] yok sayılır. Varsayılan açık.
+  final bool modelProfileAuto;
+
+  /// Kamera çözünürlüğü (geliştirici ayarı).
   final CapturePreset capturePreset;
 
   /// `assets/models/variants/` altından seçilen dosya adı (ör.
@@ -39,7 +46,8 @@ class UserSettings {
     this.emergencyName = '',
     this.emergencyNumber = '',
     this.emergencyVerifiedAt,
-    this.modelProfile = ModelProfile.fast,
+    this.modelProfile = ModelProfile.balanced,
+    this.modelProfileAuto = true,
     this.capturePreset = CapturePreset.medium,
     this.modelVariant,
     this.onboardingDone = false,
@@ -58,6 +66,7 @@ class UserSettings {
     DateTime? emergencyVerifiedAt,
     bool clearVerification = false,
     ModelProfile? modelProfile,
+    bool? modelProfileAuto,
     CapturePreset? capturePreset,
     String? modelVariant,
     bool clearModelVariant = false,
@@ -74,6 +83,7 @@ class UserSettings {
           ? null
           : (emergencyVerifiedAt ?? this.emergencyVerifiedAt),
       modelProfile: modelProfile ?? this.modelProfile,
+      modelProfileAuto: modelProfileAuto ?? this.modelProfileAuto,
       capturePreset: capturePreset ?? this.capturePreset,
       modelVariant: clearModelVariant ? null : (modelVariant ?? this.modelVariant),
       onboardingDone: onboardingDone ?? this.onboardingDone,
@@ -91,6 +101,7 @@ class UserSettings {
       other.emergencyNumber == emergencyNumber &&
       other.emergencyVerifiedAt == emergencyVerifiedAt &&
       other.modelProfile == modelProfile &&
+      other.modelProfileAuto == modelProfileAuto &&
       other.capturePreset == capturePreset &&
       other.modelVariant == modelVariant &&
       other.onboardingDone == onboardingDone;
@@ -105,6 +116,7 @@ class UserSettings {
         emergencyNumber,
         emergencyVerifiedAt,
         modelProfile,
+        modelProfileAuto,
         capturePreset,
         modelVariant,
         onboardingDone,

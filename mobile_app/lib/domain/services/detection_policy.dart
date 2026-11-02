@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../entities/model_profile.dart';
+import '../entities/operating_mode.dart';
 import '../entities/threat_level.dart';
 import 'fusion_config.dart';
 
@@ -13,7 +14,7 @@ enum MediumStyle {
   generic,
 }
 
-/// Bir model profilinin (fast/balanced) model dosyası ve eşik geçersiz kılmaları.
+/// Bir model profilinin (fast/balanced/accurate) model dosyası ve eşik geçersiz kılmaları.
 /// `overrides` anahtarları: `modelConfidence`, `mediumConfidence`,
 /// `highConfidence`, `overlayMinConfidence`, `genericMinConfidence`, `visionOnlyMinConfidence`,
 /// `instantConfidence` (farklı model, farklı skor ölçeği demektir).
@@ -87,6 +88,10 @@ class DetectionPolicy {
   final ModelProfile defaultModelProfile;
   final Map<ModelProfile, ModelProfileConfig> modelProfiles;
 
+  /// Otomatik profil seçimi: `home`, `saver`, `full` (etkin mod) ve `lowBattery`
+  /// (düşük pil geçersiz kılması) -> profil. `accurate` buraya YAZILAMAZ (yalnızca elle).
+  final Map<String, ModelProfile> powerModeProfiles;
+
   /// Varyanta göre güven ölçeği (skor' = min(1, skor * ölçek)). Yalnızca
   /// [confidenceScaleEnabled] doğruyken (ya da geliştirici anahtarı açıkken)
   /// uygulanır; kapalıyken her varyant 1.0'dır. Anahtar: [modelNameOf] (ör.
@@ -127,13 +132,12 @@ class DetectionPolicy {
     this.smoothingWindow = 3,
     this.smoothingRequired = 2,
     this.instantConfidence = 0.60,
-    this.defaultModelProfile = ModelProfile.fast,
+    this.defaultModelProfile = ModelProfile.balanced,
     this.confidenceScaleEnabled = false,
     this.defaultConfidenceScale = 1.0,
     this.confidenceScaleByModel = const {
-      'yolo26n_int8': 1.27,
-      'variants/yolo26n_int8': 1.15,
-      'variants/yolo26s_int8': 1.08,
+      'variants/yolo26n_int8': 1.0,
+      'variants/yolo26s_int8': 1.0,
       'variants/yolo26n_w8a32': 1.0,
       'variants/yolo26s_w8a32': 1.0,
       'variants/yolo26n_float16': 1.0,
@@ -143,13 +147,23 @@ class DetectionPolicy {
     },
     this.modelProfiles = const {
       ModelProfile.fast: ModelProfileConfig(
-        label: 'Hızlı (yolo26n)',
-        modelPath: 'assets/models/yolo26n_int8.tflite',
+        label: 'Hızlı (yolo26n INT8)',
+        modelPath: 'assets/models/variants/yolo26n_int8.tflite',
       ),
       ModelProfile.balanced: ModelProfileConfig(
-        label: 'Dengeli (yolo26s)',
-        modelPath: 'assets/models/variants/yolo26s_int8.tflite',
+        label: 'Dengeli (yolo26n w8a32)',
+        modelPath: 'assets/models/variants/yolo26n_w8a32.tflite',
       ),
+      ModelProfile.accurate: ModelProfileConfig(
+        label: 'Doğru (yolo26s w8a32, elle)',
+        modelPath: 'assets/models/variants/yolo26s_w8a32.tflite',
+      ),
+    },
+    this.powerModeProfiles = const {
+      'home': ModelProfile.balanced,
+      'full': ModelProfile.balanced,
+      'saver': ModelProfile.fast,
+      'lowBattery': ModelProfile.fast,
     },
   })  : assert(smoothingRequired >= 1),
         assert(smoothingRequired <= smoothingWindow),
@@ -157,6 +171,14 @@ class DetectionPolicy {
         assert(overlayMinConfidence <= mediumConfidence);
 
   static const DetectionPolicy defaults = DetectionPolicy();
+
+  /// Güç moduna göre otomatik profil. Düşük pil geçersiz kılması modu ezer
+  /// (Saver ve Low-Battery: fast; Home/Full: balanced). Hiçbir zaman `accurate` dönmez.
+  ModelProfile profileForMode(OperatingMode mode, [ModeOverride override = ModeOverride.none]) {
+    final key = override == ModeOverride.lowBattery ? 'lowBattery' : mode.name;
+
+    return powerModeProfiles[key] ?? defaultModelProfile;
+  }
 
   /// `assets/models/variants/` — geliştirici panelinden seçilebilen dosyalar.
   static const String variantsDirectory = 'assets/models/variants/';
@@ -224,6 +246,7 @@ class DetectionPolicy {
       defaultConfidenceScale: defaultConfidenceScale,
       confidenceScaleByModel: confidenceScaleByModel,
       modelProfiles: modelProfiles,
+      powerModeProfiles: powerModeProfiles,
     );
   }
 
@@ -305,6 +328,8 @@ class DetectionPolicy {
       defaultModelProfile:
           ModelProfile.parse(json['defaultModelProfile'] as String?),
       modelProfiles: _profiles(json['modelProfiles'], base.modelProfiles),
+      powerModeProfiles:
+          _powerModes(json['powerModeProfiles'], base.powerModeProfiles),
       confidenceScaleEnabled: _scale(json['confidenceScale'])?['enabled'] == true,
       defaultConfidenceScale:
           (_scale(json['confidenceScale'])?['default'] as num?)?.toDouble() ??
@@ -329,6 +354,30 @@ class DetectionPolicy {
       for (final e in raw.entries)
         if (e.value is num) '${e.key}': (e.value as num).toDouble(),
     };
+  }
+
+  /// `accurate` otomatik seçilemez: JSON'da yazılsa bile yok sayılır (varsayılan kalır).
+  static Map<String, ModelProfile> _powerModes(
+    Object? raw,
+    Map<String, ModelProfile> fallback,
+  ) {
+    if (raw is! Map) return fallback;
+
+    final result = <String, ModelProfile>{...fallback};
+
+    for (final key in fallback.keys) {
+      final value = raw[key];
+
+      if (value is! String) continue;
+
+      final profile = ModelProfile.values.where((p) => p.name == value);
+
+      if (profile.isEmpty || profile.single == ModelProfile.accurate) continue;
+
+      result[key] = profile.single;
+    }
+
+    return result;
   }
 
   static Map<ModelProfile, ModelProfileConfig> _profiles(

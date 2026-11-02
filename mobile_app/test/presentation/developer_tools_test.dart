@@ -17,6 +17,7 @@ import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/detection_result.dart';
 import 'package:mobile_app/domain/entities/model_profile.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/model_variant.dart';
 import 'package:mobile_app/domain/ports/object_detector_port.dart';
 import 'package:mobile_app/presentation/widgets/developer_tools.dart';
@@ -118,22 +119,55 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(DeveloperTools)));
   }
 
-  testWidgets('profil seçimi kaydedilir; varsayılan hızlı (yolo26n)', (tester) async {
+  testWidgets('profil: varsayılan otomatik (balanced); otomatikken segmentler kapalı', (tester) async {
     await pump(tester);
 
     expect(
-      find.text('Profil dosyası: assets/models/yolo26n_int8.tflite'),
+      find.textContaining('Etkin profil: balanced (otomatik) · Profil dosyası: assets/models/variants/yolo26n_w8a32.tflite'),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Dengeli (yolo26s)'));
+    final segments = tester.widget<SegmentedButton<ModelProfile>>(
+      find.byType(SegmentedButton<ModelProfile>),
+    );
+
+    expect(segments.onSelectionChanged, isNull);
+    expect(segments.selected, {ModelProfile.balanced});
+    expect(find.textContaining('Saver ve düşük pil: Hızlı (yolo26n INT8)'), findsOneWidget);
+    expect(find.textContaining('Home/Full: Dengeli (yolo26n w8a32)'), findsOneWidget);
+  });
+
+  testWidgets('otomatik kapatılınca elle seçim: accurate yalnızca buradan seçilir, kaydedilir', (tester) async {
+    await pump(tester);
+
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'));
     await tester.pumpAndSettle();
 
-    expect((await repo.load()).modelProfile, ModelProfile.balanced);
+    expect((await repo.load()).modelProfileAuto, isFalse);
+
+    await tester.tap(find.text('Doğru (yolo26s w8a32, elle)'));
+    await tester.pumpAndSettle();
+
+    final saved = await repo.load();
+
+    expect(saved.modelProfile, ModelProfile.accurate);
+    expect(saved.modelProfileAuto, isFalse);
     expect(
-      find.text('Profil dosyası: assets/models/variants/yolo26s_int8.tflite'),
+      find.textContaining('Etkin profil: accurate (elle) · Profil dosyası: assets/models/variants/yolo26s_w8a32.tflite'),
       findsOneWidget,
     );
+
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Etkin profil: balanced (otomatik)'), findsOneWidget, reason: 'otomatiğe dönünce accurate bırakılır');
+  });
+
+  testWidgets('otomatik: kayıtlı Saver modu fast profilini gösterir', (tester) async {
+    await pump(tester, settings: const UserSettings(lastUserMode: OperatingMode.saver));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Etkin profil: fast (otomatik)'), findsOneWidget);
   });
 
   testWidgets('çözünürlük seçimi kaydedilir', (tester) async {
@@ -234,7 +268,7 @@ void main() {
       await tester.tap(find.byType(DropdownButton<String?>));
       await tester.pumpAndSettle();
 
-      expect(find.text('Profil varsayılanı (yolo26n_int8)'), findsWidgets);
+      expect(find.text('Profil varsayılanı (variants/yolo26n_w8a32)'), findsWidgets);
       expect(find.text('yolo26n_int8 · 2.9 MB'), findsWidgets);
       expect(find.text('yolo26s_w8a32 · 10.1 MB'), findsWidgets);
       expect(find.textContaining('yolo26s_int8'), findsNothing, reason: 'pakette yok');
@@ -249,11 +283,11 @@ void main() {
         (tester) async {
       final container = await pump(tester, variants: files);
 
-      expect(container.read(activeModelNameProvider), 'yolo26n_int8');
+      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
       expect(
         container.read(activeModelPathProvider),
-        'assets/models/yolo26n_int8.tflite',
-        reason: 'varsayılan model değişmedi',
+        'assets/models/variants/yolo26n_w8a32.tflite',
+        reason: 'profil varsayılanı değişmedi',
       );
 
       await tester.tap(find.byType(DropdownButton<String?>));
@@ -267,16 +301,16 @@ void main() {
         container.read(activeModelPathProvider),
         'assets/models/variants/yolo26s_w8a32.tflite',
       );
-      expect(container.read(modelProfileProvider), ModelProfile.fast);
+      expect(container.read(modelProfileProvider), ModelProfile.balanced, reason: 'varyant profili değiştirmez');
       expect(find.textContaining('Etkin model: variants/yolo26s_w8a32'), findsOneWidget);
 
       await tester.tap(find.byType(DropdownButton<String?>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Profil varsayılanı (yolo26n_int8)').last);
+      await tester.tap(find.text('Profil varsayılanı (variants/yolo26n_w8a32)').last);
       await tester.pumpAndSettle();
 
       expect((await repo.load()).modelVariant, isNull);
-      expect(container.read(activeModelNameProvider), 'yolo26n_int8');
+      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
     });
 
     testWidgets('kayıtlı varyant pakette yoksa uyarılır', (tester) async {
@@ -379,7 +413,7 @@ void main() {
       await tester.tap(find.text('Benchmark: tüm modeller (model)'));
       await tester.pumpAndSettle();
 
-      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ters | 3 model: variants/yolo26n_int8')), isTrue);
+      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ters | 3 model: variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8')), isTrue);
       expect(logs.any((l) => l.contains('sıra=ters 1/3')), isTrue);
     });
 
@@ -389,7 +423,7 @@ void main() {
       await tester.tap(find.text('Benchmark: tüm modeller (model)'));
       await tester.pumpAndSettle();
 
-      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ileri | 3 model: yolo26n_int8')), isTrue);
+      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ileri | 3 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32')), isTrue);
     });
 
     testWidgets('asistan çalışırken yeni düğmeler kapalıdır', (tester) async {
@@ -421,7 +455,7 @@ void main() {
   });
 
   group('güven ölçeği anahtarı', () {
-    testWidgets('varsayılan kapalı: ölçek 1.00; açılınca önerilen değer uygulanır',
+    testWidgets('varsayılan kapalı: ölçek 1.00; açılsa bile tüm varyantlar 1.00 (karar)',
         (tester) async {
       final container = await pump(tester, variants: files);
 
@@ -435,8 +469,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(confidenceScaleEnabledProvider), isTrue);
-      expect(container.read(activeConfidenceScaleProvider), 1.27, reason: 'varsayılan yolo26n_int8');
-      expect(find.textContaining('güven ölçeği x1.27'), findsOneWidget);
+      expect(container.read(activeConfidenceScaleProvider), 1.0, reason: 'JSON\'da her varyant 1.0');
+      expect(find.textContaining('güven ölçeği x1.00'), findsWidgets);
       expect(await repo.load(), const UserSettings(), reason: 'kaydedilmez');
     });
 
