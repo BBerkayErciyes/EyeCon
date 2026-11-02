@@ -10,6 +10,8 @@ import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
+import 'package:mobile_app/application/bench/benchmark_controller.dart';
+import 'package:mobile_app/application/bench/model_benchmark.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
@@ -54,6 +56,21 @@ class _FakeVariants implements ModelVariantSource {
   Future<List<ModelVariant>> list() async => files;
 }
 
+class _Camera implements BenchCamera {
+  bool opened = false;
+  bool closed = false;
+
+  @override
+  Future<void> open() async => opened = true;
+
+  @override
+  Future<BenchFrame> next() async =>
+      BenchFrame(Uint8List(64), capture: const Duration(milliseconds: 30), width: 640, height: 480);
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
 class _Assistant extends AssistantController {
   void setPhase(AssistantPhase phase) => state = state.copyWith(phase: phase);
 }
@@ -61,6 +78,7 @@ class _Assistant extends AssistantController {
 void main() {
   late InMemorySettingsRepository repo;
   late List<String> logs;
+  late _Camera camera;
 
   Future<ProviderContainer> pump(
     WidgetTester tester, {
@@ -69,6 +87,7 @@ void main() {
   }) async {
     repo = InMemorySettingsRepository(settings ?? const UserSettings());
     logs = [];
+    camera = _Camera();
 
     // Panel uzundur; tüm düğmeler görünsün.
     tester.view.physicalSize = const Size(900, 3200);
@@ -84,6 +103,8 @@ void main() {
           metricsLogProvider.overrideWithValue(logs.add),
           assistantControllerProvider.overrideWith(_Assistant.new),
           benchDetectorFactoryProvider.overrideWithValue(_Detector.new),
+          benchDetectorForPathProvider.overrideWithValue((_) => _Detector()),
+          benchCameraFactoryProvider.overrideWithValue(() => camera),
           benchAssetFrameProvider.overrideWithValue(() async => Uint8List(64)),
         ],
         child: const MaterialApp(
@@ -302,6 +323,100 @@ void main() {
 
       expect(logs.any((l) => l.startsWith('[BENCH] varyant=variants/yolo26s_w8a32 ')), isTrue);
       expect(logs.any((l) => l.startsWith('[BENCH] özet: variants/yolo26s_w8a32 | ')), isTrue);
+    });
+  });
+
+  group('çoklu model ölçümü ve karşılaştırma', () {
+    final files = [
+      const ModelVariant(
+        fileName: 'yolo26n_int8.tflite',
+        assetPath: 'assets/models/variants/yolo26n_int8.tflite',
+        sizeBytes: 2931009,
+      ),
+    ];
+
+    testWidgets('"Aynı kareyi tüm modellerle karşılaştır": kamera karesi, [COMPARE] tablosu, küçük resim',
+        (tester) async {
+      final container = await pump(tester, variants: files);
+
+      await tester.tap(find.text('Aynı kareyi tüm modellerle karşılaştır'));
+      await tester.pumpAndSettle();
+
+      expect(camera.opened, isTrue);
+      expect(camera.closed, isTrue);
+      expect(logs.any((l) => l.startsWith('[COMPARE] kare=kamera medium 640x480')), isTrue);
+      expect(logs.where((l) => RegExp(r'\[COMPARE\] \d/3 ').hasMatch(l)), hasLength(3),
+          reason: 'fast + balanced varsayılanı + variants/yolo26n_int8');
+      expect(logs.any((l) => l.startsWith('[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70')), isTrue);
+      expect(find.byType(Image), findsOneWidget);
+      expect(container.read(benchmarkControllerProvider).compareFrame, isNotNull);
+      expect(find.textContaining('[COMPARE] tablo-başlık'), findsOneWidget);
+    });
+
+    testWidgets('"Karşılaştır: sabit kare" kamerayı açmaz', (tester) async {
+      await pump(tester, variants: files);
+
+      await tester.tap(find.text('Karşılaştır: sabit kare'));
+      await tester.pumpAndSettle();
+
+      expect(camera.opened, isFalse);
+      expect(logs.first, contains('kare=sabit'));
+    });
+
+    testWidgets('"Ters sıra" anahtarı varsayılan kapalı; açıkken tüm modeller ters ölçülür',
+        (tester) async {
+      final container = await pump(tester, variants: files);
+      final tile = find.widgetWithText(SwitchListTile, 'Ters sıra');
+
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+
+      expect(container.read(benchReversedProvider), isTrue);
+
+      await tester.tap(find.text('Benchmark: tüm modeller (model)'));
+      await tester.pumpAndSettle();
+
+      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ters | 3 model: variants/yolo26n_int8')), isTrue);
+      expect(logs.any((l) => l.contains('sıra=ters 1/3')), isTrue);
+    });
+
+    testWidgets('varsayılan: ileri sıra', (tester) async {
+      await pump(tester, variants: files);
+
+      await tester.tap(find.text('Benchmark: tüm modeller (model)'));
+      await tester.pumpAndSettle();
+
+      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ileri | 3 model: yolo26n_int8')), isTrue);
+    });
+
+    testWidgets('asistan çalışırken yeni düğmeler kapalıdır', (tester) async {
+      final container = await pump(tester, variants: files);
+
+      (container.read(assistantControllerProvider.notifier) as _Assistant)
+          .setPhase(AssistantPhase.running);
+      await tester.pump();
+
+      for (final label in [
+        'Aynı kareyi tüm modellerle karşılaştır',
+        'Karşılaştır: sabit kare',
+        'Benchmark: tüm modeller (model)',
+        'Benchmark: tüm modeller (kamera)',
+      ]) {
+        final button = find.ancestor(
+          of: find.text(label),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        );
+
+        expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull, reason: label);
+      }
+
+      expect(
+        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Ters sıra')).onChanged,
+        isNull,
+      );
     });
   });
 

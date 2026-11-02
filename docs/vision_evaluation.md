@@ -182,14 +182,18 @@ Procedure (release build, assistant stopped, screen on, phone cool; repeat 2-3 t
 Lines (also in `adb logcat -s flutter | findstr BENCH`):
 
 ```
-[BENCH] model (sabit kare) profil=fast çözünürlük=- kare=30 atlanan=0
+[BENCH] model (sabit kare) profil=fast çözünürlük=- kare=30 atlanan=0 sıra=tek
 [BENCH] varyant=yolo26n_int8 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)
+[BENCH] model: asset=assets/models/yolo26n_int8.tflite dosya=<mutlak yol> boyut=2930728 B sha256=<64 hex> kalibrasyon=coco8.yaml exporter=8.4.183
 [BENCH] çıkarım p50=.. p95=.. ms | toplam p50=.. p95=.. ms [| yakalama p50=.. p95=.. ms]
 [BENCH] kalite: ort. en yüksek güven=0.69 [(ölçekli x1.15=0.79)] ort. tespit=.. kare=WxH ort. .. KB
 [BENCH] bellek: rss=.. MB tepe=.. MB
-[BENCH] özet-başlık: varyant | giriş | kaynak | çıkarım p50/p95 ms | yakalama p50/p95 ms | ort. en yüksek güven | rss MB
-[BENCH] özet: yolo26n_int8 | 640x640 | kamera medium | 150/190 | 420/510 | 0.79 | 410
+[BENCH] özet-başlık: varyant | sha256 | giriş | kaynak | sıra | çıkarım p50/p95 ms | yakalama p50/p95 ms | ort. en yüksek güven | rss MB
+[BENCH] özet: yolo26n_int8 | 34dd4c3b0d48 | 640x640 | kamera medium | tek | 150/190 | 420/510 | 0.79 | 410
 ```
+
+`sha256` in the summary is the first 12 hex digits of the file the plugin actually loaded; two rows with different variants must never share it
+(see 6.6). `sıra` is `tek` for a single run, or `ileri|ters k/N t+Ns` inside an all-models run.
 
 The last two lines are the copyable table: paste the `özet-başlık` once, then one `özet` row per run. The first 3 frames are warm-up and not
 counted. `giriş` is the model's input size read from its embedded metadata (`bilinmiyor` if absent). `rss` is the process RSS (includes the
@@ -277,6 +281,49 @@ within the 600 ms frame period with headroom for fusion/TTS), suggest `balanced`
 after OS updates. It needs the real numbers in 6.2 first.
 
 <!-- RESULTS:START -->
+### 6.6 Which file was really loaded; all-models run; same-frame comparison
+
+**Bug found (identical `[BENCH]` for the default and `variants/yolo26n_int8`, top conf 0.69, 6.0 detections).** The two files differ on disk
+(sha256 `34dd4c3b...` vs `e49c16c7...`, 2 930 728 vs 2 931 009 bytes, different calibration data) but `ultralytics_yolo` 0.6.16 copied
+every `assets/...` model to `<documents>/<file name>` (`yolo_model_resolver.dart`, `_copyFlutterAssetToDocuments`) and **reused that copy
+without looking at its content**. Whichever same-named file loaded first won, and it also survived app updates. The app now stages the file
+itself (`ModelFileStager`): `<app support>/eyecon_models/<sha256[0..16]>_<name>.tflite`, content-addressed, and hands the plugin that
+absolute path, so the plugin's asset cache is never involved (it also removes the old `<documents>/<name>.tflite` copy). Different content
+means a different path, so two files can never be confused (the GPU program cache key `name_length` is unique too). Files from older app
+versions stay in that folder (a few MB each; clear app data to drop them).
+
+Every model load is logged and shown in `[BENCH]`:
+
+```
+[MODEL] yüklendi: varyant=variants/yolo26n_int8 asset=assets/models/variants/yolo26n_int8.tflite dosya=/data/user/0/.../eyecon_models/e49c16c750d64f48_yolo26n_int8.tflite boyut=2931009 B sha256=e49c16c7... kalibrasyon=<file> exporter=8.4.183 (yeni yazıldı)
+```
+
+If two different variants ever show the same `sha256`, the file selection is wrong; if they show different `sha256` but identical numbers,
+the models really behave alike on that input.
+
+**All-models run** (developer panel): **Benchmark: tüm modeller (model|kamera)** measures both profile defaults and every file in `variants/`
+one after another (default first). Switch **Ters sıra** runs the same list last-to-first. Run forward and then reversed: if the file that was
+slow when measured late becomes fast when measured first (and vice versa), the difference is thermal throttling / warm-up, not the model.
+Each result carries `sıra=ileri|ters k/N t+Ns` (seconds since the sequence started), the sequence starts with
+`[BENCH] sıra: ileri | N model: a -> b -> ...`, and ends with `dizi-özet başlık` + one `dizi-özet:` row per model in measured order.
+
+**Same-frame comparison** (**Aynı kareyi tüm modellerle karşılaştır**; **Karşılaştır: sabit kare** uses the bundled bus image): captures one
+camera frame (the second one, after auto-exposure settles) and runs it through every model sequentially, three timed runs each (median
+shown). No labels needed. Output as `[COMPARE]` lines and on screen, with a thumbnail of the frame:
+
+```
+[COMPARE] kare=kamera medium 1280x720 238 KB model=5 (ham tespit: ...)
+[COMPARE] 1/5 yolo26n_int8 sha=34dd4c3b0d48 çıkarım=152 ms tespit=3: person 0.69 [0.12,0.30,0.55,0.98]; microwave 0.31 [...]
+[COMPARE] tablo-başlık: sınıf | yolo26n_int8 | variants/yolo26n_int8 | variants/yolo26s_int8 | ...
+[COMPARE] tablo: person | 0.69 | 0.79 | 0.85 | ...
+[COMPARE] tablo: microwave | 0.31 | - | - | ...
+[COMPARE] yalnızca bazı modellerde: microwave (yolo26n_int8)
+```
+
+The table shows, per class, each model's best confidence (`(xN)` = N boxes). The last line lists classes that only some models saw: those are
+the false-positive candidates (or misses). Detections are raw model output (above the 0.20 model threshold, no policy, no confidence
+scale), the same frame goes to every model, and boxes are normalised `[left,top,right,bottom]`.
+
 ## Model comparison (auto-generated)
 
 _Pending: no user photo set yet. Run the command above._

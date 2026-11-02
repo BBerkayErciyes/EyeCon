@@ -227,7 +227,7 @@ void main() {
 
       expect(logs.any((l) => l.startsWith('[BENCH] HATA') && l.contains('izin yok')), isTrue);
       expect(camera.closed, isTrue);
-      expect(detector.disposed, isTrue);
+      expect(detector.initialized, 0, reason: 'kamera açılamadı: model yüklenmeye başlanmadı');
       expect(container.read(benchmarkControllerProvider).running, isFalse);
     });
 
