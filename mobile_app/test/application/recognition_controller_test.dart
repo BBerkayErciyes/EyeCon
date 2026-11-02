@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/application/recognition/recognition_controller.dart';
 import 'package:mobile_app/application/speech/announcement_queue.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/domain/entities/bounding_box.dart';
+import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 
@@ -128,5 +130,42 @@ void main() {
     await pumpEventQueue();
 
     expect(tts.spoken.single.split(',').length, 5);
+  });
+
+  group('güven katmanları', () {
+    Detection at(String name, double confidence) => Detection(
+          className: name,
+          confidence: confidence,
+          box: const BoundingBox(left: 0.1, top: 0.1, right: 0.5, bottom: 0.9),
+        );
+
+    test('düşük güvenli (0.26) tespit okunmaz; "Tanınan bir şey yok."', () async {
+      detector.autoResult = [at('microwave', 0.26), at('person', 0.26)];
+
+      await controller.recognise();
+      await pumpEventQueue();
+
+      expect(tts.spoken, ['Tanınan bir şey yok.']);
+    });
+
+    test('orta bant "muhtemelen", yüksek bant düz söylenir', () async {
+      detector.autoResult = [at('chair', 0.40), at('couch', 0.70)];
+
+      await controller.recognise();
+      await pumpEventQueue();
+
+      expect(tts.spoken.single, contains('muhtemelen sandalye'));
+      expect(tts.spoken.single, contains('koltuk'));
+      expect(tts.spoken.single, isNot(contains('muhtemelen koltuk')));
+    });
+
+    test('sınıfa özel yüksek eşik: insan 0.52 yalnızca "muhtemelen"', () async {
+      detector.autoResult = [at('person', 0.52)];
+
+      await controller.recognise();
+      await pumpEventQueue();
+
+      expect(tts.spoken.single, contains('muhtemelen insan'));
+    });
   });
 }
