@@ -194,17 +194,24 @@ vibration. The item is reported whenever it is in view, regardless of the obstac
 | Android MVP (mock infrastructure) | **Tested on a physical device** (Redmi Note 9, release mode) |
 | Scenario engine, fusion, haptics, TTS queue, UI | Implemented and covered by automated tests |
 | Run metrics (`[METRICS]` console log) | Implemented |
-| Phone-only mode (camera, vibration, vision-based distance) | **Implemented, not yet run on a device** |
-| Live Vision Debugger, Text Reading (OCR), Find My Item | **Implemented, not yet run on a device** |
+| Phone-only mode (camera, vibration, vision-based distance) | **Run on a device** (Redmi Note 9, release): orientation, OCR and speech work, inference p50 ~160 ms. Detection quality is still being tuned (see below) |
+| Live Vision Debugger, Text Reading (OCR), Find My Item | OCR and the live preview were exercised on the device; Find My Item and the new items below are **implemented and unit/widget tested, not yet verified on a device** — see [`docs/phone_checklist.md`](docs/phone_checklist.md) |
 | v2 modes (Home / Saver / Full + Low-Battery, Critical, Offline-Reflex overrides), mobile side | **Implemented against a local simulation** (`ModeController`, `LocalModePort`) and mock scenarios; covered by unit and end-to-end tests. Not yet connected to real glasses: the v2 WebSocket transport (SoftAP client, handshake) is not implemented, so `device` mode still speaks protocol v1 |
 | Button actions (single = recognise, double = read text, triple = cycle mode) | Implemented and tested with mock `BUTTON_EVENT`s |
 | SOS (`SosController`, `EmergencyCallPort`) | Implemented and tested with fakes. Android adapter (`ACTION_CALL` through `MainActivity`, falls back to the dialer without `CALL_PHONE`) and iOS adapter (`tel:`, system confirmation) **not yet run on a device**; the Kotlin channel is compiled only by the Android build |
 | Android background reliability (foreground service, native `TelecomManager` call, spoken permission flow) | Implemented; Dart side covered by tests. The Kotlin (`EyeconForegroundService`, `EmergencyCaller`) is only exercised on a device: follow [`docs/manual_test_sos_background.md`](docs/manual_test_sos_background.md). Known limit: swiping the app out of recents ends Dart-side handling |
-| Local SQLite (`UserSettings`, `Device`, `EventLog`, `RecognitionResult`) | Schema, migrations and repositories for settings / event log / recognition results are implemented and tested; the `Device` table exists but has no repository yet. Obstacle announcements, mode changes, buttons and SOS are logged |
-| Settings page (speech rate, volume, haptic intensity, emergency contact) | Implemented with Semantics labels and widget tests. Contact "verification" is currently a format check plus an explicit confirmation dialog |
+| Local SQLite (`UserSettings`, `Device`, `EventLog`, `RecognitionResult`) | Schema v2 (adds model profile, capture resolution, onboarding flag; migration v1 -> v2 tested), repositories for settings / device / event log / recognition results, secrets in Keystore/Keychain. Obstacle announcements, mode changes, buttons, battery and SOS are logged |
+| Settings page (mode selector, speech rate, volume, haptic intensity, emergency contact, glasses pairing, re-run setup) | Implemented with Semantics labels and widget tests. The mode selector sends `MODE_SET` through the `ModePort` and does not update optimistically; contact "verification" is a format check plus an explicit confirmation dialog |
+| Orientation (portrait lock, upright frames for YOLO and ML Kit) | Implemented and tested (`jpeg_normalizer`, `image_orientation`); `[FRAME]` logs show the EXIF tag / rotation applied. Cause found in the YOLO plugin source (it ignores EXIF); **confirm on the phone** |
+| Detection accuracy: confidence tiers (named / "muhtemelen X" / generic "engel"), class allow/deny list, N-of-M smoothing, Danger bypass | Implemented; every threshold is in `mobile_app/assets/config/detection_policy.json` and covered by tests. PC evidence and the photo-evaluation procedure: [`docs/vision_evaluation.md`](docs/vision_evaluation.md). **Per-class thresholds still to be tuned with your photos** |
+| Model profiles (`fast` = yolo26n default, `balanced` = yolo26s), capture resolution (medium/high), in-app `[BENCH]` | Implemented in the developer panel; the `s` and FP16/FP32 files must be exported on Colab ([`ai_vision_models/COLAB.md`](ai_vision_models/COLAB.md)). **Phone numbers pending** |
+| Barcode / QR reading (double press: text first, barcode if none) | Implemented and tested with fakes (ML Kit adapter); **not run on a device** |
+| `DeviceStatusController` (battery %, RSSI, link; spoken low < 15 % / critical < 5 % with hysteresis) and home-screen status card | Implemented; tested incl. the mock "Pil azalıyor" scenario. Needs real STATUS from firmware v2 |
+| Home screen: "Son sonuç" + "Tekrar oku", "Son etkinlikler" from the event log | Implemented and widget tested |
+| First-run onboarding (spoken permissions, battery-optimisation exemption, glasses pairing; runs once) | Implemented and tested; the Kotlin battery-optimisation intent is compiled by the Android build but **only exercised on a device** |
 | ESP32-S3 firmware (PlatformIO, C++) | **Compiled successfully (FreeRTOS architecture applied).** Awaiting hardware validation. Still v1 (phone hotspot client); v2 firmware changes are planned in `docs/architecture_plan.md` |
 | iPhone validation | **Planned** — the Core ML model path is not yet resolved |
-| Real glasses end-to-end (`EYECON_ENV=device`) | Waiting for hardware |
+| Real glasses end-to-end (`EYECON_ENV=device`) | App side (protocol v2 client, network port, single/double/triple press, SOS, status) is covered by `device_mode_e2e_test.dart` against a fake WebSocket; **firmware v2 not written, nothing run on hardware** |
 
 **Measured on Redmi Note 9 (mock scenario, release build)**
 

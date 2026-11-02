@@ -19,7 +19,11 @@ run on real hardware yet. Sections 1–10 below are the original plan; where the
 | Controllers | `ModeObserver` (announce, log, persist `lastUserMode`, restore after `cause=boot`), `ButtonActionController`, `RecognitionController`, `SosController` (dedupe, `SOS_ACK`), `AssistantController` announces connect / loss / **protocol mismatch** | 6, 8–10 |
 | Foreground service + SOS | `EyeconForegroundService` (`connectedDevice`) started on Başlat, spoken permission flow, native `TelecomManager.placeCall`; manual procedure in `manual_test_sos_background.md` | R14 |
 | Persistence | SQLite via `sqflite` (**not drift**): settings, event log, recognitions, device | 7, 8 |
-| Tests | 500+ tests incl. `device_mode_e2e_test.dart` (fake WebSocket + fake network: connect, HELLO, mode change, button, SOS + SOS_ACK, version mismatch) and the boot-restore cases in `mode_observer_test.dart`. `flutter analyze` clean, `flutter build apk --debug` succeeds | – |
+| Status / activity (step 11, 13) | `DeviceStatusController` (battery, RSSI, link; hysteretic spoken Low < 15 % / Critical < 5 %), `DeviceStatusCard`, "Son sonuç" and "Son etkinlikler" on the home screen (`RecentActivityController`, `RecognitionFeed`), mode selector in Settings (`MODE_SET` through `ModePort`) | 11, 13 |
+| Barcode (step 9) | `BarcodeReaderPort` + ML Kit adapter; double press reads text, then barcode on the same frame (UC-04); same "hold obstacle announcements while reading" rule | 9 |
+| Onboarding (step 13) | Spoken first-run setup: camera/notification permissions, battery-optimisation exemption, glasses pairing; stored once (`UserSettings.onboardingDone`, schema v2) | 13 |
+| Vision quality (not in the original plan) | Portrait lock + upright frames; `DetectionPolicy` (confidence tiers, allow/deny list, smoothing, Danger bypass) in `assets/config/detection_policy.json`; model profiles `fast`/`balanced`, capture preset and `[BENCH]` in the developer panel; Colab export + comparison scripts in `ai_vision_models/` | – |
+| Tests | 660+ tests incl. `device_mode_e2e_test.dart` (fake WebSocket + fake network: connect, HELLO, mode change, button, SOS + SOS_ACK, version mismatch) and the boot-restore cases in `mode_observer_test.dart`. `flutter analyze` clean, `flutter build apk --debug` succeeds | – |
 
 Deviations from the plan: `DeviceTransport` / `LoopbackTransport` / `FakeFirmware` were not built — `WebSocketClientLink` takes a
 `WsConnector`, and tests drive it with `FakeWsChannel` (`test/fakes/fake_ws.dart`). `ConnectionSupervisor` is folded into
@@ -31,8 +35,9 @@ Deviations from the plan: `DeviceTransport` / `LoopbackTransport` / `FakeFirmwar
 |---|---|---|
 | **Firmware v2** | `embedded_esp32/` still speaks v1 (phone hotspot, ESP32 as WS client): SoftAP + WS server, protocol v2 codec, `ModeManager`, button gestures, battery/overrides, camera task, Offline-Reflex, Critical + SOS window. Not started | F1–F9 |
 | **Real-device checks** | S1 spike never run: join prompt, drop/rejoin, `bindProcessToNetwork` effect on mobile data, voice call while bound. Also unverified on hardware: foreground service surviving screen-off and OEM task killers (`manual_test_sos_background.md`), real SOS call, TTS/haptics, TalkBack. Swiping the app from recents still kills the Flutter engine (R14) | S1, 12, E1 |
-| iOS | No `NEHotspotConfiguration` adapter (user joins the Wi-Fi in Settings); background limits (R2) unaddressed | 12 |
-| App features | `DeviceStatusController` (battery announcements at 15 % / 5 %); barcode port + adapter | 9, 11 |
+| iOS | No `NEHotspotConfiguration` adapter (user joins the Wi-Fi in Settings); background limits (R2) unaddressed; the battery-optimisation step is Android only | 12 |
+| Phone verification | Everything in [`phone_checklist.md`](phone_checklist.md): orientation logs, tiered announcements with the real model, barcode, onboarding, battery-optimisation intent, `[BENCH]` numbers for `fast`/`balanced`/resolutions | – |
+| Model data | FP16/FP32/`s` INT8 TFLite exports (Colab) and the photo-set evaluation to set `classHighConfidence` | – |
 | Docs | Replace `device_protocol.md` (v1) with v2 and update both READMEs once firmware matches | E2 |
 | End to end | Hardware checklist run (modes, buttons, SOS normal + Critical, battery, 2-minute offline, version mismatch) | E1 |
 
