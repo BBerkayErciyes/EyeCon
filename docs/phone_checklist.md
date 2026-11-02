@@ -27,7 +27,12 @@ Report anything that differs; a few log lines are enough.
 
 ## 4. Models, variants and resolution (`[BENCH]`)
 - [ ] Build with the four variants in `mobile_app/assets/models/variants/` (`yolo26n_int8`, `yolo26n_w8a32`, `yolo26s_int8`, `yolo26s_w8a32`).
-      Developer panel -> "Model dosyası (varyant)" lists exactly those files with their sizes (and "Profil varsayılanı (yolo26n_int8)" first).
+      Developer panel -> "Model dosyası (varyant)" lists exactly those files with their sizes (and "Profil varsayılanı (variants/yolo26n_w8a32)" first).
+- [ ] **Profiles by power mode** (docs `vision_evaluation.md` section 7): "Otomatik (güç moduna göre)" is on by default. Start the assistant in Home or Full:
+      `[DETECT] model:` shows `variants/yolo26n_w8a32 (profil balanced [otomatik: mod=...]`. Stop, switch to Saver, Start: `variants/yolo26n_int8 (profil fast ...`.
+      Low battery override (< 15 %) at Start: `fast` as well. While running, cycle the mode with the triple press: the model must NOT change until the next Start.
+- [ ] Turn "Otomatik" off, pick "Doğru (yolo26s w8a32, elle)", Start: `profil accurate [elle]`; check dropped frames (`atlanan`/`framesOverwritten` in `[METRICS]`) at ~400 ms.
+      Turn "Otomatik" on again: accurate is released (never chosen by a mode).
 - [ ] **File identity** (after the loader fix, docs §6.6): run **Benchmark: model** for the default and for `variants/yolo26n_int8`. Each prints
       `[MODEL] yüklendi: ...` and `[BENCH] model: asset=... sha256=...`. The two `sha256` values must differ
       (`34dd4c3b...` default, `e49c16c7...` variant) and the files under `.../eyecon_models/` must have different names.

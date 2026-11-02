@@ -150,10 +150,28 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 
 ### 6.1 Profile and variant (model x precision without renaming files)
 
-**Profiles** (`assets/config/detection_policy.json` -> `modelProfiles`): `fast` = `assets/models/yolo26n_int8.tflite` (the default; **unchanged**),
-`balanced` = `assets/models/variants/yolo26s_int8.tflite`. Each profile may override thresholds (`overrides`), because a different model has a
-different score scale. The profile is stored in the settings database and chosen in **Geliştirici: model ve ölçüm** on the home screen (phone
-and mock environments; locked while the assistant runs).
+**Profiles** (`assets/config/detection_policy.json` -> `modelProfiles`, decision log in section 7):
+
+| Profile | Model file | Speed (Redmi Note 9) | Chosen |
+|---|---|---|---|
+| `fast` | `variants/yolo26n_int8.tflite` (INT8, 300+ image calibration) | ~145 ms | automatically in **Saver** and under the **low-battery** override |
+| `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
+| `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
+
+`yolo26s_int8` is in no profile any more but stays in the developer variant selector. The old default `assets/models/yolo26n_int8.tflite`
+(8-image coco8 calibration, sha `34dd4c3b...`) is no longer bundled; the identical file is kept as an archive in
+`ai_vision_models/weights/yolo26n_int8.tflite` (used by `compare_models.py` as `n_int8`).
+
+**Automatic choice** (`powerModeProfiles` in the JSON, `DetectionPolicy.profileForMode`): `lowBattery` (battery override) wins over the mode;
+otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` (the value is ignored and tested). The panel switch
+**Otomatik (güç moduna göre)** (stored in the settings DB, schema v4 `model_profile_auto`, default on) turns this off; then the three
+segments become active and the pinned profile (any of the three) is used. The resolved profile is **latched when the assistant starts**
+(mode taken from the stored last user mode and the current override) and released on stop: a mode change or low battery *while running* does not swap
+the model under the live pipeline; it applies on the next Start. `[DETECT] model:` prints `profil <name> [otomatik: mod=<mode>|elle]`.
+
+Each profile may override thresholds (`overrides`), because a different model has a different score scale (none do today). To revert the
+whole decision, change the three `modelPath` lines (and `defaultModelProfile` / `powerModeProfiles`) in the JSON; the three profile files are
+the only variant files tracked by git (`.gitignore` exceptions), the rest of `variants/` stays local.
 
 **Variant selector** (same panel, "Model dosyası (varyant)"): lists the `.tflite` files that are *actually bundled* in
 `assets/models/variants/` (read from the app's `AssetManifest`, so nothing is hard-coded), each as `name · size MB`, plus the model's own
@@ -169,7 +187,7 @@ exactly those four files (2.9 + 2.9 + 10.2 + 10.1 MB) next to the default model.
 The active model file is written to the logs:
 `[DETECT] model: <key> (dosya: <asset path>, güven ölçeği x.xx, kapalı|AÇIK)` once per run, `v=<key> ... ölçek=x.xx` on every `[DETECT] #` line,
 `[METRICS] model: ...` in the summary and `varyant=<key>` in the `[BENCH]` lines. `<key>` is the path under `assets/models/` without `.tflite`:
-`yolo26n_int8` = the default model, `variants/yolo26n_int8` = the same-named variant file (the selector shows the short name and size).
+e.g. `variants/yolo26n_w8a32` (the selector shows the short name and size). Before 2026-11-02 the key `yolo26n_int8` meant the old 8-image default; it no longer exists in the app.
 
 ### 6.2 `[BENCH]` output
 
@@ -203,12 +221,11 @@ Phone results: **pending** (needs the device). Fill:
 
 | Date | Variant | Source | Input | inference p50/p95 | capture p50/p95 | top conf | RSS MB |
 |---|---|---|---|---|---|---|---|
-| | yolo26n_int8 (default) | model | 640x640 | | - | | |
-| | variants/yolo26n_int8 | model | 640x640 | | - | | |
-| | variants/yolo26n_w8a32 | model | 640x640 | | - | | |
+| | variants/yolo26n_int8 (fast) | model | 640x640 | | - | | |
+| | variants/yolo26n_w8a32 (balanced) | model | 640x640 | | - | | |
 | | variants/yolo26s_int8 | model | 640x640 | | - | | |
-| | variants/yolo26s_w8a32 | model | 640x640 | | - | | |
-| | yolo26n_int8 (default) | kamera medium / high | 640x640 | | | | |
+| | variants/yolo26s_w8a32 (accurate) | model | 640x640 | | - | | |
+| | variants/yolo26n_w8a32 (balanced) | kamera medium / high | 640x640 | | | | |
 
 ### 6.3 Variants measured on the PC (reference numbers)
 
@@ -229,7 +246,22 @@ a very small sample; the scale proposals below come from the user's Colab ratios
 
 ### 6.4 Confidence scale (`confidenceScale` in `detection_policy.json`)
 
-INT8 variants report lower scores than float for the same detection, so one threshold does not mean the same thing across files. The scale maps
+**Decision (2026-11-02): off for every variant, and every value is 1.0.** The on-device `[COMPARE]` runs show that INT8 does not compress scores
+by a constant factor (`n_int8` vs `n_w8a32`, same scene):
+
+| Object | `n_int8` | `n_w8a32` | w8a32 / int8 |
+|---|---|---|---|
+| laptop | 0.79 | 0.91 | 1.15 |
+| left bottle | 0.79 | 0.80 | 1.01 |
+| right bottle | 0.50 | 0.85 | 1.70 |
+| mouse | 0.50 | 0.85 | 1.70 |
+
+The ratio runs from 1.0x to 1.7x *per object*, and the objects that INT8 compresses most are the weak (low-score) ones. A single multiplier
+would leave the 0.79 objects almost right and still miss the 0.50 ones, or over-correct the first group. The earlier proposals (1.27 / 1.15 /
+1.08, derived from one `bus.jpg` frame) are withdrawn; the mechanism below stays in the code for experiments only. The new fast model also
+makes the old 1.27 moot (the 8-image default is gone). The per-file `classHighConfidence` approach or simply using `w8a32` is the way forward.
+
+The rest of this section describes the mechanism. INT8 variants report lower scores than float for the same detection, so one threshold does not mean the same thing across files. The scale maps
 them back: `score' = min(1, score x scale)`, applied to **all** detections (overlay, `[DETECT]`, announcements, fusion) right after the model
 and before any threshold, via a wrapper that exists only when the scale differs from 1.0.
 
@@ -237,7 +269,7 @@ and before any threshold, via a wrapper that exists only when the scale differs 
 "confidenceScale": {
   "enabled": false,                       // master switch; the developer-panel switch overrides it per session
   "default": 1.0,                         // models not listed
-  "variants": { "yolo26n_int8": 1.27, "variants/yolo26n_int8": 1.15, "variants/yolo26s_int8": 1.08, "variants/yolo26n_w8a32": 1.0, ... }
+  "variants": { "variants/yolo26n_int8": 1.0, "variants/yolo26s_int8": 1.0, "variants/yolo26n_w8a32": 1.0, ... }   // all 1.0 since the 2026-11-02 decision
 }
 ```
 
@@ -247,7 +279,7 @@ and before any threshold, via a wrapper that exists only when the scale differs 
   `variants/yolo26n_int8` is the same-named **variant file** (300+ image calibration). They are different models with different score
   levels, so they get different scales (a key of just the file name would have applied one file's scale to the other). The same key is what the
   logs print (`[DETECT] model:`, `v=`, `[BENCH] varyant=`).
-* **Proposed values** = 1 / measured ratio: variants n int8 0.87 -> **1.15**, s int8 0.93 -> **1.08**, w8a32 1.00 -> **1.0** (Colab, against
+* **Withdrawn proposals (historical)** = 1 / measured ratio: variants n int8 0.87 -> **1.15**, s int8 0.93 -> **1.08**, w8a32 1.00 -> **1.0** (Colab, against
   float32 `.tflite`); default model 0.692 / 0.881 = 0.785 -> **1.27** (measured here against the float `.pt`). All from one sample image;
   `float16` and `float32` stay 1.0. The panel shows the proposed value for the active model next to the switch.
 * **Limit:** the model's own `modelConfidence` (0.20) cut happens *before* the scale, so a scale above 1 does not revive detections the model
@@ -257,7 +289,7 @@ and before any threshold, via a wrapper that exists only when the scale differs 
   one approach per file (scale the scores, or set per-file thresholds).
 
 **How to calibrate** (once you have the photo set, `ai_vision_models/photos/` + `labels.csv`, and the variants in `weights/variants/` named as in
-`compare_models.py`; `n_int8` is the current default `weights/yolo26n_int8.tflite`, `n_int8c` is the calibrated `weights/variants/yolo26n_int8.tflite`):
+`compare_models.py`; `n_int8` is the archived 8-image `weights/yolo26n_int8.tflite` (no longer in the app), `n_int8c` is the calibrated `weights/variants/yolo26n_int8.tflite`, which is the `fast` profile model):
 
 ```
 cd ai_vision_models
@@ -275,12 +307,10 @@ float32 on the same scene. Only then consider `enabled: true`.
 The panel also selects `Orta` (default, `ResolutionPreset.medium`) or `Yüksek` (`high`); frames are still made upright before inference
 (`[FRAME]` shows the size).
 
-**Proposed rule for choosing a profile automatically (NOT implemented; the user picks manually):** on first run, if the phone has >= 6 GB RAM
-and a quick `[BENCH]` of `balanced` on the fixed frame gives total p95 <= 250 ms (about 1.5x the current `fast` p50 of 160 ms on the Redmi Note 9,
-within the 600 ms frame period with headroom for fusion/TTS), suggest `balanced`; keep `fast` otherwise; never switch silently and re-measure
-after OS updates. It needs the real numbers in 6.2 first.
+**Choosing a profile automatically:** done by power mode (6.1, decision in section 7): Saver and low battery -> `fast`, Home and Full ->
+`balanced`, `accurate` only by hand. A hardware-based rule (RAM / quick `[BENCH]` on first run) is still not implemented and not needed
+for this phone; revisit only if another device class is supported.
 
-<!-- RESULTS:START -->
 ### 6.6 Which file was really loaded; all-models run; same-frame comparison
 
 **Bug found (identical `[BENCH]` for the default and `variants/yolo26n_int8`, top conf 0.69, 6.0 detections).** The two files differ on disk
@@ -324,6 +354,68 @@ The table shows, per class, each model's best confidence (`(xN)` = N boxes). The
 the false-positive candidates (or misses). Detections are raw model output (above the 0.20 model threshold, no policy, no confidence
 scale), the same frame goes to every model, and boxes are normalised `[left,top,right,bottom]`.
 
+## 7. Decision log: detection profiles (2026-11-02)
+
+### 7.1 What was measured (Redmi Note 9, release build, `[BENCH]`/`[COMPARE]`)
+
+| Item | Result |
+|---|---|
+| Loader bug | The default and `variants/yolo26n_int8` produced identical `[BENCH]` numbers because the plugin reused a same-named cached copy (6.6). Fixed before these measurements; each file is now loaded from a content-addressed path and logged with its sha256. |
+| Latency (inference p50) | `n_int8` ~145 ms, `n_w8a32` ~195 ms, `s_w8a32` ~400 ms |
+| Scores, same scene (`n_int8` / `n_w8a32`) | laptop 0.79 / 0.91, left bottle 0.79 / 0.80, right bottle 0.50 / 0.85, mouse 0.50 / 0.85 (ratio 1.0x-1.7x per object) |
+| Calibration effect (PC, `bus.jpg`) | 8-image default 0.69 -> 300+ image calibration 0.79 -> weight-only `w8a32` 0.90 (float 0.88) |
+
+### 7.2 What was decided
+
+1. `fast` = calibrated `yolo26n` INT8 (replaces the old default; the 8-image file is no longer bundled, archived under `ai_vision_models/weights/`).
+2. `balanced` (**new default**) = `yolo26n_w8a32`; `accurate` = `yolo26s_w8a32`, manual only; `yolo26s_int8` dropped from the profiles but kept in the developer selector.
+3. Saver and low battery use `fast`; Home and Full use `balanced`. The profile is fixed when the assistant starts.
+4. `confidenceScale` stays off and every value is 1.0 (6.4).
+5. No threshold was changed (overlay 0.40, tiers 0.40 / 0.60, per-class high, generic 0.45, vision-only 0.45, instant 0.60, smoothing 2/3).
+
+Existing installs: the DB migration (v4) sets `model_profile_auto = 1` for stored rows, so an old stored `fast`/`balanced` pin is ignored until the
+user turns the automatic switch off. New default pinned profile (used only when automatic is off) is `balanced`.
+
+### 7.3 Do the thresholds still make sense for `w8a32`? (reported, not changed)
+
+`w8a32` has no score compression, so its scores are higher than INT8 ones. Applying the *current* rules (`ObstacleDetectionFilter`) to the measured
+objects:
+
+| Object (class rule) | `n_int8` | `n_w8a32` | Result with `n_int8` | Result with `n_w8a32` |
+|---|---|---|---|---|
+| laptop (obstacle, high 0.55) | 0.79 | 0.91 | named, instant (>= 0.60) | named, instant: no change |
+| left bottle (not in allowlist -> generic, >= 0.45) | 0.79 | 0.80 | anonymous "engel", instant | no change |
+| right bottle (generic) | 0.50 | 0.85 | anonymous "engel", **needs 2-of-3 frames** | anonymous "engel", **instant** |
+| mouse (in `ignoredClasses` -> generic, >= 0.45) | 0.50 | 0.85 | anonymous "engel", **needs 2-of-3 frames** | anonymous "engel", **instant** |
+
+Nothing is broken: the ordering `model 0.20 <= overlay 0.40 <= medium 0.40 <= high 0.60` holds and all measured objects land in a sensible tier. Things
+that look different with `w8a32` and are worth watching (all rest on the *unmeasured* false-positive behaviour, 7.4):
+
+1. **Generic "engel" path + instant bypass.** Non-obstacle classes (bottle, mouse, microwave...) are announced as "engel" from 0.45 and skip the
+   2-of-3 confirmation from 0.60. Under INT8 a weak object (0.50) waited for confirmation; under `w8a32` the same object scores 0.85 and is
+   announced at once, and in phone mode it also drives distance and vibration. Real objects that are not obstacles will therefore be reported more
+   readily. If it is too chatty, raise `genericMinConfidence` or `instantConfidence` for the `balanced` profile via `modelProfiles.balanced.overrides`
+   (config only), or exclude more classes.
+2. **Per-class `high` values (person 0.55, laptop 0.55, tv/fridge 0.60, bench/potted plant 0.50) were lowered for INT8 compression.** `w8a32` scores
+   do not need that headroom, so a false `person`/`laptop` at 0.55-0.60 would now be *named*. Probably harmless for true detections (they score
+   0.8+), but it removes a safety margin against false positives that does not exist for INT8.
+3. **The "muhtemelen" (hedged) tier shrinks.** Objects that INT8 left at 0.40-0.60 (hedged) tend to reach 0.8+ with `w8a32`, so they are named
+   directly. That is the intended improvement, but "muhtemelen X" will be heard less often.
+4. `fast` (calibrated INT8, 0.79 top score vs 0.69 for the old default) sits slightly higher than the thresholds were tuned for; the effect is small
+   and in the same direction as 1-3.
+5. The overlay threshold 0.40 behaves the same for both files; with `w8a32` more drawn boxes carry high percentages.
+
+### 7.4 Still unmeasured
+
+* **False-positive behaviour** of `n_w8a32` / `s_w8a32` vs INT8: whether `microwave`, `person`, `tv`... appear on empty or cluttered scenes, and at
+  what score. This is exactly what the `[COMPARE]` table (`yalnızca bazı modellerde:` line) and the photo set (`compare_models.py` per-class
+  precision/recall/FP) should answer; the threshold review above should be repeated with those numbers.
+* Per-class `classHighConfidence` for `w8a32` (needs the photo set).
+* Thermal behaviour of `balanced` over a long run (use the reversed all-models order, 6.6).
+* The `accurate` profile in the live assistant (400 ms per frame is slower than the ~600 ms frame period allows headroom for; check dropped frames).
+* Battery cost of `balanced` in Full mode.
+
+<!-- RESULTS:START -->
 ## Model comparison (auto-generated)
 
 _Pending: no user photo set yet. Run the command above._

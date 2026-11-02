@@ -122,7 +122,7 @@ Dosyalar **git'e girmez** (`.gitignore`).
 | Telefonda denemek (`balanced` profil) | `mobile_app/assets/models/variants/` — `yolo26s_int8.tflite` (profil yolu `detection_policy.json` → `modelProfiles.balanced.modelPath`); başka dosya için o yolu değiştirin |
 | PC karşılaştırması (`scripts/compare_models.py`) | `ai_vision_models/weights/variants/` (`yolo26{n,s}_{float32,float16,int8,w8a32}.tflite`) |
 
-**Uygulamadaki varsayılan model değişmez:** `assets/models/yolo26n_int8.tflite`.
+**Uygulamadaki profiller** (`mobile_app/assets/config/detection_policy.json`): `fast` = `variants/yolo26n_int8`, `balanced` (varsayılan) = `variants/yolo26n_w8a32`, `accurate` = `variants/yolo26s_w8a32` (yalnızca elle). Eski 8 görüntülük varsayılan `weights/yolo26n_int8.tflite` altında arşivlidir.
 
 ## Sorun giderme
 
