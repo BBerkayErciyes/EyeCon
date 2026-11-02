@@ -1,8 +1,40 @@
-# EyeCon v2 Architecture Plan — DRAFT
+# EyeCon v2 Architecture Plan
 
-Planning only; no production code is changed by this document. Wire details: `device_protocol_v2.md`.
-Keeps the existing Clean Architecture (domain → ports → data adapters, Riverpod wiring in `app/providers`) and the mock-first
-environments (`phone` / `mock` / `device`).
+Wire details: `device_protocol_v2.md`. Keeps the existing Clean Architecture (domain → ports → data adapters, Riverpod
+wiring in `app/providers`) and the mock-first environments (`phone` / `mock` / `device`).
+
+## 0. Implementation status
+
+The **phone app side of v2 is implemented and tested against fakes**; the **firmware is still v1** and nothing has been
+run on real hardware yet. Sections 1–10 below are the original plan; where they differ from the code, this section wins.
+
+### Implemented (app, `mobile_app/`)
+
+| Area | What exists | Plan step |
+|---|---|---|
+| Protocol v2 client | `DeviceProtocolV2` codec (shared vectors in `protocol_vectors.json`), `HandshakePolicy`, `WebSocketClientLink`: HELLO / HELLO_ACK version check (mismatch → close `4001`, no retry), liveness timeout, back-off reconnect, `requestId` capture, `SOS_ACK` kept and re-sent after reconnect | 1, 2, 4 |
+| Device ports | `Ws*` adapters (`WsFrameSource` with Saver FRAME_DONE / none in Full, `WsHapticDriver`, `WsDeviceEvents`, `WsDeviceStatus`, `WsModePort` mirroring `MODE_STATE`) wired by `EYECON_ENV=device` | 3, 5, 6 |
+| Network port | `DeviceNetworkPort` + `AndroidNetworkAdapter` / `NetworkJoiner.kt` (option A: `WifiNetworkSpecifier` + `bindProcessToNetwork`); other platforms use a pass-through | 12 (Android) |
+| Device repository | `DeviceRepository` (SQLite + in-memory), `PairedDeviceStore` (SSID in SQLite, passphrase in `flutter_secure_storage`), pairing UI in Settings, `DeviceSignalSource` (join with retry → link start → record firmware/protocol/battery) | 7, 13 |
+| Controllers | `ModeObserver` (announce, log, persist `lastUserMode`, restore after `cause=boot`), `ButtonActionController`, `RecognitionController`, `SosController` (dedupe, `SOS_ACK`), `AssistantController` announces connect / loss / **protocol mismatch** | 6, 8–10 |
+| Foreground service + SOS | `EyeconForegroundService` (`connectedDevice`) started on Başlat, spoken permission flow, native `TelecomManager.placeCall`; manual procedure in `manual_test_sos_background.md` | R14 |
+| Persistence | SQLite via `sqflite` (**not drift**): settings, event log, recognitions, device | 7, 8 |
+| Tests | 500+ tests incl. `device_mode_e2e_test.dart` (fake WebSocket + fake network: connect, HELLO, mode change, button, SOS + SOS_ACK, version mismatch) and the boot-restore cases in `mode_observer_test.dart`. `flutter analyze` clean, `flutter build apk --debug` succeeds | – |
+
+Deviations from the plan: `DeviceTransport` / `LoopbackTransport` / `FakeFirmware` were not built — `WebSocketClientLink` takes a
+`WsConnector`, and tests drive it with `FakeWsChannel` (`test/fakes/fake_ws.dart`). `ConnectionSupervisor` is folded into
+`DeviceSignalSource` + `AssistantController`.
+
+### Still missing
+
+| Area | Gap | Plan step |
+|---|---|---|
+| **Firmware v2** | `embedded_esp32/` still speaks v1 (phone hotspot, ESP32 as WS client): SoftAP + WS server, protocol v2 codec, `ModeManager`, button gestures, battery/overrides, camera task, Offline-Reflex, Critical + SOS window. Not started | F1–F9 |
+| **Real-device checks** | S1 spike never run: join prompt, drop/rejoin, `bindProcessToNetwork` effect on mobile data, voice call while bound. Also unverified on hardware: foreground service surviving screen-off and OEM task killers (`manual_test_sos_background.md`), real SOS call, TTS/haptics, TalkBack. Swiping the app from recents still kills the Flutter engine (R14) | S1, 12, E1 |
+| iOS | No `NEHotspotConfiguration` adapter (user joins the Wi-Fi in Settings); background limits (R2) unaddressed | 12 |
+| App features | `DeviceStatusController` (battery announcements at 15 % / 5 %); barcode port + adapter | 9, 11 |
+| Docs | Replace `device_protocol.md` (v1) with v2 and update both READMEs once firmware matches | E2 |
+| End to end | Hardware checklist run (modes, buttons, SOS normal + Critical, battery, 2-minute offline, version mismatch) | E1 |
 
 ## 1. What changes
 
