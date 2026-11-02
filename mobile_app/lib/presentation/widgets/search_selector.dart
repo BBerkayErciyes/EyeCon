@@ -49,11 +49,8 @@ class SearchSelector extends ConsumerWidget {
                       child: Text(target.label),
                     ),
                 ],
-                onChanged: (target) {
-                  // ignore: avoid_print
-                  print('[UI_DEBUG] Eşya Bul seçimi: ${target?.className ?? 'kapalı'} (kamera akışına dokunulmuyor)');
-                  ref.read(searchModeControllerProvider).select(target);
-                },
+                onChanged: (target) =>
+                    ref.read(searchModeControllerProvider).select(target),
               ),
             ),
             if (selected != null && !running)

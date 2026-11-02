@@ -171,6 +171,10 @@ the same size as the preview, so camera resolution and screen size do not matter
 (the YOLO plugin ignores EXIF), and the pixels are rotated and the tag removed when needed. Each of the
 first frames logs a `[FRAME]` line (EXIF tag, sensor orientation, rotation applied, upright size).
 
+Detection quality: only indoor-obstacle classes are announced (`microwave`, `oven`, ... are not), with per-class
+thresholds and a 2-of-3-frames confirmation; everything is in `mobile_app/assets/config/detection_policy.json`.
+Evidence, float-vs-INT8 numbers and the photo-evaluation procedure: [`docs/vision_evaluation.md`](docs/vision_evaluation.md).
+
 ### Text Reading (OCR)
 A large **Metin Oku** button grabs the current frame (SVGA), runs on-device **ML Kit** text
 recognition, shows the full text on screen and reads it through the `AnnouncementQueue` with
