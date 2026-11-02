@@ -7,6 +7,8 @@ import '../../application/assistant/assistant_state.dart';
 import '../../application/bench/benchmark_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/model_profile.dart';
+import '../../domain/entities/model_variant.dart';
+import '../../domain/services/detection_policy.dart';
 
 /// Geliştirici araçları: model profili (fast/balanced), kamera çözünürlüğü ve
 /// `[BENCH]` ölçümleri. Asistan çalışırken (model/kamera meşgul) kapalıdır.
@@ -19,6 +21,10 @@ class DeveloperTools extends ConsumerWidget {
     final policy = ref.watch(detectionPolicyProvider);
     final bench = ref.watch(benchmarkControllerProvider);
     final showAll = ref.watch(showAllDetectionsProvider);
+    final variants = ref.watch(availableModelVariantsProvider);
+    final activeModel = ref.watch(activeModelNameProvider);
+    final scale = ref.watch(activeConfidenceScaleProvider);
+    final scaleEnabled = ref.watch(confidenceScaleEnabledProvider);
     final phase = ref.watch(
       assistantControllerProvider.select((state) => state.phase),
     );
@@ -52,8 +58,40 @@ class DeveloperTools extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            policy.modelPathFor(settings.modelProfile),
+            'Profil dosyası: ${policy.modelPathFor(settings.modelProfile)}',
             style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Text('Model dosyası (varyant)', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 4),
+          _VariantSelector(
+            selected: settings.modelVariant,
+            profileModelName: DetectionPolicy.modelNameOf(
+              policy.modelPathFor(settings.modelProfile),
+            ),
+            variants: variants,
+            enabled: !busy,
+            onChanged: settingsController.setModelVariant,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Etkin model: $activeModel · güven ölçeği x${scale.toStringAsFixed(2)}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Güven ölçeğini uygula'),
+            subtitle: Text(
+              'Varyanta göre skor düzeltmesi (skor\' = min(1, skor x ölçek)); '
+              'eşikler varyantlar arasında aynı anlama gelsin diye. Önerilen '
+              '$activeModel: x${policy.confidenceScaleFor(activeModel, enabled: true).toStringAsFixed(2)}. '
+              'Kapalıyken 1.00; kaydedilmez.',
+            ),
+            value: scaleEnabled,
+            onChanged: busy
+                ? null
+                : (value) =>
+                    ref.read(confidenceScaleEnabledProvider.notifier).state = value,
           ),
           const SizedBox(height: 8),
           SwitchListTile(
@@ -113,6 +151,81 @@ class DeveloperTools extends ConsumerWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// `variants/` altında GERÇEKTEN bulunan dosyaların listesi (ad + boyut). İlk
+/// seçenek profilin varsayılan modelidir; seçili dosya artık pakette yoksa uyarılır.
+class _VariantSelector extends StatelessWidget {
+  final String? selected;
+  final String profileModelName;
+  final AsyncValue<List<ModelVariant>> variants;
+  final bool enabled;
+  final Future<void> Function(String? fileName) onChanged;
+
+  const _VariantSelector({
+    required this.selected,
+    required this.profileModelName,
+    required this.variants,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return variants.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: LinearProgressIndicator(),
+      ),
+      error: (error, _) => Text('Model dosyaları okunamadı: $error'),
+      data: (files) {
+        final missing = selected != null && !files.any((f) => f.fileName == selected);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButton<String?>(
+              isExpanded: true,
+              value: selected,
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Profil varsayılanı ($profileModelName)'),
+                ),
+                if (missing)
+                  DropdownMenuItem<String?>(
+                    value: selected,
+                    child: Text('$selected (pakette YOK)'),
+                  ),
+                for (final file in files)
+                  DropdownMenuItem<String?>(
+                    value: file.fileName,
+                    child: Text(file.label, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: enabled ? (value) => onChanged(value) : null,
+            ),
+            if (files.isEmpty)
+              Text(
+                'assets/models/variants/ içinde .tflite yok (COLAB.md).',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            for (final file in files)
+              if (file.summary != null)
+                Text(
+                  '${file.name}: ${file.inputSize ?? '?'} px · ${file.summary}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            if (missing)
+              Text(
+                'Seçili dosya pakette yok: model yüklenemez. Profil varsayılanına dönün.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+          ],
+        );
+      },
     );
   }
 }

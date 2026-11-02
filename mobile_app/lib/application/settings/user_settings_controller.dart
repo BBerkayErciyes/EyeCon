@@ -52,6 +52,13 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setModelProfile(ModelProfile profile) =>
       _update((s) => s.copyWith(modelProfile: profile));
 
+  /// `null` profilin varsayılan modeline döner.
+  Future<void> setModelVariant(String? fileName) => _update(
+        (s) => fileName == null
+            ? s.copyWith(clearModelVariant: true)
+            : s.copyWith(modelVariant: fileName),
+      );
+
   Future<void> setCapturePreset(CapturePreset preset) =>
       _update((s) => s.copyWith(capturePreset: preset));
 

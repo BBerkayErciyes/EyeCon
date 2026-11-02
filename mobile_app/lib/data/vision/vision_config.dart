@@ -21,12 +21,13 @@ class VisionConfig {
   /// Eşikler `DetectionPolicy`'dedir; model düzeyi güven de oradan gelir.
   factory VisionConfig.fromPolicy(
     DetectionPolicy policy,
-    ModelProfile profile,
-  ) {
+    ModelProfile profile, {
+    String? variantFile,
+  }) {
     final effective = policy.forProfile(profile);
 
     return VisionConfig(
-      modelPath: policy.modelPathFor(profile),
+      modelPath: policy.modelPathFor(profile, variantFile: variantFile),
       confidenceThreshold: effective.modelConfidence,
     );
   }

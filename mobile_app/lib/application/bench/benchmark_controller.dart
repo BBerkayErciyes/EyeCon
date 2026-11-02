@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/bench_providers.dart';
 import '../../app/providers/metrics_providers.dart';
+import '../../app/providers/vision_providers.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/ports/object_detector_port.dart';
 import 'model_benchmark.dart';
@@ -69,9 +70,13 @@ class BenchmarkController extends Notifier<BenchState> {
 
     final profile = ref.read(benchProfileProvider);
     final preset = ref.read(benchPresetProvider);
+    final modelName = ref.read(activeModelNameProvider);
+    final modelPath = ref.read(activeModelPathProvider);
+    final scale = ref.read(activeConfidenceScaleProvider);
     final ObjectDetectorPort detector = ref.read(benchDetectorFactoryProvider)();
     final label = '$title profil=${profile.name} '
         'çözünürlük=${camera == null ? '-' : preset.name}';
+    final source = camera == null ? 'model' : 'kamera ${preset.name}';
 
     try {
       Future<BenchFrame> Function() next;
@@ -86,6 +91,7 @@ class BenchmarkController extends Notifier<BenchState> {
       }
 
       final memory = ref.read(benchMemoryProvider);
+      final metadata = await ref.read(modelMetadataReaderProvider)(modelPath);
 
       await ModelBenchmark(
         detector: detector,
@@ -93,7 +99,14 @@ class BenchmarkController extends Notifier<BenchState> {
         log: _log,
         rss: memory.rss,
         peakRss: memory.peak,
-      ).run(label: label, frames: frames);
+      ).run(
+        label: label,
+        modelName: modelName,
+        inputSize: metadata?.inputLabel ?? 'bilinmiyor',
+        source: source,
+        confidenceScale: scale,
+        frames: frames,
+      );
     } catch (error) {
       _log('[BENCH] HATA ($label): $error');
     } finally {

@@ -87,6 +87,14 @@ class DetectionPolicy {
   final ModelProfile defaultModelProfile;
   final Map<ModelProfile, ModelProfileConfig> modelProfiles;
 
+  /// Varyanta göre güven ölçeği (skor' = min(1, skor * ölçek)). Yalnızca
+  /// [confidenceScaleEnabled] doğruyken (ya da geliştirici anahtarı açıkken)
+  /// uygulanır; kapalıyken her varyant 1.0'dır. Anahtar: dosya adı (uzantısız),
+  /// ör. `yolo26n_int8`.
+  final bool confidenceScaleEnabled;
+  final double defaultConfidenceScale;
+  final Map<String, double> confidenceScaleByModel;
+
   const DetectionPolicy({
     this.modelConfidence = 0.20,
     this.overlayMinConfidence = 0.40,
@@ -120,6 +128,18 @@ class DetectionPolicy {
     this.smoothingRequired = 2,
     this.instantConfidence = 0.60,
     this.defaultModelProfile = ModelProfile.fast,
+    this.confidenceScaleEnabled = false,
+    this.defaultConfidenceScale = 1.0,
+    this.confidenceScaleByModel = const {
+      'yolo26n_int8': 1.15,
+      'yolo26s_int8': 1.08,
+      'yolo26n_w8a32': 1.0,
+      'yolo26s_w8a32': 1.0,
+      'yolo26n_float16': 1.0,
+      'yolo26s_float16': 1.0,
+      'yolo26n_float32': 1.0,
+      'yolo26s_float32': 1.0,
+    },
     this.modelProfiles = const {
       ModelProfile.fast: ModelProfileConfig(
         label: 'Hızlı (yolo26n)',
@@ -137,9 +157,34 @@ class DetectionPolicy {
 
   static const DetectionPolicy defaults = DetectionPolicy();
 
-  /// Profilin model dosyası (asset yolu).
-  String modelPathFor(ModelProfile profile) =>
-      (modelProfiles[profile] ?? modelProfiles[defaultModelProfile]!).modelPath;
+  /// `assets/models/variants/` — geliştirici panelinden seçilebilen dosyalar.
+  static const String variantsDirectory = 'assets/models/variants/';
+
+  /// Profilin model dosyası (asset yolu). [variantFile] verilirse (ör.
+  /// `yolo26s_int8.tflite`) profilin yerine `variants/` altındaki o dosya kullanılır.
+  String modelPathFor(ModelProfile profile, {String? variantFile}) {
+    if (variantFile != null && variantFile.isNotEmpty) {
+      return '$variantsDirectory$variantFile';
+    }
+
+    return (modelProfiles[profile] ?? modelProfiles[defaultModelProfile]!)
+        .modelPath;
+  }
+
+  /// Model adı: asset yolunun dosya adı, uzantısız (`yolo26n_int8`).
+  static String modelNameOf(String assetPath) {
+    final file = assetPath.split('/').last;
+
+    return file.endsWith('.tflite') ? file.substring(0, file.length - 7) : file;
+  }
+
+  /// Bu model adı için güven ölçeği. [enabled] verilmezse JSON'daki `enabled`
+  /// kullanılır; kapalıyken her zaman 1.0.
+  double confidenceScaleFor(String modelName, {bool? enabled}) {
+    if (!(enabled ?? confidenceScaleEnabled)) return 1.0;
+
+    return confidenceScaleByModel[modelName] ?? defaultConfidenceScale;
+  }
 
   /// Profilin eşik geçersiz kılmaları uygulanmış politika.
   DetectionPolicy forProfile(ModelProfile profile) {
@@ -164,6 +209,9 @@ class DetectionPolicy {
       smoothingRequired: smoothingRequired,
       instantConfidence: o['instantConfidence'] ?? instantConfidence,
       defaultModelProfile: defaultModelProfile,
+      confidenceScaleEnabled: confidenceScaleEnabled,
+      defaultConfidenceScale: defaultConfidenceScale,
+      confidenceScaleByModel: confidenceScaleByModel,
       modelProfiles: modelProfiles,
     );
   }
@@ -246,7 +294,30 @@ class DetectionPolicy {
       defaultModelProfile:
           ModelProfile.parse(json['defaultModelProfile'] as String?),
       modelProfiles: _profiles(json['modelProfiles'], base.modelProfiles),
+      confidenceScaleEnabled: _scale(json['confidenceScale'])?['enabled'] == true,
+      defaultConfidenceScale:
+          (_scale(json['confidenceScale'])?['default'] as num?)?.toDouble() ??
+              base.defaultConfidenceScale,
+      confidenceScaleByModel: _scaleVariants(
+        _scale(json['confidenceScale'])?['variants'],
+        base.confidenceScaleByModel,
+      ),
     );
+  }
+
+  static Map<String, dynamic>? _scale(Object? raw) =>
+      raw is Map<String, dynamic> ? raw : null;
+
+  static Map<String, double> _scaleVariants(
+    Object? raw,
+    Map<String, double> fallback,
+  ) {
+    if (raw is! Map) return fallback;
+
+    return {
+      for (final e in raw.entries)
+        if (e.value is num) '${e.key}': (e.value as num).toDouble(),
+    };
   }
 
   static Map<ModelProfile, ModelProfileConfig> _profiles(
