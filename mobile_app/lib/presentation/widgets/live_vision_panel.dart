@@ -20,31 +20,13 @@ class LiveVisionPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preview = ref.watch(cameraPreviewProvider);
-    final running = ref.watch(
-      assistantControllerProvider.select((state) => state.isRunning),
-    );
     final phase = ref.watch(
       assistantControllerProvider.select((state) => state.phase),
     );
-    final report = ref.watch(
-      assistantControllerProvider.select((state) => state.lastReport),
-    );
-    final target = ref.watch(searchTargetProvider);
-    final distanceOf = ref.watch(detectionDistanceProvider);
-
-    final boxes = running && report != null
-        ? buildOverlayBoxes(
-            detections: report.detections,
-            distanceOf: distanceOf,
-            targetClass: target?.className,
-          )
-        : const <OverlayBox>[];
 
     return Semantics(
       container: true,
-      label: boxes.isEmpty
-          ? 'Canlı kamera görüntüsü. Algılanan nesne yok.'
-          : 'Canlı kamera görüntüsü. ${boxes.length} nesne algılandı.',
+      label: 'Canlı kamera görüntüsü.',
       child: ExcludeSemantics(
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
@@ -57,14 +39,7 @@ class LiveVisionPanel extends ConsumerWidget {
                 : ValueListenableBuilder<CameraController?>(
                     valueListenable: preview,
                     builder: (context, controller, _) {
-                      final mode = target == null
-                          ? 'engel'
-                          : 'eşya bul (${target.className})';
-
                       if (controller == null || !controller.value.isInitialized) {
-                        // ignore: avoid_print
-                        print('[UI_DEBUG] CameraPreview ÇİZİLMİYOR (controller=${controller == null ? 'null' : 'hazır değil'}), aktif mod: $mode');
-
                         return _Placeholder(
                           switch (phase) {
                             AssistantPhase.starting => 'Kamera açılıyor…',
@@ -77,9 +52,6 @@ class LiveVisionPanel extends ConsumerWidget {
                           },
                         );
                       }
-
-                      // ignore: avoid_print
-                      print('[UI_DEBUG] CameraPreview çiziliyor, aktif mod: $mode, kutu=${boxes.length}, previewSize=${controller.value.previewSize}, çekim=${controller.value.isTakingPicture}');
 
                       // Üst sınırlar sonsuzsa (kaydırılan bir ebeveyn) CameraPreview'in
                       // AspectRatio'su boyut bulamaz; sınırlı bir kutuya sabitlenir.
@@ -99,7 +71,7 @@ class LiveVisionPanel extends ConsumerWidget {
                               child: RepaintBoundary(
                                 child: CameraPreview(
                                   controller,
-                                  child: DetectionOverlay(boxes: boxes),
+                                  child: const _OverlayLayer(),
                                 ),
                               ),
                             ),
@@ -131,6 +103,36 @@ class _Placeholder extends StatelessWidget {
           style: const TextStyle(color: Colors.white70, fontSize: 16),
         ),
       ),
+    );
+  }
+}
+
+/// Kutu katmanı: her karede değişen rapor yalnızca bu widget'ı yeniden çizer;
+/// kamera önizlemesi ve sayfa yeniden kurulmaz.
+class _OverlayLayer extends ConsumerWidget {
+  const _OverlayLayer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = ref.watch(
+      assistantControllerProvider.select((state) => state.isRunning),
+    );
+    final report = ref.watch(
+      assistantControllerProvider.select((state) => state.lastReport),
+    );
+    final target = ref.watch(searchTargetProvider);
+    final distanceOf = ref.watch(detectionDistanceProvider);
+
+    final boxes = running && report != null
+        ? buildOverlayBoxes(
+            detections: report.detections,
+            distanceOf: distanceOf,
+            targetClass: target?.className,
+          )
+        : const <OverlayBox>[];
+
+    return RepaintBoundary(
+      child: DetectionOverlay(boxes: boxes),
     );
   }
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
-import '../../app/providers/search_providers.dart';
+import '../../application/pipeline/obstacle_report.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
 import '../../domain/ports/device_ports.dart';
@@ -60,12 +60,28 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(assistantControllerProvider);
+    // `lastReport` her karede değişir; sayfa yalnızca durumu gösteren alanları
+    // izler, son analiz kartı kendi başına dinler (kare başına yeniden çizim yok).
+    final view = ref.watch(
+      assistantControllerProvider.select(
+        (s) => (
+          phase: s.phase,
+          issues: s.issues,
+          connection: s.connection,
+          errorMessage: s.errorMessage,
+          stopReason: s.stopReason,
+        ),
+      ),
+    );
+    final state = AssistantState(
+      phase: view.phase,
+      issues: view.issues,
+      connection: view.connection,
+      errorMessage: view.errorMessage,
+      stopReason: view.stopReason,
+    );
     final controller = ref.read(assistantControllerProvider.notifier);
     final isMock = ref.watch(appEnvironmentProvider) == AppEnvironment.mock;
-
-    // ignore: avoid_print
-    print('[UI_DEBUG] HomePage build: faz=${state.phase.name}, arama=${ref.watch(searchTargetProvider)?.className ?? 'kapalı'}');
 
     final canStart = state.phase == AssistantPhase.idle ||
         state.phase == AssistantPhase.stopped ||
@@ -98,7 +114,7 @@ class HomePage extends ConsumerWidget {
         const SizedBox(height: 16),
         const SearchSelector(),
         const SizedBox(height: 16),
-        _AnalysisCard(text: _analysisText(state)),
+        const _AnalysisCard(),
         if (isMock) ...[
           const SizedBox(height: 24),
           DeveloperPanel(
@@ -163,9 +179,7 @@ class HomePage extends ConsumerWidget {
     );
   }
 
-  static String _analysisText(AssistantState state) {
-    final report = state.lastReport;
-
+  static String _analysisText(ObstacleReport? report) {
     if (report == null) return 'Henüz analiz yok.';
     if (report.obstacles.isEmpty) return 'Engel yok.';
 
@@ -360,13 +374,15 @@ class _IssueBanner extends StatelessWidget {
   }
 }
 
-class _AnalysisCard extends StatelessWidget {
-  final String text;
-
-  const _AnalysisCard({required this.text});
+class _AnalysisCard extends ConsumerWidget {
+  const _AnalysisCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = HomePage._analysisText(
+      ref.watch(assistantControllerProvider.select((s) => s.lastReport)),
+    );
+
     return Semantics(
       container: true,
       label: 'Son analiz. $text',

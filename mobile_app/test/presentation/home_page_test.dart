@@ -8,11 +8,20 @@ import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/search_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/application/assistant/assistant_controller.dart';
+import 'package:mobile_app/application/assistant/assistant_state.dart';
+import 'package:mobile_app/application/pipeline/obstacle_report.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 
 import '../fakes/fakes.dart';
+
+class _PushAssistant extends AssistantController {
+  void push(ObstacleReport report) => state = state.copyWith(lastReport: report);
+
+  void setPhase(AssistantPhase phase) => state = state.copyWith(phase: phase);
+}
 
 void main() {
   late FakeTts tts;
@@ -210,5 +219,55 @@ void main() {
       tts.spoken,
       contains('Arama modu: şişe aranıyor. Diğer engel uyarıları kapalı.'),
     );
+  });
+
+  testWidgets('kare başına rapor güncellemesi HomePage yeniden kurulmaz; '
+      'son analiz kartı güncellenir', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+          assistantControllerProvider.overrideWith(_PushAssistant.new),
+          metricsLogProvider.overrideWithValue((_) {}),
+        ],
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+
+    var pageRebuilds = 0;
+
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      if (element.widget is HomePage) pageRebuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    final assistant = ProviderScope.containerOf(tester.element(find.byType(HomePage)))
+        .read(assistantControllerProvider.notifier) as _PushAssistant;
+
+    expect(find.text('Henüz analiz yok.'), findsOneWidget);
+
+    for (var i = 0; i < 5; i++) {
+      assistant.push(
+        const ObstacleReport(
+          kind: ReportKind.vision,
+          obstacles: [],
+          frameSequence: 1,
+        ),
+      );
+      await tester.pump();
+    }
+
+    expect(find.text('Engel yok.'), findsOneWidget);
+    expect(pageRebuilds, 0);
+
+    // Kontrol: durum alanı değişince sayfa gerçekten yeniden kurulur (kanca çalışıyor).
+    assistant.setPhase(AssistantPhase.stopped);
+    await tester.pump();
+
+    expect(pageRebuilds, greaterThan(0));
   });
 }
