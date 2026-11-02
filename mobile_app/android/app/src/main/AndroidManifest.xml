@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Onboarding'de pil kısıtlamasını kaldırma isteği (ekran kapalıyken SOS için). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- Android 14: connectedDevice servisi bu izinlerden en az birini ister;
          ikisi de gözlüğün SoftAP ağına bağlanmak için zaten gereklidir. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>

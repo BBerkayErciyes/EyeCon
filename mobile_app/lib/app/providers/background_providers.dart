@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/background/background_permission_coordinator.dart';
 import '../../data/phone/android_background_adapter.dart';
+import '../../data/phone/camera_permission_adapter.dart';
 import '../../domain/ports/background_ports.dart';
 import 'mode_providers.dart';
 import 'persistence_providers.dart';
@@ -15,6 +16,15 @@ final backgroundAdapterProvider = Provider<Object>((ref) {
       ? AndroidBackgroundAdapter()
       : const NoBackgroundSupport();
 });
+
+/// Pil kısıtlaması (Android); diğer platformlarda gerekmez.
+final batteryOptimizationProvider = Provider<BatteryOptimizationPort>(
+  (ref) => ref.watch(backgroundAdapterProvider) as BatteryOptimizationPort,
+);
+
+final cameraPermissionProvider = Provider<CameraPermissionPort>(
+  (ref) => CameraPermissionAdapter(),
+);
 
 final backgroundServiceProvider = Provider<BackgroundServicePort>(
   (ref) => ref.watch(backgroundAdapterProvider) as BackgroundServicePort,

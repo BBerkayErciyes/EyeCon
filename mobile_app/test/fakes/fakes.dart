@@ -497,3 +497,35 @@ class FakeBarcodeReader implements BarcodeReaderPort {
   @override
   Future<void> dispose() async {}
 }
+
+
+class FakeCameraPermission implements CameraPermissionPort {
+  bool granted = true;
+  int requests = 0;
+
+  @override
+  Future<bool> request() async {
+    requests++;
+
+    return granted;
+  }
+}
+
+class FakeBatteryOptimization implements BatteryOptimizationPort {
+  BatteryOptimization current = BatteryOptimization.restricted;
+
+  /// `requestExemption` sonrası durum (kullanıcı "İzin ver" dediyse exempt).
+  BatteryOptimization afterRequest = BatteryOptimization.exempt;
+  int requests = 0;
+
+  @override
+  Future<BatteryOptimization> optimizationStatus() async => current;
+
+  @override
+  Future<bool> requestExemption() async {
+    requests++;
+    current = afterRequest;
+
+    return true;
+  }
+}
