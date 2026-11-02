@@ -166,7 +166,10 @@ The home screen shows the **live camera preview** with the YOLO detections drawn
 carries the object name (in Turkish), confidence and a rough distance, colored by proximity
 (red ≤ 1 m, orange ≤ 2 m, green beyond). Boxes use normalized coordinates and are drawn on a layer
 the same size as the preview, so camera resolution and screen size do not matter. The app is
-**locked to landscape** so the preview and the frame share one orientation.
+**locked to portrait**. Every captured frame is made upright *before* it reaches YOLO and ML Kit
+(`jpeg_normalizer.dart`): capture orientation is locked to portrait, the EXIF orientation tag is read
+(the YOLO plugin ignores EXIF), and the pixels are rotated and the tag removed when needed. Each of the
+first frames logs a `[FRAME]` line (EXIF tag, sensor orientation, rotation applied, upright size).
 
 ### Text Reading (OCR)
 A large **Metin Oku** button grabs the current frame (SVGA), runs on-device **ML Kit** text
@@ -235,7 +238,7 @@ flutter test
 flutter run --release
 ```
 
-In **phone mode** hold the phone in its **landscape** orientation and press **Başlat**; grant the
+In **phone mode** hold the phone upright (portrait) and press **Başlat**; grant the
 camera permission when asked. Distances are rough (pinhole model from typical object widths) and
 the phone has no left/right motors: Danger and Warning only differ by vibration pattern.
 In **mock mode** pick a scenario in the **Developer** panel. When a run ends, a `[METRICS]`

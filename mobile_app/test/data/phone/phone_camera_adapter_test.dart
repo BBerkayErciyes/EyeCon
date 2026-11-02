@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/data/phone/jpeg_normalizer.dart';
 import 'package:mobile_app/data/phone/phone_camera_adapter.dart';
 import 'package:mobile_app/domain/entities/camera_frame.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
@@ -26,6 +27,9 @@ class _FakeDriver implements PhoneCameraDriver {
 
   @override
   int get height => 480;
+
+  @override
+  int get sensorOrientation => 90;
 
   @override
   Future<void> open() async {
@@ -80,6 +84,45 @@ void main() {
     await adapter.tick();
     await pumpEventQueue();
   }
+
+  test('kare dik hale getirilir: bayt, boyut ve [FRAME] günlüğü', () async {
+    final upright = Uint8List.fromList([9, 9, 9]);
+    final logs = <String>[];
+    final other = PhoneCameraAdapter(
+      driver: driver,
+      clock: () => now,
+      pollInterval: const Duration(hours: 1),
+      log: logs.add,
+      normalizer: (raw) async => UprightJpeg(
+        bytes: upright,
+        width: 480,
+        height: 640,
+        rotatedBy: 90,
+        exifOrientation: 6,
+      ),
+    );
+    final got = <CameraFrame>[];
+
+    other.frames.listen(got.add);
+    await other.start();
+    await other.tick();
+    await pumpEventQueue();
+
+    expect(got.single.jpegBytes, upright);
+    expect((got.single.width, got.single.height), (480, 640));
+    expect(logs.single, contains('exif=6'));
+    expect(logs.single, contains('döndürülen=90°'));
+    expect(logs.single, contains('dik=480x640'));
+
+    await other.dispose();
+  });
+
+  test('normalizer boyut bilmiyorsa (0) sürücü boyutuna düşülür', () async {
+    await adapter.start();
+    await tickAfter(Duration.zero);
+
+    expect((frames.single.width, frames.single.height), (640, 480));
+  });
 
   test('start kamerayı açar; ilk tick bir kare üretir', () async {
     await adapter.start();

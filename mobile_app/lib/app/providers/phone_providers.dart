@@ -13,7 +13,10 @@ import '../app_environment.dart';
 /// Hem kare kaynağı (`FrameSourcePort`) hem de yakalama döngüsünü başlatan
 /// sinyal kaynağıdır (`SignalSourcePort`); tek örnek paylaşılır.
 final phoneCameraAdapterProvider = Provider<PhoneCameraAdapter>((ref) {
-  final adapter = PhoneCameraAdapter(driver: CameraPackageDriver());
+  final adapter = PhoneCameraAdapter(
+    driver: CameraPackageDriver(),
+    log: debugPrint,
+  );
 
   ref.onDispose(adapter.dispose);
 

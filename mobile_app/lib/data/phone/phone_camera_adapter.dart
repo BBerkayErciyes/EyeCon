@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/signal_source_port.dart';
+import '../../domain/services/image_orientation.dart';
+import 'jpeg_normalizer.dart';
 
 /// `camera` paketini saran en ince katman; testlerde sahtesi kullanılır.
 abstract class PhoneCameraDriver {
@@ -19,6 +22,9 @@ abstract class PhoneCameraDriver {
 
   int get width;
   int get height;
+
+  /// Kamera sensörünün doğal yönü (derece, telefonlarda genelde 90).
+  int get sensorOrientation;
 
   /// Canlı önizleme için açık kamera denetleyicisi; kamera kapalıysa null.
   CameraController? get previewController;
@@ -39,6 +45,11 @@ class CameraPackageDriver implements PhoneCameraDriver {
 
   @override
   CameraController? get previewController => _controller;
+
+  int _sensorOrientation = 90;
+
+  @override
+  int get sensorOrientation => _sensorOrientation;
 
   @override
   Future<void> open() async {
@@ -63,6 +74,11 @@ class CameraPackageDriver implements PhoneCameraDriver {
     try {
       await controller.initialize();
       await controller.setFlashMode(FlashMode.off);
+
+      // Uygulama dikeye kilitlidir; çekim yönü telefonun fiziksel eğimine göre
+      // değil ekranla aynı (dikey) yönde sabitlenir. Böylece EXIF/piksel yönü
+      // her zaman öngörülebilir olur.
+      await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
     } on CameraException catch (error) {
       await controller.dispose();
 
@@ -75,6 +91,7 @@ class CameraPackageDriver implements PhoneCameraDriver {
       rethrow;
     }
 
+    _sensorOrientation = back.sensorOrientation;
     _controller = controller;
   }
 
@@ -105,8 +122,9 @@ class CameraPackageDriver implements PhoneCameraDriver {
 /// `framePeriod`. Aynı sınıf, yakalama döngüsünü başlatıp durdurmak için
 /// `SignalSourcePort` olarak da kullanılır.
 ///
-/// Not: Görüntü yönü doğrulanmadı. Sol/sağ ayrımı kutunun görüntüdeki yatay
-/// konumundan geldiği için telefon, kameranın doğal (yatay) yönünde tutulmalıdır.
+/// Yön: her kare, YOLO ve ML Kit'e gitmeden önce piksel olarak dik hale
+/// getirilir (`jpegNormalizer`); `CameraFrame.width/height` dik karenin
+/// boyutudur. Sol/sağ ayrımı kutunun görüntüdeki yatay konumundan gelir.
 class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
   final PhoneCameraDriver _driver;
   final DateTime Function() _clock;
@@ -114,6 +132,8 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
   final Duration framePeriod;
   final Duration ackTimeout;
   final Duration pollInterval;
+  final FrameNormalizer _normalizer;
+  final void Function(String message)? _log;
 
   final StreamController<CameraFrame> _frames =
       StreamController<CameraFrame>.broadcast();
@@ -141,7 +161,17 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
     this.ackTimeout = const Duration(seconds: 2),
     this.pollInterval = const Duration(milliseconds: 100),
     DateTime Function()? clock,
+    FrameNormalizer? normalizer,
+    void Function(String message)? log,
   })  : _driver = driver,
+        _normalizer = normalizer ??
+            jpegNormalizer(
+              sensorRotation: sensorRotationToUpright(
+                sensorOrientation: driver.sensorOrientation,
+                deviceDegrees: 0,
+              ),
+            ),
+        _log = log,
         _clock = clock ?? DateTime.now;
 
   @override
@@ -225,13 +255,27 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
     _lastCaptureAt = _clock();
 
     try {
-      final bytes = await _driver.capture();
+      final raw = await _driver.capture();
 
       // Çekim sürerken durdurulduysa kare artık istenmiyor.
       if (!_running) return;
 
+      final upright = await _normalizer(raw);
+
+      if (!_running) return;
+
+      final bytes = upright.bytes;
       final sequence = ++_sequence;
       final now = _clock();
+
+      // Yön kanıtı: ilk kareler ve her 20 karede bir.
+      if (sequence <= 5 || sequence % 20 == 0) {
+        _log?.call(
+          '[FRAME] #$sequence ham=${raw.length}B exif=${upright.exifOrientation ?? '-'} '
+          'sensör=${_driver.sensorOrientation}° döndürülen=${upright.rotatedBy}° '
+          'dik=${upright.width}x${upright.height} önizleme=${_driver.width}x${_driver.height}',
+        );
+      }
 
       _inFlightSince = now;
       _inFlightSequence = sequence;
@@ -241,8 +285,8 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
           sequence: sequence,
           receivedAt: now,
           jpegBytes: bytes,
-          width: _driver.width,
-          height: _driver.height,
+          width: upright.width > 0 ? upright.width : _driver.width,
+          height: upright.height > 0 ? upright.height : _driver.height,
         ),
       );
     } catch (_) {
