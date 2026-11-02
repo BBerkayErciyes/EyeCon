@@ -152,7 +152,7 @@ class ObstaclePipeline {
         now: now,
         left: _readingFor(TofSide.left, frame),
         right: _readingFor(TofSide.right, frame),
-        detections: result.detections,
+        detections: result.obstacleDetections,
       );
 
       processedFrames++;

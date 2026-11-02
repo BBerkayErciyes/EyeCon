@@ -1,0 +1,29 @@
+{
+  "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/evaluate_photos.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir: ayni sahnede en yuksek guven ~0.69 iken float modelde ~0.89 (oran ~0.78); esikler bu sikismaya gore secilmistir, modeli float'a gecirirseniz yeniden kalibre edin.",
+  "modelConfidence": 0.20,
+  "defaultMinConfidence": 0.35,
+  "visionOnlyMinConfidence": 0.45,
+  "classMinConfidence": {
+    "person": 0.45,
+    "tv": 0.50,
+    "refrigerator": 0.50,
+    "laptop": 0.45,
+    "toilet": 0.45,
+    "sink": 0.45,
+    "bench": 0.40,
+    "potted plant": 0.40
+  },
+  "obstacleClasses": [
+    "person", "bicycle", "car", "motorcycle", "bus", "truck",
+    "bench", "chair", "couch", "bed", "dining table", "potted plant",
+    "toilet", "sink", "refrigerator", "tv", "laptop",
+    "backpack", "suitcase", "dog", "cat"
+  ],
+  "ignoredClasses": [
+    "microwave", "oven", "toaster", "hair drier", "clock", "vase",
+    "teddy bear", "scissors", "toothbrush", "remote", "keyboard", "mouse"
+  ],
+  "smoothingWindow": 3,
+  "smoothingRequired": 2,
+  "instantConfidence": 0.60
+}

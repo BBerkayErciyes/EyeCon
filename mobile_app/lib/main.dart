@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/bootstrap.dart';
+import 'app/providers/vision_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,10 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
-      overrides: await persistenceOverrides(),
+      overrides: [
+        ...await persistenceOverrides(),
+        detectionPolicyProvider.overrideWithValue(await loadDetectionPolicy()),
+      ],
       child: const EyeConApp(),
     ),
   );

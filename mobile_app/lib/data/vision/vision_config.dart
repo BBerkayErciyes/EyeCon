@@ -1,3 +1,5 @@
+import '../../domain/services/detection_policy.dart';
+
 /// INT8 yolo26n skorları float modele göre sıkışıktır (aynı sahnede en yüksek
 /// güven ~0.69 iken PyTorch ~0.89, oran ≈ 0.78). Eşikler bu oranla aşağı
 /// çekilmiştir; cihazda kalibre edilene kadar geçicidir.
@@ -14,6 +16,10 @@ class VisionConfig {
 
   /// Model yüklenince boş kareyle yapılan ısınma çıkarımı sayısı.
   final int warmupRuns;
+
+  /// Eşikler `DetectionPolicy`'dedir; model düzeyi güven de oradan gelir.
+  factory VisionConfig.fromPolicy(DetectionPolicy policy) =>
+      VisionConfig(confidenceThreshold: policy.modelConfidence);
 
   const VisionConfig({
     this.modelPath = 'assets/models/yolo26n_int8.tflite',
