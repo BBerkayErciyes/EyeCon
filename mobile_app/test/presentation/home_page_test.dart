@@ -200,7 +200,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Okunan metin'), findsOneWidget);
-    expect(find.text('Merhaba dünya'), findsOneWidget);
+    // Okuma kartı ve ana ekrandaki "Son sonuç" kartı aynı metni gösterir.
+    expect(find.text('Merhaba dünya'), findsNWidgets(2));
+    expect(find.textContaining('Son sonuç · Metin'), findsOneWidget);
     expect(tts.spoken.last, 'Merhaba dünya');
   });
 

@@ -114,7 +114,7 @@ final recognitionControllerProvider = Provider<RecognitionController>((ref) {
     frames: ref.watch(frameSourceProvider),
     detector: ref.watch(objectDetectorProvider),
     announcements: ref.watch(announcementQueueProvider),
-    repository: ref.watch(recognitionRepositoryProvider),
+    repository: ref.watch(recognitionFeedProvider),
     mode: ref.watch(modePortProvider),
   );
 });
