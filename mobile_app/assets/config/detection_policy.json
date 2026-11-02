@@ -27,6 +27,19 @@
     "microwave", "oven", "toaster", "hair drier", "clock", "vase",
     "teddy bear", "scissors", "toothbrush", "remote", "keyboard", "mouse"
   ],
+  "defaultModelProfile": "fast",
+  "modelProfiles": {
+    "fast": {
+      "label": "Hızlı (yolo26n)",
+      "modelPath": "assets/models/yolo26n_int8.tflite",
+      "overrides": {}
+    },
+    "balanced": {
+      "label": "Dengeli (yolo26s)",
+      "modelPath": "assets/models/variants/yolo26s_int8.tflite",
+      "overrides": {}
+    }
+  },
   "smoothingWindow": 3,
   "smoothingRequired": 2,
   "instantConfidence": 0.60

@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/settings/user_settings_controller.dart';
 import '../../data/phone/local_device_connection.dart';
 import '../../data/phone/phone_camera_adapter.dart';
 import '../../data/phone/phone_haptic_adapter.dart';
@@ -13,8 +14,13 @@ import '../app_environment.dart';
 /// Hem kare kaynağı (`FrameSourcePort`) hem de yakalama döngüsünü başlatan
 /// sinyal kaynağıdır (`SignalSourcePort`); tek örnek paylaşılır.
 final phoneCameraAdapterProvider = Provider<PhoneCameraAdapter>((ref) {
+  // Çözünürlük ayarı (geliştirici paneli) değişince yeni adaptör kurulur; panel
+  // yalnızca asistan çalışmıyorken değişikliğe izin verir.
+  final preset = ref.watch(
+    userSettingsControllerProvider.select((settings) => settings.capturePreset),
+  );
   final adapter = PhoneCameraAdapter(
-    driver: CameraPackageDriver(),
+    driver: CameraPackageDriver(preset: resolutionFor(preset)),
     log: debugPrint,
   );
 

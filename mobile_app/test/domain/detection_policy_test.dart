@@ -9,6 +9,7 @@ import 'package:mobile_app/domain/entities/detection_result.dart';
 import 'package:mobile_app/domain/entities/direction.dart';
 import 'package:mobile_app/domain/entities/distance_reading.dart';
 import 'package:mobile_app/domain/entities/fused_obstacle.dart';
+import 'package:mobile_app/domain/entities/model_profile.dart';
 import 'package:mobile_app/domain/entities/threat_level.dart';
 import 'package:mobile_app/domain/services/detection_policy.dart';
 import 'package:mobile_app/domain/services/obstacle_announcement_formatter.dart';
@@ -55,6 +56,41 @@ void main() {
       expect(fromFile.smoothingWindow, defaults.smoothingWindow);
       expect(fromFile.smoothingRequired, defaults.smoothingRequired);
       expect(fromFile.instantConfidence, defaults.instantConfidence);
+      expect(fromFile.defaultModelProfile, defaults.defaultModelProfile);
+
+      for (final profile in ModelProfile.values) {
+        expect(fromFile.modelPathFor(profile), defaults.modelPathFor(profile));
+        expect(
+          fromFile.modelProfiles[profile]!.overrides,
+          defaults.modelProfiles[profile]!.overrides,
+        );
+      }
+    });
+
+    test('model profilleri: varsayılan fast = yolo26n; balanced = yolo26s', () {
+      const policy = DetectionPolicy.defaults;
+
+      expect(policy.defaultModelProfile, ModelProfile.fast);
+      expect(policy.modelPathFor(ModelProfile.fast), contains('yolo26n'));
+      expect(policy.modelPathFor(ModelProfile.balanced), contains('yolo26s'));
+    });
+
+    test('profil geçersiz kılmaları eşikleri değiştirir, geri kalanı korur', () {
+      final policy = DetectionPolicy.fromJson({
+        'modelProfiles': {
+          'balanced': {
+            'modelPath': 'assets/models/variants/x.tflite',
+            'overrides': {'highConfidence': 0.62, 'mediumConfidence': 0.40},
+          },
+        },
+      });
+      final balanced = policy.forProfile(ModelProfile.balanced);
+
+      expect(balanced.highConfidence, 0.62);
+      expect(balanced.mediumConfidence, 0.40);
+      expect(balanced.obstacleClasses, policy.obstacleClasses);
+      expect(policy.forProfile(ModelProfile.fast), same(policy));
+      expect(policy.modelPathFor(ModelProfile.balanced), 'assets/models/variants/x.tflite');
     });
 
     test('mikrodalga adı söylenemez, sandalye söylenebilir', () {

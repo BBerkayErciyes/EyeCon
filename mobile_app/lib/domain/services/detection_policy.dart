@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../entities/model_profile.dart';
 import '../entities/threat_level.dart';
 import 'fusion_config.dart';
 
@@ -10,6 +11,22 @@ enum MediumStyle {
 
   /// yalnızca "engel"
   generic,
+}
+
+/// Bir model profilinin (fast/balanced) model dosyası ve eşik geçersiz kılmaları.
+/// `overrides` anahtarları: `modelConfidence`, `mediumConfidence`,
+/// `highConfidence`, `genericMinConfidence`, `visionOnlyMinConfidence`,
+/// `instantConfidence` (farklı model, farklı skor ölçeği demektir).
+class ModelProfileConfig {
+  final String label;
+  final String modelPath;
+  final Map<String, double> overrides;
+
+  const ModelProfileConfig({
+    required this.label,
+    required this.modelPath,
+    this.overrides = const {},
+  });
 }
 
 /// Engel olarak duyurulacak tespitlerin TÜM eşikleri ve sınıf listeleri tek
@@ -60,6 +77,10 @@ class DetectionPolicy {
   /// Bu güvenin üstündeki tespit zamansal doğrulamayı beklemeden geçer.
   final double instantConfidence;
 
+  /// Model profilleri; varsayılan profil `fast` (yolo26n).
+  final ModelProfile defaultModelProfile;
+  final Map<ModelProfile, ModelProfileConfig> modelProfiles;
+
   const DetectionPolicy({
     this.modelConfidence = 0.20,
     this.mediumConfidence = 0.35,
@@ -91,11 +112,52 @@ class DetectionPolicy {
     this.smoothingWindow = 3,
     this.smoothingRequired = 2,
     this.instantConfidence = 0.60,
+    this.defaultModelProfile = ModelProfile.fast,
+    this.modelProfiles = const {
+      ModelProfile.fast: ModelProfileConfig(
+        label: 'Hızlı (yolo26n)',
+        modelPath: 'assets/models/yolo26n_int8.tflite',
+      ),
+      ModelProfile.balanced: ModelProfileConfig(
+        label: 'Dengeli (yolo26s)',
+        modelPath: 'assets/models/variants/yolo26s_int8.tflite',
+      ),
+    },
   })  : assert(smoothingRequired >= 1),
         assert(smoothingRequired <= smoothingWindow),
         assert(mediumConfidence <= highConfidence);
 
   static const DetectionPolicy defaults = DetectionPolicy();
+
+  /// Profilin model dosyası (asset yolu).
+  String modelPathFor(ModelProfile profile) =>
+      (modelProfiles[profile] ?? modelProfiles[defaultModelProfile]!).modelPath;
+
+  /// Profilin eşik geçersiz kılmaları uygulanmış politika.
+  DetectionPolicy forProfile(ModelProfile profile) {
+    final o = modelProfiles[profile]?.overrides ?? const <String, double>{};
+
+    if (o.isEmpty) return this;
+
+    return DetectionPolicy(
+      modelConfidence: o['modelConfidence'] ?? modelConfidence,
+      mediumConfidence: o['mediumConfidence'] ?? mediumConfidence,
+      highConfidence: o['highConfidence'] ?? highConfidence,
+      mediumStyle: mediumStyle,
+      genericMinConfidence: o['genericMinConfidence'] ?? genericMinConfidence,
+      visionOnlyMinConfidence:
+          o['visionOnlyMinConfidence'] ?? visionOnlyMinConfidence,
+      dangerBypassMm: dangerBypassMm,
+      classHighConfidence: classHighConfidence,
+      obstacleClasses: obstacleClasses,
+      ignoredClasses: ignoredClasses,
+      smoothingWindow: smoothingWindow,
+      smoothingRequired: smoothingRequired,
+      instantConfidence: o['instantConfidence'] ?? instantConfidence,
+      defaultModelProfile: defaultModelProfile,
+      modelProfiles: modelProfiles,
+    );
+  }
 
   /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
   bool isObstacleClass(String className) =>
@@ -152,7 +214,41 @@ class DetectionPolicy {
       smoothingWindow: integer('smoothingWindow', base.smoothingWindow),
       smoothingRequired: integer('smoothingRequired', base.smoothingRequired),
       instantConfidence: number('instantConfidence', base.instantConfidence),
+      defaultModelProfile:
+          ModelProfile.parse(json['defaultModelProfile'] as String?),
+      modelProfiles: _profiles(json['modelProfiles'], base.modelProfiles),
     );
+  }
+
+  static Map<ModelProfile, ModelProfileConfig> _profiles(
+    Object? raw,
+    Map<ModelProfile, ModelProfileConfig> fallback,
+  ) {
+    if (raw is! Map) return fallback;
+
+    final result = <ModelProfile, ModelProfileConfig>{...fallback};
+
+    for (final profile in ModelProfile.values) {
+      final entry = raw[profile.name];
+
+      if (entry is! Map) continue;
+
+      final overrides = entry['overrides'];
+
+      result[profile] = ModelProfileConfig(
+        label: '${entry['label'] ?? fallback[profile]?.label ?? profile.name}',
+        modelPath:
+            '${entry['modelPath'] ?? fallback[profile]?.modelPath ?? ''}',
+        overrides: overrides is Map
+            ? {
+                for (final e in overrides.entries)
+                  '${e.key}': (e.value as num).toDouble(),
+              }
+            : const {},
+      );
+    }
+
+    return result;
   }
 
   factory DetectionPolicy.fromJsonString(String source) =>

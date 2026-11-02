@@ -7,6 +7,7 @@ import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../speech/announcement_keys.dart';
+import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 
@@ -47,6 +48,15 @@ class UserSettingsController extends Notifier<UserSettings> {
 
   Future<void> setVolume(double volume) =>
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
+
+  Future<void> setModelProfile(ModelProfile profile) =>
+      _update((s) => s.copyWith(modelProfile: profile));
+
+  Future<void> setCapturePreset(CapturePreset preset) =>
+      _update((s) => s.copyWith(capturePreset: preset));
+
+  Future<void> setOnboardingDone(bool done) =>
+      _update((s) => s.copyWith(onboardingDone: done));
 
   Future<void> setHapticIntensity(int percent) => _update(
         (s) => s.copyWith(hapticIntensity: percent.clamp(minHaptic, maxHaptic)),

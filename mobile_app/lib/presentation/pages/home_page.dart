@@ -10,6 +10,7 @@ import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../widgets/big_button.dart';
 import 'settings_page.dart';
 import '../widgets/developer_panel.dart';
+import '../widgets/developer_tools.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/read_text_section.dart';
 import '../widgets/search_selector.dart';
@@ -81,7 +82,8 @@ class HomePage extends ConsumerWidget {
       stopReason: view.stopReason,
     );
     final controller = ref.read(assistantControllerProvider.notifier);
-    final isMock = ref.watch(appEnvironmentProvider) == AppEnvironment.mock;
+    final environment = ref.watch(appEnvironmentProvider);
+    final isMock = environment == AppEnvironment.mock;
 
     final canStart = state.phase == AssistantPhase.idle ||
         state.phase == AssistantPhase.stopped ||
@@ -115,6 +117,10 @@ class HomePage extends ConsumerWidget {
         const SearchSelector(),
         const SizedBox(height: 16),
         const _AnalysisCard(),
+        if (environment != AppEnvironment.device) ...[
+          const SizedBox(height: 16),
+          const DeveloperTools(),
+        ],
         if (isMock) ...[
           const SizedBox(height: 24),
           DeveloperPanel(

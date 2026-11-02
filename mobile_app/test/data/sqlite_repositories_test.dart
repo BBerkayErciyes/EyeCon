@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/data/db/app_database.dart';
 import 'package:mobile_app/data/db/sqlite_repositories.dart';
+import 'package:mobile_app/domain/entities/model_profile.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -18,7 +19,7 @@ void main() {
   tearDown(() => db.close());
 
   group('şema ve geçiş', () {
-    test('sürüm 1 dört tabloyu ve dizinleri kurar', () async {
+    test('dört tabloyu ve dizinleri kurar (sürüm 2)', () async {
       final tables = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' "
         "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
@@ -38,7 +39,7 @@ void main() {
         indexes.map((r) => r['name']),
         containsAll(['idx_eventlog_ts', 'idx_eventlog_type_ts']),
       );
-      expect(await db.getVersion(), 1);
+      expect(await db.getVersion(), 2);
     });
 
     test('UserSettings tek satırla sınırlıdır', () async {
@@ -64,7 +65,11 @@ void main() {
       final path = '$dir/migration_test_${DateTime.now().microsecondsSinceEpoch}.db';
       addTearDown(() => factory.deleteDatabase(path));
 
-      final v1 = await AppDatabase.open(factory: factory, path: path);
+      final v1 = await AppDatabase.open(
+        factory: factory,
+        path: path,
+        migrations: [schemaMigrations.first],
+      );
       await SqliteEventLogRepository(v1).add(
         EventLogEntry(at: DateTime(2026, 1, 1), type: EventType.connect),
       );
@@ -76,20 +81,53 @@ void main() {
         migrations: [
           ...schemaMigrations,
           SchemaMigration(
-            2,
+            3,
             (db) => db.execute('ALTER TABLE EventLog ADD COLUMN note TEXT'),
           ),
         ],
       );
       addTearDown(v2.close);
 
-      expect(await v2.getVersion(), 2);
+      expect(await v2.getVersion(), 3);
 
       final rows = await v2.query('EventLog');
 
       expect(rows, hasLength(1));
       expect(rows.single.containsKey('note'), isTrue);
       expect(rows.single['type'], 'connect');
+    });
+
+    test('v1 -> v2: mevcut ayarlar korunur, yeni sütunlar varsayılan alır', () async {
+      final dir = await factory.getDatabasesPath();
+      final path = '$dir/v1_settings_${DateTime.now().microsecondsSinceEpoch}.db';
+      addTearDown(() => factory.deleteDatabase(path));
+
+      final v1 = await AppDatabase.open(
+        factory: factory,
+        path: path,
+        migrations: [schemaMigrations.first],
+      );
+      await v1.insert('UserSettings', {
+        'id': 1,
+        'tts_rate': 0.7,
+        'tts_volume': 1.0,
+        'haptic_intensity': 80,
+        'last_user_mode': OperatingMode.full.index,
+        'updated_at': 1,
+      });
+      await v1.close();
+
+      final upgraded = await AppDatabase.open(factory: factory, path: path);
+      addTearDown(upgraded.close);
+
+      final loaded = await SqliteSettingsRepository(upgraded).load();
+
+      expect(loaded.ttsRate, 0.7);
+      expect(loaded.hapticIntensity, 80);
+      expect(loaded.lastUserMode, OperatingMode.full);
+      expect(loaded.modelProfile, ModelProfile.fast);
+      expect(loaded.capturePreset, CapturePreset.medium);
+      expect(loaded.onboardingDone, isFalse);
     });
 
     test('sıfırdan açılışta tüm geçişler sırayla uygulanır', () async {
@@ -112,6 +150,24 @@ void main() {
   group('SqliteSettingsRepository', () {
     test('kayıt yoksa varsayılanları döner', () async {
       expect(await SqliteSettingsRepository(db).load(), const UserSettings());
+    });
+
+    test('model profili, çözünürlük ve onboarding bayrağı kalıcıdır', () async {
+      final repo = SqliteSettingsRepository(db);
+
+      await repo.save(
+        const UserSettings(
+          modelProfile: ModelProfile.balanced,
+          capturePreset: CapturePreset.high,
+          onboardingDone: true,
+        ),
+      );
+
+      final loaded = await repo.load();
+
+      expect(loaded.modelProfile, ModelProfile.balanced);
+      expect(loaded.capturePreset, CapturePreset.high);
+      expect(loaded.onboardingDone, isTrue);
     });
 
     test('kaydeder ve geri okur', () async {

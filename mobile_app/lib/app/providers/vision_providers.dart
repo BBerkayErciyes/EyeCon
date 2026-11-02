@@ -5,6 +5,8 @@ import '../../data/vision/policy_detector.dart';
 import '../../data/vision/vision_config.dart';
 import '../../domain/services/detection_policy.dart';
 import '../../data/vision/vision_model_manager.dart';
+import '../../application/settings/user_settings_controller.dart';
+import '../../domain/entities/model_profile.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../app_environment.dart';
 
@@ -14,8 +16,25 @@ final detectionPolicyProvider = Provider<DetectionPolicy>(
   (ref) => DetectionPolicy.defaults,
 );
 
+/// Seçili model profili (ayarlarda kalıcı; geliştirici panelinden değiştirilir).
+final modelProfileProvider = Provider<ModelProfile>(
+  (ref) => ref.watch(
+    userSettingsControllerProvider.select((settings) => settings.modelProfile),
+  ),
+);
+
+/// Seçili profilin eşik geçersiz kılmaları uygulanmış politika.
+final activePolicyProvider = Provider<DetectionPolicy>(
+  (ref) => ref
+      .watch(detectionPolicyProvider)
+      .forProfile(ref.watch(modelProfileProvider)),
+);
+
 final visionConfigProvider = Provider<VisionConfig>(
-  (ref) => VisionConfig.fromPolicy(ref.watch(detectionPolicyProvider)),
+  (ref) => VisionConfig.fromPolicy(
+    ref.watch(detectionPolicyProvider),
+    ref.watch(modelProfileProvider),
+  ),
 );
 
 /// Ham YOLO dedektörü. Sahibi `visionDistanceEstimatorProvider` (phone) ya da
@@ -23,7 +42,7 @@ final visionConfigProvider = Provider<VisionConfig>(
 final _rawDetectorProvider = Provider<ObjectDetectorPort>(
   (ref) => PolicyDetector(
     VisionModelManager(config: ref.watch(visionConfigProvider)),
-    ref.watch(detectionPolicyProvider),
+    ref.watch(activePolicyProvider),
     // Gerçek ToF olmayan telefon modunda Danger bandı kutudan tahmin edilir;
     // gözlükte Danger zaten ToF'tan gelir (füzyon, sınıf doğrulamasından bağımsız).
     distanceMm: ref.watch(appEnvironmentProvider) == AppEnvironment.phone

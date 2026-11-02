@@ -1,3 +1,4 @@
+import '../../domain/entities/model_profile.dart';
 import '../../domain/services/detection_policy.dart';
 
 /// INT8 yolo26n skorları float modele göre sıkışıktır (aynı sahnede en yüksek
@@ -18,8 +19,17 @@ class VisionConfig {
   final int warmupRuns;
 
   /// Eşikler `DetectionPolicy`'dedir; model düzeyi güven de oradan gelir.
-  factory VisionConfig.fromPolicy(DetectionPolicy policy) =>
-      VisionConfig(confidenceThreshold: policy.modelConfidence);
+  factory VisionConfig.fromPolicy(
+    DetectionPolicy policy,
+    ModelProfile profile,
+  ) {
+    final effective = policy.forProfile(profile);
+
+    return VisionConfig(
+      modelPath: policy.modelPathFor(profile),
+      confidenceThreshold: effective.modelConfidence,
+    );
+  }
 
   const VisionConfig({
     this.modelPath = 'assets/models/yolo26n_int8.tflite',
