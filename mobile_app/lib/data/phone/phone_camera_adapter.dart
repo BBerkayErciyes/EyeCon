@@ -5,10 +5,21 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show DeviceOrientation;
 
 import '../../domain/entities/camera_frame.dart';
+import '../../domain/entities/model_profile.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/signal_source_port.dart';
 import '../../domain/services/image_orientation.dart';
 import 'jpeg_normalizer.dart';
+
+/// Ayardaki çözünürlüğün `camera` paketi karşılığı.
+ResolutionPreset resolutionFor(CapturePreset preset) {
+  switch (preset) {
+    case CapturePreset.medium:
+      return ResolutionPreset.medium;
+    case CapturePreset.high:
+      return ResolutionPreset.high;
+  }
+}
 
 /// `camera` paketini saran en ince katman; testlerde sahtesi kullanılır.
 abstract class PhoneCameraDriver {

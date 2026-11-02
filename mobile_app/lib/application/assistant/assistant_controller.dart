@@ -59,6 +59,9 @@ class AssistantController extends Notifier<AssistantState> {
     state = const AssistantState(phase: AssistantPhase.starting);
 
     try {
+      // Kayıtlı model profili ve çözünürlük, bağımlı sağlayıcılar kurulmadan önce.
+      await ref.read(userSettingsControllerProvider.notifier).load();
+
       final status = await ref.read(ttsProvider).checkStatus();
       final issues = [..._issuesFor(status)];
       final connection = ref.read(deviceConnectionProvider);
@@ -67,9 +70,6 @@ class AssistantController extends Notifier<AssistantState> {
       final source = ref.read(signalSourceProvider);
 
       _speechEnabled = status == TtsStatus.ready;
-
-      // Kayıtlı konuşma hızı/ses düzeyi ilk anonstan önce uygulanır.
-      await ref.read(userSettingsControllerProvider.notifier).load();
 
       // Ekran kapalıyken çalışma: izinler (sesli açıklamayla), sonra ön plan
       // servisi. Başlat'a basılmış olması servisin güvenle başlatılabildiği

@@ -13,7 +13,7 @@ final obstaclePipelineProvider = Provider<ObstaclePipeline>((ref) {
     sensors: ref.watch(distanceSensorProvider),
     detector: ref.watch(objectDetectorProvider),
     evaluator: SensorFusionEvaluator(
-      config: ref.watch(detectionPolicyProvider).toFusionConfig(),
+      config: ref.watch(activePolicyProvider).toFusionConfig(),
     ),
   );
 

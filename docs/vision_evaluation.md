@@ -144,6 +144,43 @@ Smoke test on two stock images (bus.jpg, zidane.jpg; mechanics only, **not evide
 1.00 -> 0.75 at threshold 0.50 while both float models keep 1.00 (INT8 score compression again); PC medians n_int8 226 ms,
 n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 
+## 6. Model profile, in-app benchmark, capture resolution (C3/C4)
+
+**Profiles** (`assets/config/detection_policy.json` -> `modelProfiles`): `fast` = `assets/models/yolo26n_int8.tflite` (default, unchanged),
+`balanced` = `assets/models/variants/yolo26s_int8.tflite` (file not bundled; produce it with `ai_vision_models/COLAB.md` and copy it to
+`mobile_app/assets/models/variants/`). Each profile may override the thresholds (`overrides`: `mediumConfidence`, `highConfidence`,
+`instantConfidence`, ...), because a different model has a different score scale. The choice is stored in the settings database and is
+changed in **Geliştirici: model ve ölçüm** on the home screen (phone and mock environments; locked while the assistant runs). If the
+selected file is missing the app reports "Görüntü analiz modeli yüklenemedi"; switch back to `fast`.
+
+**Capture resolution:** the same panel selects `Orta` (default, `ResolutionPreset.medium`) or `Yüksek` (`high`), stored in the settings.
+Frames are still made upright before inference (`[FRAME]` shows the size).
+
+**`[BENCH]` procedure** (release build, assistant stopped, screen on, phone cool; repeat 2-3 times and take the median run):
+
+1. Profile `fast`, press **Benchmark: model (30 kare)** -> inference/total p50, p95 on the fixed 640x480 bus frame (no camera).
+2. Switch to `balanced` (after copying the `s` file), repeat. Same for FP16 files by renaming/pointing the profile path.
+3. **Benchmark: kamera (30 kare)** with `Orta`, then with `Yüksek`: each frame is really captured, made upright and run through the model.
+   Compare `yakalama` (capture) p50/p95, `çıkarım`/`toplam` p50/p95, `kare=WxH` and average KB, and the quality line
+   (mean top confidence and mean detections; point the camera at the same static scene both times).
+4. Output lines (also in `adb logcat -s flutter | findstr BENCH`):
+   `[BENCH] <label> kare=N atlanan=K`, `... çıkarım p50= p95= | toplam p50= p95= | yakalama p50= p95= (ms)`,
+   `... kalite: ort. en yüksek güven= ort. tespit= kare= ort. KB`, `... bellek: rss= tepe=`.
+   The first 3 frames are warm-up and are not counted. Memory is the process RSS (`ProcessInfo`), which includes the Flutter engine.
+
+Measured results on the phone: **pending** (needs the device). Fill this table:
+
+| Date | Phone | Profile / model file | Resolution | capture p50/p95 | inference p50/p95 | total p50/p95 | top conf | RSS |
+|---|---|---|---|---|---|---|---|---|
+| | Redmi Note 9 | fast (yolo26n INT8) | medium | | | | | |
+| | Redmi Note 9 | fast (yolo26n INT8) | high | | | | | |
+| | Redmi Note 9 | balanced (yolo26s INT8) | medium | | | | | |
+
+**Proposed rule for choosing a profile automatically (NOT implemented; the user picks the profile manually for now):** on first run,
+if the phone has >= 6 GB RAM and a quick `[BENCH]` of `balanced` on the fixed frame gives total p95 <= 250 ms (about 1.5x the current
+`fast` p50 of 160 ms on the Redmi Note 9, within the 600 ms frame period with headroom for fusion/TTS), suggest `balanced`, keep
+`fast` otherwise; never switch silently and re-measure after OS updates. Needs the real numbers above before choosing the threshold.
+
 <!-- RESULTS:START -->
 ## Model comparison (auto-generated)
 

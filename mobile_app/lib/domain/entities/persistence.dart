@@ -1,3 +1,4 @@
+import 'model_profile.dart';
 import 'operating_mode.dart';
 
 /// `UserSettings` tablosunun tek satırı.
@@ -19,6 +20,13 @@ class UserSettings {
   /// Kişi doğrulandığında dolar; boşsa SOS araması yapılmaz.
   final DateTime? emergencyVerifiedAt;
 
+  /// Dedektör modeli ve kamera çözünürlüğü (geliştirici ayarı).
+  final ModelProfile modelProfile;
+  final CapturePreset capturePreset;
+
+  /// İlk açılış kurulumu tamamlandı mı (bir kez çalışır).
+  final bool onboardingDone;
+
   const UserSettings({
     this.ttsRate = 0.65,
     this.ttsVolume = 1.0,
@@ -27,6 +35,9 @@ class UserSettings {
     this.emergencyName = '',
     this.emergencyNumber = '',
     this.emergencyVerifiedAt,
+    this.modelProfile = ModelProfile.fast,
+    this.capturePreset = CapturePreset.medium,
+    this.onboardingDone = false,
   });
 
   bool get hasVerifiedContact =>
@@ -41,6 +52,9 @@ class UserSettings {
     String? emergencyNumber,
     DateTime? emergencyVerifiedAt,
     bool clearVerification = false,
+    ModelProfile? modelProfile,
+    CapturePreset? capturePreset,
+    bool? onboardingDone,
   }) {
     return UserSettings(
       ttsRate: ttsRate ?? this.ttsRate,
@@ -52,6 +66,9 @@ class UserSettings {
       emergencyVerifiedAt: clearVerification
           ? null
           : (emergencyVerifiedAt ?? this.emergencyVerifiedAt),
+      modelProfile: modelProfile ?? this.modelProfile,
+      capturePreset: capturePreset ?? this.capturePreset,
+      onboardingDone: onboardingDone ?? this.onboardingDone,
     );
   }
 
@@ -64,7 +81,10 @@ class UserSettings {
       other.lastUserMode == lastUserMode &&
       other.emergencyName == emergencyName &&
       other.emergencyNumber == emergencyNumber &&
-      other.emergencyVerifiedAt == emergencyVerifiedAt;
+      other.emergencyVerifiedAt == emergencyVerifiedAt &&
+      other.modelProfile == modelProfile &&
+      other.capturePreset == capturePreset &&
+      other.onboardingDone == onboardingDone;
 
   @override
   int get hashCode => Object.hash(
@@ -75,6 +95,9 @@ class UserSettings {
         emergencyName,
         emergencyNumber,
         emergencyVerifiedAt,
+        modelProfile,
+        capturePreset,
+        onboardingDone,
       );
 }
 

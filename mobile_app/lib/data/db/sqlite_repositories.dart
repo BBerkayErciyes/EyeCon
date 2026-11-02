@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/ports/repositories.dart';
@@ -53,6 +54,9 @@ class SqliteSettingsRepository implements SettingsRepository {
       emergencyVerifiedAt: verified == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(verified),
+      modelProfile: ModelProfile.parse(row['model_profile'] as String?),
+      capturePreset: CapturePreset.parse(row['capture_preset'] as String?),
+      onboardingDone: (row['onboarding_done'] as int? ?? 0) != 0,
     );
   }
 
@@ -70,6 +74,9 @@ class SqliteSettingsRepository implements SettingsRepository {
         'emergency_number': settings.emergencyNumber,
         'emergency_verified_at':
             settings.emergencyVerifiedAt?.millisecondsSinceEpoch,
+        'model_profile': settings.modelProfile.name,
+        'capture_preset': settings.capturePreset.name,
+        'onboarding_done': settings.onboardingDone ? 1 : 0,
         'updated_at': _clock().millisecondsSinceEpoch,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
