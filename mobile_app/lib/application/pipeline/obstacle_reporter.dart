@@ -35,6 +35,9 @@ class ObstacleReporter {
   final ObstacleAnnouncementFormatter _formatter;
   final ItemFinder _itemFinder;
   final String? Function()? _searchTarget;
+
+  /// Doğruysa (uzun bir okuma sürüyor) yalnızca Danger anonsları geçer.
+  final bool Function()? _isHeld;
   final int? Function(Detection detection)? _distanceOf;
   final DateTime Function() _clock;
 
@@ -67,6 +70,7 @@ class ObstacleReporter {
         const ObstacleAnnouncementFormatter(),
     ItemFinder itemFinder = const ItemFinder(),
     String? Function()? searchTarget,
+    bool Function()? isHeld,
     int? Function(Detection detection)? distanceOf,
     EventLogger? logger,
     this.maxAnnouncementsPerReport = 2,
@@ -81,6 +85,7 @@ class ObstacleReporter {
         _formatter = formatter,
         _itemFinder = itemFinder,
         _searchTarget = searchTarget,
+        _isHeld = isHeld,
         _distanceOf = distanceOf,
         _clock = clock ?? DateTime.now;
 
@@ -112,11 +117,16 @@ class ObstacleReporter {
     }
   }
 
+  bool get _held => _isHeld?.call() ?? false;
+
   // --- Arama modu ---
 
   void _onSearchReport(ObstacleReport report, String target) {
     // Yalnızca ToF'a dayanan raporlarda sınıf bilgisi yoktur.
     if (report.kind != ReportKind.vision) return;
+
+    // Okuma sürerken "bulundu" anonsu da bekler (okumayı kesmesin).
+    if (_held) return;
 
     // ignore: avoid_print
     print('[FINDER] hedef="$target" | kare tespitleri: ${report.detections.isEmpty ? '(yok)' : report.detections.map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}').join(', ')}');
@@ -218,9 +228,13 @@ class ObstacleReporter {
 
   void _announce(List<FusedObstacle> obstacles, DateTime? triggeredAt) {
     var queued = 0;
+    final held = _held;
 
     for (final obstacle in obstacles) {
       if (queued >= maxAnnouncementsPerReport) break;
+
+      // Okuma sürerken yalnızca Danger (<= danger eşiği) konuşur.
+      if (held && obstacle.level != ThreatLevel.danger) continue;
 
       final announcement = _formatter.format(obstacle);
 

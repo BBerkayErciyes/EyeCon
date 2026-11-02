@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/device_providers.dart';
+import '../../app/providers/metrics_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/ocr_providers.dart';
 import '../../app/providers/persistence_providers.dart';
@@ -46,8 +47,19 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// okuma bu kadar karakterle sınırlıdır; tam metin ekranda kalır.
   static const int maxSpokenCharacters = 500;
 
+  /// Okuma bitmeden tutma sonsuza dek açık kalmasın diye üst sınır.
+  static Duration maxReadingTime = const Duration(seconds: 120);
+
   @override
   TextReadingState build() => const TextReadingState();
+
+  void _log(String message) {
+    try {
+      ref.read(metricsLogProvider)('[OCR] $message');
+    } catch (_) {
+      // Okuma biterken kapsayıcı kapanmış olabilir; günlük zorunlu değildir.
+    }
+  }
 
   Future<void> readText({
     RecognitionTrigger trigger = RecognitionTrigger.ui,
@@ -55,6 +67,15 @@ class TextReadingController extends Notifier<TextReadingState> {
     if (state.isBusy) return;
 
     state = const TextReadingState(phase: TextReadingPhase.capturing);
+
+    // Okuma boyunca engel anonsları bekletilir (Danger hariç); bekleyen eski
+    // engel mesajları okumadan sonra bayat konuşulmasın diye atılır.
+    final release = ref.read(announcementHoldProvider).acquire();
+    final dropped = ref
+        .read(announcementQueueProvider)
+        .dropPending((a) => a.urgent || a.exclusive);
+
+    _log('başladı tetik=${trigger.name} atılanBekleyen=$dropped');
 
     try {
       // İstek kimliğiyle eşleşen kare beklenir; akıştaki kare yanlışlıkla okunmaz.
@@ -69,23 +90,32 @@ class TextReadingController extends Notifier<TextReadingState> {
       final raw = await ref.read(textReaderProvider).readText(frame.jpegBytes);
       final text = _clean(raw);
 
+      _log(
+        'kare=${frame.width}x${frame.height} ${frame.jpegBytes.length}B '
+        'ham=${raw.length} temiz=${text.length}',
+      );
+
       if (text.isEmpty) {
         state = const TextReadingState(
           phase: TextReadingPhase.done,
           message: 'Metin bulunamadı.',
         );
-        _say('Metin bulunamadı.');
+        _speakThenRelease('Metin bulunamadı.', release);
         return;
       }
 
       state = TextReadingState(phase: TextReadingPhase.done, text: text);
-      _say(_forSpeech(text));
+      _speakThenRelease(_forSpeech(text), release);
       _record(trigger, frame, text);
     } catch (error) {
       final message = _messageFor(error);
 
-      state = TextReadingState(phase: TextReadingPhase.failed, message: message);
-      _say(message);
+      _log('HATA $error');
+      state = TextReadingState(
+        phase: TextReadingPhase.failed,
+        message: message,
+      );
+      _speakThenRelease(message, release);
     }
   }
 
@@ -128,19 +158,55 @@ class TextReadingController extends Notifier<TextReadingState> {
     return '${text.substring(0, end)}. Metnin devamı ekranda.';
   }
 
-  void _say(String text) {
-    ref.read(announcementQueueProvider).enqueue(
-          Announcement(
-            // Her okuma benzersiz anahtar kullanır; cooldown tekrar okumayı engellemesin.
-            key: AnnouncementKeyFactory.shared.next('ocr'),
-            text: text,
-            priority: AnnouncementPriority.critical,
-          ),
+  /// Metni `exclusive` olarak kuyruğa alır ve konuşma bitince engel anonslarını
+  /// serbest bırakır. Konuşmanın başlayıp başlamadığı ve kesilip kesilmediği
+  /// `[OCR]` satırlarına yazılır.
+  void _speakThenRelease(String text, void Function() release) {
+    final queue = ref.read(announcementQueueProvider);
+    final key = AnnouncementKeyFactory.shared.next('ocr');
+    var spoken = false;
+    var interrupted = false;
+
+    final started = queue.started.listen((event) {
+      if (event.announcement.key != key) return;
+
+      spoken = true;
+      _log('konuşma başladı (${text.length} karakter)');
+    });
+    final cut = queue.interrupted.listen((announcement) {
+      if (announcement.key != key) return;
+
+      interrupted = true;
+      _log('konuşma KESİLDİ (Danger)');
+    });
+
+    queue.enqueue(
+      Announcement(
+        // Her okuma benzersiz anahtar kullanır; cooldown tekrar okumayı engellemesin.
+        key: key,
+        text: text,
+        priority: AnnouncementPriority.critical,
+        exclusive: true,
+      ),
+    );
+    _log('kuyruğa alındı (${text.length} karakter)');
+
+    unawaited(() async {
+      try {
+        await queue.whenIdle.timeout(maxReadingTime, onTimeout: () {});
+      } finally {
+        unawaited(started.cancel());
+        unawaited(cut.cancel());
+        _log(
+          'bitti konuşuldu=$spoken kesildi=$interrupted; engel anonsları serbest',
         );
+        release();
+      }
+    }());
   }
 }
 
 final textReadingControllerProvider =
     NotifierProvider<TextReadingController, TextReadingState>(
-  TextReadingController.new,
-);
+      TextReadingController.new,
+    );
