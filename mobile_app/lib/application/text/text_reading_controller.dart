@@ -13,6 +13,7 @@ import '../capture/capture_frame.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/ports/barcode_reader_port.dart';
 import '../../domain/ports/device_ports.dart';
 
 enum TextReadingPhase { idle, capturing, recognizing, done, failed }
@@ -26,10 +27,14 @@ class TextReadingState {
   /// Hata veya "metin yok" gibi kullanıcıya gösterilen kısa mesaj.
   final String? message;
 
+  /// Sonucun türü: metin ya da barkod (çift basışta metin yoksa barkod denenir).
+  final RecognitionKind? kind;
+
   const TextReadingState({
     this.phase = TextReadingPhase.idle,
     this.text = '',
     this.message,
+    this.kind,
   });
 
   bool get isBusy =>
@@ -37,8 +42,11 @@ class TextReadingState {
       phase == TextReadingPhase.recognizing;
 }
 
-/// "Metin Oku": o anki kamera karesini alır, OCR'dan geçirir ve metni kritik
-/// öncelikle sesli okutur. Asistanın (kameranın) çalışıyor olması gerekir.
+/// "Metin Oku" / çift basış (SRS UC-04): o anki kamera karesini alır, önce OCR'dan
+/// geçirir ve metni sesli okutur; metin yoksa AYNI kare üzerinde barkod/QR
+/// aranır. Asistanın (kameranın) çalışıyor olması gerekir. Okuma boyunca engel
+/// anonsları bekletilir (Danger hariç); orientation düzeltmesi kare üretilirken
+/// yapılır, bu yüzden her iki okuyucu da dik kareyi görür.
 class TextReadingController extends Notifier<TextReadingState> {
   /// Yakalama isteğinden sonra kare için beklenecek en uzun süre (testlerde kısaltılır).
   static Duration frameTimeout = const Duration(seconds: 4);
@@ -96,6 +104,29 @@ class TextReadingController extends Notifier<TextReadingState> {
       );
 
       if (text.isEmpty) {
+        final barcode = await _tryBarcode(frame);
+
+        if (barcode != null) {
+          final spoken = _barcodeSpeech(barcode);
+
+          state = TextReadingState(
+            phase: TextReadingPhase.done,
+            text: '${_barcodeLabel(barcode)}: ${barcode.value}',
+            kind: RecognitionKind.barcode,
+          );
+          _speakThenRelease(spoken, release);
+          _record(
+            trigger,
+            frame,
+            barcode.value,
+            kind: RecognitionKind.barcode,
+            summary: spoken,
+            payload: {'value': barcode.value, 'format': barcode.format},
+          );
+          _logEvent(barcode);
+          return;
+        }
+
         state = const TextReadingState(
           phase: TextReadingPhase.done,
           message: 'Metin bulunamadı.',
@@ -104,7 +135,11 @@ class TextReadingController extends Notifier<TextReadingState> {
         return;
       }
 
-      state = TextReadingState(phase: TextReadingPhase.done, text: text);
+      state = TextReadingState(
+        phase: TextReadingPhase.done,
+        text: text,
+        kind: RecognitionKind.text,
+      );
       _speakThenRelease(_forSpeech(text), release);
       _record(trigger, frame, text);
     } catch (error) {
@@ -119,19 +154,68 @@ class TextReadingController extends Notifier<TextReadingState> {
     }
   }
 
-  /// Okunan metni `RecognitionResult` olarak kaydeder; hata okumayı bozmaz.
-  void _record(RecognitionTrigger trigger, CameraFrame frame, String text) {
+  /// Metin bulunamayınca aynı karede barkod arar; hata "bulunamadı" sayılır.
+  Future<BarcodeResult?> _tryBarcode(CameraFrame frame) async {
+    try {
+      final found = await ref.read(barcodeReaderProvider).read(frame.jpegBytes);
+
+      _log('barkod adayı=${found.length}');
+
+      return found.isEmpty ? null : found.first;
+    } catch (error) {
+      _log('barkod HATA $error');
+
+      return null;
+    }
+  }
+
+  String _barcodeLabel(BarcodeResult barcode) =>
+      barcode.format == 'qrCode' ? 'QR kod' : 'Barkod';
+
+  /// Rakamlar tek tek okunur ("8 6 9 0 ..."); metin/URL olduğu gibi.
+  String _barcodeSpeech(BarcodeResult barcode) {
+    final value = barcode.value;
+    final isDigits = RegExp(r'^\d+$').hasMatch(value);
+
+    return '${_barcodeLabel(barcode)}: ${isDigits ? value.split('').join(' ') : value}';
+  }
+
+  void _logEvent(BarcodeResult barcode) {
+    try {
+      ref.read(eventLoggerProvider).log(
+        EventType.barcode,
+        payload: {
+          'format': barcode.format,
+          'value': barcode.value.length > 64
+              ? barcode.value.substring(0, 64)
+              : barcode.value,
+        },
+      );
+    } catch (_) {
+      // Günlük yazılamazsa okuma etkilenmemeli.
+    }
+  }
+
+  /// Okunan metni/barkodu `RecognitionResult` olarak kaydeder; hata okumayı bozmaz.
+  void _record(
+    RecognitionTrigger trigger,
+    CameraFrame frame,
+    String text, {
+    RecognitionKind kind = RecognitionKind.text,
+    String? summary,
+    Map<String, Object?>? payload,
+  }) {
     unawaited(
       ref
           .read(recognitionRepositoryProvider)
           .add(
             RecognitionRecord(
               at: DateTime.now(),
-              kind: RecognitionKind.text,
+              kind: kind,
               trigger: trigger,
               mode: ref.read(modePortProvider).state.effective,
-              summary: _forSpeech(text),
-              payload: {'text': text},
+              summary: summary ?? _forSpeech(text),
+              payload: payload ?? {'text': text},
               tofLeftMm: frame.tofLeftMm,
               tofRightMm: frame.tofRightMm,
             ),

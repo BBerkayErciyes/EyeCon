@@ -26,7 +26,7 @@ class ReadTextSection extends ConsumerWidget {
           icon: Icons.text_fields,
           semanticsLabel: reading.isBusy
               ? 'Metin okunuyor, lütfen bekleyin.'
-              : 'Metin oku. Kamerayı bir yazıya tutun, yazıyı sesli okur.',
+              : 'Metin oku. Kamerayı bir yazıya tutun, yazıyı sesli okur. Yazı yoksa barkod veya QR kodu okur.',
           onPressed: enabled
               ? ref.read(textReadingControllerProvider.notifier).readText
               : null,
