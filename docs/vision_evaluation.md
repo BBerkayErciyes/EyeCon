@@ -103,17 +103,17 @@ Compares the same photo set across model variants. **Nothing in the app uses the
 | `n_int8` | `weights/yolo26n_int8.tflite` (current app model, 2.93 MB) | available |
 | `n_pt` | `yolo26n.pt` PyTorch float (5.54 MB), reference | available |
 | `s_pt` | `yolo26s.pt` PyTorch float (20.42 MB), reference | available (downloaded) |
-| `n_fp32`, `n_w8a32`, `s_fp32`, `s_int8`, `s_w8a32` (+ experimental `n_fp16`, `s_fp16`) | `scripts/colab_export.py` on Colab -> `weights/variants/*.tflite` | **not exported yet**: Ultralytics' LiteRT export only runs on Linux x86 / macOS, and the Colab script has not been run |
+| `n_fp32`, `n_w8a32`, `s_fp32`, `s_int8`, `s_w8a32` (+ experimental `n_fp16`, `s_fp16` = `*_float16.tflite`) | `scripts/colab_export.py` on Colab -> `weights/variants/*.tflite` | **not exported yet**: Ultralytics' LiteRT export only runs on Linux x86 / macOS, and the Colab script has not been run |
 
 So those *TFLite* files and their sizes are still to be produced on Colab (or Linux/macOS):
 
 ```
 # in Colab (see ai_vision_models/COLAB.md for the exact steps, including the mandatory Restart session):
 !pip install -q ultralytics==8.4.183 "litert-torch>=0.9.0" "ai-edge-litert>=2.1.4"
-%run colab_export.py                # n and s: float32, int8 (calibrated), w8a32, experimental fp16
+%run colab_export.py                # n and s: float32, int8 (300+ image calibration), w8a32, experimental float16
 # copy the downloaded variants back to ai_vision_models/weights/variants/
 ```
-(WSL2 Ubuntu exists on this PC but has no `pip` and needs `sudo` to install it, so I did not set it up. Ultralytics 8.4.183 does not export a separate FP16 file (LiteRT runs the FP32 model in FP16 at runtime), so `*_fp16.tflite` is an experimental conversion; the PyTorch float rows are the accuracy reference meanwhile.)
+(WSL2 Ubuntu exists on this PC but has no `pip` and needs `sudo` to install it, so I did not set it up. Ultralytics 8.4.183 does not export a separate FP16 file (LiteRT runs the FP32 model in FP16 at runtime), so `*_float16.tflite` is an experimental conversion; the PyTorch float rows are the accuracy reference meanwhile.)
 For the INT8 variants, `--indoor indoor_photos.zip` adds your own scenes to the 300+ COCO calibration images, which may reduce the score compression; `w8a32` (weight-only INT8) needs no calibration at all.
 
 ### Photo set and labels
