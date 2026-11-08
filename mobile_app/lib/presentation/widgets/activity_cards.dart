@@ -23,6 +23,7 @@ class LastResultCard extends ConsumerWidget {
 
     final title =
         'Son sonuç · ${recognitionKindLabel(record.kind)} · ${clockText(record.at)}';
+    final source = recognitionSourceLabel(record.trigger);
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -31,7 +32,9 @@ class LastResultCard extends ConsumerWidget {
         children: [
           Semantics(
             container: true,
-            label: '$title. ${record.summary}',
+            header: true,
+            label:
+                '$title. ${source == null ? '' : '$source. '}${record.summary}',
             child: ExcludeSemantics(
               child: Card(
                 child: Padding(
@@ -44,6 +47,11 @@ class LastResultCard extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
+                      if (source != null)
+                        Text(
+                          source,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                       const SizedBox(height: 8),
                       Text(
                         record.summary,
@@ -95,6 +103,7 @@ class RecentActivityCard extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 16),
       child: Semantics(
         container: true,
+        header: true,
         label: lines.isEmpty
             ? 'Son etkinlikler. Henüz etkinlik yok.'
             : 'Son etkinlikler. ${lines.join('. ')}',

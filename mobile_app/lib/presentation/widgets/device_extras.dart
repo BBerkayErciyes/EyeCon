@@ -209,28 +209,23 @@ class _FramePreviewBodyState extends ConsumerState<_FramePreviewBody> {
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Semantics(
-        container: true,
-        label: frame == null
-            ? 'Hata ayıklama önizlemesi. Kare yok.'
-            : 'Hata ayıklama önizlemesi. Gözlükten son kare.',
-        child: ExcludeSemantics(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: SizedBox(
-                height: 120,
-                child: Center(
-                  child: frame == null
-                      ? const Text('Kare yok')
-                      : Image.memory(
-                          frame.jpegBytes,
-                          gaplessPlayback: true,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) =>
-                              const Text('Kare çözülemedi'),
-                        ),
-                ),
+      // Debug-only aid: not a screen-reader stop.
+      child: ExcludeSemantics(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: SizedBox(
+              height: 120,
+              child: Center(
+                child: frame == null
+                    ? const Text('Kare yok')
+                    : Image.memory(
+                        frame.jpegBytes,
+                        gaplessPlayback: true,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) =>
+                            const Text('Kare çözülemedi'),
+                      ),
               ),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
+import '../../app/providers/device_ui_providers.dart';
 import '../../application/status/device_status_controller.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
@@ -20,6 +21,7 @@ class DeviceStatusCard extends ConsumerWidget {
 
     final status = ref.watch(deviceStatusControllerProvider);
     final summary = describeDeviceStatus(status);
+    final ssid = ref.watch(pairedSsidProvider).valueOrNull;
     final scheme = Theme.of(context).colorScheme;
     final low = isDeviceBatteryLow(status);
 
@@ -30,7 +32,10 @@ class DeviceStatusCard extends ConsumerWidget {
       // (canlı bölge) ve uygulamanın sesli anonsları bildirir.
       child: Semantics(
         container: true,
-        label: 'Gözlük durumu. ${summary.spoken}',
+        header: true,
+        label:
+            'Gözlük durumu. ${summary.spoken}'
+            '${ssid == null ? '' : '. Gözlük ağı: $ssid'}',
         child: ExcludeSemantics(
           child: Card(
             color: low ? scheme.errorContainer : null,
@@ -41,9 +46,19 @@ class DeviceStatusCard extends ConsumerWidget {
                   Icon(summary.icon, size: 32),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      summary.text,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          summary.text,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        if (ssid != null)
+                          Text(
+                            'Wi-Fi: $ssid',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                      ],
                     ),
                   ),
                 ],
