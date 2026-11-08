@@ -7,6 +7,7 @@ import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/services/wifi_credentials.dart';
 import '../widgets/big_button.dart';
+import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/connection_test_button.dart';
 
 /// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
@@ -231,7 +232,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             if (settings.emergencyNumber.isNotEmpty) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: _controller.clearEmergencyContact,
+                onPressed: _deleteContact,
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Kişiyi sil'),
               ),
@@ -312,11 +313,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             if (pairing.isPaired) ...[
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: () async {
-                  await _pairing.forget();
-                  _ssid.clear();
-                  _passphrase.clear();
-                },
+                onPressed: _deletePairing,
                 icon: const Icon(Icons.link_off),
                 label: const Text('Gözlüğü sil'),
               ),
@@ -335,6 +332,34 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: Text(text, style: Theme.of(context).textTheme.titleLarge),
       ),
     );
+  }
+
+  Future<void> _deleteContact() async {
+    final ok = await confirmDelete(
+      context,
+      title: 'Acil durum kişisi silinsin mi?',
+      message:
+          'Kişi silinirse SOS arama yapamaz. Yeni bir kişi kaydedene kadar '
+          'acil durum araması çalışmaz.',
+    );
+
+    if (ok) await _controller.clearEmergencyContact();
+  }
+
+  Future<void> _deletePairing() async {
+    final ok = await confirmDelete(
+      context,
+      title: 'Gözlük silinsin mi?',
+      message:
+          'Kayıtlı gözlük ağı ve parolası bu telefondan silinir. Yeniden '
+          'bağlanmak için ağ adını ve parolayı tekrar girmeniz gerekir.',
+    );
+
+    if (!ok) return;
+
+    await _pairing.forget();
+    _ssid.clear();
+    _passphrase.clear();
   }
 
   Future<void> _savePairing() async {
