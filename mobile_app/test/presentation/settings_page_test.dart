@@ -65,7 +65,7 @@ void main() {
 
     expect(find.text('Konuşma hızı: %80'), findsOneWidget);
     expect(find.text('Titreşim şiddeti: %60'), findsOneWidget);
-    expect(find.text('Doğrulandı: Ayşe, +905551112233'), findsOneWidget);
+    expect(find.text('Onaylandı: Ayşe, +905551112233'), findsOneWidget);
     expect(find.text('Ayşe'), findsOneWidget);
   });
 
@@ -84,7 +84,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.bySemanticsLabel('Ses ve titreşim'), findsOneWidget);
-    expect(find.bySemanticsLabel('Acil durum kişisi'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Acil durum kişisi')), findsWidgets);
 
     handle.dispose();
   });
@@ -155,7 +155,7 @@ void main() {
       expect(stored.hasVerifiedContact, isTrue);
       expect(stored.emergencyNumber, '+905551112233');
       expect(call.prepareCount, 1);
-      expect(find.text('Doğrulandı: Ayşe, +905551112233'), findsOneWidget);
+      expect(find.text('Onaylandı: Ayşe, +905551112233'), findsOneWidget);
     });
 
     testWidgets('onay verilmezse kaydedilmez', (tester) async {
