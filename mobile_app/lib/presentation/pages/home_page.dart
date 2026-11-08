@@ -17,6 +17,7 @@ import '../widgets/developer_tools.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/read_text_section.dart';
 import '../widgets/search_selector.dart';
+import '../widgets/sos_status_card.dart';
 
 enum _HomeStatus {
   idle,
@@ -166,21 +167,33 @@ class HomePage extends ConsumerWidget {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
+            // SOS kartı her yerleşimde en üstte (okuma sırasında ilk); SOS
+            // yokken yer kaplamaz.
             if (constraints.maxWidth > constraints.maxHeight) {
-              return Row(
+              return Column(
                 children: [
-                  const Expanded(
-                    flex: 3,
-                    child: Padding(
-                      padding: EdgeInsets.all(12),
-                      child: LiveVisionPanel(),
-                    ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: SosStatusCard(),
                   ),
                   Expanded(
-                    flex: 2,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: controls,
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          flex: 3,
+                          child: Padding(
+                            padding: EdgeInsets.all(12),
+                            child: LiveVisionPanel(),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 2,
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(16),
+                            child: controls,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -191,6 +204,7 @@ class HomePage extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
+                  const SosStatusCard(),
                   const SizedBox(height: 280, child: LiveVisionPanel()),
                   const SizedBox(height: 16),
                   controls,

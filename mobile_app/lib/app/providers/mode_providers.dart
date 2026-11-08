@@ -165,6 +165,12 @@ final buttonActionControllerProvider = Provider<ButtonActionController>((ref) {
   );
 });
 
+/// Read-only SOS status for the home screen SOS card. Phone mode has no SOS
+/// source, so it never leaves `idle` there.
+final StreamProvider<SosStatus> sosStatusProvider = StreamProvider<SosStatus>(
+  (ref) => ref.watch(sosControllerProvider).statuses,
+);
+
 final sosControllerProvider = Provider<SosController>((ref) {
   final device = ref.watch(deviceEventPortProvider);
 

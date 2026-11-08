@@ -11,6 +11,55 @@ import '../logging/event_logger.dart';
 import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
 
+/// SOS episode as shown on screen (read-only view of [SosController]).
+enum SosPhase {
+  /// No SOS since the controller started.
+  idle,
+
+  /// A new SOS_EVENT arrived; the contact is being looked up.
+  received,
+
+  /// The call is being placed.
+  calling,
+
+  /// The call was placed (or, in dry-run mode, nobody was called).
+  placed,
+
+  /// iOS: the user must confirm the call on screen.
+  awaitingUser,
+
+  /// No call: no confirmed contact, or the call could not be placed.
+  failed,
+}
+
+enum SosFailure { noContact, callFailed }
+
+/// What the SOS card shows. [episode] grows with every new SOS (not with
+/// duplicates), so the UI can restart its own timers. No wall-clock time.
+class SosStatus {
+  final SosPhase phase;
+  final int episode;
+  final SosFailure? failure;
+
+  /// Name of the contact being called; empty when the contact has no name.
+  final String contactName;
+
+  final bool dryRun;
+
+  const SosStatus({
+    this.phase = SosPhase.idle,
+    this.episode = 0,
+    this.failure,
+    this.contactName = '',
+    this.dryRun = false,
+  });
+
+  bool get isFinal =>
+      phase == SosPhase.placed ||
+      phase == SosPhase.awaitingUser ||
+      phase == SosPhase.failed;
+}
+
 /// SOS_EVENT -> doğrulanmış kişiyi ara -> SOS_ACK.
 ///
 /// Duplicate rule (decision D2, 2026-11-08; replaces the 30 s episode rule):
@@ -63,6 +112,16 @@ class SosController {
 
   /// No connection port (tests, phone mode): always treated as connected.
   bool _connected = true;
+
+  /// Read-only view for the SOS card. Emitted only where [_run] already
+  /// decides something; duplicates, ACKs and the call rule are unaffected.
+  final StreamController<SosStatus> _statuses =
+      StreamController<SosStatus>.broadcast();
+  SosStatus _status = const SosStatus();
+
+  SosStatus get status => _status;
+
+  Stream<SosStatus> get statuses => _statuses.stream;
 
   SosController({
     required Stream<SosEvent> events,
@@ -152,6 +211,10 @@ class SosController {
   }
 
   Future<SosOutcome> _run(SosEvent event) async {
+    final episode = _status.episode + 1;
+
+    _publish(SosStatus(phase: SosPhase.received, episode: episode));
+
     UserSettings settings;
 
     try {
@@ -161,10 +224,27 @@ class SosController {
     }
 
     if (dryRun) {
+      _publish(
+        SosStatus(
+          phase: SosPhase.calling,
+          episode: episode,
+          contactName: settings.emergencyName,
+          dryRun: true,
+        ),
+      );
+
       // The port is the logging fake; nobody is called.
       await _call.call(settings.emergencyNumber);
       _say(dryRunMessage);
       _log(SosOutcome.callPlaced, event, reason: 'dry_run');
+      _publish(
+        SosStatus(
+          phase: SosPhase.placed,
+          episode: episode,
+          contactName: settings.emergencyName,
+          dryRun: true,
+        ),
+      );
 
       return SosOutcome.callPlaced;
     }
@@ -175,11 +255,25 @@ class SosController {
         'Ayarlardan kişi ekleyin.',
       );
       _log(SosOutcome.failed, event, reason: 'no_verified_contact');
+      _publish(
+        SosStatus(
+          phase: SosPhase.failed,
+          episode: episode,
+          failure: SosFailure.noContact,
+        ),
+      );
 
       return SosOutcome.failed;
     }
 
     _say('Acil durum araması başlatılıyor.');
+    _publish(
+      SosStatus(
+        phase: SosPhase.calling,
+        episode: episode,
+        contactName: settings.emergencyName,
+      ),
+    );
 
     final outcome = await _call.call(settings.emergencyNumber);
 
@@ -193,8 +287,26 @@ class SosController {
     }
 
     _log(outcome, event);
+    _publish(
+      SosStatus(
+        phase: switch (outcome) {
+          SosOutcome.callPlaced => SosPhase.placed,
+          SosOutcome.awaitingUser => SosPhase.awaitingUser,
+          SosOutcome.failed => SosPhase.failed,
+        },
+        episode: episode,
+        failure: outcome == SosOutcome.failed ? SosFailure.callFailed : null,
+        contactName: settings.emergencyName,
+      ),
+    );
 
     return outcome;
+  }
+
+  void _publish(SosStatus next) {
+    _status = next;
+
+    if (!_statuses.isClosed) _statuses.add(next);
   }
 
   Future<void> _acknowledge(SosOutcome outcome) async {
