@@ -81,6 +81,33 @@ void main() {
       });
     });
 
+    test('FRAME_DONE kararı karenin GELDİĞİ andaki moda göre verilir (mod değişse de)', () {
+      fakeAsync((async) {
+        final rig = _Rig();
+        final channel = rig.connect(async);
+        var ack = false; // Full: streamed frames arrive
+        final source = WsFrameSource(rig.link, ackEnabled: () => ack);
+
+        source.frames.listen((_) {});
+        channel.receive(frameBytes(sequence: 1));
+        async.flushMicrotasks();
+
+        ack = true; // mode switched to Saver while seq 1 was being analysed
+        channel.receive(frameBytes(sequence: 2));
+        async.flushMicrotasks();
+
+        ack = false; // and back to Full before seq 2 finishes
+
+        source.acknowledge(1);
+        source.acknowledge(2);
+        async.flushMicrotasks();
+
+        final done = channel.sentOfType(0x83);
+        expect(done, hasLength(1));
+        expect(done.single.toList(), [0x83, 2, 0, 0, 0]);
+      });
+    });
+
     test('kareleri bağlantıdan alır; setStream STREAM_CONTROL gönderir', () {
       fakeAsync((async) {
         final rig = _Rig();

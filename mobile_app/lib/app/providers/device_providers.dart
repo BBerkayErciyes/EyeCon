@@ -1,8 +1,10 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/device/android_network_adapter.dart';
+import '../../data/device/device_connection_config.dart';
 import '../../data/device/device_signal_source.dart';
 import '../../data/device/websocket_client_link.dart';
 import '../../data/device/ws_channel.dart';
@@ -24,10 +26,25 @@ import 'vision_providers.dart';
 final Provider<WsConnector> wsConnectorProvider =
     Provider<WsConnector>((ref) => connectDartIoWebSocket);
 
-/// Protokol v2 istemcisi (gözlük = sunucu, `ws://192.168.4.1:8765/ws`).
+/// `EYECON_DEVICE_URI` / `EYECON_NET` (yalnızca geliştirme; release'te yok sayılır).
+/// Testlerde `overrideWithValue` ile açık değerler verilir.
+final Provider<DeviceConnectionConfig> deviceConnectionConfigProvider =
+    Provider<DeviceConnectionConfig>((ref) {
+  final config = DeviceConnectionConfig.fromEnvironment(isRelease: kReleaseMode);
+  final warning = config.warning;
+
+  if (warning != null) debugPrint(warning);
+
+  return config;
+});
+
+/// Protokol v2 istemcisi (gözlük = sunucu, varsayılan `ws://192.168.4.1:8765/ws`).
 final Provider<WebSocketClientLink> webSocketClientLinkProvider =
     Provider<WebSocketClientLink>((ref) {
-  final link = WebSocketClientLink(connector: ref.watch(wsConnectorProvider));
+  final link = WebSocketClientLink(
+    connector: ref.watch(wsConnectorProvider),
+    uri: ref.watch(deviceConnectionConfigProvider).uri,
+  );
 
   ref.onDispose(link.dispose);
 
@@ -60,6 +77,7 @@ final Provider<SignalSourcePort> signalSourceProvider =
         link: ref.watch(webSocketClientLinkProvider),
         network: ref.watch(deviceNetworkPortProvider),
         store: ref.watch(pairedDeviceStoreProvider),
+        skipNetwork: ref.watch(deviceConnectionConfigProvider).skipNetwork,
       );
   }
 });

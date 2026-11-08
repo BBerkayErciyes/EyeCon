@@ -1,0 +1,13 @@
+{
+  "name": "mode_flow",
+  "description": "Starts in Home. Triple presses cycle the mode (Home>Saver>Full>Home), then battery falls to Low and Critical and recovers. MODE_SET from the app works any time.",
+  "initialMode": 0,
+  "script": [
+    { "atMs": 2000, "cmd": "b triple" },
+    { "atMs": 4000, "cmd": "b triple" },
+    { "atMs": 7000, "cmd": "battery 14" },
+    { "atMs": 10000, "cmd": "battery 4" },
+    { "atMs": 13000, "cmd": "battery 50" },
+    { "atMs": 15000, "cmd": "b triple" }
+  ]
+}

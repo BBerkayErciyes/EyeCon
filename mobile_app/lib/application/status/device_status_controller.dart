@@ -82,10 +82,14 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
 
     _policy.reset();
     state = DeviceStatusState(link: ref.read(deviceConnectionProvider).state);
-    _statusSubscription =
-        ref.read(deviceStatusPortProvider).statuses.listen(_onStatus);
-    _connectionSubscription =
-        ref.read(deviceConnectionProvider).states.listen(_onConnection);
+    _statusSubscription = ref
+        .read(deviceStatusPortProvider)
+        .statuses
+        .listen(_onStatus);
+    _connectionSubscription = ref
+        .read(deviceConnectionProvider)
+        .states
+        .listen(_onConnection);
   }
 
   Future<void> stop() async {
@@ -126,20 +130,25 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
   }
 
   void _warn(int percent, {required bool critical}) {
-    ref.read(eventLoggerProvider).log(
-      EventType.battery,
-      severity: critical ? EventSeverity.critical : EventSeverity.warning,
-      payload: {'percent': percent, 'level': critical ? 'critical' : 'low'},
-    );
+    ref
+        .read(eventLoggerProvider)
+        .log(
+          EventType.battery,
+          severity: critical ? EventSeverity.critical : EventSeverity.warning,
+          payload: {'percent': percent, 'level': critical ? 'critical' : 'low'},
+        );
 
-    ref.read(announcementQueueProvider).enqueue(
+    ref
+        .read(announcementQueueProvider)
+        .enqueue(
           Announcement(
             key: AnnouncementKeyFactory.shared.next('battery'),
             text: critical
                 ? 'Gözlük pili yüzde $percent, kritik. Hemen şarj edin.'
                 : 'Gözlük pili yüzde $percent, düşük.',
-            priority:
-                critical ? AnnouncementPriority.critical : AnnouncementPriority.high,
+            priority: critical
+                ? AnnouncementPriority.critical
+                : AnnouncementPriority.high,
           ),
         );
   }
@@ -147,5 +156,5 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
 
 final deviceStatusControllerProvider =
     NotifierProvider<DeviceStatusController, DeviceStatusState>(
-  DeviceStatusController.new,
-);
+      DeviceStatusController.new,
+    );

@@ -1,0 +1,7 @@
+{
+  "name": "streaming",
+  "description": "Starts in Full mode: FRAMEs (reason 1) at the STREAM_CONTROL fpsMax, 10 fps by default. Send STREAM_CONTROL from the app or use 'battery 14' to see the Low-battery cap.",
+  "initialMode": 2,
+  "streamFpsMax": 10,
+  "streamQuality": 12
+}

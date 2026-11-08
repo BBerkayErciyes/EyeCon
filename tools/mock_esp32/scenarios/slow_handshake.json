@@ -1,0 +1,5 @@
+{
+  "name": "slow_handshake",
+  "description": "HELLO is delayed past the app's 3 s handshake timeout (override with --hello-delay-ms).",
+  "helloDelayMs": 4000
+}

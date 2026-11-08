@@ -1,0 +1,12 @@
+{
+  "name": "tof_stream",
+  "description": "TOF from both sides every 50 ms; the distance steps 1500 -> 800 -> out of range -> invalid -> 1500 mm so the obstacle logic can be watched.",
+  "tofIntervalMs": 50,
+  "initialTofMm": 1500,
+  "script": [
+    { "atMs": 2000, "cmd": "tof 800" },
+    { "atMs": 4000, "cmd": "tof none" },
+    { "atMs": 6000, "cmd": "tof invalid" },
+    { "atMs": 8000, "cmd": "tof 1500" }
+  ]
+}

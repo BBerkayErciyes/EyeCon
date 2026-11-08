@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/pipeline/obstacle_pipeline.dart';
@@ -11,7 +12,9 @@ final obstaclePipelineProvider = Provider<ObstaclePipeline>((ref) {
   final pipeline = ObstaclePipeline(
     frames: ref.watch(frameSourceProvider),
     sensors: ref.watch(distanceSensorProvider),
-    detector: ref.watch(objectDetectorProvider),
+    detector: ref.watch(streamDetectorProvider),
+    // Debug builds: one received/analyzed/dropped line every ~5 s.
+    statsLog: kDebugMode ? debugPrint : null,
     evaluator: SensorFusionEvaluator(
       config: ref.watch(activePolicyProvider).toFusionConfig(),
     ),

@@ -30,7 +30,7 @@ class AssistantController extends Notifier<AssistantState> {
   StreamSubscription<ObstacleReport>? _reportSubscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
   StreamSubscription<({Announcement announcement, DateTime at})>?
-      _speechSubscription;
+  _speechSubscription;
 
   /// Her çalışmada artar; eski çalışmanın `finished` sinyali yenisini durdurmasın.
   int _runId = 0;
@@ -103,8 +103,10 @@ class AssistantController extends Notifier<AssistantState> {
       try {
         await ref.read(objectDetectorProvider).initialize();
 
-        log('[METRICS] model yükleme+ısınma: '
-            '${modelWatch.elapsedMilliseconds} ms');
+        log(
+          '[METRICS] model yükleme+ısınma: '
+          '${modelWatch.elapsedMilliseconds} ms',
+        );
       } catch (error) {
         issues.add(AssistantIssue.visionModelUnavailable);
         log('[METRICS] model hazırlanamadı: $error');
@@ -121,8 +123,9 @@ class AssistantController extends Notifier<AssistantState> {
           _logDetect(report);
         }
       });
-      _speechSubscription = queue.started
-          .listen((event) => _metrics.addSpeech(event.announcement, event.at));
+      _speechSubscription = queue.started.listen(
+        (event) => _metrics.addSpeech(event.announcement, event.at),
+      );
       _connectionSubscription = connection.states.listen(_onConnection);
 
       // Kaynak başlamadan dinlemeye geçilir; ilk düğme/SOS olayı kaçmasın.
@@ -239,16 +242,21 @@ class AssistantController extends Notifier<AssistantState> {
   void _logDetect(ObstacleReport report) {
     final policy = ref.read(activePolicyProvider);
     final raw = report.detections;
-    final shown =
-        raw.where((d) => d.confidence >= policy.overlayMinConfidence).length;
-    final medium = raw.where((d) => d.confidence >= policy.mediumConfidence).length;
-    final high = raw.where((d) => d.confidence >= policy.highFor(d.className)).length;
+    final shown = raw
+        .where((d) => d.confidence >= policy.overlayMinConfidence)
+        .length;
+    final medium = raw
+        .where((d) => d.confidence >= policy.mediumConfidence)
+        .length;
+    final high = raw
+        .where((d) => d.confidence >= policy.highFor(d.className))
+        .length;
     final top = raw.isEmpty
         ? '-'
         : (raw.toList()..sort((a, b) => b.confidence.compareTo(a.confidence)))
-            .take(3)
-            .map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}')
-            .join(',');
+              .take(3)
+              .map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}')
+              .join(',');
 
     _detectLogged++;
 
@@ -273,7 +281,7 @@ class AssistantController extends Notifier<AssistantState> {
     final profile = ref.read(modelProfileProvider);
     final how = settings.modelProfileAuto
         ? 'otomatik: mod=${settings.lastUserMode.name}'
-            '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
+              '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
         : 'elle';
 
     return '${ref.read(activeModelNameProvider)} '
@@ -325,7 +333,9 @@ class AssistantController extends Notifier<AssistantState> {
   }) {
     if (!_speechEnabled) return;
 
-    ref.read(announcementQueueProvider).enqueue(
+    ref
+        .read(announcementQueueProvider)
+        .enqueue(
           Announcement(
             key: key,
             text: text,
@@ -383,10 +393,13 @@ class AssistantController extends Notifier<AssistantState> {
   }
 
   void _latchModelProfile() {
-    ref.read(profileOverrideProvider.notifier).state =
-        ref.read(modePortProvider).state.overrideKind;
-    ref.read(modelProfileLatchProvider.notifier).state =
-        ref.read(resolvedModelProfileProvider);
+    ref.read(profileOverrideProvider.notifier).state = ref
+        .read(modePortProvider)
+        .state
+        .overrideKind;
+    ref.read(modelProfileLatchProvider.notifier).state = ref.read(
+      resolvedModelProfileProvider,
+    );
   }
 
   void _cancelSubscriptions() {
@@ -407,5 +420,5 @@ class AssistantController extends Notifier<AssistantState> {
 
 final assistantControllerProvider =
     NotifierProvider<AssistantController, AssistantState>(
-  AssistantController.new,
-);
+      AssistantController.new,
+    );

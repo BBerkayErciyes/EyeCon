@@ -112,7 +112,7 @@ final emergencyCallPortProvider = Provider<EmergencyCallPort>((ref) {
 final recognitionControllerProvider = Provider<RecognitionController>((ref) {
   return RecognitionController(
     frames: ref.watch(frameSourceProvider),
-    detector: ref.watch(objectDetectorProvider),
+    detector: ref.watch(userDetectorProvider),
     announcements: ref.watch(announcementQueueProvider),
     repository: ref.watch(recognitionFeedProvider),
     policy: ref.watch(activePolicyProvider),

@@ -1,0 +1,5 @@
+{
+  "name": "happy_path",
+  "description": "Normal handshake: HELLO immediately, accept HELLO_ACK, then MODE_STATE and periodic STATUS.",
+  "helloDelayMs": 0
+}

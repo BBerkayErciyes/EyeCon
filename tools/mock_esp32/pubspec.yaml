@@ -1,0 +1,10 @@
+name: mock_esp32
+description: PC-side mock of the EyeCon ESP32-S3 glasses (protocol v2 WebSocket server).
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^6.0.0

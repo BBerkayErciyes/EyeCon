@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../domain/entities/announcement.dart';
 import '../../domain/entities/detection.dart';
 import '../../domain/entities/direction.dart';
 import '../../domain/entities/fused_obstacle.dart';
@@ -9,6 +10,7 @@ import '../../domain/entities/haptic_command.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/item_finder.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
+import '../../domain/services/obstacle_announcement_policy.dart';
 import '../../domain/services/spatial_haptic_decider.dart';
 import '../logging/event_logger.dart';
 import '../speech/announcement_queue.dart';
@@ -47,7 +49,14 @@ class ObstacleReporter {
   /// Aranan nesne için titreşimin tekrar edebileceği en kısa aralık.
   final Duration foundHapticInterval;
 
+  /// Null = every vision report is announced (phone mode). Set: unchanged obstacles
+  /// are not repeated on every report (see [ObstacleAnnouncementPolicy]).
+  final ObstacleAnnouncementPolicy? _policy;
+
   final EventLogger? _logger;
+
+  /// Debug-only trace of what the reporter did with each policy decision.
+  final void Function(String message)? debugLog;
 
   /// Aynı engelin olay günlüğüne tekrar yazılabilmesi için gereken süre.
   final Duration logCooldown;
@@ -57,6 +66,10 @@ class ObstacleReporter {
   DateTime? _lastFoundHapticAt;
 
   StreamSubscription<ObstacleReport>? _subscription;
+  StreamSubscription<Announcement>? _droppedSubscription;
+
+  /// Queue key -> direction of the obstacle this reporter announced under it.
+  final Map<String, Direction> _announcedDirections = {};
 
   int hapticSent = 0;
   int hapticFailures = 0;
@@ -73,29 +86,47 @@ class ObstacleReporter {
     bool Function()? isHeld,
     int? Function(Detection detection)? distanceOf,
     EventLogger? logger,
+    ObstacleAnnouncementPolicy? announcementPolicy,
+    this.debugLog,
     this.maxAnnouncementsPerReport = 2,
     this.foundHapticInterval = const Duration(milliseconds: 1500),
     this.logCooldown = const Duration(seconds: 4),
     DateTime Function()? clock,
-  })  : _reports = reports,
-        _logger = logger,
-        _haptic = haptic,
-        _announcements = announcements,
-        _decider = decider,
-        _formatter = formatter,
-        _itemFinder = itemFinder,
-        _searchTarget = searchTarget,
-        _isHeld = isHeld,
-        _distanceOf = distanceOf,
-        _clock = clock ?? DateTime.now;
+  }) : _reports = reports,
+       _logger = logger,
+       _policy = announcementPolicy,
+       _haptic = haptic,
+       _announcements = announcements,
+       _decider = decider,
+       _formatter = formatter,
+       _itemFinder = itemFinder,
+       _searchTarget = searchTarget,
+       _isHeld = isHeld,
+       _distanceOf = distanceOf,
+       _clock = clock ?? DateTime.now;
 
   void start() {
     _subscription ??= _reports.listen(_onReport);
+
+    // An announcement the queue drops as stale was never spoken: the policy must
+    // not treat that obstacle as announced, or it stays silent until the repeat.
+    _droppedSubscription ??= _announcements.dropped.listen((dropped) {
+      final direction = _announcedDirections[dropped.key];
+
+      if (direction == null) return;
+
+      debugLog?.call(
+        '[REPORTER] dropped stale ${dropped.key}; policy forgets $direction',
+      );
+      _policy?.forget(direction);
+    });
   }
 
   Future<void> stop() async {
     await _subscription?.cancel();
     _subscription = null;
+    await _droppedSubscription?.cancel();
+    _droppedSubscription = null;
   }
 
   void _onReport(ObstacleReport report) {
@@ -114,6 +145,9 @@ class ObstacleReporter {
 
     if (report.kind == ReportKind.vision) {
       _announce(report.obstacles, report.triggeredAt);
+    } else {
+      // Not spoken, but it tells the policy when an obstacle is gone.
+      _policy?.observe(report.obstacles, _clock());
     }
   }
 
@@ -129,7 +163,9 @@ class ObstacleReporter {
     if (_held) return;
 
     // ignore: avoid_print
-    print('[FINDER] hedef="$target" | kare tespitleri: ${report.detections.isEmpty ? '(yok)' : report.detections.map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}').join(', ')}');
+    print(
+      '[FINDER] hedef="$target" | kare tespitleri: ${report.detections.isEmpty ? '(yok)' : report.detections.map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}').join(', ')}',
+    );
 
     final found = _itemFinder.find(
       report.detections,
@@ -139,12 +175,16 @@ class ObstacleReporter {
 
     if (found == null) {
       // ignore: avoid_print
-      print('[FINDER] -> hedef kadrajda değil (ya da güven < ${_itemFinder.minConfidence}); sessiz.');
+      print(
+        '[FINDER] -> hedef kadrajda değil (ya da güven < ${_itemFinder.minConfidence}); sessiz.',
+      );
       return;
     }
 
     // ignore: avoid_print
-    print('[FINDER] -> BULUNDU ${found.className} yön=${found.direction.name} mesafe=${found.distanceMm}mm güven=${found.confidence.toStringAsFixed(2)}; anons+titreşim.');
+    print(
+      '[FINDER] -> BULUNDU ${found.className} yön=${found.direction.name} mesafe=${found.distanceMm}mm güven=${found.confidence.toStringAsFixed(2)}; anons+titreşim.',
+    );
 
     _announcements.enqueue(
       _formatter.formatFound(found).withTrigger(report.triggeredAt),
@@ -229,8 +269,34 @@ class ObstacleReporter {
   void _announce(List<FusedObstacle> obstacles, DateTime? triggeredAt) {
     var queued = 0;
     final held = _held;
+    final policy = _policy;
 
-    for (final obstacle in obstacles) {
+    // Busy speech engine: stale ToF announcements are dropped, never queued.
+    final candidates = policy == null
+        ? obstacles
+        : policy.select(
+            obstacles,
+            _clock(),
+            busy:
+                held ||
+                _announcements.isSpeaking ||
+                _announcements.pendingCount > 0,
+            limit: maxAnnouncementsPerReport,
+          );
+
+    final log = debugLog;
+    final staleBefore = _announcements.droppedStale;
+    final cooldownBefore = _announcements.suppressedByCooldown;
+
+    if (log != null && candidates.isNotEmpty) {
+      log(
+        '[REPORTER] speaking=${_announcements.isSpeaking} '
+        'pending=${_announcements.pendingCount} held=$held '
+        'candidates=${candidates.map((o) => '${o.direction.name}:${o.level.name}').join(',')}',
+      );
+    }
+
+    for (final obstacle in candidates) {
       if (queued >= maxAnnouncementsPerReport) break;
 
       // Okuma sürerken yalnızca Danger (<= danger eşiği) konuşur.
@@ -240,11 +306,31 @@ class ObstacleReporter {
 
       if (announcement == null) continue;
 
+      _announcedDirections[announcement.key] = obstacle.direction;
       _announcements.enqueue(announcement.withTrigger(triggeredAt));
       _logObstacle(obstacle, announcement.key);
       queued++;
     }
+
+    if (log != null &&
+        (_announcements.suppressedByCooldown != cooldownBefore)) {
+      log(
+        '[REPORTER] queue suppressed by cooldown: '
+        '${_announcements.suppressedByCooldown - cooldownBefore}',
+      );
+    }
+
+    // Stale drops happen later, inside the queue; report them on the next report.
+    if (log != null && _announcements.droppedStale != _lastStaleLogged) {
+      log(
+        '[REPORTER] queue stale drops total=${_announcements.droppedStale} '
+        '(was $_lastStaleLogged, before this report $staleBefore)',
+      );
+      _lastStaleLogged = _announcements.droppedStale;
+    }
   }
+
+  int _lastStaleLogged = 0;
 
   void _logObstacle(FusedObstacle obstacle, String key) {
     final logger = _logger;
