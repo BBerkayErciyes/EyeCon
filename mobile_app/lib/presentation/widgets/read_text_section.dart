@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/text/text_reading_controller.dart';
+import '../../domain/entities/persistence.dart';
 import 'big_button.dart';
 
 /// Büyük "Metin Oku" düğmesi ve okunan metnin gösterildiği kart.
@@ -38,6 +39,10 @@ class ReadTextSection extends ConsumerWidget {
   }
 }
 
+/// The controller's "nothing found" message (also spoken by the TTS). Text is
+/// tried first and the barcode on the same frame, so this means both failed.
+const String _notFoundMessage = 'Metin bulunamadı.';
+
 class _ResultCard extends StatelessWidget {
   final TextReadingState state;
 
@@ -47,30 +52,44 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final failed = state.phase == TextReadingPhase.failed;
     final body = state.text.isNotEmpty ? state.text : state.message ?? '';
+    final title = state.text.isEmpty
+        ? 'Metin okuma'
+        : state.kind == RecognitionKind.barcode
+        ? 'Okunan barkod'
+        : 'Okunan metin';
 
     return Card(
       margin: const EdgeInsets.only(top: 12),
       color: failed ? Theme.of(context).colorScheme.errorContainer : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Semantics(
-          liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                state.text.isNotEmpty ? 'Okunan metin' : 'Metin okuma',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // The screen reader hears only this short title as the end
+            // announcement. The text itself is read aloud by the app's TTS;
+            // reading it again here would talk over it. It stays focusable.
+            Semantics(
+              liveRegion: true,
+              header: true,
+              child: Text(
+                title,
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
-              SelectableText(
-                body,
-                style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 8),
+            SelectableText(body, style: Theme.of(context).textTheme.bodyLarge),
+            if (state.text.isEmpty && state.message == _notFoundMessage)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Barkod görünmüyor.',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
