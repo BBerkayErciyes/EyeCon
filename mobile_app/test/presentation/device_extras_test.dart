@@ -75,7 +75,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Mod: Saver'), findsOneWidget);
+      expect(find.text('Mod: Tasarruf'), findsOneWidget);
     });
 
     testWidgets('override=1: user Full -> effective Saver (düşük pil)', (
@@ -92,7 +92,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Mod: Full → Saver (düşük pil)'), findsOneWidget);
+      expect(find.text('Mod: Tam → Tasarruf (düşük pil)'), findsOneWidget);
     });
 
     testWidgets('override=2: user mode kept, effective Home (kritik pil)', (
@@ -109,7 +109,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Mod: Full → Home (kritik pil)'), findsOneWidget);
+      expect(find.text('Mod: Tam → Ev (kritik pil)'), findsOneWidget);
     });
 
     testWidgets('the screen reader reads the same sentence', (tester) async {
@@ -127,7 +127,7 @@ void main() {
       );
 
       expect(
-        find.bySemanticsLabel('Mod: Full → Saver (düşük pil)'),
+        find.bySemanticsLabel('Mod: Tam → Tasarruf (düşük pil)'),
         findsOneWidget,
       );
       handle.dispose();
