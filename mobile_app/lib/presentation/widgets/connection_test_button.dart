@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
+import '../../app/providers/device_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/settings/connection_test_controller.dart';
 
@@ -9,6 +10,10 @@ import '../../application/settings/connection_test_controller.dart';
 /// SSID/parolayla bir kez katılmayı dener, sonra ağdan ayrılır. Sonuç ekranda
 /// gösterilir ve ekran okuyucuya okunur (`liveRegion`).
 class ConnectionTestButton extends ConsumerStatefulWidget {
+  /// `EYECON_NET=none` (yalnızca debug/profile) iken gösterilen ve okunan açıklama.
+  static const String netDisabledMessage =
+      'Gerçek Wi-Fi katılması kapalı (EYECON_NET=none).';
+
   /// Basıldığı andaki alan değerleri.
   final String Function() ssid;
   final String Function() passphrase;
@@ -37,7 +42,9 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
+    // Yalnızca Android: başka platformda katılma yoktur, sonuç yanıltıcı olur.
+    if (ref.watch(appEnvironmentProvider) != AppEnvironment.device ||
+        !ref.watch(connectionTestPlatformSupportedProvider)) {
       return const SizedBox.shrink();
     }
 
@@ -45,11 +52,18 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
     final running = ConnectionTestController.isAssistantActive(
       ref.watch(assistantControllerProvider.select((s) => s.phase)),
     );
+    // EYECON_NET=none yalnızca debug/profile'da etkilidir (release'de yok sayılır).
+    final netDisabled = ref.watch(deviceConnectionConfigProvider).skipNetwork;
 
     final String label;
     final String semantics;
 
-    if (running) {
+    if (netDisabled) {
+      label = 'Bağlantıyı dene';
+      semantics =
+          'Bağlantıyı dene kullanılamıyor. '
+          '${ConnectionTestButton.netDisabledMessage}';
+    } else if (running) {
       label = 'Önce durdurun';
       semantics =
           'Bağlantıyı dene kullanılamıyor. Asistan çalışıyor; önce '
@@ -65,7 +79,7 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
           'gösterebilir.';
     }
 
-    final enabled = !running && !test.testing;
+    final enabled = !netDisabled && !running && !test.testing;
     final message = test.message;
 
     return Column(
@@ -91,7 +105,9 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
             padding: const EdgeInsets.only(top: 4),
             child: ExcludeSemantics(
               child: Text(
-                'Telefon bir onay penceresi gösterebilir.',
+                netDisabled
+                    ? ConnectionTestButton.netDisabledMessage
+                    : 'Telefon bir onay penceresi gösterebilir.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),

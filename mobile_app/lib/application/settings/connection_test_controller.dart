@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/device_providers.dart';
@@ -58,6 +59,12 @@ class ConnectionTestController extends Notifier<ConnectionTestState> {
       phase == AssistantPhase.running ||
       phase == AssistantPhase.stopping;
 
+  /// Gerçek katılma yalnızca Android'de vardır (başka platformda ağ portu
+  /// her zaman "başarılı" döner) ve `EYECON_NET=none` iken kapalıdır.
+  bool get available =>
+      ref.read(connectionTestPlatformSupportedProvider) &&
+      !ref.read(deviceConnectionConfigProvider).skipNetwork;
+
   /// Önceki sonucu siler (deneme sürüyorsa etkisiz).
   void reset() {
     if (state.testing) return;
@@ -66,7 +73,7 @@ class ConnectionTestController extends Notifier<ConnectionTestState> {
   }
 
   Future<void> test({required String ssid, required String passphrase}) async {
-    if (state.testing || blocked) return;
+    if (state.testing || blocked || !available) return;
 
     final invalid = describeWifiCredentialErrors(
       validateWifiCredentials(ssid: ssid, passphrase: passphrase),
@@ -126,6 +133,12 @@ class ConnectionTestController extends Notifier<ConnectionTestState> {
     }
   }
 }
+
+/// "Bağlantıyı dene" bu platformda anlamlı mı (yalnızca Android: diğerlerinde
+/// `PassthroughNetwork` katılmadan "başarılı" der). Testlerde geçersiz kılınır.
+final connectionTestPlatformSupportedProvider = Provider<bool>(
+  (ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+);
 
 final connectionTestControllerProvider =
     NotifierProvider<ConnectionTestController, ConnectionTestState>(
