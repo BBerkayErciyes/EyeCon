@@ -131,8 +131,8 @@ void main() {
 
     await pumpSettings(tester);
 
-    // Ölçüm: önce 29, şimdi 25 (Görünüm bölümü +2). Hedef 14'e inmedi (bölümleri daraltmak gerekir).
-    expect(screenReaderStops(tester).length, lessThanOrEqualTo(25));
+    // Ölçüm: önce 29, şimdi 20. Hedef 14'e inmedi (bölümleri daraltmak gerekir).
+    expect(screenReaderStops(tester).length, lessThanOrEqualTo(20));
 
     handle.dispose();
   });
