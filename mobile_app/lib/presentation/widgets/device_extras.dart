@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/app_environment.dart';
+import '../../app/providers/device_ui_providers.dart';
+import '../../domain/entities/camera_frame.dart';
+import '../../domain/entities/operating_mode.dart';
+
+String _modeName(OperatingMode mode) => switch (mode) {
+  OperatingMode.home => 'Home',
+  OperatingMode.saver => 'Saver',
+  OperatingMode.full => 'Full',
+};
+
+/// "Mod: Full → Saver (düşük pil)". Pure; the data is the glasses' MODE_STATE.
+String describeModeState(ModeState mode) {
+  final user = _modeName(mode.userMode);
+  final effective = _modeName(mode.effective);
+  final reason = switch (mode.overrideKind) {
+    ModeOverride.none => null,
+    ModeOverride.lowBattery => 'düşük pil',
+    ModeOverride.critical => 'kritik pil',
+    ModeOverride.offlineReflex => 'bağlantı yok',
+  };
+  final modes = mode.userMode == mode.effective ? user : '$user → $effective';
+
+  return 'Mod: $modes${reason == null ? '' : ' ($reason)'}';
+}
+
+/// User mode, effective mode and the override reason, straight from MODE_STATE.
+/// Device mode only.
+class DeviceModeIndicator extends ConsumerWidget {
+  const DeviceModeIndicator({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
+      return const SizedBox.shrink();
+    }
+
+    final mode = ref.watch(deviceModeStateProvider).valueOrNull;
+    final text = mode == null ? 'Mod: bilinmiyor' : describeModeState(mode);
+    final scheme = Theme.of(context).colorScheme;
+    final overridden = mode != null && mode.overrideKind != ModeOverride.none;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        label: text,
+        child: ExcludeSemantics(
+          child: Card(
+            color: overridden ? scheme.errorContainer : null,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const Icon(Icons.tune, size: 32),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Yeniden dene" for the connection error card. While retrying: disabled,
+/// "Bağlanıyor…".
+class ConnectionRetryButton extends ConsumerStatefulWidget {
+  /// How long the button stays in "Bağlanıyor…" after a tap.
+  final Duration busyFor;
+
+  const ConnectionRetryButton({
+    super.key,
+    this.busyFor = const Duration(seconds: 5),
+  });
+
+  @override
+  ConsumerState<ConnectionRetryButton> createState() =>
+      _ConnectionRetryButtonState();
+}
+
+class _ConnectionRetryButtonState extends ConsumerState<ConnectionRetryButton> {
+  Timer? _timer;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _retry() {
+    ref.read(deviceRetryProvider)?.call();
+    setState(() => _busy = true);
+    _timer?.cancel();
+    _timer = Timer(widget.busyFor, () {
+      if (mounted) setState(() => _busy = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = _busy ? 'Bağlanıyor…' : 'Yeniden dene';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        button: true,
+        enabled: !_busy,
+        label: _busy
+            ? 'Gözlüğe bağlanılıyor'
+            : 'Yeniden dene. Gözlüğe yeniden bağlanmayı hemen dener.',
+        excludeSemantics: true,
+        onTap: _busy ? null : _retry,
+        child: FilledButton.icon(
+          onPressed: _busy ? null : _retry,
+          icon: const Icon(Icons.refresh),
+          label: Text(label),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Debug builds only: the latest frame from the glasses in a small preview.
+/// Rebuilds at most twice per second. Nothing is built or subscribed when
+/// [framePreviewEnabledProvider] is false (release).
+class DeviceFramePreview extends ConsumerWidget {
+  const DeviceFramePreview({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(framePreviewEnabledProvider)) {
+      return const SizedBox.shrink();
+    }
+
+    return const _FramePreviewBody();
+  }
+}
+
+class _FramePreviewBody extends ConsumerStatefulWidget {
+  const _FramePreviewBody();
+
+  @override
+  ConsumerState<_FramePreviewBody> createState() => _FramePreviewBodyState();
+}
+
+class _FramePreviewBodyState extends ConsumerState<_FramePreviewBody> {
+  static const Duration _minGap = Duration(milliseconds: 500);
+
+  StreamSubscription<CameraFrame>? _subscription;
+  Timer? _timer;
+  CameraFrame? _latest;
+  CameraFrame? _shown;
+  DateTime? _lastBuild;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = ref.read(deviceFrameStreamProvider).listen(_onFrame);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+
+  void _onFrame(CameraFrame frame) {
+    _latest = frame;
+
+    if (_timer != null) return;
+
+    final last = _lastBuild;
+    final wait = last == null
+        ? Duration.zero
+        : _minGap - DateTime.now().difference(last);
+
+    if (wait <= Duration.zero) {
+      _show();
+    } else {
+      _timer = Timer(wait, () {
+        _timer = null;
+        _show();
+      });
+    }
+  }
+
+  void _show() {
+    if (!mounted) return;
+
+    _lastBuild = DateTime.now();
+    setState(() => _shown = _latest);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = _shown;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        container: true,
+        label: frame == null
+            ? 'Hata ayıklama önizlemesi. Kare yok.'
+            : 'Hata ayıklama önizlemesi. Gözlükten son kare.',
+        child: ExcludeSemantics(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: SizedBox(
+                height: 120,
+                child: Center(
+                  child: frame == null
+                      ? const Text('Kare yok')
+                      : Image.memory(
+                          frame.jpegBytes,
+                          gaplessPlayback: true,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) =>
+                              const Text('Kare çözülemedi'),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
