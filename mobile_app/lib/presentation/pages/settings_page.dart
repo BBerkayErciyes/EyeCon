@@ -116,6 +116,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               max: UserSettingsController.maxRate,
               divisions: 14,
               display: (v) => '%${(v * 100).round()}',
+              spoken: (v) => 'yüzde ${(v * 100).round()}',
               onChanged: (v) => setState(() => _rate = v),
               onChangeEnd: (v) async {
                 await _controller.setSpeechRate(v);
@@ -129,6 +130,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               max: 1,
               divisions: 10,
               display: (v) => '%${(v * 100).round()}',
+              spoken: (v) => 'yüzde ${(v * 100).round()}',
               onChanged: (v) => setState(() => _volume = v),
               onChangeEnd: (v) async {
                 await _controller.setVolume(v);
@@ -142,6 +144,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               max: UserSettingsController.maxHaptic.toDouble(),
               divisions: 9,
               display: (v) => '%${v.round()}',
+              spoken: (v) => 'yüzde ${v.round()}',
               onChanged: (v) => setState(() => _haptic = v),
               onChangeEnd: (v) async {
                 await _controller.setHapticIntensity(v.round());
@@ -155,11 +158,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               label: const Text('Örnek konuş'),
             ),
             const SizedBox(height: 24),
-            _sectionTitle(context, 'Acil durum kişisi'),
-            Text(
-              'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
-              'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
-              style: Theme.of(context).textTheme.bodyMedium,
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Acil durum kişisi'),
+                  Text(
+                    'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
+                    'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -189,7 +199,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               liveRegion: true,
               child: Text(
                 settings.hasVerifiedContact
-                    ? 'Doğrulandı: '
+                    ? 'Onaylandı: '
                           '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
                           ', ${settings.emergencyNumber}'
                     : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
@@ -213,12 +223,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
             const SizedBox(height: 24),
-            _sectionTitle(context, 'Gözlük'),
-            Text(
-              'Gözlüğün Wi-Fi ağ adı (EyeCon-XXXX) ve parolası. Gözlüğün '
-              'üzerindeki etikette yazar. Parola yalnızca telefonun güvenli '
-              'deposunda saklanır.',
-              style: Theme.of(context).textTheme.bodyMedium,
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Gözlük'),
+                  Text(
+                    'Gözlüğün Wi-Fi ağ adı (EyeCon-XXXX) ve parolası. Gözlüğün '
+                    'üzerindeki etikette yazar. Parola yalnızca telefonun güvenli '
+                    'deposunda saklanır.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -382,6 +399,9 @@ class _SliderTile extends StatelessWidget {
   final double max;
   final int divisions;
   final String Function(double value) display;
+
+  /// How a screen reader says the value (yüzde 80).
+  final String Function(double value) spoken;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
 
@@ -392,6 +412,7 @@ class _SliderTile extends StatelessWidget {
     required this.max,
     required this.divisions,
     required this.display,
+    required this.spoken,
     required this.onChanged,
     required this.onChangeEnd,
   });
@@ -409,18 +430,22 @@ class _SliderTile extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          // Etiket kaydırıcının kendi düğümüne birleşir; değer yalnızca yüzdedir.
-          Semantics(
-            label: label,
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              divisions: divisions,
-              label: display(value),
-              semanticFormatterCallback: display,
-              onChanged: onChanged,
-              onChangeEnd: onChangeEnd,
+          // Etiket ve değer tek düğümde ("Konuşma hızı, yüzde 65"); artır/azalt
+          // hareketleri kaydırıcıda kalır.
+          MergeSemantics(
+            child: Semantics(
+              label: label,
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                divisions: divisions,
+                // Değer kutusu yok: değer yukarıdaki metinde canlı görünür;
+                // `label` ekran okuyucuya ikinci bir "%65" eklerdi.
+                semanticFormatterCallback: spoken,
+                onChanged: onChanged,
+                onChangeEnd: onChangeEnd,
+              ),
             ),
           ),
         ],
