@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,8 @@ import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
+import 'package:mobile_app/application/settings/connection_test_controller.dart';
+import 'package:mobile_app/data/device/device_connection_config.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/ports/device_network_port.dart';
@@ -49,10 +52,14 @@ void main() {
     WidgetTester tester, {
     AppEnvironment environment = AppEnvironment.device,
     AssistantPhase phase = AssistantPhase.idle,
+    List<Override> extra = const [],
   }) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: overrides(environment, phase: phase),
+        overrides: [
+          ...overrides(environment, phase: phase),
+          ...extra,
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: ListView(
@@ -168,6 +175,128 @@ void main() {
       expect(find.byType(OutlinedButton), findsNothing);
     });
   }
+
+  group('platform', () {
+    for (final platform in [
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+      TargetPlatform.fuchsia,
+    ]) {
+      testWidgets('${platform.name}: düğme gizli (gerçek sağlayıcı)', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        await pumpButton(tester);
+
+        expect(find.text('Bağlantıyı dene'), findsNothing);
+        expect(find.byType(OutlinedButton), findsNothing);
+
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    testWidgets('android: düğme görünür (gerçek sağlayıcı)', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await pumpButton(tester);
+
+      expect(find.text('Bağlantıyı dene'), findsOneWidget);
+
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('sağlayıcı enjekte edilebilir: desteklenmiyorsa gizli', (
+      tester,
+    ) async {
+      await pumpButton(
+        tester,
+        extra: [
+          connectionTestPlatformSupportedProvider.overrideWithValue(false),
+        ],
+      );
+
+      expect(find.byType(OutlinedButton), findsNothing);
+    });
+  });
+
+  group('EYECON_NET', () {
+    testWidgets('none (debug/profile): devre dışı, açıklama okunur', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+
+      await pumpButton(
+        tester,
+        extra: [
+          deviceConnectionConfigProvider.overrideWithValue(
+            DeviceConnectionConfig(net: 'none', isRelease: false),
+          ),
+        ],
+      );
+
+      expect(button(tester).onPressed, isNull);
+      expect(
+        find.text('Gerçek Wi-Fi katılması kapalı (EYECON_NET=none).'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Gerçek Wi-Fi katılması kapalı \(EYECON_NET=none\)'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Bağlantıyı dene'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(network.joins, isEmpty);
+      expect(network.leaveCount, 0);
+
+      semantics.dispose();
+    });
+
+    testWidgets('release benzeri: none yok sayılır, düğme normal çalışır', (
+      tester,
+    ) async {
+      await pumpButton(
+        tester,
+        extra: [
+          deviceConnectionConfigProvider.overrideWithValue(
+            DeviceConnectionConfig(net: 'none', isRelease: true),
+          ),
+        ],
+      );
+
+      expect(find.textContaining('EYECON_NET'), findsNothing);
+      expect(button(tester).onPressed, isNotNull);
+
+      await tester.tap(find.text('Bağlantıyı dene'));
+      await tester.pumpAndSettle();
+
+      expect(network.joins, hasLength(1));
+      expect(network.leaveCount, 1);
+      expect(find.text('Gözlük ağına bağlanıldı.'), findsOneWidget);
+    });
+
+    testWidgets('wifi (varsayılan): normal', (tester) async {
+      await pumpButton(
+        tester,
+        extra: [
+          deviceConnectionConfigProvider.overrideWithValue(
+            DeviceConnectionConfig(net: 'wifi', isRelease: false),
+          ),
+        ],
+      );
+
+      expect(button(tester).onPressed, isNotNull);
+      expect(find.textContaining('EYECON_NET'), findsNothing);
+    });
+  });
 
   group('Ayarlar sayfası', () {
     Future<void> pumpSettings(

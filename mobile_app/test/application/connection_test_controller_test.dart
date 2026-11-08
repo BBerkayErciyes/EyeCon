@@ -9,6 +9,7 @@ import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/application/settings/connection_test_controller.dart';
+import 'package:mobile_app/data/device/device_connection_config.dart';
 import 'package:mobile_app/domain/ports/device_network_port.dart';
 
 import '../fakes/fakes.dart';
@@ -51,12 +52,14 @@ void main() {
   ProviderContainer makeContainer({
     AssistantPhase phase = AssistantPhase.idle,
     DeviceNetworkPort? port,
+    List<Override> extra = const [],
   }) {
     final container = ProviderContainer(
       overrides: [
         appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
         deviceNetworkPortProvider.overrideWithValue(port ?? network),
         assistantControllerProvider.overrideWith(() => _PhaseAssistant(phase)),
+        ...extra,
       ],
     );
     addTearDown(container.dispose);
@@ -258,5 +261,69 @@ void main() {
 
     network.gate!.complete();
     await pumpEventQueue();
+  });
+
+  test('Android dışı platform: deneme yapılmaz (sahte başarı yok)', () async {
+    final c = makeContainer(
+      extra: [connectionTestPlatformSupportedProvider.overrideWithValue(false)],
+    );
+
+    expect(controllerOf(c).available, isFalse);
+
+    await controllerOf(c).test(ssid: _ssid, passphrase: _passphrase);
+
+    expect(network.joins, isEmpty);
+    expect(network.leaveCount, 0);
+    expect(stateOf(c).status, ConnectionTestStatus.idle);
+  });
+
+  test('EYECON_NET=none (debug/profile): deneme yapılmaz', () async {
+    final c = makeContainer(
+      extra: [
+        deviceConnectionConfigProvider.overrideWithValue(
+          DeviceConnectionConfig(net: 'none', isRelease: false),
+        ),
+      ],
+    );
+
+    expect(controllerOf(c).available, isFalse);
+
+    await controllerOf(c).test(ssid: _ssid, passphrase: _passphrase);
+
+    expect(network.joins, isEmpty);
+  });
+
+  test('release benzeri: EYECON_NET=none yok sayılır', () async {
+    final c = makeContainer(
+      extra: [
+        deviceConnectionConfigProvider.overrideWithValue(
+          DeviceConnectionConfig(net: 'none', isRelease: true),
+        ),
+      ],
+    );
+
+    expect(controllerOf(c).available, isTrue);
+
+    await controllerOf(c).test(ssid: _ssid, passphrase: _passphrase);
+
+    expect(network.joins, hasLength(1));
+    expect(network.leaveCount, 1);
+  });
+
+  test('platform sağlayıcısı: yalnızca Android true', () {
+    for (final platform in TargetPlatform.values) {
+      debugDefaultTargetPlatformOverride = platform;
+
+      final c = ProviderContainer();
+
+      expect(
+        c.read(connectionTestPlatformSupportedProvider),
+        platform == TargetPlatform.android,
+        reason: platform.name,
+      );
+      c.dispose();
+    }
+
+    debugDefaultTargetPlatformOverride = null;
   });
 }
