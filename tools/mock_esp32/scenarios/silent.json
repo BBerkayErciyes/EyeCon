@@ -1,0 +1,6 @@
+{
+  "name": "silent",
+  "description": "Handshake completes, then nothing is sent (no MODE_STATE, STATUS, TOF) and the socket is no longer read, so no pongs. The app should declare the link dead after 12 s.",
+  "silent": true,
+  "stopPongs": true
+}

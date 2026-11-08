@@ -36,6 +36,10 @@ class DeviceSignalSource implements SignalSourcePort {
   final Duration batteryRecordInterval;
   final List<Duration> joinBackoff;
 
+  /// Geliştirme (`EYECON_NET=none`): ağa katılma ve kayıtlı gözlük şartını atla,
+  /// doğrudan bağlantı adresine bağlan.
+  final bool skipNetwork;
+
   final Completer<void> _never = Completer<void>();
 
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
@@ -51,6 +55,7 @@ class DeviceSignalSource implements SignalSourcePort {
     required DeviceNetworkPort network,
     required PairedDeviceStore store,
     DateTime Function()? clock,
+    this.skipNetwork = false,
     this.batteryRecordInterval = const Duration(minutes: 5),
     this.joinBackoff = const [
       Duration(seconds: 3),
@@ -72,6 +77,14 @@ class DeviceSignalSource implements SignalSourcePort {
   @override
   Future<void> start() async {
     if (_running) return;
+
+    if (skipNetwork) {
+      _running = true;
+      _connectionSubscription = _link.connectionStates.listen(_onConnection);
+      _statusSubscription = _link.statuses.listen(_onStatus);
+      _link.start();
+      return;
+    }
 
     final credentials = await _store.credentials();
 
@@ -187,7 +200,7 @@ class DeviceSignalSource implements SignalSourcePort {
 
     await _teardown();
     await _link.stop();
-    await _network.leave();
+    if (!skipNetwork) await _network.leave();
   }
 
   Future<void> _teardown() async {

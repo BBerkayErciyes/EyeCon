@@ -1,0 +1,8 @@
+{
+  "name": "sos_no_ack",
+  "description": "SOS_EVENT 1.5 s after the handshake; SOS_ACK is never accepted, so attempts 1..10 go out once per second and then the mock gives up.",
+  "ignoreSosAck": true,
+  "script": [
+    { "atMs": 1500, "cmd": "sos" }
+  ]
+}

@@ -29,7 +29,11 @@ class BenchState {
   /// Karşılaştırmada kullanılan kare (küçük resim için); yoksa null.
   final Uint8List? compareFrame;
 
-  const BenchState({this.running = false, this.lines = const [], this.compareFrame});
+  const BenchState({
+    this.running = false,
+    this.lines = const [],
+    this.compareFrame,
+  });
 }
 
 /// Geliştirici panelindeki `[BENCH]` ve `[COMPARE]` eylemleri. Seçili model profili ve
@@ -52,7 +56,12 @@ class BenchmarkController extends Notifier<BenchState> {
 
   /// Model-only: aynı sabit kare (bus 640x480) N kez; kamera etkisi yok.
   Future<void> runModel({int frames = defaultFrames}) {
-    return _run(title: 'model (sabit kare)', frames: frames, useCamera: false, all: false);
+    return _run(
+      title: 'model (sabit kare)',
+      frames: frames,
+      useCamera: false,
+      all: false,
+    );
   }
 
   /// Kamera: gerçek yakalama + normalize + model; çözünürlük etkisini ölçer.
@@ -63,11 +72,21 @@ class BenchmarkController extends Notifier<BenchState> {
   /// Profil varsayılanları + `variants/` içindeki TÜM dosyalar sırayla (sabit kare).
   /// `benchReversedProvider` açıksa ters sırada; sıra her satırda yazılır.
   Future<void> runAllModels({int frames = defaultFrames}) {
-    return _run(title: 'tüm modeller (sabit kare)', frames: frames, useCamera: false, all: true);
+    return _run(
+      title: 'tüm modeller (sabit kare)',
+      frames: frames,
+      useCamera: false,
+      all: true,
+    );
   }
 
   Future<void> runAllModelsCamera({int frames = defaultFrames}) {
-    return _run(title: 'tüm modeller (kamera)', frames: frames, useCamera: true, all: true);
+    return _run(
+      title: 'tüm modeller (kamera)',
+      frames: frames,
+      useCamera: true,
+      all: true,
+    );
   }
 
   /// Ölçülecek dosyalar: profillerin varsayılan modelleri, sonra `variants/` (yinelenenler atılır).
@@ -87,7 +106,8 @@ class BenchmarkController extends Notifier<BenchState> {
 
     return [
       for (final path in paths)
-        if (seen.add(path)) BenchTarget(DetectionPolicy.modelNameOf(path), path),
+        if (seen.add(path))
+          BenchTarget(DetectionPolicy.modelNameOf(path), path),
     ];
   }
 
@@ -106,7 +126,8 @@ class BenchmarkController extends Notifier<BenchState> {
     final scaleEnabled = ref.read(confidenceScaleEnabledProvider);
     final policy = ref.read(detectionPolicyProvider);
     final camera = useCamera ? ref.read(benchCameraFactoryProvider)() : null;
-    final label = '$title profil=${profile.name} '
+    final label =
+        '$title profil=${profile.name} '
         'çözünürlük=${camera == null ? '-' : preset.name}';
     final source = camera == null ? 'model' : 'kamera ${preset.name}';
     final reversed = all && ref.read(benchReversedProvider);
@@ -138,8 +159,10 @@ class BenchmarkController extends Notifier<BenchState> {
       final direction = reversed ? 'ters' : 'ileri';
 
       if (all) {
-        _log('[BENCH] sıra: $direction | ${list.length} model: '
-            '${list.map((t) => t.name).join(' -> ')} | kare=$frames kaynak=$source');
+        _log(
+          '[BENCH] sıra: $direction | ${list.length} model: '
+          '${list.map((t) => t.name).join(' -> ')} | kare=$frames kaynak=$source',
+        );
       }
 
       final started = Stopwatch()..start();
@@ -158,22 +181,25 @@ class BenchmarkController extends Notifier<BenchState> {
             : ref.read(benchDetectorFactoryProvider)();
 
         try {
-          final metadata = await ref.read(modelMetadataReaderProvider)(target.assetPath);
-          final result = await ModelBenchmark(
-            detector: detector,
-            nextFrame: next,
-            log: _log,
-            rss: memory.rss,
-            peakRss: memory.peak,
-          ).run(
-            label: label,
-            modelName: target.name,
-            inputSize: metadata?.inputLabel ?? 'bilinmiyor',
-            source: source,
-            confidenceScale: scale,
-            frames: frames,
-            order: order,
+          final metadata = await ref.read(modelMetadataReaderProvider)(
+            target.assetPath,
           );
+          final result =
+              await ModelBenchmark(
+                detector: detector,
+                nextFrame: next,
+                log: _log,
+                rss: memory.rss,
+                peakRss: memory.peak,
+              ).run(
+                label: label,
+                modelName: target.name,
+                inputSize: metadata?.inputLabel ?? 'bilinmiyor',
+                source: source,
+                confidenceScale: scale,
+                frames: frames,
+                order: order,
+              );
 
           rows.add(result.summaryRow);
         } catch (error) {
@@ -220,7 +246,8 @@ class BenchmarkController extends Notifier<BenchState> {
 
       if (camera == null) {
         jpeg = await ref.read(benchAssetFrameProvider)();
-        frameLabel = 'kare=sabit (bus 640x480) ${(jpeg.length / 1024).toStringAsFixed(0)} KB';
+        frameLabel =
+            'kare=sabit (bus 640x480) ${(jpeg.length / 1024).toStringAsFixed(0)} KB';
       } else {
         await camera.open();
 
@@ -230,7 +257,8 @@ class BenchmarkController extends Notifier<BenchState> {
         final frame = await camera.next();
 
         jpeg = frame.jpeg;
-        frameLabel = 'kare=kamera ${preset.name} '
+        frameLabel =
+            'kare=kamera ${preset.name} '
             '${frame.width > 0 ? '${frame.width}x${frame.height} ' : ''}'
             '${(jpeg.length / 1024).toStringAsFixed(0)} KB';
       }

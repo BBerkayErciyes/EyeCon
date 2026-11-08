@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../../domain/ports/tts_port.dart';
@@ -84,6 +85,7 @@ class FlutterTtsEngine implements TtsPort {
 
   @override
   Future<void> speak(String text) async {
+    if (kDebugMode) debugPrint('[TTS] $text');
     await initialize();
 
     // Önceki konuşma bitmediyse onu serbest bırak.

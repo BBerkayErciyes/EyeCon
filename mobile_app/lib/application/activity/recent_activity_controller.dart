@@ -39,17 +39,19 @@ class RecentActivityController extends Notifier<ActivityState> {
 
   Future<void> _load() async {
     try {
-      final events =
-          await ref.read(eventLogRepositoryProvider).recent(limit: maxEvents);
-      final results = await ref.read(recognitionRepositoryProvider).recent(limit: 1);
+      final events = await ref
+          .read(eventLogRepositoryProvider)
+          .recent(limit: maxEvents);
+      final results = await ref
+          .read(recognitionRepositoryProvider)
+          .recent(limit: 1);
 
       // Yükleme sürerken gelen canlı kayıtlar ezilmesin.
       final live = state;
 
       state = ActivityState(
         events: live.events.isNotEmpty ? live.events : events,
-        lastResult:
-            live.lastResult ?? (results.isEmpty ? null : results.first),
+        lastResult: live.lastResult ?? (results.isEmpty ? null : results.first),
       );
     } catch (_) {
       // Okunamazsa liste boş kalır.
@@ -70,5 +72,5 @@ class RecentActivityController extends Notifier<ActivityState> {
 
 final recentActivityControllerProvider =
     NotifierProvider<RecentActivityController, ActivityState>(
-  RecentActivityController.new,
-);
+      RecentActivityController.new,
+    );

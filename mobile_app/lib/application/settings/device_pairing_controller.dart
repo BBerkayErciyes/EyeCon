@@ -28,8 +28,9 @@ class DevicePairingController extends Notifier<DevicePairingState> {
 
   Future<void> load() async {
     try {
-      final credentials =
-          await ref.read(pairedDeviceStoreProvider).credentials();
+      final credentials = await ref
+          .read(pairedDeviceStoreProvider)
+          .credentials();
 
       state = credentials == null
           ? const DevicePairingState()
@@ -65,5 +66,5 @@ class DevicePairingController extends Notifier<DevicePairingState> {
 
 final devicePairingControllerProvider =
     NotifierProvider<DevicePairingController, DevicePairingState>(
-  DevicePairingController.new,
-);
+      DevicePairingController.new,
+    );

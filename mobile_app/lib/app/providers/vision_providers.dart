@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/pipeline/detector_arbiter.dart';
 import '../../data/phone/vision_distance_estimator.dart';
 import '../../data/vision/asset_model_variants.dart';
 import '../../data/vision/policy_detector.dart';
@@ -170,3 +171,19 @@ final objectDetectorProvider = Provider<ObjectDetectorPort>((ref) {
 
   return detector;
 });
+
+/// Glasses only: the frame stream and button-initiated recognition share one detector.
+/// Other environments keep using the plain detector, unchanged.
+final detectorArbiterProvider = Provider<DetectorArbiter?>((ref) {
+  if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) return null;
+
+  return DetectorArbiter(ref.watch(objectDetectorProvider));
+});
+
+final streamDetectorProvider = Provider<ObjectDetectorPort>((ref) =>
+    ref.watch(detectorArbiterProvider)?.stream ??
+    ref.watch(objectDetectorProvider));
+
+final userDetectorProvider = Provider<ObjectDetectorPort>((ref) =>
+    ref.watch(detectorArbiterProvider)?.user ??
+    ref.watch(objectDetectorProvider));

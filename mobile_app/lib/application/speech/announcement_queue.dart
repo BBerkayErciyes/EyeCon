@@ -33,6 +33,9 @@ class AnnouncementQueue {
   final StreamController<Announcement> _interrupted =
       StreamController<Announcement>.broadcast();
 
+  final StreamController<Announcement> _dropped =
+      StreamController<Announcement>.broadcast();
+
   Completer<void>? _idle;
   AnnouncementPriority? _speakingPriority;
   Announcement? _speaking;
@@ -50,8 +53,8 @@ class AnnouncementQueue {
     this.cooldown = const Duration(seconds: 4),
     this.maxAge = const Duration(seconds: 3),
     DateTime Function()? clock,
-  })  : _tts = tts,
-        _clock = clock ?? DateTime.now;
+  }) : _tts = tts,
+       _clock = clock ?? DateTime.now;
 
   int get pendingCount => _pending.length;
 
@@ -68,6 +71,10 @@ class AnnouncementQueue {
 
   /// Konuşurken başka bir mesaj tarafından kesilen mesajlar (günlük/teşhis için).
   Stream<Announcement> get interrupted => _interrupted.stream;
+
+  /// Announcements dropped as stale (waited longer than [maxAge]) without being
+  /// spoken. Lets a producer that tracks "already announced" forget them.
+  Stream<Announcement> get dropped => _dropped.stream;
 
   /// Bekleyenlerden [test]'i sağlamayanları siler (konuşan mesaja dokunmaz).
   /// Okuma başlarken eski engel mesajlarının okumadan sonra bayat konuşulmasını önler.
@@ -110,7 +117,7 @@ class AnnouncementQueue {
     if (speaking != null) {
       final criticalOverNormal =
           announcement.priority == AnnouncementPriority.critical &&
-              speaking != AnnouncementPriority.critical;
+          speaking != AnnouncementPriority.critical;
       final overInterruptible =
           _speakingInterruptible && !announcement.interruptible;
       final urgentOverExclusive = _speakingExclusive && announcement.urgent;
@@ -167,8 +174,9 @@ class AnnouncementQueue {
 
     while (_pending.isNotEmpty) {
       _pending.sort((a, b) {
-        final byPriority =
-            b.announcement.priority.index.compareTo(a.announcement.priority.index);
+        final byPriority = b.announcement.priority.index.compareTo(
+          a.announcement.priority.index,
+        );
 
         return byPriority != 0 ? byPriority : a.order.compareTo(b.order);
       });
@@ -178,6 +186,11 @@ class AnnouncementQueue {
       if (!candidate.announcement.exclusive &&
           now.difference(candidate.createdAt) > maxAge) {
         droppedStale++;
+
+        // Never spoken: it must not start a cooldown that mutes its retry.
+        _accepted.remove(candidate.announcement.key);
+
+        if (!_dropped.isClosed) _dropped.add(candidate.announcement);
         continue;
       }
 
@@ -204,5 +217,6 @@ class AnnouncementQueue {
     await _tts.stop();
     await _started.close();
     await _interrupted.close();
+    await _dropped.close();
   }
 }

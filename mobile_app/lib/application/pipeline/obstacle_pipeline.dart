@@ -42,8 +42,30 @@ class ObstaclePipeline {
   bool _stopped = false;
   bool _lastSensorReportEmpty = true;
 
+  /// Debug line sink and its period (null sink = no periodic line).
+  final void Function(String line)? _statsLog;
+  final Duration _statsInterval;
+  DateTime? _statsWindowStart;
+  int _windowReceived = 0;
+  int _windowAnalyzed = 0;
+  int _windowOverwritten = 0;
+  int _windowStale = 0;
+  int _windowDetectorBusy = 0;
+  int _windowFailed = 0;
+  int _windowOnDemand = 0;
+
   int processedFrames = 0;
   int failedFrames = 0;
+
+  /// Frames the detector refused (it was taken by a user capture). They count as dropped.
+  int detectorBusyFrames = 0;
+
+  /// Frames that carry a `requestId`: they belong to the requester and are not analysed here.
+  int onDemandSkipped = 0;
+
+  /// Streamed frames dropped without analysis (overwritten while waiting, too old, or
+  /// refused by the detector).
+  int get droppedFrames => slot.overwritten + slot.stale + detectorBusyFrames;
 
   ObstaclePipeline({
     required FrameSourcePort frames,
@@ -52,12 +74,16 @@ class ObstaclePipeline {
     SensorFusionEvaluator? evaluator,
     Duration maxFrameAge = const Duration(milliseconds: 500),
     DateTime Function()? clock,
-  })  : _frames = frames,
-        _sensors = sensors,
-        _detector = detector,
-        _evaluator = evaluator ?? SensorFusionEvaluator(),
-        _clock = clock ?? DateTime.now,
-        slot = LatestFrameSlot(maxAge: maxFrameAge, clock: clock) {
+    void Function(String line)? statsLog,
+    Duration statsInterval = const Duration(seconds: 5),
+  }) : _statsLog = statsLog,
+       _statsInterval = statsInterval,
+       _frames = frames,
+       _sensors = sensors,
+       _detector = detector,
+       _evaluator = evaluator ?? SensorFusionEvaluator(),
+       _clock = clock ?? DateTime.now,
+       slot = LatestFrameSlot(maxAge: maxFrameAge, clock: clock) {
     slot.onDrop = (frame, _) => _acknowledge(frame);
   }
 
@@ -114,7 +140,18 @@ class ObstaclePipeline {
       return;
     }
 
+    // A frame answering CAPTURE_REQUEST is analysed by whoever asked for it (priority path,
+    // see DetectorArbiter). Analysing it here too would delay that. It is still acknowledged.
+    if (frame.requestId != null) {
+      onDemandSkipped++;
+      _windowOnDemand++;
+      _acknowledge(frame);
+      return;
+    }
+
+    _windowReceived++;
     slot.offer(frame);
+    _maybeLogStats();
 
     if (!_pumpActive) {
       _pumpActive = true;
@@ -143,7 +180,9 @@ class ObstaclePipeline {
       final result = await _detector.detect(frame.jpegBytes);
 
       if (result == null) {
-        // Dedektör meşgul: kare işlenmedi.
+        // Dedektör meşgul: kare işlenmedi (düşürüldü; onay finally'de gider).
+        detectorBusyFrames++;
+        _windowDetectorBusy++;
         return;
       }
 
@@ -156,9 +195,11 @@ class ObstaclePipeline {
       );
 
       processedFrames++;
+      _windowAnalyzed++;
       _emitVision(frame, obstacles, now, result);
     } catch (error) {
       failedFrames++;
+      _windowFailed++;
 
       if (!_stopped) _failures.add(PipelineFailure(frame.sequence, error));
     } finally {
@@ -188,6 +229,40 @@ class ObstaclePipeline {
     );
   }
 
+  /// Writes `[FRAMES] ...` once per [_statsInterval] (debug builds only, set by the provider).
+  /// Evaluated when a frame arrives, so it needs no timer and follows the injected clock.
+  void _maybeLogStats() {
+    final log = _statsLog;
+
+    if (log == null) return;
+
+    final now = _clock();
+    final start = _statsWindowStart ??= now;
+
+    if (now.difference(start) < _statsInterval) return;
+
+    final overwritten = slot.overwritten - _windowOverwritten;
+    final stale = slot.stale - _windowStale;
+    final dropped = overwritten + stale + _windowDetectorBusy;
+    final seconds = (now.difference(start).inMilliseconds / 1000)
+        .toStringAsFixed(1);
+
+    log(
+      '[FRAMES] ${seconds}s: received=$_windowReceived analyzed=$_windowAnalyzed '
+      'dropped=$dropped (overwritten=$overwritten stale=$stale detectorBusy=$_windowDetectorBusy) '
+      'failed=$_windowFailed onDemandSkipped=$_windowOnDemand',
+    );
+
+    _statsWindowStart = now;
+    _windowReceived = 0;
+    _windowAnalyzed = 0;
+    _windowDetectorBusy = 0;
+    _windowFailed = 0;
+    _windowOnDemand = 0;
+    _windowOverwritten = slot.overwritten;
+    _windowStale = slot.stale;
+  }
+
   /// Akıştan gelen okuma kareden yeniyse onu, değilse kareye iliştirileni kullanır.
   DistanceReading _readingFor(TofSide side, CameraFrame frame) {
     final streamed = _latest[side];
@@ -207,8 +282,6 @@ class ObstaclePipeline {
   }
 
   void _acknowledge(CameraFrame frame) {
-    unawaited(
-      _frames.acknowledge(frame.sequence).catchError((Object _) {}),
-    );
+    unawaited(_frames.acknowledge(frame.sequence).catchError((Object _) {}));
   }
 }

@@ -29,7 +29,6 @@ class BackgroundPermissionCoordinator {
   bool _askedNotifications = false;
   bool _askedCall = false;
 
-
   BackgroundPermissionCoordinator({
     required NotificationPermissionPort notifications,
     required EmergencyCallPort call,
@@ -37,11 +36,11 @@ class BackgroundPermissionCoordinator {
     required AnnouncementQueue announcements,
     this.speakTimeout = const Duration(seconds: 12),
     AnnouncementKeyFactory? keys,
-  })  : _notifications = notifications,
-        _call = call,
-        _settings = settings,
-        _announcements = announcements,
-        _keys = keys ?? AnnouncementKeyFactory.shared;
+  }) : _notifications = notifications,
+       _call = call,
+       _settings = settings,
+       _announcements = announcements,
+       _keys = keys ?? AnnouncementKeyFactory.shared;
 
   /// `speak` false ise (TTS yok) açıklama okunmaz, izinler yine istenir.
   Future<void> ensure({required bool speak}) async {

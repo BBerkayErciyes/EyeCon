@@ -1,0 +1,5 @@
+{
+  "name": "capture_no_reply",
+  "description": "Everything normal, but CAPTURE_REQUEST is never answered with a FRAME, so the app's capture timeout (4 s) runs.",
+  "ignoreCapture": true
+}

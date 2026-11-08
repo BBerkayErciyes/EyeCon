@@ -19,25 +19,25 @@ enum OnboardingStep { welcome, permissions, battery, glasses, finish }
 const Map<OnboardingStep, String> onboardingExplanations = {
   OnboardingStep.welcome:
       'EyeCon kurulumuna hoş geldiniz. Dört kısa adım var: izinler, pil ayarı, '
-          'gözlük eşleştirme ve bitiş. Her adımda Devam ya da Atla düğmesine '
-          'dokunabilirsiniz.',
+      'gözlük eşleştirme ve bitiş. Her adımda Devam ya da Atla düğmesine '
+      'dokunabilirsiniz.',
   OnboardingStep.permissions:
       'Birinci adım: izinler. Kamera izni, çevrenizi görebilmek için gerekir. '
-          'Bildirim izni, ekran kapalıyken uygulamanın çalıştığını göstermek için '
-          'gerekir. Devam düğmesine dokununca sistem izin pencereleri açılır; her '
-          'birinde İzin ver düğmesine dokunun.',
+      'Bildirim izni, ekran kapalıyken uygulamanın çalıştığını göstermek için '
+      'gerekir. Devam düğmesine dokununca sistem izin pencereleri açılır; her '
+      'birinde İzin ver düğmesine dokunun.',
   OnboardingStep.battery:
       'İkinci adım: pil ayarı. Telefon, uygulamayı arka planda durdurabilir; '
-          'bu durumda ekran kapalıyken engel uyarıları ve acil durum araması '
-          'çalışmaz. Devam düğmesine dokununca açılan pencerede İzin ver '
-          'seçeneğini seçerek pil kısıtlamasını kaldırın.',
+      'bu durumda ekran kapalıyken engel uyarıları ve acil durum araması '
+      'çalışmaz. Devam düğmesine dokununca açılan pencerede İzin ver '
+      'seçeneğini seçerek pil kısıtlamasını kaldırın.',
   OnboardingStep.glasses:
       'Üçüncü adım: gözlük eşleştirme. Gözlüğün Wi-Fi ağ adını ve parolasını '
-          'girin. Gözlüğünüz yoksa ya da şimdi eşleştirmek istemiyorsanız Atla '
-          'düğmesine dokunun; sonra Ayarlar bölümünden ekleyebilirsiniz.',
+      'girin. Gözlüğünüz yoksa ya da şimdi eşleştirmek istemiyorsanız Atla '
+      'düğmesine dokunun; sonra Ayarlar bölümünden ekleyebilirsiniz.',
   OnboardingStep.finish:
       'Kurulum tamamlandı. Asistanı başlatmak için ana ekrandaki Başlat '
-          'düğmesine dokunun.',
+      'düğmesine dokunun.',
 };
 
 class OnboardingState {
@@ -123,9 +123,7 @@ class OnboardingController extends Notifier<OnboardingState> {
 
     state = state.copyWith(busy: false);
 
-    _advance(
-      problems.isEmpty ? 'İzinler tamam.' : problems.join(' '),
-    );
+    _advance(problems.isEmpty ? 'İzinler tamam.' : problems.join(' '));
   }
 
   /// Pil kısıtlamasını kaldırma penceresini açar; dönüşte durumu okuyup söyler.
@@ -147,7 +145,7 @@ class OnboardingController extends Notifier<OnboardingState> {
     _advance(
       status == BatteryOptimization.restricted
           ? 'Pil kısıtlaması kaldırılmadı. Ekran kapalıyken uygulama durabilir; '
-              'telefon ayarlarından pil kısıtlamasını kaldırabilirsiniz.'
+                'telefon ayarlarından pil kısıtlamasını kaldırabilirsiniz.'
           : 'Pil ayarı tamam.',
     );
   }
@@ -186,7 +184,9 @@ class OnboardingController extends Notifier<OnboardingState> {
   Future<void> finish() async {
     if (state.completed) return;
 
-    await ref.read(userSettingsControllerProvider.notifier).setOnboardingDone(true);
+    await ref
+        .read(userSettingsControllerProvider.notifier)
+        .setOnboardingDone(true);
 
     state = state.copyWith(completed: true);
   }
@@ -228,22 +228,24 @@ class OnboardingController extends Notifier<OnboardingState> {
     final queue = ref.read(announcementQueueProvider);
 
     // Önceki adımın açıklaması yeni adımla çakışmasın.
-    unawaited(queue.clear().then<void>((_) {
-      queue.enqueue(
-        Announcement(
-          key: AnnouncementKeyFactory.shared.next('onboarding'),
-          text: text,
-          priority: AnnouncementPriority.critical,
-        ),
-      );
-    }));
+    unawaited(
+      queue.clear().then<void>((_) {
+        queue.enqueue(
+          Announcement(
+            key: AnnouncementKeyFactory.shared.next('onboarding'),
+            text: text,
+            priority: AnnouncementPriority.critical,
+          ),
+        );
+      }),
+    );
   }
 }
 
 final onboardingControllerProvider =
     NotifierProvider<OnboardingController, OnboardingState>(
-  OnboardingController.new,
-);
+      OnboardingController.new,
+    );
 
 /// Kayıtlı ayara göre kurulumun tamamlanıp tamamlanmadığı (uygulama açılışı).
 final onboardingDoneProvider = FutureProvider<bool>((ref) async {

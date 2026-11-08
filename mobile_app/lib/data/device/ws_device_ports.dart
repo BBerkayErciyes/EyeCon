@@ -34,16 +34,33 @@ class WsFrameSource implements FrameSourcePort {
   /// atar, onay beklenmez); Saver/Home ve istek karelerinde gönderilir.
   final bool Function() _ackEnabled;
 
+  /// Per frame: was FRAME_DONE enabled when the frame ARRIVED? The decision is made on
+  /// arrival, not when the analysis finishes, so a mode change in between cannot make the
+  /// app acknowledge a streamed Full-mode frame (or skip a Saver one). Bounded.
+  final Map<int, bool> _ackOnArrival = {};
+  static const int _maxTracked = 64;
+
   WsFrameSource(this._link, {required bool Function() ackEnabled})
       : _ackEnabled = ackEnabled;
 
   @override
-  Stream<CameraFrame> get frames => _link.frames;
+  Stream<CameraFrame> get frames => _link.frames.map((frame) {
+        _ackOnArrival[frame.sequence] = _ackEnabled();
+
+        if (_ackOnArrival.length > _maxTracked) {
+          _ackOnArrival.remove(_ackOnArrival.keys.first);
+        }
+
+        return frame;
+      });
 
   // Bağlantı yoksa ya da Full moddaysa onay anlamsız; sessizce yok sayılır.
+  // Her bitirilen kare (işlenmiş ya da bilerek atılmış) için bir kez çağrılır.
   @override
   Future<void> acknowledge(int sequence) async {
-    if (_ackEnabled()) _link.sendFrameDone(sequence);
+    final decided = _ackOnArrival.remove(sequence);
+
+    if (decided ?? _ackEnabled()) _link.sendFrameDone(sequence);
   }
 
   @override

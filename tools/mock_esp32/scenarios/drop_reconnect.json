@@ -1,0 +1,8 @@
+{
+  "name": "drop_reconnect",
+  "description": "4 s after the handshake the mock closes the socket (code 1011) and refuses connections for 3 s; then it accepts again and does a normal handshake (MODE_STATE cause=sync).",
+  "dropAfterMs": 4000,
+  "downMs": 3000,
+  "dropCount": 1,
+  "dropCloseCode": 1011
+}

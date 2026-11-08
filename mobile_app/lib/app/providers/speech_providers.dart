@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/pipeline/obstacle_reporter.dart';
@@ -5,6 +6,8 @@ import '../../application/settings/scaled_haptic_port.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../application/speech/announcement_hold.dart';
 import '../../application/speech/announcement_queue.dart';
+import '../../domain/services/obstacle_announcement_policy.dart';
+import '../app_environment.dart';
 import '../../data/speech/flutter_tts_engine.dart';
 import '../../domain/ports/tts_port.dart';
 import 'device_providers.dart';
@@ -37,6 +40,12 @@ final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
       () => ref.read(userSettingsControllerProvider).hapticIntensity,
     ),
     logger: ref.watch(eventLoggerProvider),
+    debugLog: kDebugMode ? debugPrint : null,
+    // Glasses only: phone and mock modes keep announcing every vision report.
+    announcementPolicy:
+        ref.watch(appEnvironmentProvider) == AppEnvironment.device
+        ? ObstacleAnnouncementPolicy(debugLog: kDebugMode ? debugPrint : null)
+        : null,
     announcements: ref.watch(announcementQueueProvider),
     // Her raporda güncel değer okunur; arama modu çalışırken değiştirilebilir.
     searchTarget: () => ref.read(searchTargetProvider)?.className,

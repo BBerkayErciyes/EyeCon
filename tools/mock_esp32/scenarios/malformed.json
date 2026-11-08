@@ -1,0 +1,11 @@
+{
+  "name": "malformed",
+  "description": "After the handshake: too-short TOF, unknown type 0x7f, truncated FRAME header, empty message and a text frame, 0.5 s apart. The connection must stay open and the app must keep working.",
+  "script": [
+    { "atMs": 500,  "cmd": "malformed short" },
+    { "atMs": 1000, "cmd": "malformed unknown" },
+    { "atMs": 1500, "cmd": "malformed badlen" },
+    { "atMs": 2000, "cmd": "malformed empty" },
+    { "atMs": 2500, "cmd": "malformed text" }
+  ]
+}
