@@ -97,3 +97,21 @@ mod seçici bu yüzden yönergeden "geçiyordu"; ayrı test eklendi.
 6. Ayarlar > kaydırıcılar: ses tuşlarıyla değiştir, sayfadan çıkıp gir: değer kalmalı.
 7. Kurulumu yeniden çalıştır: her adım okunmalı, "Atla" ile ilerlenmeli.
 8. Bulduğun her sorunu bu belgenin 2. bölümüne yeni satır olarak ekle.
+
+## 6. Güncelleme: sunum katmanı düzenlemeleri (dev-next)
+
+**Kapanan:** O6 (silme onayı: acil kişi ve gözlük, odak "Vazgeç"), D5 (kaydırıcı "yüzde 65" diye okunur;
+telefonda dinlenmeli), yüksek karşıtlık (Ayarlar > Görünüm, varsayılan kapalı, sistem bayrağını izler, kullanıcı
+seçimi ezer; WCAG AA renk çiftleri testli), güven yüzdesi yalnız ekranda, okunan metin kartı ekran okuyucuya
+yalnız kısa başlığı duyurur, acil kişi "Onaylandı".
+
+**TalkBack durak sayısı (360 dp, boşta):** Home device 13 → 11, Home phone 12 → 11, Ayarlar 29 → 25. Hedefler
+(10 / 10 / 14) tutmadı: Home'da canlı panel yer tutucusu O5 gereği okunur kalıyor; Ayarlar'da inmek için
+bölümleri daraltmak (görünüm değişikliği) gerekir.
+
+**Kapsam dışı (veri/davranış gerektirir):** "Konuşuyor…" göstergesi (TTS kuyruğunda bitiş bildirimi yok),
+okuma ilerleme çubuğu (TTS ilerleme verisi yok), "Kurulumu yeniden çalıştır" onayı.
+
+**Telefonda gözle bakılacaklar:** (1) yüksek karşıtlık açıkken tüm ekranlar ve SOS kartı okunuyor mu; (2) "yüzde
+65" okunuşu; (3) silme penceresinde TalkBack odağı "Vazgeç"te mi; (4) okunan metin sonrası TalkBack yalnız
+"Okunan metin" diyor mu, TTS ile çakışma var mı; (5) gözlük kartında Wi-Fi adı satırı sığıyor mu.
