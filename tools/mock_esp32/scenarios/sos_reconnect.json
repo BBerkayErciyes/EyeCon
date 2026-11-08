@@ -1,0 +1,9 @@
+{
+  "name": "sos_reconnect",
+  "description": "SOS hold at +1 s; in the same instant the link drops (1011) and connections are refused for 3 s, so the app's SOS_ACK cannot arrive. The SOS stays pending: after the next HELLO_ACK it restarts at attempt 1 (new budget of 10, 60 s overall cap). The app must not treat the repeated attempt 1 as a new SOS.",
+  "downMs": 3000,
+  "script": [
+    { "atMs": 1000, "cmd": "sos", "once": true },
+    { "atMs": 1000, "cmd": "drop", "once": true }
+  ]
+}

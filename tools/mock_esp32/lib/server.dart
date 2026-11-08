@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'battery.dart';
 import 'codec.dart';
 import 'sample_jpeg.dart';
 import 'scenario.dart';
@@ -24,16 +25,20 @@ class Cause {
 /// Console help, printed at startup and by the `help` command.
 const String consoleHelp = '''
 Commands (type + Enter):
-  b <single|double|triple> [left|right]   emit BUTTON_EVENT (triple also cycles the mode)
+  b <single|double|triple> [left|right]   emit BUTTON_EVENT (triple also cycles the mode, also in
+                                          Low; in Critical a press only opens/extends the SOS window)
                                           'short' = single; a 5 s hold is not a gesture: use 'sos'
-  sos                                     emit SOS_EVENT, retransmit until SOS_ACK (max 10)
+  sos                                     5 s hold: SOS_EVENT, retransmit 1 s until SOS_ACK (10 per
+                                          connection, 60 s overall); without a client it is queued
   tof <mm|none|invalid> [left|right|both]  set the distance the sides report (none = out of range,
                                           0xFFFF; invalid = status 2, 0xFFFF)
   malformed <short|unknown|badlen|empty|text|hex HEX>
                                           send one spec-violating message (logged), connection stays up
-  wake                                    button press while Critical with the AP off: reopen the AP
-                                          (SOS window); only with a criticalDropDelayMs scenario
-  battery <0-100>                         set battery % (Low <15, Critical <5, with hysteresis)
+  drop                                    close the socket now (dropCloseCode), refuse for downMs
+  wake                                    button press in Critical: AP on, SOS window open (30 s idle,
+                                          up to 60 s while an SOS is active); restarts the idle timer
+  battery <0-100>                         set battery % (Low <15, Critical <5, with hysteresis);
+                                          STATUS goes out at once only when a flag changes
   status                                  print mode, battery, stream and SOS state
   help                                    this list
   quit                                    stop the mock''';
@@ -43,12 +48,16 @@ class GlassesState {
   int userMode;
   int battery = 80;
 
-  /// 0 none, 1 lowBattery, 2 critical.
-  int overrideKind = 0;
+  /// Battery state with hysteresis: 0 normal, 1 low (<15, exit >=18), 2 critical (<5, exit
+  /// >=8). The STATUS flags lowBattery/critical follow this (decision D9).
+  int batteryLevel = 0;
   bool paused = false;
   int streamFps;
   int streamQuality;
   bool everConnected = false;
+
+  /// CAPTURE_REQUESTs ignored for bad arguments (requestId 0, resolution > 2), decision #19.
+  int badCaptureRequests = 0;
 
   /// TOF per side: mm (0xFFFF = no reading) and status (0 valid, 1 out of range, 2 invalid).
   int tofLeftMm;
@@ -57,14 +66,22 @@ class GlassesState {
   late int tofRightStatus = tofRightMm == 0xFFFF ? 1 : 0;
 
   GlassesState(Scenario s)
-      : tofLeftMm = s.initialTofMm,
-        tofRightMm = s.initialTofMm,
-        userMode = s.initialMode,
-        streamFps = s.streamFpsMax,
-        streamQuality = s.streamQuality;
+    : tofLeftMm = s.initialTofMm,
+      tofRightMm = s.initialTofMm,
+      userMode = s.bootMode,
+      streamFps = s.streamFpsMax,
+      streamQuality = s.streamQuality;
 
-  /// Spec §4: Critical => camera off (placeholder: reported as Home, the spec does not say);
-  /// LowBattery caps Full to Saver.
+  /// Decision D1: override=1 only when the Low cap really changes the effective mode (user
+  /// Full -> effective Saver); user Home/Saver in Low: 0. Critical: always 2.
+  int get overrideKind {
+    if (batteryLevel == 2) return 2;
+    if (batteryLevel == 1 && userMode == 2) return 1;
+    return 0;
+  }
+
+  /// Spec §4: Critical => camera off, reported as Home (decision #5); LowBattery caps Full to
+  /// Saver. The user mode is kept in both.
   int get effective {
     if (overrideKind == 2) return 0;
     if (overrideKind == 1 && userMode == 2) return 1;
@@ -74,21 +91,23 @@ class GlassesState {
   bool get streamActive => effective == 2 && !paused;
 
   /// Applies the spec §4 thresholds: Low enters <15 and exits >=18, Critical enters <5
-  /// and exits >=8 (then Low until >=18). Returns true if the override changed.
+  /// and exits >=8 (then Low until >=18). Returns true if the battery level (= the STATUS
+  /// flags) changed. The mock is given the percent directly; the firmware derives it from the
+  /// filtered cell voltage (decision D3), which is not modelled.
   bool setBattery(int pct) {
     battery = pct;
     final int next;
     if (pct < 5) {
       next = 2;
-    } else if (overrideKind == 2) {
+    } else if (batteryLevel == 2) {
       next = pct >= 8 ? (pct >= 18 ? 0 : 1) : 2;
-    } else if (overrideKind == 1) {
+    } else if (batteryLevel == 1) {
       next = pct >= 18 ? 0 : 1;
     } else {
       next = pct < 15 ? 1 : 0;
     }
-    final changed = next != overrideKind;
-    overrideKind = next;
+    final changed = next != batteryLevel;
+    batteryLevel = next;
     return changed;
   }
 }
@@ -115,12 +134,34 @@ class MockServer {
   int _refuseUntilMs = 0;
   int _dropsDone = 0;
 
+  /// Critical SOS window (decision #12): open after a press brought the AP back.
+  bool _windowOpen = false;
+  int _lastActivityMs = 0;
+  Timer? _windowTimer;
+
+  /// SOS belongs to the glasses, not to a connection (decision #6): it survives drops.
+  /// Active from the moment the 5 s hold completes until ACKed, failed or capped (D4, D5).
+  bool _sosActive = false;
+  Timer? _sosCapTimer;
+
+  /// D2: SOS_EVENT went out at least once. Only then does a dropped link leave the SOS pending;
+  /// before that the 5 s grace applies.
+  bool _sosEventSent = false;
+  int _sosHoldMs = 0;
+  Timer? _sosGraceTimer;
+
+  /// D5: the window closes at the latest this long after the hold (set when an SOS starts).
+  int? _windowHardLimitMs;
+
+  /// D4: Critical started while an SOS was active: the AP stays on until the SOS ends.
+  bool _criticalOffDeferred = false;
+
   final StreamController<String> _events = StreamController<String>.broadcast();
 
-  /// Coarse events for tests: handshake_ok, mismatch, ack_timeout, disconnected,
-  /// mode_set:N, stream_control, capture:ID, frame_done:SEQ, sos_acked:N, sos_gave_up,
-  /// sos_ack_ignored, dropped, refused, silent, capture_ignored:ID, critical_drop, wake,
-  /// malformed:KIND.
+  /// Coarse events for tests: handshake_ok, mismatch, ack_timeout, disconnected, idle_timeout,
+  /// mode_set:N, mode_set_invalid:N, stream_control, capture:ID, frame_done:SEQ, sos_acked:N,
+  /// sos_pending, sos_resumed, sos_gave_up, sos_ack_ignored, dropped, refused, silent,
+  /// capture_ignored:ID, critical_drop, wake, critical_window_closed, malformed:KIND.
   Stream<String> get events => _events.stream;
 
   MockServer({
@@ -129,9 +170,9 @@ class MockServer {
     this.path = '/ws',
     LogSink? log,
     DateTime Function()? clock,
-  })  : _log = log ?? print,
-        _clock = clock ?? DateTime.now,
-        state = GlassesState(scenario);
+  }) : _log = log ?? print,
+       _clock = clock ?? DateTime.now,
+       state = GlassesState(scenario);
 
   int get boundPort => _http!.port;
 
@@ -145,6 +186,8 @@ class MockServer {
   }
 
   Future<void> stop() async {
+    _windowTimer?.cancel();
+    _sosCapTimer?.cancel();
     _current?.dispose();
     _current = null;
     await _http?.close(force: true);
@@ -167,18 +210,43 @@ class MockServer {
         return _setTof(parts.skip(1).toList());
       case 'wake':
         return _wake();
+      case 'drop':
+        if (session == null) {
+          return 'no client connected (handshake not complete)';
+        }
+        _refuseUntilMs = deviceMs + scenario.downMs;
+        _emit('dropped');
+        _line(
+          'INFO drop command: closing with ${scenario.dropCloseCode}, '
+          'refusing connections for ${scenario.downMs} ms',
+        );
+        session.close(scenario.dropCloseCode, 'drop');
+        return 'dropped';
       case 'malformed':
-        if (session == null) return 'no client connected (handshake not complete)';
-        if (parts.length < 2) return 'usage: malformed <short|unknown|badlen|empty|text|hex HEX>';
-        return session.sendMalformed(parts[1], parts.length > 2 ? parts[2] : null);
+        if (session == null) {
+          return 'no client connected (handshake not complete)';
+        }
+        if (parts.length < 2) {
+          return 'usage: malformed <short|unknown|badlen|empty|text|hex HEX>';
+        }
+        return session.sendMalformed(
+          parts[1],
+          parts.length > 2 ? parts[2] : null,
+        );
       case 'status':
-        return 'mode user=${state.userMode} effective=${state.effective} override=${state.overrideKind}, '
-            'battery=${state.battery}%, stream active=${state.streamActive} '
+        return 'mode user=${state.userMode} effective=${state.effective} override=${state.overrideKind} '
+            'boot=${scenario.bootMode}, '
+            'battery=${state.battery}% ${batteryMvForPct(state.battery)} mV, '
+            'stream active=${state.streamActive} '
             'fps=${state.streamFps} q=${state.streamQuality}, '
-            'client=${session != null ? 'connected' : 'none'}, SOS=${session?.sosState ?? '-'}, '
-            'AP=${_apOn ? 'on' : 'off'}, tof L=${state.tofLeftMm} R=${state.tofRightMm}';
+            'client=${session != null ? 'connected' : 'none'}, SOS=$sosState, '
+            'AP=${_apOn ? 'on' : 'off'}${_windowOpen ? ' (SOS window)' : ''}, '
+            'tof L=${state.tofLeftMm} R=${state.tofRightMm}, '
+            'bad captures=${state.badCaptureRequests}';
       case 'b':
-        if (parts.length < 2) return 'usage: b <single|double|triple> [left|right]';
+        if (parts.length < 2) {
+          return 'usage: b <single|double|triple> [left|right]';
+        }
         if (parts[1] == 'long') {
           return 'a 5 s hold is not a BUTTON_EVENT gesture (spec); use "sos"';
         }
@@ -194,32 +262,231 @@ class MockServer {
         if (gesture < 0 || button < 0) {
           return 'usage: b <single|double|triple> [left|right]';
         }
-        if (state.overrideKind == 2 && !_apOn) return _wake();
-        if (session == null) return 'no client connected (handshake not complete)';
+        if (state.overrideKind == 2) {
+          // Critical: a press only wakes the AP / extends the SOS window (spec §5).
+          final pressed = _press();
+          if (pressed != null) return pressed;
+        }
+        if (session == null) {
+          return 'no client connected (handshake not complete)';
+        }
         return session.emitButton(button, gesture);
       case 'sos':
-        if (session == null) return 'no client connected (handshake not complete)';
-        return session.startSos();
+        return _startSos(session);
       case 'battery':
         final pct = parts.length > 1 ? int.tryParse(parts[1]) : null;
-        if (pct == null || pct < 0 || pct > 100) return 'usage: battery <0-100>';
-        final before = state.overrideKind;
-        final changed = state.setBattery(pct);
-        session?.onBatteryChanged(changed);
-        if (scenario.criticalDropDelayMs != null) {
-          if (before != 2 && state.overrideKind == 2) {
-            _apOn = false; // spec: SoftAP off at once
-            _emit('critical_drop');
-            session?.scheduleCriticalDrop();
-          } else if (before == 2 && state.overrideKind != 2) {
-            _apOn = true; // assumption: leaving Critical brings the AP back
-          }
+        if (pct == null || pct < 0 || pct > 100) {
+          return 'usage: battery <0-100>';
         }
+        final before = state.overrideKind;
+        final effectiveBefore = state.effective;
+        final flagsChanged = state.setBattery(pct);
+        session?.onBatteryChanged(
+          flagsChanged: flagsChanged,
+          modeChanged:
+              state.overrideKind != before ||
+              state.effective != effectiveBefore,
+        );
+        if (before != 2 && state.overrideKind == 2) _enterCritical(session);
+        if (before == 2 && state.overrideKind != 2) _leaveCritical();
         return 'battery=$pct% override=${state.overrideKind}'
+            '${flagsChanged ? '' : ' (no flag change: STATUS on the next periodic tick)'}'
             '${session == null ? ' (no client: applied to state only)' : ''}';
       default:
         return 'unknown command "$name"; type help';
     }
+  }
+
+  // --- Critical: AP off and the SOS window (decisions #11, #12, #13) ---
+
+  void _enterCritical(_Session? session) {
+    if (!scenario.criticalApOff) return;
+    _emit('critical_drop');
+    if (_sosActive) {
+      // D4: an SOS is active: the AP stays on until it is ACKed, failed or capped (60 s from
+      // the hold), then it goes off within the usual delay.
+      _criticalOffDeferred = true;
+      _line(
+        'INFO Critical with an SOS active: SoftAP stays on until the SOS ends',
+      );
+      _emit('critical_ap_deferred');
+      return;
+    }
+    if (session == null) {
+      _apOff('Critical with no client: SoftAP off at once');
+      return;
+    }
+    // STATUS + MODE_STATE(override=2) already went out (onBatteryChanged); AP off after a
+    // fixed delay so they can leave the radio.
+    session.scheduleCriticalDrop();
+  }
+
+  void _leaveCritical() {
+    // D6: at >= 8 % the AP is on again at once, always.
+    _windowTimer?.cancel();
+    _windowTimer = null;
+    _windowOpen = false;
+    _windowHardLimitMs = null;
+    _criticalOffDeferred = false;
+    if (!_apOn) _line('INFO battery >= 8 %: leaving Critical, SoftAP on');
+    _apOn = true;
+  }
+
+  /// SoftAP off: refuse new connections and drop the current client.
+  void _apOff(String why) {
+    _apOn = false;
+    _windowOpen = false;
+    _windowTimer?.cancel();
+    _windowTimer = null;
+    _line('INFO $why');
+    final s = _current;
+    if (s != null) s.close(scenario.dropCloseCode, 'critical');
+  }
+
+  /// A button press (any gesture, or the SOS hold) in Critical. Returns the console reply, or
+  /// null when the press has no effect on the AP (AP on without a window: the 300 ms before
+  /// AP off, or `criticalApOff: false`).
+  String? _press() {
+    if (state.overrideKind != 2) return null;
+    if (!_apOn) {
+      _apOn = true;
+      _windowOpen = true;
+      _lastActivityMs = deviceMs;
+      _windowHardLimitMs = _sosActive
+          ? _sosHoldMs + scenario.criticalWindowSosMaxMs
+          : null;
+      _armWindow();
+      _emit('wake');
+      _line('INFO button press: AP on, Critical SOS window open');
+      return 'AP on: SOS window open';
+    }
+    if (_windowOpen) {
+      _lastActivityMs = deviceMs;
+      _armWindow();
+      return 'SOS window open: idle timer restarted';
+    }
+    return null;
+  }
+
+  String _wake() {
+    final pressed = _press();
+    if (pressed != null) return pressed;
+    return 'nothing to wake (AP is ${_apOn ? 'on' : 'off'}, override=${state.overrideKind})';
+  }
+
+  /// Any message from the phone counts as traffic for the window's idle timer.
+  void _phoneActivity() {
+    if (!_windowOpen) return;
+    _lastActivityMs = deviceMs;
+    _armWindow();
+  }
+
+  /// Window close time, one clock (decision D5). With no SOS: 30 s after the last
+  /// press/traffic. While an SOS is active the idle timer is paused and the window closes at
+  /// the latest 60 s after the hold completed; after the SOS ends the idle rule applies again
+  /// but never past that limit.
+  int get _windowDeadlineMs {
+    final limit = _windowHardLimitMs;
+    if (_sosActive) {
+      return limit ?? _sosHoldMs + scenario.criticalWindowSosMaxMs;
+    }
+    final idle = _lastActivityMs + scenario.criticalWindowMs;
+    return limit != null && limit < idle ? limit : idle;
+  }
+
+  void _armWindow() {
+    _windowTimer?.cancel();
+    if (!_windowOpen) return;
+    final wait = _windowDeadlineMs - deviceMs;
+    _windowTimer = Timer(Duration(milliseconds: wait < 0 ? 0 : wait), () {
+      if (deviceMs < _windowDeadlineMs) {
+        _armWindow();
+        return;
+      }
+      _emit('critical_window_closed');
+      _apOff('Critical SOS window closed (no press or traffic): SoftAP off');
+    });
+  }
+
+  // --- SOS (decisions #6, #10) ---
+
+  String get sosState {
+    if (!_sosActive) return 'idle';
+    final s = _current;
+    return s != null && s.sosRunning
+        ? 'active (attempt ${s.sosAttempt})'
+        : 'pending';
+  }
+
+  /// The 5 s hold completed (`sos` console command).
+  String _startSos(_Session? session) {
+    if (_sosActive) return 'SOS already active';
+    _sosActive = true;
+    _sosEventSent = false;
+    _sosHoldMs = deviceMs;
+    _sosCapTimer = Timer(
+      Duration(milliseconds: scenario.sosMaxTotalMs),
+      () =>
+          _sosGiveUp('no accepted SOS_ACK within ${scenario.sosMaxTotalMs} ms'),
+    );
+    final pressed =
+        _press(); // in Critical the hold also wakes the AP / extends the window
+    _windowHardLimitMs = _sosHoldMs + scenario.criticalWindowSosMaxMs;
+    _armWindow();
+    if (session != null) {
+      session.runSos();
+      return 'SOS started${pressed != null ? ' ($pressed)' : ''}';
+    }
+    // D2 (SRS UC-02 2a): no completed handshake. Wait up to sosConnectGraceMs for a phone; the
+    // SOS is pending only once SOS_EVENT has been sent.
+    _line(
+      'INFO SOS hold complete, no phone connected: waiting up to '
+      '${scenario.sosConnectGraceMs} ms for a handshake',
+    );
+    _emit('sos_waiting_for_phone');
+    _sosGraceTimer = Timer(
+      Duration(milliseconds: scenario.sosConnectGraceMs),
+      () {
+        if (_sosActive && !_sosEventSent) {
+          _emit('sos_no_phone');
+          _sosGiveUp(
+            'no phone connected within ${scenario.sosConnectGraceMs} ms of the hold',
+          );
+        }
+      },
+    );
+    return 'SOS hold complete: waiting up to ${scenario.sosConnectGraceMs} ms for a phone${pressed != null ? ' ($pressed)' : ''}';
+  }
+
+  void _sosFinished() {
+    _sosActive = false;
+    _sosEventSent = false;
+    _sosCapTimer?.cancel();
+    _sosCapTimer = null;
+    _sosGraceTimer?.cancel();
+    _sosGraceTimer = null;
+    _current?.stopSos();
+    _armWindow(); // idle rule again (never past the 60 s limit)
+    if (_criticalOffDeferred) {
+      // D4: the SOS that kept the AP on has ended: AP off within the usual delay.
+      _criticalOffDeferred = false;
+      Timer(Duration(milliseconds: scenario.criticalDropDelayMs), () {
+        if (state.overrideKind != 2 || !_apOn || _windowOpen) return;
+        _apOff(
+          'Critical: the SOS ended, SoftAP off, closing with ${scenario.dropCloseCode} '
+          '(${scenario.criticalDropDelayMs} ms later)',
+        );
+      });
+    }
+  }
+
+  void _sosGiveUp(String why) {
+    if (!_sosActive) return;
+    _line(
+      'INFO SOS: $why, giving up: failed haptic (local, nothing on the wire), back to normal',
+    );
+    _emit('sos_gave_up');
+    _sosFinished();
   }
 
   String _setTof(List<String> args) {
@@ -254,16 +521,6 @@ class MockServer {
     return 'tof $side = $mm mm (status $status)';
   }
 
-  String _wake() {
-    if (state.overrideKind != 2 || _apOn) {
-      return 'nothing to wake (AP is ${_apOn ? 'on' : 'off'}, override=${state.overrideKind})';
-    }
-    _apOn = true;
-    _emit('wake');
-    _line('INFO button press: AP on, Critical SOS window open');
-    return 'AP on: SOS window open';
-  }
-
   Future<void> _onRequest(HttpRequest request) async {
     if (request.uri.path != path ||
         !WebSocketTransformer.isUpgradeRequest(request)) {
@@ -275,7 +532,9 @@ class MockServer {
     }
 
     if (!_apOn || deviceMs < _refuseUntilMs) {
-      _line('INFO connection refused (${_apOn ? 'down after drop' : 'AP off'})');
+      _line(
+        'INFO connection refused (${_apOn ? 'down after drop' : 'AP off'})',
+      );
       _emit('refused');
       request.response.statusCode = HttpStatus.serviceUnavailable;
       await request.response.close();
@@ -284,8 +543,11 @@ class MockServer {
 
     final socket = await WebSocketTransformer.upgrade(request);
     final previous = _current;
-    final session =
-        _Session(this, socket, request.connectionInfo?.remoteAddress.address);
+    final session = _Session(
+      this,
+      socket,
+      request.connectionInfo?.remoteAddress.address,
+    );
     _current = session;
 
     if (previous != null) {
@@ -299,13 +561,15 @@ class MockServer {
   void _line(String text) => _log('${_clock().toIso8601String()} $text');
 
   void _out(Message m, Uint8List bytes) {
-    if (m is Tof) return; // 20 Hz x 2 would drown the log
+    if (m is Tof) return; // 10 Hz x 2 would drown the log
     _line(
-        'OUT  ${MsgType.nameOf(m.type).padRight(15)} requestId=${requestIdOf(bytes) ?? '-'} len=${bytes.length}');
+      'OUT  ${MsgType.nameOf(m.type).padRight(15)} requestId=${requestIdOf(bytes) ?? '-'} len=${bytes.length}',
+    );
   }
 
   void _in(Uint8List bytes) => _line(
-      'IN   ${(bytes.isEmpty ? 'EMPTY' : MsgType.nameOf(bytes[0])).padRight(15)} requestId=${requestIdOf(bytes) ?? '-'} len=${bytes.length}');
+    'IN   ${(bytes.isEmpty ? 'EMPTY' : MsgType.nameOf(bytes[0])).padRight(15)} requestId=${requestIdOf(bytes) ?? '-'} len=${bytes.length}',
+  );
 
   void _emit(String e) {
     if (!_events.isClosed) _events.add(e);
@@ -345,8 +609,8 @@ class _Session {
 
   bool get ready => _handshaken && !_closed;
 
-  String get sosState =>
-      _sosTimer != null ? 'active (attempt $_sosAttempt)' : 'idle';
+  bool get sosRunning => _sosTimer != null;
+  int get sosAttempt => _sosAttempt;
 
   void begin() {
     _server._line('INFO client connected ${_peer ?? ''} scenario=${_s.name}');
@@ -361,12 +625,14 @@ class _Session {
 
   void _sendHello() {
     if (_closed) return;
-    _send(Hello(
-      protocolVersion: _s.helloProtocolVersion,
-      minCompatible: _s.helloMinCompatible,
-      caps: _s.caps,
-      firmware: _s.firmware,
-    ));
+    _send(
+      Hello(
+        protocolVersion: _s.helloProtocolVersion,
+        minCompatible: _s.helloMinCompatible,
+        caps: _s.caps,
+        firmware: _s.firmware,
+      ),
+    );
     // Spec §3: no HELLO_ACK within 3 s -> glasses close the socket.
     _ackTimer = Timer(Duration(milliseconds: _s.ackTimeoutMs), () {
       _server._line('INFO no HELLO_ACK within ${_s.ackTimeoutMs} ms, closing');
@@ -383,47 +649,54 @@ class _Session {
   }
 
   void _sendTof() {
-    _send(Tof(
+    _send(
+      Tof(
         side: 0,
         status: _g.tofLeftStatus,
         mm: _g.tofLeftMm,
-        deviceMs: _server.deviceMs));
-    _send(Tof(
+        deviceMs: _server.deviceMs,
+      ),
+    );
+    _send(
+      Tof(
         side: 1,
         status: _g.tofRightStatus,
         mm: _g.tofRightMm,
-        deviceMs: _server.deviceMs));
+        deviceMs: _server.deviceMs,
+      ),
+    );
   }
 
   // --- Messages built from the glasses' state ---
 
   ModeState _modeState(int cause) => ModeState(
-        userMode: _g.userMode,
-        overrideKind: _g.overrideKind,
-        effectiveMode: _g.effective,
-        cause: cause,
-      );
+    userMode: _g.userMode,
+    overrideKind: _g.overrideKind,
+    effectiveMode: _g.effective,
+    cause: cause,
+  );
 
   Status _status() {
     // flags: bit1 lowBattery, bit2 critical, bit3 cameraReady, bit4/5 ToF ok (spec §2.1).
+    // lowBattery / critical follow the battery level, not the override (decision D1: Low in
+    // Home/Saver has override=0 but the flag is still set; D9: the app follows the flags).
     var flags = 0x30;
-    if (_g.overrideKind == 1) flags |= 0x02;
-    if (_g.overrideKind == 2) flags |= 0x04;
-    if (_g.overrideKind != 2) flags |= 0x08;
+    if (_g.batteryLevel == 1) flags |= 0x02;
+    if (_g.batteryLevel == 2) flags |= 0x04;
+    if (_g.batteryLevel != 2) flags |= 0x08;
     return Status(
       batteryPct: _g.battery,
       flags: flags,
       rssiDbm: -50,
-      // Arbitrary linear mapping 3300..4200 mV; the spec only defines the field.
-      batteryMv: 3300 + _g.battery * 9,
+      batteryMv: batteryMvForPct(_g.battery), // LiPo table, decision #7
     );
   }
 
   StreamState _streamState() => StreamState(
-        active: _g.streamActive ? 1 : 0,
-        fpsMax: _g.streamFps,
-        jpegQuality: _g.streamQuality,
-      );
+    active: _g.streamActive ? 1 : 0,
+    fpsMax: _g.streamFps,
+    jpegQuality: _g.streamQuality,
+  );
 
   // --- Incoming ---
 
@@ -434,6 +707,7 @@ class _Session {
     }
     final bytes = data is Uint8List ? data : Uint8List.fromList(data);
     _server._in(bytes);
+    if (_handshaken) _server._phoneActivity();
 
     final Message message;
     try {
@@ -450,7 +724,8 @@ class _Session {
         _onHelloAck(message);
       } else {
         _server._line(
-            'INFO dropped ${MsgType.nameOf(message.type)} before handshake');
+          'INFO dropped ${MsgType.nameOf(message.type)} before handshake',
+        );
       }
       return;
     }
@@ -470,31 +745,53 @@ class _Session {
     // Decided: incompatible versions close with 4001 even if status=0; nothing else is sent.
     if (ack.status != 0 || !compatible) {
       _server._line(
-          'INFO handshake rejected (status=${ack.status}, compatible=$compatible), closing $mismatchCloseCode');
+        'INFO handshake rejected (status=${ack.status}, compatible=$compatible), closing $mismatchCloseCode',
+      );
       _server._emit('mismatch');
       close(mismatchCloseCode, mismatchCloseReason);
       return;
     }
 
     _handshaken = true;
+    final firstSession = !_g.everConnected;
     _server._emit('handshake_ok');
     _server._line('INFO handshake complete');
+    _server._phoneActivity();
 
     if (_s.silent) {
       // Nothing is sent from here on: no MODE_STATE, STATUS, STREAM_STATE or TOF.
       _g.everConnected = true;
-      _server._line('INFO silent scenario: sending nothing after the handshake'
-          '${_s.stopPongs ? ' (and not reading, so no pongs)' : ''}');
+      _server._line(
+        'INFO silent scenario: sending nothing after the handshake'
+        '${_s.stopPongs ? ' (and not reading, so no pongs)' : ''}',
+      );
       _server._emit('silent');
       if (_s.stopPongs) _sub?.pause();
       return;
     }
 
+    // Liveness (decision #9): transport ping every pingIntervalMs. dart:io closes with 1001 when
+    // a ping gets no pong within one more interval; the pong is automatic on the phone, so a
+    // phone that sends no app messages is never dropped.
+    if (_s.pingIntervalMs > 0) {
+      _socket.pingInterval = Duration(milliseconds: _s.pingIntervalMs);
+    }
+
     // Spec §3: MODE_STATE (boot on first session, sync afterwards), then STATUS, STREAM_STATE.
-    _send(_modeState(_g.everConnected ? Cause.sync : Cause.boot));
+    _send(_modeState(firstSession ? Cause.boot : Cause.sync));
     _g.everConnected = true;
     _send(_status());
     _publishStream(force: true);
+
+    // Decision #6: a pending SOS (hold before/while connecting, or a drop mid-retransmit)
+    // restarts at attempt 1 with a fresh budget.
+    if (_server._sosActive) {
+      _server._line(
+        'INFO SOS pending: restarting at attempt 1 after HELLO_ACK',
+      );
+      _server._emit('sos_resumed');
+      runSos();
+    }
 
     if (_s.statusIntervalMs > 0) {
       _statusTimer = Timer.periodic(
@@ -505,34 +802,42 @@ class _Session {
 
     if (_s.tofIntervalMs > 0) {
       _tofTimer = Timer.periodic(
-          Duration(milliseconds: _s.tofIntervalMs), (_) => _sendTof());
+        Duration(milliseconds: _s.tofIntervalMs),
+        (_) => _sendTof(),
+      );
     }
 
     final dropAfter = _s.dropAfterMs;
     if (dropAfter != null && _server._dropsDone < _s.dropCount) {
-      _scriptTimers.add(Timer(Duration(milliseconds: dropAfter), () {
-        _server._dropsDone++;
-        _server._refuseUntilMs = _server.deviceMs + _s.downMs;
-        _server._emit('dropped');
-        _server._line(
+      _scriptTimers.add(
+        Timer(Duration(milliseconds: dropAfter), () {
+          _server._dropsDone++;
+          _server._refuseUntilMs = _server.deviceMs + _s.downMs;
+          _server._emit('dropped');
+          _server._line(
             'INFO scripted drop #${_server._dropsDone}: closing with ${_s.dropCloseCode}, '
-            'refusing connections for ${_s.downMs} ms');
-        close(_s.dropCloseCode, 'drop');
-      }));
+            'refusing connections for ${_s.downMs} ms',
+          );
+          close(_s.dropCloseCode, 'drop');
+        }),
+      );
     }
 
     for (final step in _s.script) {
-      _scriptTimers.add(Timer(Duration(milliseconds: step.atMs), () {
-        final reply = _server.runCommand(step.command);
-        _server._line('CMD  ${step.command} -> $reply');
-      }));
+      if (step.once && !firstSession) continue;
+      _scriptTimers.add(
+        Timer(Duration(milliseconds: step.atMs), () {
+          final reply = _server.runCommand(step.command);
+          _server._line('CMD  ${step.command} -> $reply');
+        }),
+      );
     }
   }
 
   void _onMessage(Message m) {
-    // Critical SOS window (spec §4): MODE_SET and CAPTURE_REQUEST are ignored (no reply, no
-    // frame); only SOS, STATUS, MODE_STATE and HAPTIC are served. STREAM_CONTROL is not served
-    // either (no stream exists).
+    // Critical SOS window (spec §4, decision #14): MODE_SET, CAPTURE_REQUEST, STREAM_CONTROL
+    // and FRAME_DONE are ignored (no reply, no frame); SOS, TOF, STATUS, MODE_STATE and HAPTIC
+    // are served, and the handshake works as normal.
     final critical = _g.overrideKind == 2;
 
     switch (m) {
@@ -540,7 +845,12 @@ class _Session {
         if (critical) {
           _server._line('INFO MODE_SET ignored (Critical SOS window)');
         } else if (m.userMode > 2) {
-          _server._line('INFO MODE_SET ignored: invalid mode ${m.userMode}');
+          // Decision #1: mode unchanged, reply with the current state.
+          _server._line(
+            'INFO MODE_SET invalid mode ${m.userMode}: unchanged, replying MODE_STATE cause=sync',
+          );
+          _server._emit('mode_set_invalid:${m.userMode}');
+          _send(_modeState(Cause.sync));
         } else {
           _g.userMode = m.userMode;
           _server._emit('mode_set:${m.userMode}');
@@ -556,7 +866,8 @@ class _Session {
           _g.streamQuality = m.jpegQuality.clamp(0, 63);
           if (_g.streamFps != m.fpsMax || _g.streamQuality != m.jpegQuality) {
             _server._line(
-                'INFO STREAM_CONTROL values clamped to fps=${_g.streamFps} q=${_g.streamQuality}');
+              'INFO STREAM_CONTROL values clamped to fps=${_g.streamFps} q=${_g.streamQuality}',
+            );
           }
           _server._emit('stream_control');
           _publishStream(force: true);
@@ -564,20 +875,26 @@ class _Session {
       case CaptureRequest():
         if (_s.ignoreCapture) {
           _server._line(
-              'INFO CAPTURE_REQUEST ${m.requestId} ignored by scenario ${_s.name} (no FRAME)');
+            'INFO CAPTURE_REQUEST ${m.requestId} ignored by scenario ${_s.name} (no FRAME)',
+          );
           _server._emit('capture_ignored:${m.requestId}');
         } else if (critical) {
           _server._line('INFO CAPTURE_REQUEST ignored (Critical SOS window)');
         } else if (m.requestId == 0 || m.resolution > 2) {
+          _g.badCaptureRequests++;
           _server._line(
-              'INFO CAPTURE_REQUEST ignored: invalid requestId/resolution');
+            'INFO CAPTURE_REQUEST ignored: invalid requestId/resolution '
+            '(${_g.badCaptureRequests} so far)',
+          );
         } else {
           final seq = _sendFrame(reason: 2, requestId: m.requestId);
           if (_g.effective != 2) _awaitingFrameDone.add(seq);
           _server._emit('capture:${m.requestId}');
         }
       case FrameDone():
-        if (_g.effective == 2) {
+        if (critical) {
+          _server._line('INFO FRAME_DONE ignored (Critical SOS window)');
+        } else if (_g.effective == 2) {
           _server._line('INFO FRAME_DONE ignored in Full');
         } else if (_awaitingFrameDone.remove(m.seq)) {
           _server._emit('frame_done:${m.seq}');
@@ -600,15 +917,17 @@ class _Session {
 
   int _sendFrame({required int reason, int requestId = 0}) {
     final seq = ++_frameSeq;
-    _send(Frame(
-      seq: seq,
-      deviceMs: _server.deviceMs,
-      width: sampleJpegWidth,
-      height: sampleJpegHeight,
-      reason: reason,
-      requestId: requestId,
-      jpeg: sampleJpeg,
-    ));
+    _send(
+      Frame(
+        seq: seq,
+        deviceMs: _server.deviceMs,
+        width: sampleJpegWidth,
+        height: sampleJpegHeight,
+        reason: reason,
+        requestId: requestId,
+        jpeg: sampleJpeg,
+      ),
+    );
     return seq;
   }
 
@@ -616,12 +935,14 @@ class _Session {
   /// STREAM_CONTROL) and (re)starts or stops the frame timer.
   void _publishStream({bool force = false}) {
     final active = _g.streamActive;
-    final changed = active != _publishedActive ||
+    final changed =
+        active != _publishedActive ||
         (active &&
             (_g.streamFps != _publishedFps ||
                 _g.streamQuality != _publishedQuality));
 
-    if (force || changed) _send(_streamState());
+    // Decision D7: in the Critical window only STATUS, MODE_STATE, TOF and SOS_EVENT go out.
+    if ((force || changed) && _g.overrideKind != 2) _send(_streamState());
 
     if (changed || (active && _streamTimer == null)) {
       _streamTimer?.cancel();
@@ -649,8 +970,19 @@ class _Session {
       case 'short': // TOF needs 9 bytes
         payload = Uint8List.fromList([MsgType.tof, 0, 0]);
       case 'badlen': // FRAME header needs 21 bytes
-        payload = Uint8List.fromList(
-            [MsgType.frame, 1, 0, 0, 0, 2, 0, 0, 0, 0xff, 0xff]);
+        payload = Uint8List.fromList([
+          MsgType.frame,
+          1,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0xff,
+          0xff,
+        ]);
       case 'unknown':
         payload = Uint8List.fromList([0x7f, 1, 2, 3, 4]);
       case 'empty':
@@ -680,25 +1012,32 @@ class _Session {
     return 'sent malformed $kind';
   }
 
+  /// Decision #11: STATUS + MODE_STATE(override=2) are already sent; SoftAP off after the
+  /// fixed delay (300 ms).
   void scheduleCriticalDrop() {
+    if (_closed) return;
     final delay = _s.criticalDropDelayMs;
-    if (delay == null || _closed) return;
-    _scriptTimers.add(Timer(Duration(milliseconds: delay), () {
-      _server._line(
-          'INFO Critical: SoftAP off, closing with ${_s.dropCloseCode} ($delay ms after the notification)');
-      close(_s.dropCloseCode, 'critical');
-    }));
+    _scriptTimers.add(
+      Timer(Duration(milliseconds: delay), () {
+        if (_g.overrideKind != 2) return; // recovered within the delay
+        _server._apOff(
+          'Critical: SoftAP off, closing with ${_s.dropCloseCode} '
+          '($delay ms after the notification)',
+        );
+      }),
+    );
   }
 
   String emitButton(int button, int gesture) {
     if (_g.overrideKind == 2) {
       return 'Critical: a press only opens the SOS window and is not reported as a gesture (spec §5); use "sos"';
     }
-    _send(ButtonEvent(
-        button: button, gesture: gesture, deviceMs: _server.deviceMs));
+    _send(
+      ButtonEvent(button: button, gesture: gesture, deviceMs: _server.deviceMs),
+    );
     if (gesture == 2) {
-      // Spec: triple is also acted on by the firmware (mode cycle). Order Home>Saver>Full>Home
-      // is an assumption: the spec does not give it.
+      // Decision #4: triple cycles the user mode Home>Saver>Full>Home, also in LowBattery
+      // (effective stays capped to Saver, override=1). Ignored in Critical (above).
       _g.userMode = (_g.userMode + 1) % 3;
       _send(_modeState(Cause.button));
       _publishStream();
@@ -706,27 +1045,36 @@ class _Session {
     return 'sent BUTTON_EVENT';
   }
 
-  String startSos() {
-    if (_sosTimer != null) return 'SOS already active';
+  /// Starts (or restarts after a reconnect) the retransmission: attempt 1, budget
+  /// sosMaxAttempts. The SOS itself is owned by the server.
+  void runSos() {
+    _sosTimer?.cancel();
     _sosAttempt = 0;
     _sosTimer = Timer.periodic(
       Duration(milliseconds: _s.sosIntervalMs),
       (_) => _sosTick(),
     );
     _sosTick();
-    return 'SOS started';
+  }
+
+  void stopSos() {
+    _sosTimer?.cancel();
+    _sosTimer = null;
   }
 
   void _sosTick() {
     if (_sosAttempt >= _s.sosMaxAttempts) {
-      _server._line(
-          'INFO SOS: no accepted SOS_ACK after $_sosAttempt attempts, giving up');
-      _server._emit('sos_gave_up');
-      _sosTimer?.cancel();
-      _sosTimer = null;
+      // Decision Q10 / D2: the budget is PER CONNECTION. Spent on a connection (stable, or the
+      // new one after a resume): failed haptic, back to normal, nothing stays pending.
+      stopSos();
+      _server._emit('sos_budget_spent');
+      _server._sosGiveUp(
+        '$_sosAttempt attempts without SOS_ACK on this connection',
+      );
       return;
     }
     _sosAttempt++;
+    _server._sosEventSent = true;
     _send(SosEvent(attempt: _sosAttempt, deviceMs: _server.deviceMs));
   }
 
@@ -736,37 +1084,50 @@ class _Session {
       _server._emit('sos_ack_ignored');
       return;
     }
-    if (_sosTimer == null) {
-      _server._line('INFO SOS_ACK without an active SOS');
+    if (!_server._sosActive) {
+      _server._line('INFO SOS_ACK without an active SOS (ignored)');
       return;
     }
-    _sosTimer?.cancel();
-    _sosTimer = null;
     const names = [
       'call placed',
       'awaiting user confirmation',
-      'failed / no verified contact'
+      'failed / no verified contact',
     ];
     _server._line(
-        'INFO SOS acknowledged: ${outcome < 3 ? names[outcome] : 'outcome $outcome'} '
-        '(glasses would play the matching haptic pattern)');
+      'INFO SOS acknowledged: ${outcome < 3 ? names[outcome] : 'outcome $outcome'} '
+      '(glasses would play the matching haptic pattern)',
+    );
     _server._emit('sos_acked:$outcome');
+    _server._sosFinished();
   }
 
-  void onBatteryChanged(bool overrideChanged) {
-    // Spec: STATUS immediately when flags change; sent on every manual change for visibility.
-    _send(_status());
-    if (overrideChanged) {
-      _send(_modeState(Cause.override));
-      _publishStream();
-    }
+  /// Decision #16: STATUS at once only when the flags change; a plain percentage change waits
+  /// for the periodic 5 s STATUS. MODE_STATE (cause=3) whenever the override or the effective
+  /// mode changed (D1: Low in Home/Saver changes neither).
+  void onBatteryChanged({
+    required bool flagsChanged,
+    required bool modeChanged,
+  }) {
+    if (flagsChanged) _send(_status());
+    if (modeChanged) _send(_modeState(Cause.override));
+    _publishStream();
   }
 
   // --- Lifecycle ---
 
   void _onDone() {
     if (_closed) return;
-    _server._line('INFO client disconnected');
+    // dart:io closed the socket itself (no close frame from the phone, still "open"): that is
+    // the ping timeout, sent to the phone as close code 1001.
+    if (_socket.readyState == WebSocket.open) {
+      _server._line(
+        'INFO no pong within ${_s.pingIntervalMs} ms after a ping: '
+        'closed with ${_socket.closeCode ?? 1001} (idle)',
+      );
+      _server._emit('idle_timeout');
+    } else {
+      _server._line('INFO client disconnected');
+    }
     _server._emit('disconnected');
     dispose();
   }
@@ -776,12 +1137,19 @@ class _Session {
     if (_closed) return;
     dispose();
     _sub?.resume(); // a silent session may have paused reading
-    unawaited(_socket
-        .close(code, code == null ? null : reason)
-        .then<void>((_) {}, onError: (Object _) {}));
+    unawaited(
+      _socket
+          .close(code, code == null ? null : reason)
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 
   void dispose() {
+    if (!_closed && _sosTimer != null) {
+      _server._line(
+        'INFO SOS stays pending across the disconnect (attempt $_sosAttempt sent)',
+      );
+    }
     _closed = true;
     _helloTimer?.cancel();
     _ackTimer?.cancel();
