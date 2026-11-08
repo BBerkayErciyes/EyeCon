@@ -1,7 +1,7 @@
 {
   "name": "critical_drop",
-  "description": "Battery goes to 4 % at +1 s: STATUS and MODE_STATE(override=2) go out, then the socket closes at once (spec: SoftAP off) and connections are refused. Type 'wake' (button press) to open the SOS window; the app reconnects and SOS is sent at +3 s.",
-  "criticalDropDelayMs": 0,
+  "description": "Battery goes to 4 % at +1 s: STATUS and MODE_STATE(override=2) go out, the SoftAP goes off 300 ms later and connections are refused. Type 'wake' (button press) to open the SOS window (closes 30 s after the last press or phone message); the app reconnects and SOS is sent at +3 s after that handshake.",
+  "criticalDropDelayMs": 300,
   "script": [
     { "atMs": 1000, "cmd": "battery 4" },
     { "atMs": 3000, "cmd": "sos" }

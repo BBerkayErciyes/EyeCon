@@ -1,6 +1,6 @@
 {
   "name": "sos_no_ack",
-  "description": "SOS_EVENT 1.5 s after the handshake; SOS_ACK is never accepted, so attempts 1..10 go out once per second and then the mock gives up.",
+  "description": "SOS_EVENT 1.5 s after the handshake; SOS_ACK is never accepted, so attempts 1..10 go out once per second; then the glasses stop, play the failed haptic and nothing stays pending (the budget is per connection; a drop before that resumes at attempt 1 with a new budget inside the 60 s cap).",
   "ignoreSosAck": true,
   "script": [
     { "atMs": 1500, "cmd": "sos" }

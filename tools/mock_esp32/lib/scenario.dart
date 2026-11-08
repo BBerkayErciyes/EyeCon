@@ -10,12 +10,14 @@ class ScenarioException implements Exception {
   String toString() => message;
 }
 
-/// One scripted console command, run `atMs` after the handshake completes.
+/// One scripted console command, run `atMs` after the handshake completes. Steps run again
+/// after every handshake unless [once] is set (then only after the first one).
 class ScriptStep {
   final int atMs;
   final String command;
+  final bool once;
 
-  const ScriptStep(this.atMs, this.command);
+  const ScriptStep(this.atMs, this.command, {this.once = false});
 }
 
 /// Data-driven behaviour (`scenarios/NAME.json`).
@@ -37,23 +39,36 @@ class Scenario {
   /// STATUS cadence after the handshake (spec: every 5 s). 0 disables.
   final int statusIntervalMs;
 
-  /// User mode on the first connection (cause=boot): 0 Home, 1 Saver, 2 Full.
-  /// Saver is a placeholder pending the firmware owner's answer.
-  final int initialMode;
+  /// Last user mode saved in flash (0 Home, 1 Saver, 2 Full); the glasses boot into it
+  /// (cause=boot). Null = nothing saved: boot into Saver (decision #8).
+  final int? savedMode;
+
+  /// User mode at boot: [savedMode], else Saver.
+  int get bootMode => savedMode ?? 1;
 
   /// Default STREAM_STATE fpsMax / jpegQuality before any STREAM_CONTROL.
   final int streamFpsMax;
   final int streamQuality;
 
-  /// SOS_EVENT retransmit interval and attempt budget (spec: 1 s, max 10).
+  /// SOS_EVENT retransmit interval and attempt budget per connection (spec: 1 s, max 10).
+  /// A drop keeps the SOS pending; the next HELLO_ACK restarts it at attempt 1 with a new
+  /// budget (decision #6).
   final int sosIntervalMs;
   final int sosMaxAttempts;
+
+  /// Overall SOS cap from the hold, across reconnects (decision #6: 60 s). Then "failed".
+  final int sosMaxTotalMs;
+
+  /// D2: how long the glasses wait for a phone connection when the 5 s hold completes with
+  /// no completed handshake (handshake in progress, or a Wi-Fi blip). Then "failed" haptic,
+  /// no call, nothing pending (SRS UC-02 2a).
+  final int sosConnectGraceMs;
 
   /// The mock never accepts SOS_ACK (keeps retransmitting until the budget is spent).
   final bool ignoreSosAck;
 
-  /// TOF cadence: one TOF per side every this many ms while a client is connected.
-  /// The v2 spec gives no rate; 50 ms is the firmware's ToF period (`kTofPeriodMs`). 0 disables.
+  /// TOF cadence: one TOF per side every this many ms while a client is connected
+  /// (decision #15: 100 ms per side). 0 disables.
   final int tofIntervalMs;
 
   /// Distance (mm) both sides report until the `tof` console command changes it.
@@ -66,6 +81,10 @@ class Scenario {
   final int? dropAfterMs;
   final int downMs;
   final int dropCount;
+
+  /// Transport ping interval (decision #9: 5 s). dart:io closes with 1001 when a ping is not
+  /// answered by a pong within one more interval. 0 disables. Silent sessions never ping.
+  final int pingIntervalMs;
 
   /// Close code of the drop. 1011 = server error. A TCP reset cannot be produced through
   /// dart:io's WebSocket, so this is the closest "abrupt" close.
@@ -80,10 +99,20 @@ class Scenario {
   /// capture_no_reply: CAPTURE_REQUEST is read but never answered.
   final bool ignoreCapture;
 
-  /// critical_drop: when the battery enters Critical, close the socket this long after the
-  /// STATUS/MODE_STATE notification and keep the AP off until a button press (`wake`).
-  /// Spec: "SoftAP off at once" (so 0). Null = the Critical SOS window is modelled without a drop.
-  final int? criticalDropDelayMs;
+  /// Critical: after STATUS + MODE_STATE(override=2) the SoftAP goes off and stays off until
+  /// a button press (`wake`, `b ...`, `sos`). False keeps the AP on in Critical (not firmware
+  /// behaviour; lets a script continue, and lets tests exercise the window on one socket).
+  final bool criticalApOff;
+
+  /// Delay between the Critical notification and AP off (decision #11: fixed 300 ms).
+  final int criticalDropDelayMs;
+
+  /// Critical SOS window: closes this long after the last press or phone message
+  /// (decision #12: 30 s) ...
+  final int criticalWindowMs;
+
+  /// ... but while an SOS is active it stays open, at most this long after it opened (60 s).
+  final int criticalWindowSosMaxMs;
 
   /// Console commands replayed after the handshake (same syntax as stdin).
   final List<ScriptStep> script;
@@ -98,22 +127,28 @@ class Scenario {
     this.firmware = 'mock-0.1',
     this.ackTimeoutMs = 3000,
     this.statusIntervalMs = 5000,
-    this.initialMode = 1,
+    this.savedMode,
     this.streamFpsMax = 10,
     this.streamQuality = 12,
     this.sosIntervalMs = 1000,
     this.sosMaxAttempts = 10,
+    this.sosMaxTotalMs = 60000,
+    this.sosConnectGraceMs = 5000,
     this.ignoreSosAck = false,
-    this.tofIntervalMs = 50,
+    this.tofIntervalMs = 100,
     this.initialTofMm = 0xFFFF,
     this.dropAfterMs,
     this.downMs = 0,
     this.dropCount = 1,
+    this.pingIntervalMs = 5000,
     this.dropCloseCode = 1011,
     this.silent = false,
     this.stopPongs = false,
     this.ignoreCapture = false,
-    this.criticalDropDelayMs,
+    this.criticalApOff = true,
+    this.criticalDropDelayMs = 300,
+    this.criticalWindowMs = 30000,
+    this.criticalWindowSosMaxMs = 60000,
     this.script = const [],
   });
 
@@ -123,7 +158,8 @@ class Scenario {
       if (v == null) return fallback;
       if (v is! int || v < 0 || v > max) {
         throw ScenarioException(
-            'scenario field "$key" must be an integer in 0..$max, got $v');
+          'scenario field "$key" must be an integer in 0..$max, got $v',
+        );
       }
       return v;
     }
@@ -142,11 +178,17 @@ class Scenario {
       for (final item in rawScript) {
         final at = item is Map ? item['atMs'] : null;
         final cmd = item is Map ? item['cmd'] : null;
-        if (at is! int || at < 0 || cmd is! String || cmd.isEmpty) {
+        final once = item is Map ? item['once'] ?? false : null;
+        if (at is! int ||
+            at < 0 ||
+            cmd is! String ||
+            cmd.isEmpty ||
+            once is! bool) {
           throw ScenarioException(
-              'script step must be {"atMs": <int>=0, "cmd": "<console command>"}, got $item');
+            'script step must be {"atMs": <int>=0, "cmd": "<console command>", "once": <bool, optional>}, got $item',
+          );
         }
-        steps.add(ScriptStep(at, cmd));
+        steps.add(ScriptStep(at, cmd, once: once));
       }
     }
 
@@ -161,6 +203,16 @@ class Scenario {
     int? optInt(String key, {int max = 0x7fffffff}) =>
         json[key] == null ? null : intOf(key, 0, max: max);
 
+    bool boolOr(String key, bool fallback) =>
+        json[key] == null ? fallback : boolOf(key);
+
+    if (json.containsKey('initialMode')) {
+      throw const ScenarioException(
+        'scenario field "initialMode" was renamed to "savedMode" (last mode saved in flash; '
+        'omit it for "nothing saved" = Saver)',
+      );
+    }
+
     final dropCloseCode = intOf('dropCloseCode', 1011, max: 4999);
     // dart:io rejects reserved close codes (1004-1006, 1012-2999 ...).
     if (dropCloseCode != 1000 &&
@@ -170,67 +222,88 @@ class Scenario {
         !(dropCloseCode >= 1007 && dropCloseCode <= 1011) &&
         dropCloseCode < 3000) {
       throw ScenarioException(
-          'scenario field "dropCloseCode" $dropCloseCode is a reserved WebSocket code');
+        'scenario field "dropCloseCode" $dropCloseCode is a reserved WebSocket code',
+      );
     }
 
     return Scenario(
       name: name,
       description: (json['description'] as String?) ?? '',
       helloDelayMs: intOf('helloDelayMs', 0),
-      helloProtocolVersion: intOf('helloProtocolVersion', protoVersion, max: 255),
-      helloMinCompatible: intOf('helloMinCompatible', protoMinCompatible, max: 255),
+      helloProtocolVersion: intOf(
+        'helloProtocolVersion',
+        protoVersion,
+        max: 255,
+      ),
+      helloMinCompatible: intOf(
+        'helloMinCompatible',
+        protoMinCompatible,
+        max: 255,
+      ),
       caps: intOf('caps', 0x001f, max: 0xffff),
       firmware: (json['firmware'] as String?) ?? 'mock-0.1',
       ackTimeoutMs: intOf('ackTimeoutMs', 3000),
       statusIntervalMs: intOf('statusIntervalMs', 5000),
-      initialMode: intOf('initialMode', 1, max: 2),
+      savedMode: optInt('savedMode', max: 2),
       streamFpsMax: intOf('streamFpsMax', 10, max: 255),
       streamQuality: intOf('streamQuality', 12, max: 63),
       sosIntervalMs: intOf('sosIntervalMs', 1000),
       sosMaxAttempts: intOf('sosMaxAttempts', 10, max: 255),
+      sosMaxTotalMs: intOf('sosMaxTotalMs', 60000),
+      sosConnectGraceMs: intOf('sosConnectGraceMs', 5000),
       ignoreSosAck: boolOf('ignoreSosAck'),
-      tofIntervalMs: intOf('tofIntervalMs', 50),
+      tofIntervalMs: intOf('tofIntervalMs', 100),
       initialTofMm: intOf('initialTofMm', 0xFFFF, max: 0xffff),
       dropAfterMs: optInt('dropAfterMs'),
       downMs: intOf('downMs', 0),
       dropCount: intOf('dropCount', 1),
+      pingIntervalMs: intOf('pingIntervalMs', 5000),
       dropCloseCode: dropCloseCode,
       silent: boolOf('silent'),
       stopPongs: boolOf('stopPongs'),
       ignoreCapture: boolOf('ignoreCapture'),
-      criticalDropDelayMs: optInt('criticalDropDelayMs'),
+      criticalApOff: boolOr('criticalApOff', true),
+      criticalDropDelayMs: intOf('criticalDropDelayMs', 300),
+      criticalWindowMs: intOf('criticalWindowMs', 30000),
+      criticalWindowSosMaxMs: intOf('criticalWindowSosMaxMs', 60000),
       script: steps,
     );
   }
 
-  Scenario copyWith({int? helloDelayMs, int? initialMode}) => Scenario(
-        name: name,
-        description: description,
-        helloDelayMs: helloDelayMs ?? this.helloDelayMs,
-        helloProtocolVersion: helloProtocolVersion,
-        helloMinCompatible: helloMinCompatible,
-        caps: caps,
-        firmware: firmware,
-        ackTimeoutMs: ackTimeoutMs,
-        statusIntervalMs: statusIntervalMs,
-        initialMode: initialMode ?? this.initialMode,
-        streamFpsMax: streamFpsMax,
-        streamQuality: streamQuality,
-        sosIntervalMs: sosIntervalMs,
-        sosMaxAttempts: sosMaxAttempts,
-        ignoreSosAck: ignoreSosAck,
-        tofIntervalMs: tofIntervalMs,
-        initialTofMm: initialTofMm,
-        dropAfterMs: dropAfterMs,
-        downMs: downMs,
-        dropCount: dropCount,
-        dropCloseCode: dropCloseCode,
-        silent: silent,
-        stopPongs: stopPongs,
-        ignoreCapture: ignoreCapture,
-        criticalDropDelayMs: criticalDropDelayMs,
-        script: script,
-      );
+  Scenario copyWith({int? helloDelayMs, int? savedMode}) => Scenario(
+    name: name,
+    description: description,
+    helloDelayMs: helloDelayMs ?? this.helloDelayMs,
+    helloProtocolVersion: helloProtocolVersion,
+    helloMinCompatible: helloMinCompatible,
+    caps: caps,
+    firmware: firmware,
+    ackTimeoutMs: ackTimeoutMs,
+    statusIntervalMs: statusIntervalMs,
+    savedMode: savedMode ?? this.savedMode,
+    streamFpsMax: streamFpsMax,
+    streamQuality: streamQuality,
+    sosIntervalMs: sosIntervalMs,
+    sosMaxAttempts: sosMaxAttempts,
+    sosMaxTotalMs: sosMaxTotalMs,
+    sosConnectGraceMs: sosConnectGraceMs,
+    ignoreSosAck: ignoreSosAck,
+    tofIntervalMs: tofIntervalMs,
+    initialTofMm: initialTofMm,
+    dropAfterMs: dropAfterMs,
+    downMs: downMs,
+    dropCount: dropCount,
+    pingIntervalMs: pingIntervalMs,
+    dropCloseCode: dropCloseCode,
+    silent: silent,
+    stopPongs: stopPongs,
+    ignoreCapture: ignoreCapture,
+    criticalApOff: criticalApOff,
+    criticalDropDelayMs: criticalDropDelayMs,
+    criticalWindowMs: criticalWindowMs,
+    criticalWindowSosMaxMs: criticalWindowSosMaxMs,
+    script: script,
+  );
 }
 
 List<String> availableScenarios(Directory dir) {
@@ -262,11 +335,13 @@ Scenario loadScenario(String name, Directory dir) {
     decoded = jsonDecode(file.readAsStringSync());
   } on FormatException catch (e) {
     throw ScenarioException(
-        'Scenario file ${file.path} is not valid JSON: ${e.message}');
+      'Scenario file ${file.path} is not valid JSON: ${e.message}',
+    );
   }
   if (decoded is! Map<String, dynamic>) {
     throw ScenarioException(
-        'Scenario file ${file.path} must contain a JSON object');
+      'Scenario file ${file.path} must contain a JSON object',
+    );
   }
   return Scenario.fromJson(decoded);
 }

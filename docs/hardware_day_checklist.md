@@ -12,7 +12,7 @@ Kaynaklar: `docs/device_protocol_v2.md` (şartname), `docs/device_mode_mock_plan
 | # | Koşul | Tamam |
 |---|---|---|
 | 0.1 | Ürün yazılımı v2: ESP32 **SoftAP** + WebSocket **sunucu** (`ws://192.168.4.1:8765/ws`), `protoVersion=2`, `minCompatible=2`. SSID `EyeCon-<MAC'in son 2 baytı hex>`, WPA2-PSK, sabit kanal, `max_connection = 1` | [ ] |
-| 0.2 | **S1…S15 ürün yazılımı sahibinden yanıtlanmış** ve şartname güncellenmiş (bölüm A "ürün yazılımı v2 uygulamasını engeller") | [ ] |
+| 0.2 | **S1…S24 kararları verildi (2026-11-08)** ve şartnameye yazıldı (`device_protocol_v2.md` §7). Ürün yazılımı sahibinin itiraz süresi **2026-11-13 Cuma** doldu mu, itiraz varsa çözüldü mü? Ürün yazılımı `firmware_requirements_from_decisions.md` listesini karşılıyor mu? | [ ] |
 | 0.3 | Telefon: Android, kamera ve bildirim izni, **Gözlük Wi-Fi bilgisi** kayıtlı (Ayarlar → *Gözlük ağ adı (SSID)* ve *Gözlük Wi-Fi parolası* → *Gözlüğü kaydet*; ya da kurulumun gözlük adımı). Ağ katılımı `WifiNetworkSpecifier` ile yapılır; ilk seferde sistem onay penceresi çıkar | [ ] |
 | 0.4 | Telefonda **acil kişi kayıtlı DEĞİL** (bkz. bölüm 3, SOS) | [ ] |
 | 0.5 | Gözlük şarjlı (>= %50), ToF sensörleri takılı, titreşim motorları bağlı | [ ] |
@@ -46,25 +46,28 @@ Her adımın başındaki **S-numaraları**, o adıma geçmeden ürün yazılım�
 |---|---|---|---|---|---|---|
 | 1 | **El sıkışma** (`happy_path`) | Gözlüğü aç, uygulamada **Başlat** | Telefon SoftAP'a katılır; HELLO → HELLO_ACK; "Gözlük bağlandı."; durum kartı pil % ve sinyali gösterir; `MODE_STATE` + `STATUS` + `STREAM_STATE` gelir; HELLO 3 sn içinde | S8 (açılış modu), S9 (boşta zaman aşımı, ping), S22 | [ ] | |
 | 2 | **Yavaş el sıkışma** (`slow_handshake`) | Donanımda zorla yapılamaz (ürün yazılımı HELLO'yu geciktirmeli); atla ya da ürün yazılımı sahibinden hata enjeksiyonu iste | HELLO > 3 sn ise telefon kapatıp geri çekilmeli yeniden dener | S22 | [ ] atla | |
-| 3 | **Mod akışı** (`mode_flow`) | Düğmeyle üçlü basış; ayrıca uygulama Ayarlar → *Çalışma modu* | Ev → Tasarruf → Tam → Ev; her değişimde `MODE_STATE` (`cause=button` veya `phone`); telefon arayüzü yalnızca bu yanıtla değişir; geçersiz `MODE_SET` davranışı kaydedilir | S1, S4, S8 | [ ] | |
+| 3 | **Mod akışı** (`mode_flow`) | Düğmeyle üçlü basış; ayrıca uygulama Ayarlar → *Çalışma modu* | Ev → Tasarruf → Tam → Ev; her değişimde `MODE_STATE` (`cause=button` veya `phone`); telefon arayüzü yalnızca bu yanıtla değişir; geçersiz `MODE_SET`: mod değişmez, mevcut `MODE_STATE` `cause=sync` gelir (S1) | S1, S4, S8 | [ ] | |
 | 4 | **Yakalama** (`capture_no_reply`) | Tek basış (VGA), çift basış (SVGA, OCR) | `CAPTURE_REQUEST` → `FRAME reason=2`, `requestId` yankısı; tek basışta sonuç sesli okunur; Full'de istek sırasında akış kısa durur | S19, S23, S24 | [ ] | |
 | 5 | **Yakalama yanıtsız** | Ürün yazılımı sahibinden kamera hatası/yanıtsızlık iste (yoksa atla) | 4 sn sonra uygulama zaman aşımı, hata anonsu | S19 | [ ] atla | |
 | 6 | **Akış** (`streaming`) | Tam mod, 60 sn | `FRAME reason=1`, varsayılan 10 fps; `[FRAMES]` satırı ~5 sn'de bir; `STREAM_CONTROL` ile fps düşürme (`STREAM_STATE` yankısı) | S2, S3, S23 | [ ] | bölüm 4'teki ölçümler |
-| 7 | **ToF** (`tof_stream`) | Elinizi sol/sağ sensöre 2 m → 0,3 m yaklaştırın | Her yanda `TOF`; "Solda engel, …" anonsları; 0,5 m altında Danger "Dikkat!"; sensör boşken status 1/2 + `0xFFFF`; refleks titreşimi **Wi-Fi'dan bağımsız** çalışır | S15, S17 | [ ] | Gözlük TOF oranı ve radyoya yük: S15 |
-| 8 | **Pil eşikleri** | Pil %15 altı / %5 altı için güç kaynağı ya da ürün yazılımı komutu (gerçek deşarj beklemeyin) | <%15 LowBattery (Full → Saver, "Gözlük pili yüzde 14, düşük." + "Pil düşük. Tam mod yerine tasarruf modu kullanılıyor."); <%5 Critical ("…kritik. Hemen şarj edin."), AP kapanır; çıkış ≥%18 ve ≥%8 | S7, S11, S12, S13, S14, S21 | [ ] | `critical_drop` mock: bağlantı kopar |
+| 7 | **ToF** (`tof_stream`) | Elinizi sol/sağ sensöre 2 m → 0,3 m yaklaştırın | Her yanda **100 ms'de bir** `TOF` (toplam 20 mesaj/sn), değer değişmese de gelir (S15); "Solda engel, …" anonsları; 0,5 m altında Danger "Dikkat!"; sensör boşken status 1/2 + `0xFFFF`, status 0 hiç `0xFFFF` taşımaz (S17); sensör hatasında status 2; refleks titreşimi **Wi-Fi'dan bağımsız** çalışır | S15, S17 | [ ] | Radyo yükü bölüm 4'te ölçülür (S15) |
+| 8 | **Pil eşikleri** | Pil %15 altı / %5 altı için güç kaynağı ya da ürün yazılımı komutu (gerçek deşarj beklemeyin) | <%15 LowBattery (Full → Saver, "Gözlük pili yüzde 14, düşük." + "Pil düşük. Tam mod yerine tasarruf modu kullanılıyor."); <%5 Critical ("…kritik. Hemen şarj edin."): önce bir `STATUS` ve `MODE_STATE(override=2)` gelir, AP en geç **300 ms** sonra kapanır (S11); çıkış ≥%18 ve ≥%8 (Critical → Low, S21). `STATUS` 5 sn'de bir ve yalnızca `flags` değişince gelir: yüzdenin tek başına değişmesi anında `STATUS` göndermez, ekrandaki % 5 sn'ye kadar geç güncellenebilir (S16) | S7, S11, S12, S13, S14, S16, S21 | [ ] | `critical_drop` mock: bağlantı kopar |
 | 9 | **Kopma ve yeniden bağlanma** (`drop_reconnect`) | Gözlüğü menzil dışına götür veya gözlüğün gücünü kes (gerçek kopma), sonra geri getir | "Gözlük bağlantısı koptu."; 0,5/1/2/5/10 sn geri çekilmeyle yeniden bağlanır; yeni HELLO; MODE_STATE `sync`/`boot`; eski yarım açık soket yeni bağlantıyla değişir | S6, S9, S11 | [ ] | **Bilinen boşluk: aşağıda** |
 | 10 | **Sessiz eş** (`silent`) | Ürün yazılımı pong/mesaj göndermesin (ya da kablosuz bağı bozun) | 12 sn sonra uygulama bağlantıyı koptu sayar | S9 | [ ] | |
 | 11 | **Sürüm uyuşmazlığı** (4001) | Ürün yazılımı sahibi `protoVersion/minCompatible` değiştirilmiş bir HELLO göndersin (mock'ta `helloProtocolVersion`, `helloMinCompatible` alanlarıyla yapılıyor) | `HELLO_ACK(status=1)`, kapanış kodu **4001** `protocol_mismatch`, durum "Uyumsuz gözlük", yeniden bağlanma döngüsü yok | S22 | [ ] | Gözlük tarafında bu enjeksiyonun mümkün olduğu doğrulanmadı |
 | 12 | **Bozuk mesajlar** (`malformed`) | Ürün yazılımı sahibi bilinmeyen tip `0x7f`, kısa TOF, kısa FRAME, boş mesaj göndersin | Bağlantı **açık kalır**, mesajlar yok sayılır; uygulama hata vermez | S18, S22 | [ ] | Kısa bilinen tip `protocolErrors` akışına gider; akışı dinleyen yok (`mock_plan.md` D6) |
 | 13 | **Tek istemci** | İkinci telefonla aynı gözlüğe bağlanmayı dene | Yeni bağlantı eskisinin yerine geçer | – | [ ] | |
-| 14 | **SOS** (`sos_no_ack`) | **GERÇEK ARAMA YAPMAYIN.** Bölüm 3'e bakın | Yalnızca acil kişi kayıtlı değilken ve ürün yazılımı sahibi izin verirse: SOS_EVENT, `SOS_ACK outcome=2` | S6, S10, S12 | [ ] kısıtlı | |
+| 14 | **SOS** (`sos_no_ack`) | **GERÇEK ARAMA YAPMAYIN.** Bölüm 3'e bakın | Yalnızca acil kişi kayıtlı değilken ve ürün yazılımı sahibi izin verirse: SOS_EVENT, `SOS_ACK outcome=2`. Aynı olay (son SOS_EVENT'ten sonra 30 sn dolmadan) içindeki tekrarlar **ikinci arama başlatmaz** ve aynı `SOS_ACK` sonucunu yeniden alır; telefon tekrarı `attempt` numarasından anlamaz (S6). Kopma sonrası bekleyen SOS yeni HELLO_ACK'ten sonra `attempt=1`'den yeniden başlar (en çok 60 sn) (S6) | S6, S10, S12 | [ ] kısıtlı | |
 
 ## 3. Denenmemesi gerekenler
 
 - **Gerçek SOS araması.** Gözlük modunda arama portu **gerçek** adaptördür (`AndroidCallAdapter`; yalnızca `mock` ortamında sahte). Bu yüzden
   düğmeyi 5 sn basılı tutmayın ve acil kişi olarak gerçek numara kaydetmeyin. Kayıtlı doğrulanmış kişi yoksa uygulama aramaz ve
-  `SOS_ACK outcome=2` (başarısız) gönderir (`sos_controller.dart`: `no_verified_contact`). SOS zamanlaması, yeniden iletim (1 sn, en çok 10) ve
-  gözlükteki titreşim desenleri için ürün yazılımı sahibiyle ayrı, aramasız bir test planlayın.
+  `SOS_ACK outcome=2` (başarısız) gönderir (`sos_controller.dart`: `no_verified_contact`). SOS zamanlaması, yeniden iletim (1 sn, bağlantı
+  başına en çok 10; kopmada bekleyen SOS korunur, 5 sn basılı tutmadan itibaren en çok 60 sn; 10 denemeden sonra "başarısız" titreşimi, S6/S10)
+  ve gözlükteki titreşim desenleri için ürün yazılımı sahibiyle ayrı, aramasız bir test planlayın. Aramalı bir denemede yinelenen-SOS kuralı
+  geçerlidir (D2): SOS_ACK'ı bu bağlantıda henüz gönderilmemişse ya da gönderileli 3 sn dolmamışsa gelen SOS_EVENT yinelenendir (ikinci arama
+  yok, aynı ACK tekrar gider); aksi halde yeni SOS'tur ve **yeniden arar** (SRS UC-02 4a: yeni 5 sn basış = yeni arama).
 - Kritik pilde (<%5) AP'nin kapanmasını gerçek deşarjla zorlamayın; güç kaynağı/komut kullanın.
 - Test sırasında telefona gerçek yolcu/trafik güvenliği görevi vermeyin: refleks yalnızca bilinen bir yürüyüş alanında denenir.
 - `EYECON_NET=none` / `EYECON_DEVICE_URI` kullanmayın (donanımda anlamsız; release'de yok sayılır).
@@ -82,9 +85,12 @@ satırı her ~5 sn yazılır (`obstacle_pipeline.dart`).
 | **Gecikme (komut→duyulan)** | PC saati ve telefon logcat saatiyle; `tof`/engel → `[TTS]` satırı; düğme → `CAPTURE_REQUEST` → FRAME → sonuç | Hedef şartnamede yok: doğrulanmadı. Telefon ile PC saat farkını bir referans olayından hesaplayın |
 | **Çerçeve boyutu** | FRAME uzunluğu | ~40 KB bekleniyor (`mock_plan.md` §10) |
 | **Yeniden bağlanma süresi** | kopma → "Gözlük bağlandı." | geri çekilme 0,5/1/2/5/10 sn |
-| **Radyo yükü** | Full akış (10 fps JPEG) + 40 TOF/sn birlikte | S15: sığıp sığmadığı doğrulanmadı |
-| **Pil eşikleri** | gerçek ADC ile giriş/çıkış %15/%18, %5/%8 | S7, S21 |
-| **Ping/pong** | Uygulama 5 sn'de bir ping, 12 sn sessizlik = kopuk; ürün yazılımı 2 kaçırılan pong veya 12 sn | S9 |
+| **Radyo yükü** | Full akış (10 fps JPEG) + 20 TOF/sn (her yan 100 ms) birlikte; alınan fps, `framesDropped` | S15: ürün yazılımı sahibi ölçer, sığıp sığmadığı doğrulanmadı |
+| **Pil eşikleri ve eğrisi** | gerçek ADC ile giriş/çıkış %15/%18, %5/%8; `batteryMv` ile `batteryPct` başlangıç tablosuna uyuyor mu (dinlenmede ve Full yükünde) | S7 (eğri ürün yazılımı sahibi tarafından ölçülür), S21 |
+| **Kritik'te AP kapanışı** | Critical girişinden AP'nin kapanmasına kadar geçen süre | S11: en çok 300 ms |
+| **SOS penceresi** | Kritik'te düğmeye basıştan pencerenin kapanmasına kadar; telefon 2 sn'de bir yeniden bağlanmayı dener | S12: SOS yokken son basış/trafikten 30 sn sonra kapanır; etkin SOS varken 30 sn sayacı durur, basıştan en geç 60 sn sonra kapanır |
+| **Yakalamada akış duraklaması** | Full'de `CAPTURE_REQUEST` sırasında iki akış karesi arasındaki en uzun boşluk | S24: en çok bir kare süresi (10 fps'de 100 ms); gerçek değeri ürün yazılımı sahibi bildirir |
+| **Ping/pong** | Uygulama 5 sn'de bir ping, 12 sn sessizlik = kopuk; gözlük de 5 sn'de bir ping gönderir, telefondan gelen her çerçeve (ping/pong dahil) 12 sn sayacını sıfırlar; 2 kaçırılan pong veya 12 sn → kapanış kodu 1001 | S9 |
 
 ## 5. Bilinen boşluk: mock'taki "kopma" gerçek kopma değildir
 
@@ -95,6 +101,9 @@ test edilmelidir** (adım 9, 10, 13). Ayrıca mock Saver patlamalarını (`reaso
 modellemez ve FRAME başlığındaki iki ToF mesafesi hep `0xFFFF`'tir; Saver modu ve başlık alanları donanımda ilk kez sınanır.
 
 ## 6. Ürün yazılımı sahibine sorulacak sorular: hangi adımdan önce
+
+> 2026-11-08: S1…S24 için kararlar verildi (`open_questions.md` "Decision" sütunu, şartname §7). Aşağıdaki tablo artık "hangi kararı
+> o adımda doğrulayın" anlamına gelir. Donanımda ölçülecek değerler: S7 (pil eğrisi), S12 (SOS penceresi), S15 (radyo yükü), S24 (duraklama).
 
 | Adım | Önce yanıtlanmalı |
 |---|---|
@@ -134,3 +143,38 @@ S5 (Kritik'te `effectiveMode`) ve S20 uygulamayı etkilemez ama günlükleri yor
 | 12 Bozuk mesajlar | | | |
 | 13 Tek istemci | | | |
 | 14 SOS (aramasız) | | | |
+
+## 8. SOS deneme modu (eklendi 2026-11-08)
+
+Gerçek arama yapmadan SOS akışını donanımda sınamak için:
+
+```bash
+flutter run -d <telefon-id> --dart-define=EYECON_ENV=device --dart-define=EYECON_SOS_DRY_RUN=true
+```
+
+- Yalnızca **debug/profile** derlemede çalışır; **release'de yok sayılır** (diğer geliştirme ayarları gibi). Varsayılan kapalı.
+- Açıkken arama portu kayıt tutan sahte porttur: kimse aranmaz, günlüğe `[SOS] DRY RUN: no call placed ...` yazılır, gözlüğe
+  `SOS_ACK outcome=0` (callPlaced) gider ve telefon **"SOS deneme modu, arama yapılmadı"** der. Acil kişi kontrolü atlanır; kişi kayıtlı olmasa da
+  akış sonuna kadar çalışır. Başlangıçta günlükte `UYARI: SOS deneme modu açık` satırı görünür; görünmüyorsa **SOS denemeyin**.
+- Bu modda adım 14 (SOS) şöyle denenir: düğmeyi 5 sn basılı tutun; beklenen: tek "deneme" anonsu, gözlükte "arama yapıldı" titreşim deseni,
+  gözlük yeniden göndermeyi bırakır. ACK'tan sonra 3 sn içinde tekrar SOS_EVENT gelirse ikinci anons/arama yoktur, aynı ACK tekrar gider; 3 sn'den sonra (yeni 5 sn basış) yeni SOS sayılır:
+  tekrar "deneme" anonsu ve yeni ACK gelir. 5 sn basış anında telefon bağlı değilse gözlük 5 sn bağlantı bekler, gelmezse "başarısız" titreşimi çalar
+  ve hiçbir şey beklemede kalmaz (SRS UC-02 2a); SOS_EVENT gönderildikten sonra ACK'tan önce bağlantı koparsa yeniden bağlanınca `attempt=1` ile
+  sürer (her bağlantıda yeni 10 denemelik bütçe), 5 sn basıştan itibaren en çok 60 sn. Kopma olmadan 10 deneme ACK'sız biterse gözlük
+  "başarısız" titreşimini çalar, hiçbir şey beklemede kalmaz ve sonradan yeniden bağlanınca SOS gönderilmez (Q10). Yeni bütçe de
+  yeni bağlantıda ACK'sız biterse ya da 60 sn dolarsa aynı "başarısız" titreşimi çalar.
+- Bağlantıyı SOS sırasında kesin (gözlüğü menzil dışına götürün): yeniden bağlanınca gözlük `attempt=1` ile tekrar başlar; telefon yine
+  aramaz, yalnızca aynı ACK'yı gönderir.
+- Kritik pil (<%5) SOS penceresinde telefon 60 sn boyunca 2 sn'de bir yeniden bağlanmayı dener (`open_questions.md` C-26).
+
+## 9. Kararlar D1-D9 sonrası ek beklentiler (2026-11-08)
+
+- **Pil uyarıları gözlüğün bayraklarını izler (D9):** "Gözlük pili yüzde N, düşük." STATUS `lowBattery` bayrağı gelince, "…kritik. Hemen şarj edin." `critical`
+  bayrağı ya da MODE_STATE `override=2` gelince söylenir; uygulamanın %15/%5 eşiği yalnızca bayrak yoksa yedektir. Düşük pil Home/Saver'dayken de söylenir
+  (bayrak pili izler, modu değil). Adım 8'de yüzde ile bayrağın aynı anda döndüğünü günlükten doğrulayın.
+- **"Pil düşük. Tam mod yerine tasarruf modu…" yalnızca Full'de (D1):** `override=1` ancak Düşük pil sınırı Full'ü gerçekten Saver'a indirirse gelir.
+  Home/Saver'da pil %14: yalnızca yüzde uyarısı, MODE_STATE değişmez.
+- **SOS yinelenen kuralı (D2):** SOS_ACK'tan sonra 3 sn içindeki SOS_EVENT yinelenendir (arama yok, aynı ACK); 3 sn'den sonraki yeni 5 sn basış yeniden arar.
+  Bağlantı kopup gelince gözlüğün `attempt=1` olayı da yinelenendir. Gerçek arama olmaması için SOS deneme modunu (bölüm 8) kullanın.
+- **Kritik pencere (D4-D7):** SOS etkinken Kritik başlarsa AP, SOS ACK'lanana/başarısız olana/60 sn dolana kadar açık kalır; pencerede yalnızca STATUS, MODE_STATE,
+  TOF ve SOS_EVENT gelir (BUTTON_EVENT, STREAM_STATE, FRAME yok); pil ≥%8 olunca AP hemen açılır.

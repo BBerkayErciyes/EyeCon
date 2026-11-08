@@ -1,7 +1,8 @@
 {
   "name": "mode_flow",
-  "description": "Starts in Home. Triple presses cycle the mode (Home>Saver>Full>Home), then battery falls to Low and Critical and recovers. MODE_SET from the app works any time.",
-  "initialMode": 0,
+  "description": "Boots in Home (savedMode 0). Triple presses cycle the mode (Home>Saver>Full>Home), then battery falls to Low and Critical and recovers. The AP stays on in Critical here (criticalApOff false, not firmware behaviour) so the script can finish. MODE_SET from the app works any time.",
+  "savedMode": 0,
+  "criticalApOff": false,
   "script": [
     { "atMs": 2000, "cmd": "b triple" },
     { "atMs": 4000, "cmd": "b triple" },
