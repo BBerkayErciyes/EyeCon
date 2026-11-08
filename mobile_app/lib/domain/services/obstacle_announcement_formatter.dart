@@ -59,9 +59,35 @@ class ObstacleAnnouncementFormatter {
 
     return Announcement(
       key: '${obstacle.direction.name}:$label',
-      text: obstacle.level == ThreatLevel.danger ? 'Dikkat! $sentence' : sentence,
+      text: obstacle.level == ThreatLevel.danger
+          ? 'Dikkat! $sentence'
+          : sentence,
       priority: priority,
       urgent: obstacle.level == ThreatLevel.danger,
+    );
+  }
+
+  /// Left and right are both Danger in the same report: one utterance with the
+  /// nearer distance ("Dikkat! Solda ve sağda engel, 40 santim"), so the second
+  /// Danger does not wait behind (or cut) the first. Class names are not spoken.
+  Announcement formatDangerPair(FusedObstacle left, FusedObstacle right) {
+    final distances = [
+      if (left.distanceMm != null) left.distanceMm!,
+      if (right.distanceMm != null) right.distanceMm!,
+    ];
+    final nearest = distances.isEmpty
+        ? null
+        : distances.reduce((a, b) => a < b ? a : b);
+    final sentence = [
+      'Solda ve sağda $unknownLabel',
+      if (nearest != null) distanceText(nearest),
+    ].join(', ');
+
+    return Announcement(
+      key: 'left+right:$unknownLabel',
+      text: 'Dikkat! $sentence',
+      priority: AnnouncementPriority.critical,
+      urgent: true,
     );
   }
 

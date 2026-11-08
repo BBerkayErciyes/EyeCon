@@ -13,15 +13,25 @@ const Duration kObstacleRepeatInterval = Duration(seconds: 10);
 /// PROPOSED value, not from the SRS or the protocol spec.
 const Duration kObstacleClearHold = Duration(seconds: 1);
 
+/// Phone mode: a different object class on the same side and band is announced,
+/// but not sooner than this after the last announcement of that side (YOLO labels
+/// flicker from frame to frame).
+///
+/// PROPOSED value, not from the SRS. Off (null) in device mode.
+const Duration kObstacleClassChangeMinInterval = Duration(seconds: 3);
+
 class _Track {
   /// Band last spoken, or silently adopted when the obstacle moved farther away.
   ThreatLevel spokenBand;
   DateTime spokenAt;
 
+  /// Class name last spoken for this side (null = anonymous "engel").
+  String? spokenClass;
+
   /// Set while the obstacle is missing from the reports.
   DateTime? absentSince;
 
-  _Track(this.spokenBand, this.spokenAt);
+  _Track(this.spokenBand, this.spokenAt, this.spokenClass);
 }
 
 /// Decides which obstacles are worth saying out loud, so that an obstacle that
@@ -32,7 +42,10 @@ class _Track {
 /// - it appears (first time, or after it was clear for [clearHold]),
 /// - it moves into a closer band ([ThreatLevel]; the fusion evaluator already applies
 ///   the hysteresis, so jitter around a threshold keeps the same band),
-/// - it stays in the same band for [repeatInterval].
+/// - it stays in the same band for [repeatInterval],
+/// - only when [classChangeInterval] is set (phone mode): its object class changes
+///   while the band stays the same, at least [classChangeInterval] after the last
+///   announcement of that side. A class change in a farther band stays silent.
 ///
 /// While the speech engine is busy ([select]'s `busy`), everything except Danger
 /// is dropped, not queued: the next report is fresher anyway. A dropped obstacle
@@ -40,6 +53,9 @@ class _Track {
 class ObstacleAnnouncementPolicy {
   final Duration repeatInterval;
   final Duration clearHold;
+
+  /// Null = class changes are not news (device mode).
+  final Duration? classChangeInterval;
 
   /// Debug-only decision log (side, band, previous band, decision, reason).
   /// Null in release builds; wired in the providers under `kDebugMode`.
@@ -50,6 +66,7 @@ class ObstacleAnnouncementPolicy {
   ObstacleAnnouncementPolicy({
     this.repeatInterval = kObstacleRepeatInterval,
     this.clearHold = kObstacleClearHold,
+    this.classChangeInterval,
     this.debugLog,
   });
 
@@ -106,6 +123,8 @@ class ObstacleAnnouncementPolicy {
           ? 'closer'
           : now.difference(track.spokenAt) >= repeatInterval
           ? 'repeat'
+          : _isClassChange(track, obstacle, previous, now)
+          ? 'class'
           : null;
 
       if (newsReason == null) {
@@ -124,10 +143,12 @@ class ObstacleAnnouncementPolicy {
         continue;
       }
 
-      _tracks[obstacle.direction] = (track ?? _Track(level, now))
-        ..spokenBand = level
-        ..spokenAt = now
-        ..absentSince = null;
+      _tracks[obstacle.direction] =
+          (track ?? _Track(level, now, obstacle.className))
+            ..spokenBand = level
+            ..spokenAt = now
+            ..spokenClass = obstacle.className
+            ..absentSince = null;
       result.add(obstacle);
       _log(
         obstacle,
@@ -138,6 +159,20 @@ class ObstacleAnnouncementPolicy {
     }
 
     return result;
+  }
+
+  bool _isClassChange(
+    _Track track,
+    FusedObstacle obstacle,
+    ThreatLevel? previousBand,
+    DateTime now,
+  ) {
+    final interval = classChangeInterval;
+
+    return interval != null &&
+        obstacle.level == previousBand &&
+        obstacle.className != track.spokenClass &&
+        now.difference(track.spokenAt) >= interval;
   }
 
   final Map<Direction, String> _lastLogged = {};

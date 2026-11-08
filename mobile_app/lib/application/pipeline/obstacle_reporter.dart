@@ -49,7 +49,7 @@ class ObstacleReporter {
   /// Aranan nesne için titreşimin tekrar edebileceği en kısa aralık.
   final Duration foundHapticInterval;
 
-  /// Null = every vision report is announced (phone mode). Set: unchanged obstacles
+  /// Null = every vision report is announced (mock mode). Set: unchanged obstacles
   /// are not repeated on every report (see [ObstacleAnnouncementPolicy]).
   final ObstacleAnnouncementPolicy? _policy;
 
@@ -68,8 +68,9 @@ class ObstacleReporter {
   StreamSubscription<ObstacleReport>? _subscription;
   StreamSubscription<Announcement>? _droppedSubscription;
 
-  /// Queue key -> direction of the obstacle this reporter announced under it.
-  final Map<String, Direction> _announcedDirections = {};
+  /// Queue key -> directions of the obstacles this reporter announced under it
+  /// (two for a merged left+right Danger).
+  final Map<String, List<Direction>> _announcedDirections = {};
 
   int hapticSent = 0;
   int hapticFailures = 0;
@@ -108,17 +109,21 @@ class ObstacleReporter {
   void start() {
     _subscription ??= _reports.listen(_onReport);
 
-    // An announcement the queue drops as stale was never spoken: the policy must
-    // not treat that obstacle as announced, or it stays silent until the repeat.
+    // An announcement the queue never speaks (stale, cooldown, dropPending): the
+    // policy must not treat that obstacle as announced, or it stays silent until
+    // the 10 s repeat.
     _droppedSubscription ??= _announcements.dropped.listen((dropped) {
-      final direction = _announcedDirections[dropped.key];
+      final directions = _announcedDirections[dropped.key];
 
-      if (direction == null) return;
+      if (directions == null) return;
 
       debugLog?.call(
-        '[REPORTER] dropped stale ${dropped.key}; policy forgets $direction',
+        '[REPORTER] unspoken ${dropped.key}; policy forgets $directions',
       );
-      _policy?.forget(direction);
+
+      for (final direction in directions) {
+        _policy?.forget(direction);
+      }
     });
   }
 
@@ -296,17 +301,46 @@ class ObstacleReporter {
       );
     }
 
-    for (final obstacle in candidates) {
-      if (queued >= maxAnnouncementsPerReport) break;
+    // Okuma sürerken yalnızca Danger (<= danger eşiği) konuşur.
+    final eligible = [
+      for (final obstacle in candidates)
+        if (!held || obstacle.level == ThreatLevel.danger) obstacle,
+    ];
 
-      // Okuma sürerken yalnızca Danger (<= danger eşiği) konuşur.
-      if (held && obstacle.level != ThreatLevel.danger) continue;
+    // Left and right Danger in the same report: one utterance, so one Danger never
+    // waits behind (or interrupts) the other.
+    final leftDanger = _dangerOn(eligible, Direction.left);
+    final rightDanger = _dangerOn(eligible, Direction.right);
+
+    if (leftDanger != null && rightDanger != null) {
+      final merged = _formatter.formatDangerPair(leftDanger, rightDanger);
+
+      _announcedDirections[merged.key] = const [
+        Direction.left,
+        Direction.right,
+      ];
+      _announcements.enqueue(merged.withTrigger(triggeredAt));
+
+      for (final obstacle in [leftDanger, rightDanger]) {
+        final single = _formatter.format(obstacle);
+
+        if (single != null) _logObstacle(obstacle, single.key);
+      }
+
+      eligible
+        ..remove(leftDanger)
+        ..remove(rightDanger);
+      queued++;
+    }
+
+    for (final obstacle in eligible) {
+      if (queued >= maxAnnouncementsPerReport) break;
 
       final announcement = _formatter.format(obstacle);
 
       if (announcement == null) continue;
 
-      _announcedDirections[announcement.key] = obstacle.direction;
+      _announcedDirections[announcement.key] = [obstacle.direction];
       _announcements.enqueue(announcement.withTrigger(triggeredAt));
       _logObstacle(obstacle, announcement.key);
       queued++;
@@ -331,6 +365,20 @@ class ObstacleReporter {
   }
 
   int _lastStaleLogged = 0;
+
+  static FusedObstacle? _dangerOn(
+    List<FusedObstacle> obstacles,
+    Direction direction,
+  ) {
+    for (final obstacle in obstacles) {
+      if (obstacle.direction == direction &&
+          obstacle.level == ThreatLevel.danger) {
+        return obstacle;
+      }
+    }
+
+    return null;
+  }
 
   void _logObstacle(FusedObstacle obstacle, String key) {
     final logger = _logger;

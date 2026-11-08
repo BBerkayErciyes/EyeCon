@@ -342,10 +342,12 @@ class AssistantController extends Notifier<AssistantState> {
     ref.read(buttonActionControllerProvider).start();
     ref.read(sosControllerProvider).start();
     ref.read(deviceStatusControllerProvider.notifier).start();
+    ref.read(protocolErrorMonitorProvider)?.start();
   }
 
   Future<void> _stopInteraction() async {
     try {
+      await ref.read(protocolErrorMonitorProvider)?.stop();
       await ref.read(deviceStatusControllerProvider.notifier).stop();
       await ref.read(sosControllerProvider).stop();
       await ref.read(buttonActionControllerProvider).stop();

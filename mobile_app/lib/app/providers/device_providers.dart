@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/device/protocol_error_monitor.dart';
 import '../../data/device/android_network_adapter.dart';
 import '../../data/device/device_connection_config.dart';
 import '../../data/device/device_signal_source.dart';
@@ -53,6 +54,23 @@ final Provider<WebSocketClientLink> webSocketClientLinkProvider =
 
 /// Android'de `WifiNetworkSpecifier` + `bindProcessToNetwork`; diğer
 /// platformlarda katılım yok (iOS'ta kullanıcı ağa Ayarlar'dan bağlanır).
+/// Device mode only: protocol errors from the link go to the event log.
+final Provider<ProtocolErrorMonitor?> protocolErrorMonitorProvider =
+    Provider<ProtocolErrorMonitor?>((ref) {
+  if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
+    return null;
+  }
+
+  final monitor = ProtocolErrorMonitor(
+    errors: ref.watch(webSocketClientLinkProvider).protocolErrors,
+    logger: ref.watch(eventLoggerProvider),
+  );
+
+  ref.onDispose(monitor.stop);
+
+  return monitor;
+});
+
 final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
     Provider<DeviceNetworkPort>((ref) {
   return Platform.isAndroid ? AndroidNetworkAdapter() : PassthroughNetwork();

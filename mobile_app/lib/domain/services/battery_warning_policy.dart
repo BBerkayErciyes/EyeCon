@@ -1,3 +1,5 @@
+import '../entities/device_events.dart';
+
 enum BatteryWarning { none, low, critical }
 
 /// Pil yüzdesinden sesli uyarı kararı (saf, durumlu).
@@ -58,6 +60,35 @@ class BatteryWarningPolicy {
 }
 
 /// RSSI (dBm) -> kullanıcıya gösterilen sinyal kalitesi.
+/// Battery warnings that follow the glasses' own battery level (decision D9): STATUS
+/// `lowBattery` / `critical` flags and MODE_STATE `override`. The glasses already apply the
+/// 15/18 and 5/8 hysteresis on the filtered percent, so this policy only speaks when the
+/// level gets worse: normal -> low (low), normal or low -> critical (critical). Getting
+/// better (critical -> low, low -> normal) re-arms it silently. Charging re-arms it.
+class BatteryFlagWarningPolicy {
+  BatteryFlag _level = BatteryFlag.normal;
+
+  BatteryWarning update(BatteryFlag level, {bool charging = false}) {
+    if (charging) {
+      _level = BatteryFlag.normal;
+
+      return BatteryWarning.none;
+    }
+
+    final worse = level.index > _level.index;
+
+    _level = level;
+
+    if (!worse) return BatteryWarning.none;
+
+    return level == BatteryFlag.critical
+        ? BatteryWarning.critical
+        : BatteryWarning.low;
+  }
+
+  void reset() => _level = BatteryFlag.normal;
+}
+
 enum SignalQuality { unknown, good, fair, weak }
 
 SignalQuality signalQualityOf(int? rssiDbm) {

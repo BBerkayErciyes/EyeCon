@@ -12,6 +12,7 @@ import '../../data/local/local_mode_port.dart';
 import '../../data/local/no_device_events.dart';
 import '../../data/mocks/mock_device_ports.dart';
 import '../../data/mocks/mock_emergency_call.dart';
+import '../../data/phone/dry_run_emergency_call.dart';
 import '../../data/phone/emergency_call_adapters.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/ports/emergency_call_port.dart';
@@ -90,7 +91,25 @@ final Provider<ModePort> modePortProvider = Provider<ModePort>((ref) {
       : ref.watch(localModePortProvider);
 });
 
+/// `EYECON_SOS_DRY_RUN=true` (debug/profile only): SOS never calls anybody.
+final sosDryRunProvider = Provider<bool>((ref) {
+  final enabled = sosDryRunEnabled(
+    define: const bool.fromEnvironment('EYECON_SOS_DRY_RUN'),
+    isRelease: kReleaseMode,
+  );
+
+  if (enabled) {
+    debugPrint('UYARI: SOS deneme modu açık (EYECON_SOS_DRY_RUN), arama yapılmaz.');
+  }
+
+  return enabled;
+});
+
 final emergencyCallPortProvider = Provider<EmergencyCallPort>((ref) {
+  if (ref.watch(sosDryRunProvider)) {
+    return DryRunEmergencyCall(log: debugPrint);
+  }
+
   // Mock ortamında gerçek arama yapılmaz; ekran kapalı elle testi için
   // `--dart-define=EYECON_REAL_CALL=true` ile platform adaptörü seçilir.
   const realCall = bool.fromEnvironment('EYECON_REAL_CALL');
@@ -153,5 +172,7 @@ final sosControllerProvider = Provider<SosController>((ref) {
     announcements: ref.watch(announcementQueueProvider),
     logger: ref.watch(eventLoggerProvider),
     mode: ref.watch(modePortProvider),
+    connection: ref.watch(deviceConnectionProvider),
+    dryRun: ref.watch(sosDryRunProvider),
   );
 });

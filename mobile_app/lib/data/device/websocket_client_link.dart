@@ -46,6 +46,14 @@ class WebSocketClientLink {
   /// Bağlantı yokken verilen SOS_ACK'in iletilebileceği en uzun süre.
   final Duration sosAckLifetime;
 
+  /// Critical battery (decision 2026-11-08): the glasses switch the AP off
+  /// ~300 ms after the last MODE_STATE(override=2) and reopen it as an SOS-only
+  /// window. While the last MODE_STATE seen had override=2, a lost connection is
+  /// retried every [criticalReconnectInterval] for up to [criticalReconnectWindow]
+  /// (counted from the loss), then the normal [backoff] applies.
+  final Duration criticalReconnectInterval;
+  final Duration criticalReconnectWindow;
+
   final StreamController<DistanceReading> _readings =
       StreamController<DistanceReading>.broadcast();
   final StreamController<CameraFrame> _frames =
@@ -82,6 +90,12 @@ class WebSocketClientLink {
 
   int _nextRequestId = 1;
 
+  /// Last MODE_STATE seen had override=2 (critical).
+  bool _lastOverrideCritical = false;
+
+  /// End of the fast-reconnect window; null outside one.
+  DateTime? _fastReconnectUntil;
+
   SosOutcome? _pendingSosAck;
   DateTime? _pendingSosAckAt;
 
@@ -100,6 +114,8 @@ class WebSocketClientLink {
     this.handshakeTimeout = const Duration(seconds: 3),
     this.livenessTimeout = const Duration(seconds: 12),
     this.sosAckLifetime = const Duration(seconds: 60),
+    this.criticalReconnectInterval = const Duration(seconds: 2),
+    this.criticalReconnectWindow = const Duration(seconds: 60),
     this.backoff = const [
       Duration(milliseconds: 500),
       Duration(seconds: 1),
@@ -147,6 +163,8 @@ class WebSocketClientLink {
     _running = true;
     _blocked = false;
     _attempt = 0;
+    _lastOverrideCritical = false;
+    _fastReconnectUntil = null;
 
     unawaited(_connect());
   }
@@ -225,6 +243,22 @@ class WebSocketClientLink {
   void _scheduleReconnect() {
     if (!_running || _blocked) return;
 
+    final fastUntil = _fastReconnectUntil;
+
+    if (fastUntil != null) {
+      if (_clock().isBefore(fastUntil)) {
+        // SOS window after Critical: short fixed interval, back-off unchanged.
+        _reconnectTimer?.cancel();
+        _reconnectTimer = Timer(
+          criticalReconnectInterval,
+          () => unawaited(_connect()),
+        );
+        return;
+      }
+
+      _fastReconnectUntil = null;
+    }
+
     final index = _attempt < backoff.length ? _attempt : backoff.length - 1;
 
     _attempt++;
@@ -254,6 +288,11 @@ class WebSocketClientLink {
 
     if (_state == DeviceConnectionState.connected) {
       _setState(DeviceConnectionState.listening);
+
+      // The window starts when a critical connection is lost, not on each retry.
+      if (_lastOverrideCritical) {
+        _fastReconnectUntil = _clock().add(criticalReconnectWindow);
+      }
     }
 
     _scheduleReconnect();
@@ -346,6 +385,7 @@ class WebSocketClientLink {
     hello = message;
     _handshaken = true;
     _attempt = 0;
+    _fastReconnectUntil = null;
 
     _touchLiveness(generation);
     _setState(DeviceConnectionState.connected);
@@ -395,9 +435,15 @@ class WebSocketClientLink {
             batteryPercent: message.batteryPercent,
             charging: message.charging,
             rssiDbm: message.rssi == 0 ? null : message.rssi,
+            batteryFlag: message.critical
+                ? BatteryFlag.critical
+                : message.lowBattery
+                ? BatteryFlag.low
+                : BatteryFlag.normal,
           ),
         );
       case V2ModeState():
+        _lastOverrideCritical = message.overrideKind == ModeOverride.critical;
         _modeStates.add(message);
       case V2ButtonEvent():
         _buttons.add(

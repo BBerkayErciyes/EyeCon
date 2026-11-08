@@ -41,11 +41,19 @@ final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
     ),
     logger: ref.watch(eventLoggerProvider),
     debugLog: kDebugMode ? debugPrint : null,
-    // Glasses only: phone and mock modes keep announcing every vision report.
-    announcementPolicy:
-        ref.watch(appEnvironmentProvider) == AppEnvironment.device
-        ? ObstacleAnnouncementPolicy(debugLog: kDebugMode ? debugPrint : null)
-        : null,
+    // Glasses and phone: unchanged obstacles are not repeated on every report.
+    // Phone mode also announces a class change (YOLO labels) on the same band.
+    // Mock mode keeps announcing every vision report.
+    announcementPolicy: switch (ref.watch(appEnvironmentProvider)) {
+      AppEnvironment.device => ObstacleAnnouncementPolicy(
+        debugLog: kDebugMode ? debugPrint : null,
+      ),
+      AppEnvironment.phone => ObstacleAnnouncementPolicy(
+        classChangeInterval: kObstacleClassChangeMinInterval,
+        debugLog: kDebugMode ? debugPrint : null,
+      ),
+      AppEnvironment.mock => null,
+    },
     announcements: ref.watch(announcementQueueProvider),
     // Her raporda güncel değer okunur; arama modu çalışırken değiştirilebilir.
     searchTarget: () => ref.read(searchTargetProvider)?.className,
