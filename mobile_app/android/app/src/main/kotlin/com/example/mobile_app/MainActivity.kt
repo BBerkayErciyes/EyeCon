@@ -22,6 +22,14 @@ class MainActivity : FlutterActivity() {
     private var networkEvents: EventChannel.EventSink? = null
     private var networkJoiner: NetworkJoiner? = null
 
+    // S1 spike (docs/softap_spike.md): not used by the app yet.
+    private var softApEvents: EventChannel.EventSink? = null
+    private var softApConnector: SoftApConnector? = null
+
+    private fun softAp(): SoftApConnector =
+        softApConnector ?: SoftApConnector(applicationContext) { event -> softApEvents?.success(event) }
+            .also { softApConnector = it }
+
     /** Uygulama bağlamıyla çalışır; Activity yeniden oluşsa da ağ isteği sürer. */
     private fun joiner(): NetworkJoiner =
         networkJoiner ?: NetworkJoiner(applicationContext) { event -> networkEvents?.success(event) }
@@ -68,6 +76,34 @@ class MainActivity : FlutterActivity() {
                 )
                 "leave" -> {
                     joiner().leave()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        EventChannel(messenger, SOFTAP_EVENTS_CHANNEL).setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    softApEvents = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    softApEvents = null
+                }
+            },
+        )
+
+        MethodChannel(messenger, SOFTAP_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "connect" -> softAp().connect(
+                    call.argument<String>("ssid"),
+                    call.argument<String>("passphrase"),
+                    call.argument<Int>("timeoutMs"),
+                    result,
+                )
+                "disconnect" -> {
+                    softAp().disconnect()
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -182,6 +218,8 @@ class MainActivity : FlutterActivity() {
         private const val BACKGROUND_CHANNEL = "eyecon/background"
         private const val NETWORK_CHANNEL = "eyecon/network"
         private const val NETWORK_EVENTS_CHANNEL = "eyecon/network_events"
+        private const val SOFTAP_CHANNEL = "eyecon/softap"
+        private const val SOFTAP_EVENTS_CHANNEL = "eyecon/softap_events"
         private const val CALL_PERMISSION_REQUEST = 4711
         private const val NOTIFICATION_PERMISSION_REQUEST = 4712
     }
