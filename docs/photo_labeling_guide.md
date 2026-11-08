@@ -94,8 +94,9 @@ kalabalik_01.jpg,person;backpack,yes
 Kenarda duran, yolu kesmeyen nesne için **no**. Kararsız kalırsanız: "kameranın tam önündeki
 koridorda 2 m içinde çarpabileceğim bir şey var mı?" sorusunu sorun.
 
-**obstacle=yes işaretlediysen, yolu kesen nesneyi objects alanına da yaz. Aksi halde araç engeli
-tespit edemez.** (Nesne bölüm 5'teki listede varsa; kapı ve merdiven gibi listede olmayanlar
+**obstacle=yes işaretlediysen, yolu kesen nesneyi objects alanına da yaz.** Fotoğrafta net görünen
+her nesneyi (listede varsa) objects alanına yaz. Yazmazsan model o nesneyi doğru bulsa bile 'yanlış
+tespit' sayılır ve ölçüm sonuçları bozulur. (Nesne bölüm 5'teki listede varsa; kapı ve merdiven gibi listede olmayanlar
 `objects`'e yazılmaz, yalnızca `obstacle=yes` işaretlenir.)
 
 ## 5. İzin verilen sınıflar (modelin tanıdığı 80 sınıf)
