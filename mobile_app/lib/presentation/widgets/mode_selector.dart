@@ -63,9 +63,12 @@ class ModeSelector extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              modeDescription(state.userMode),
-              style: Theme.of(context).textTheme.bodyMedium,
+            // Her düğmenin ipucu zaten açıklamayı okur; ikinci durak olmasın.
+            ExcludeSemantics(
+              child: Text(
+                modeDescription(state.userMode),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ),
             if (limited)
               Padding(

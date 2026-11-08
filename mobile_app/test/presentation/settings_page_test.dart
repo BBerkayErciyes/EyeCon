@@ -74,16 +74,16 @@ void main() {
 
     await pumpSettings(tester);
 
-    expect(find.bySemanticsLabel(RegExp('^Konuşma hızı')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Konuşma hızı')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('^Ses düzeyi')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Titreşim şiddeti')), findsOneWidget);
     expect(find.bySemanticsLabel('Kişi adı'), findsOneWidget);
     expect(find.bySemanticsLabel('Telefon numarası'), findsOneWidget);
     expect(
-      find.bySemanticsLabel(RegExp('^Acil durum kişisini kaydet ve onayla')),
-      findsOneWidget,
+      find.bySemanticsLabel(RegExp('Acil durum kişisini kaydet ve onayla')),
+      findsWidgets,
     );
-    expect(find.bySemanticsLabel('Ses ve titreşim'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Ses ve titreşim')), findsWidgets);
     expect(find.bySemanticsLabel(RegExp('^Acil durum kişisi')), findsWidgets);
 
     handle.dispose();

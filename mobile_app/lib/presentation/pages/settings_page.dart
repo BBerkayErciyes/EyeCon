@@ -93,36 +93,52 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _sectionTitle(context, 'Kurulum'),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.replay),
-              label: const Text('Kurulumu yeniden çalıştır'),
-              onPressed: () async {
-                final navigator = Navigator.of(context);
+            // Başlık ve tek denetimi tek durak (tek öğeli bölüm).
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Kurulum'),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Kurulumu yeniden çalıştır'),
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
 
-                await _controller.setOnboardingDone(false);
-                ref.invalidate(onboardingDoneProvider);
-                navigator.popUntil((route) => route.isFirst);
-              },
+                      await _controller.setOnboardingDone(false);
+                      ref.invalidate(onboardingDoneProvider);
+                      navigator.popUntil((route) => route.isFirst);
+                    },
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             _sectionTitle(context, 'Çalışma modu'),
             const ModeSelector(),
             const SizedBox(height: 16),
-            _sectionTitle(context, 'Ses ve titreşim'),
-            _SliderTile(
-              label: 'Konuşma hızı',
-              value: _rate ?? settings.ttsRate,
-              min: UserSettingsController.minRate,
-              max: UserSettingsController.maxRate,
-              divisions: 14,
-              display: (v) => '%${(v * 100).round()}',
-              spoken: (v) => 'yüzde ${(v * 100).round()}',
-              onChanged: (v) => setState(() => _rate = v),
-              onChangeEnd: (v) async {
-                await _controller.setSpeechRate(v);
-                setState(() => _rate = null);
-              },
+            // Başlık ilk kaydırıcıyla tek durak.
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Ses ve titreşim'),
+                  _SliderTile(
+                    label: 'Konuşma hızı',
+                    value: _rate ?? settings.ttsRate,
+                    min: UserSettingsController.minRate,
+                    max: UserSettingsController.maxRate,
+                    divisions: 14,
+                    display: (v) => '%${(v * 100).round()}',
+                    spoken: (v) => 'yüzde ${(v * 100).round()}',
+                    onChanged: (v) => setState(() => _rate = v),
+                    onChangeEnd: (v) async {
+                      await _controller.setSpeechRate(v);
+                      setState(() => _rate = null);
+                    },
+                  ),
+                ],
+              ),
             ),
             _SliderTile(
               label: 'Ses düzeyi',
@@ -159,18 +175,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               label: const Text('Örnek konuş'),
             ),
             const SizedBox(height: 24),
-            _sectionTitle(context, 'Görünüm'),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Yüksek karşıtlık'),
-              subtitle: const Text(
-                'Renkleri daha belirgin yapar. Kapalıyken telefonun '
-                'yüksek karşıtlık ayarını izler.',
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Görünüm'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Yüksek karşıtlık'),
+                    subtitle: const Text(
+                      'Renkleri daha belirgin yapar. Kapalıyken telefonun '
+                      'yüksek karşıtlık ayarını izler.',
+                    ),
+                    // Kullanıcı seçmediyse sistem ayarı gösterilir.
+                    value:
+                        settings.highContrast ??
+                        MediaQuery.highContrastOf(context),
+                    onChanged: _controller.setHighContrast,
+                  ),
+                ],
               ),
-              // Kullanıcı seçmediyse sistem ayarı gösterilir.
-              value:
-                  settings.highContrast ?? MediaQuery.highContrastOf(context),
-              onChanged: _controller.setHighContrast,
             ),
             const SizedBox(height: 24),
             MergeSemantics(
@@ -210,24 +234,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               },
             ),
             const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                settings.hasVerifiedContact
-                    ? 'Onaylandı: '
-                          '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
-                          ', ${settings.emergencyNumber}'
-                    : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
-                style: Theme.of(context).textTheme.titleMedium,
+            // Durum ve Kaydet düğmesi tek durak (durum değişince okunur).
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      settings.hasVerifiedContact
+                          ? 'Onaylandı: '
+                                '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
+                                ', ${settings.emergencyNumber}'
+                          : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  BigButton(
+                    label: 'Kaydet ve onayla',
+                    icon: Icons.verified_user,
+                    semanticsLabel:
+                        'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
+                    onPressed: _saveContact,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            BigButton(
-              label: 'Kaydet ve onayla',
-              icon: Icons.verified_user,
-              semanticsLabel:
-                  'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
-              onPressed: _saveContact,
             ),
             if (settings.emergencyNumber.isNotEmpty) ...[
               const SizedBox(height: 12),
