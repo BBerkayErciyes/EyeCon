@@ -7,17 +7,14 @@ import '../../app/app_environment.dart';
 import '../../app/providers/device_ui_providers.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/operating_mode.dart';
+import 'mode_selector.dart' show modeLabel;
 
-String _modeName(OperatingMode mode) => switch (mode) {
-  OperatingMode.home => 'Home',
-  OperatingMode.saver => 'Saver',
-  OperatingMode.full => 'Full',
-};
-
-/// "Mod: Full → Saver (düşük pil)". Pure; the data is the glasses' MODE_STATE.
+/// "Mod: Tam → Tasarruf (düşük pil)". Pure; the data is the glasses' MODE_STATE.
+/// Mode names are the Turkish ones of the mode selector and the spoken
+/// announcements (Ev / Tasarruf / Tam), so TalkBack and the screen agree.
 String describeModeState(ModeState mode) {
-  final user = _modeName(mode.userMode);
-  final effective = _modeName(mode.effective);
+  final user = modeLabel(mode.userMode);
+  final effective = modeLabel(mode.effective);
   final reason = switch (mode.overrideKind) {
     ModeOverride.none => null,
     ModeOverride.lowBattery => 'düşük pil',
