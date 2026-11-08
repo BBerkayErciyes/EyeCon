@@ -1,0 +1,14 @@
+{
+  "name": "saver_burst",
+  "description": "Boots in Saver. 1.5 s after the handshake a Saver burst (reason 0, flags: first frame + both sides): up to 5 frames, one in flight, the next one 100 ms after each FRAME_DONE; the burst ends after 5 frames or 1 s. The app must send FRAME_DONE for every burst frame.",
+  "savedMode": 1,
+  "burstFrames": 5,
+  "burstIntervalMs": 100,
+  "burstDurationMs": 1000,
+  "frameDoneDelayMs": 0,
+  "burstAckTimeoutMs": 1000,
+  "dropFrameDone": false,
+  "script": [
+    { "atMs": 1500, "cmd": "burst both" }
+  ]
+}

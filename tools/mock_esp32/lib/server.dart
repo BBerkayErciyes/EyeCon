@@ -39,6 +39,8 @@ Commands (type + Enter):
                                           up to 60 s while an SOS is active); restarts the idle timer
   battery <0-100>                         set battery % (Low <15, Critical <5, with hysteresis);
                                           STATUS goes out at once only when a flag changes
+  burst [left|right|both]                 Saver burst (reason 0): frames paced by FRAME_DONE or the
+                                          ack timeout, ends after burstFrames or burstDurationMs
   status                                  print mode, battery, stream and SOS state
   help                                    this list
   quit                                    stop the mock''';
@@ -210,6 +212,11 @@ class MockServer {
         return _setTof(parts.skip(1).toList());
       case 'wake':
         return _wake();
+      case 'burst':
+        if (session == null) {
+          return 'no client connected (handshake not complete)';
+        }
+        return session.startBurst(parts.length > 1 ? parts[1] : 'both');
       case 'drop':
         if (session == null) {
           return 'no client connected (handshake not complete)';
@@ -596,6 +603,18 @@ class _Session {
   int _frameSeq = 0;
   final Set<int> _awaitingFrameDone = {};
 
+  // Saver burst (spec §5): <= 1 frame in flight, paced by FRAME_DONE or the ack timeout.
+  bool _burstActive = false;
+  int _burstSent = 0;
+  int _burstSides = 3;
+  int _burstEndMs = 0;
+  int _burstLastSendMs = 0;
+  int? _burstInFlight;
+  Timer? _burstAckTimer;
+  Timer? _burstNextTimer;
+
+  bool get burstActive => _burstActive;
+
   bool _publishedActive = false;
   int _publishedFps = 0;
   int _publishedQuality = 0;
@@ -896,8 +915,16 @@ class _Session {
           _server._line('INFO FRAME_DONE ignored (Critical SOS window)');
         } else if (_g.effective == 2) {
           _server._line('INFO FRAME_DONE ignored in Full');
+        } else if (_burstActive &&
+            m.seq == _burstInFlight &&
+            _s.dropFrameDone) {
+          _server._line(
+            'INFO FRAME_DONE ${m.seq} dropped by scenario ${_s.name} (burst waits for the timeout)',
+          );
+          _server._emit('burst_frame_done_dropped:${m.seq}');
         } else if (_awaitingFrameDone.remove(m.seq)) {
           _server._emit('frame_done:${m.seq}');
+          if (_burstActive && m.seq == _burstInFlight) _burstAcked();
         } else {
           _server._line('INFO FRAME_DONE for unknown seq ${m.seq}');
         }
@@ -913,17 +940,120 @@ class _Session {
     }
   }
 
+  // --- Saver burst ---
+
+  /// Console `burst`: the ToF trigger fired for [sides] (left|right|both). Saver only.
+  String startBurst(String sides) {
+    final mask = switch (sides) {
+      'left' => 2,
+      'right' => 4,
+      'both' => 6,
+      _ => -1,
+    };
+    if (mask < 0) return 'usage: burst [left|right|both]';
+    if (_g.overrideKind == 2) return 'burst refused: Critical';
+    if (_g.effective != 1) {
+      return 'burst refused: effective mode is ${_g.effective}, not Saver';
+    }
+    if (_burstActive) return 'burst already active';
+    _burstActive = true;
+    _burstSent = 0;
+    _burstSides = mask;
+    _burstEndMs = _server.deviceMs + _s.burstDurationMs;
+    _server._emit('burst_start');
+    _server._line(
+      'INFO Saver burst start: <= ${_s.burstFrames} frames in ${_s.burstDurationMs} ms',
+    );
+    _burstSend();
+    return 'burst started';
+  }
+
+  void _burstSend() {
+    _burstNextTimer = null;
+    if (!_burstActive || _closed) return;
+    if (_burstSent >= _s.burstFrames) return _endBurst('frame budget spent');
+    if (_server.deviceMs >= _burstEndMs) return _endBurst('time spent');
+    final first = _burstSent == 0;
+    final seq = _sendFrame(
+      reason: 0,
+      flags: (first ? 1 : 0) | _burstSides,
+      tofLeftMm: _g.tofLeftMm,
+      tofRightMm: _g.tofRightMm,
+    );
+    _burstSent++;
+    _burstLastSendMs = _server.deviceMs;
+    _burstInFlight = seq;
+    _awaitingFrameDone.add(seq);
+    _server._emit('burst_frame:$seq');
+    _burstAckTimer?.cancel();
+    _burstAckTimer = Timer(Duration(milliseconds: _s.burstAckTimeoutMs), () {
+      if (!_burstActive || _burstInFlight != seq) return;
+      _awaitingFrameDone.remove(seq);
+      _burstInFlight = null;
+      _server._line(
+        'INFO burst frame $seq: no FRAME_DONE within ${_s.burstAckTimeoutMs} ms',
+      );
+      _server._emit('burst_ack_timeout:$seq');
+      _burstScheduleNext(0);
+    });
+  }
+
+  void _burstAcked() {
+    _burstAckTimer?.cancel();
+    _burstInFlight = null;
+    _burstScheduleNext(_s.frameDoneDelayMs);
+  }
+
+  /// Next frame at max(last send + burstIntervalMs, now + [delayMs]).
+  void _burstScheduleNext(int delayMs) {
+    final sinceLast = _server.deviceMs - _burstLastSendMs;
+    final wait = [
+      delayMs,
+      _s.burstIntervalMs - sinceLast,
+      0,
+    ].reduce((a, b) => a > b ? a : b);
+    _burstNextTimer?.cancel();
+    _burstNextTimer = Timer(Duration(milliseconds: wait), _burstSend);
+  }
+
+  void _endBurst(String why, {bool aborted = false}) {
+    if (!_burstActive) return;
+    _burstActive = false;
+    _burstAckTimer?.cancel();
+    _burstNextTimer?.cancel();
+    _burstAckTimer = null;
+    _burstNextTimer = null;
+    final inFlight = _burstInFlight;
+    if (inFlight != null) _awaitingFrameDone.remove(inFlight);
+    _burstInFlight = null;
+    _server._line(
+      'INFO Saver burst ${aborted ? 'aborted' : 'end'}: $why ($_burstSent frames)',
+    );
+    _server._emit(
+      aborted ? 'burst_aborted:$_burstSent' : 'burst_end:$_burstSent',
+    );
+  }
+
   // --- Streaming ---
 
-  int _sendFrame({required int reason, int requestId = 0}) {
+  int _sendFrame({
+    required int reason,
+    int requestId = 0,
+    int flags = 0,
+    int tofLeftMm = 0xFFFF,
+    int tofRightMm = 0xFFFF,
+  }) {
     final seq = ++_frameSeq;
     _send(
       Frame(
         seq: seq,
         deviceMs: _server.deviceMs,
+        tofLeftMm: tofLeftMm,
+        tofRightMm: tofRightMm,
         width: sampleJpegWidth,
         height: sampleJpegHeight,
         reason: reason,
+        flags: flags,
         requestId: requestId,
         jpeg: sampleJpeg,
       ),
@@ -934,6 +1064,9 @@ class _Session {
   /// Sends STREAM_STATE on Full entry/exit (and when forced, e.g. as reply to
   /// STREAM_CONTROL) and (re)starts or stops the frame timer.
   void _publishStream({bool force = false}) {
+    if (_burstActive && (_g.effective != 1 || _g.overrideKind == 2)) {
+      _endBurst('mode changed to ${_g.effective}', aborted: true);
+    }
     final active = _g.streamActive;
     final changed =
         active != _publishedActive ||
@@ -1151,6 +1284,8 @@ class _Session {
       );
     }
     _closed = true;
+    // Spec: the in-flight state is cleared on reconnect; a burst does not survive a drop.
+    if (_burstActive) _endBurst('connection lost', aborted: true);
     _helloTimer?.cancel();
     _ackTimer?.cancel();
     _statusTimer?.cancel();

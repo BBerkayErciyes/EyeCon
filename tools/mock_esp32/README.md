@@ -24,6 +24,8 @@ Select with `--scenario <name>` (files in `scenarios/`). An unknown name fails a
 | `happy_path` (default) | Normal handshake, boots in Saver (nothing saved), STATUS every 5 s, TOF every 100 ms per side, ping every 5 s |
 | `slow_handshake` | HELLO delayed 4 s (override with `--hello-delay-ms <n>`) to exercise the app's 3 s timeout |
 | `mode_flow` | Boots in Home (`savedMode` 0); scripted triple presses cycle the mode, then battery 14 -> 4 -> 50. Keeps the AP on in Critical (`criticalApOff: false`) so the script can finish |
+| `saver_burst` | Boots in Saver; `burst both` 1.5 s after each handshake: reason-0 FRAMEs (flags first + both sides), <= 5 frames in 1 s, one in flight, next 100 ms after each FRAME_DONE |
+| `saver_burst_no_ack` | Like `saver_burst`, but FRAME_DONE is ignored (`dropFrameDone`): the 1 s ack timeout paces the burst, so one frame per second |
 | `streaming` | Boots in Full (`savedMode` 2): FRAMEs at 10 fps (STREAM_CONTROL changes it) |
 | `sos_no_ack` | SOS_EVENT at +1.5 s; SOS_ACK is never accepted; attempts 1..10 (budget per connection), then the "failed" haptic (local log only), back to normal, nothing pending. A drop before that resumes at attempt 1 with a new budget inside the 60 s cap |
 | `sos_reconnect` | SOS hold at +1 s and a drop (1011) in the same instant, refused for 3 s; after the reconnect the SOS restarts at attempt 1 (the app must not dedupe by attempt number) |
@@ -47,6 +49,7 @@ Scenario fields (all optional except `name`; defaults in brackets):
 | `criticalApOff` [true], `criticalDropDelayMs` [300] | Critical: AP off this long after STATUS + MODE_STATE |
 | `criticalWindowMs` [30000], `criticalWindowSosMaxMs` [60000] | Critical SOS window (D5, one clock): idle close with no SOS; while an SOS is active the idle timer is paused and the window closes at the latest this long after the hold |
 | `dropAfterMs`, `downMs` [0], `dropCount` [1], `dropCloseCode` [1011] | Scripted drop after the handshake and the refuse window |
+| `burstFrames` [5], `burstIntervalMs` [100], `burstDurationMs` [1000], `frameDoneDelayMs` [0], `burstAckTimeoutMs` [1000], `dropFrameDone` [false] | Saver burst: max frames, minimum gap between frames, window length, delay from FRAME_DONE to the next frame, the glasses' ack timeout (next frame without FRAME_DONE), and ignoring burst FRAME_DONE as if lost |
 | `silent`, `stopPongs`, `ignoreCapture` | Fault switches (see the table above) |
 | `streamFpsMax` [10], `streamQuality` [12], `caps`, `firmware`, `helloProtocolVersion`, `helloMinCompatible` | HELLO and stream defaults |
 
@@ -59,6 +62,7 @@ syntax as the console. `"once": true` runs a step only after the first handshake
 |---|---|
 | `b <single\|double\|triple> [left\|right]` | Emit BUTTON_EVENT (`short` = single). Triple also cycles the mode Home > Saver > Full, also in Low (effective capped to Saver). In Critical a press only wakes the AP / restarts the window's idle timer |
 | `sos` | 5 s hold: SOS_EVENT, retransmit every 1 s until SOS_ACK (10 attempts per connection, 60 s overall). With no client or during the handshake it is queued and sent after the next HELLO_ACK; a drop keeps it pending |
+| `burst [left\|right\|both]` | Saver burst now (the ToF trigger fired): reason-0 FRAMEs, bit0 on the first, bit1/bit2 for the side(s), the ToF distances of the moment in the header. One frame in flight; the next follows FRAME_DONE (+ `frameDoneDelayMs`, >= `burstIntervalMs` after the last) or `burstAckTimeoutMs` without it. Ends after `burstFrames` or `burstDurationMs`; aborted by a drop or a switch out of Saver (a late FRAME_DONE is then ignored). Refused outside Saver and in Critical |
 | `battery <0-100>` | Set battery %; Low < 15 (exit >= 18), Critical < 5 (exit >= 8). STATUS at once only when a flag changes; a plain % change shows up in the next periodic STATUS |
 | `drop` | Close the socket now with `dropCloseCode`, refuse connections for `downMs` |
 | `tof <mm\|none\|invalid> [left\|right\|both]` | Set the distance. `none` = out of range (status 1, 0xFFFF), `invalid` = status 2, 0xFFFF |
@@ -98,10 +102,12 @@ syntax as the console. `"once": true` runs a step only after the first handshake
 
 ## Mock gaps
 
-- No Saver bursts (`reason=0`, burst flags, per-side ToF trigger, cooldown). Only on-demand and Full frames.
+- Saver bursts are started by the `burst` command / script step only. Not modelled: the per-side ToF trigger (< 2.0 m,
+  re-arm > 2.5 m), the 3 s per-side cooldown, and the camera time between frames (use `frameDoneDelayMs`). CAPTURE_REQUEST
+  stays a single reason-2 frame (spec).
 - A "drop" (scripted, `drop`, Critical AP off, window close) is a WebSocket close frame (1011). A real Wi-Fi loss or
   AP off has no close frame (half-open socket); dart:io cannot send a TCP reset.
-- FRAME headers always carry 0xFFFF for the two ToF distances.
+- FRAME headers carry 0xFFFF for the two ToF distances, except burst frames (the current `tof` values).
 - Liveness (#9): dart:io only exposes `pingInterval`. It closes 1001 after **one** ping goes unanswered for one
   interval (5-10 s of silence), not after "2 missed pongs or 12 s without traffic". The mock cannot see incoming
   pings or pongs, so a traffic-based 12 s idle timer would drop a phone that only answers pings.
