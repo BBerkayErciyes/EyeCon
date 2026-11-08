@@ -1,5 +1,8 @@
 # YOLO quality: evidence, policy and evaluation procedure
 
+> Labelled photo set (2026-11-08): photos are labelled with `docs/photo_labeling_guide.md` (Turkish) and evaluated per app
+> profile with `tools/model_eval/` (see its `README.md`; PC only, no phone latency).
+
 ## 1. What was measured (PC, `ai_vision_models/`, same frames for every row)
 
 Source frames: the two stock Ultralytics images (`bus.jpg`, `zidane.jpg`) and `mobile_app/assets/benchmark/bus_640x480.jpg`.
