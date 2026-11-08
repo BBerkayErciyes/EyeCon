@@ -5,19 +5,27 @@ Amaç: Uygulamadaki nesne tanıma modellerini (Hızlı, Dengeli, Doğru) gerçek
 karşılaştırmak. Fotoğrafları ve `labels.csv` dosyasını hazırlarsınız; değerlendirmeyi
 `tools/model_eval` aracı yapar (bkz. `tools/model_eval/README.md`).
 
+**Hızlı başlangıç:**
+1. Fotoğrafları çekin (bölüm 1-3) ve aynı klasöre koyun.
+2. Aynı klasörde `labels.csv` yazın (bölüm 4-5).
+3. Kontrol edin: `.venv\Scripts\python tools\model_eval\evaluate.py --labels KLASOR\labels.csv --check-only`
+
 ## 1. Hangi fotoğraflar
 
-Toplam **en az 40, tercihen 60** fotoğraf. Her sahne türünden birkaç tane:
+Toplam **en az 20** fotoğraf (Trello kartı), mümkünse daha fazlası. Kişi başı 10: Yaren ve Zeynep
+her biri tablodaki her sahneden aşağıdaki sayının yaklaşık yarısını çeker (tek sayılarda paylaşın).
 
-| Sahne | Adet (yaklaşık) | Örnek |
+| Sahne | Adet (20 için) | Örnek |
 |---|---|---|
-| Oda (yatak odası, salon) | 10 | sandalye, kanepe, yatak, televizyon |
-| Koridor | 8 | boş koridor, koridorda kişi, koridorda çanta |
-| Masa | 8 | masa ve sandalyeler, masada dizüstü bilgisayar |
-| Kapı | 6 | kapalı kapı, açık kapı, kapının önünde nesne |
-| Merdiven | 6 | merdiven başı, merdivenin önü |
-| Kalabalık | 6 | birkaç kişinin olduğu ortak alan, kantin |
-| Boş / engelsiz | 6 | boş duvar, boş koridor (yanlış alarm ölçümü için önemli) |
+| Oda (yatak odası, salon) | 3 | sandalye, kanepe, yatak, televizyon |
+| Koridor | 3 | boş koridor, koridorda kişi, koridorda çanta |
+| Masa | 3 | masa ve sandalyeler, masada dizüstü bilgisayar |
+| Kapı | 3 | kapalı kapı, açık kapı, kapının önünde nesne |
+| Merdiven | 2 | merdiven başı, merdivenin önü |
+| Kalabalık | 3 | birkaç kişinin olduğu ortak alan, kantin |
+| Boş / engelsiz | 3 | boş duvar, boş koridor (yanlış alarm ölçümü için önemli) |
+
+Daha fazla çekerseniz aynı oranı koruyun.
 
 Not: kapı ve merdiven **modelin tanıdığı sınıflar değildir** (listede yok). Bu fotoğraflar yine de
 gereklidir: modelin orada yanlışlıkla bir şey "görüp görmediğini" ölçeriz. Kapıyı ya da merdiveni
@@ -85,6 +93,10 @@ kalabalik_01.jpg,person;backpack,yes
 (sandalye, masa, kişi, çanta, kapalı kapı, merdiven başı dahil; listede olmasa bile).
 Kenarda duran, yolu kesmeyen nesne için **no**. Kararsız kalırsanız: "kameranın tam önündeki
 koridorda 2 m içinde çarpabileceğim bir şey var mı?" sorusunu sorun.
+
+**obstacle=yes işaretlediysen, yolu kesen nesneyi objects alanına da yaz. Aksi halde araç engeli
+tespit edemez.** (Nesne bölüm 5'teki listede varsa; kapı ve merdiven gibi listede olmayanlar
+`objects`'e yazılmaz, yalnızca `obstacle=yes` işaretlenir.)
 
 ## 5. İzin verilen sınıflar (modelin tanıdığı 80 sınıf)
 
@@ -189,7 +201,7 @@ Araç, Türkçe ya da yanlış yazılmış bir adı reddeder ve doğrusunu öner
 
 ## 6. Kontrol listesi
 
-- [ ] En az 40 fotoğraf, yukarıdaki sahne türlerinin hepsinden var (boş/engelsiz dahil).
+- [ ] En az 20 fotoğraf (kişi başı 10), yukarıdaki sahne türlerinin hepsinden var (boş/engelsiz dahil).
 - [ ] Dosya adları `sahne_numara.jpg`, Türkçe karakter ve boşluk yok.
 - [ ] Hiçbir fotoğrafta tanınabilir yüz ya da özel bilgi yok; çekilen kişilerden izin alındı.
 - [ ] `labels.csv` UTF-8, başlık satırı `filename,objects,obstacle`.
