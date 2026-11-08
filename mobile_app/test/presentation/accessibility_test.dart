@@ -277,7 +277,7 @@ void main() {
       await pump(tester, const SettingsPage());
 
       for (final text in [
-        'Kaydet ve doğrula',
+        'Kaydet ve onayla',
         'Gözlüğü kaydet',
         'Bağlantıyı dene',
       ]) {

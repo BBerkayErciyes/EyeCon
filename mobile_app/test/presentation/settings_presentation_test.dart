@@ -90,11 +90,11 @@ void main() {
         .widgetList<Text>(find.byType(Text))
         .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '');
 
-    expect(texts.any((t) => t.toLowerCase().contains('doğrulandı')), isFalse);
+    expect(texts.any((t) => t.toLowerCase().contains('doğrula')), isFalse);
     expect(
       screenReaderStops(
         tester,
-      ).any((l) => l.toLowerCase().contains('doğrulandı')),
+      ).any((l) => l.toLowerCase().contains('doğrula')),
       isFalse,
     );
 
