@@ -179,13 +179,19 @@ class WebSocketClientLink {
     _setState(DeviceConnectionState.listening);
   }
 
-  /// Uyumsuzluk nedeniyle durmuş bağlantıyı yeniden dener (ör. güncelleme sonrası).
+  /// Yeniden dener: uyumsuzluk nedeniyle durmuş bağlantıyı (ör. güncelleme sonrası)
+  /// açar; bağlı değilken de bekleyen geri çekilme süresini atlayıp hemen bağlanır.
+  /// Bağlıyken bir şey yapmaz.
   void retry() {
-    if (!_running || !_blocked) return;
+    if (!_running || _handshaken || _channel != null) return;
 
     _blocked = false;
     _attempt = 0;
-    _setState(DeviceConnectionState.listening);
+    _reconnectTimer?.cancel();
+
+    if (_state != DeviceConnectionState.listening) {
+      _setState(DeviceConnectionState.listening);
+    }
 
     unawaited(_connect());
   }

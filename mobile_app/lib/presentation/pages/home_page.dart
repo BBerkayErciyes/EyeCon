@@ -12,6 +12,7 @@ import '../widgets/big_button.dart';
 import 'settings_page.dart';
 import '../widgets/developer_panel.dart';
 import '../widgets/device_status_card.dart';
+import '../widgets/device_extras.dart';
 import '../widgets/developer_tools.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/read_text_section.dart';
@@ -96,7 +97,13 @@ class HomePage extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _StatusCard(state: state),
+        if (environment == AppEnvironment.device &&
+            (_statusOf(state) == _HomeStatus.disconnected ||
+                _statusOf(state) == _HomeStatus.incompatible))
+          const ConnectionRetryButton(),
         const DeviceStatusCard(),
+        const DeviceModeIndicator(),
+        const DeviceFramePreview(),
         for (final issue in state.issues) _IssueBanner(text: issue.message),
         const SizedBox(height: 24),
         BigButton(

@@ -1,0 +1,42 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../domain/entities/camera_frame.dart';
+import '../../domain/entities/operating_mode.dart';
+import '../app_environment.dart';
+import 'device_providers.dart';
+import 'mode_providers.dart';
+
+/// Mode as the glasses report it (MODE_STATE), device mode only. Emits nothing until the first
+/// MODE_STATE of a connection arrives: the UI never shows an app-side guess.
+final StreamProvider<ModeState> deviceModeStateProvider =
+    StreamProvider<ModeState>((ref) {
+      if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
+        return const Stream<ModeState>.empty();
+      }
+
+      return ref.watch(modePortProvider).states;
+    });
+
+/// "Retry now" for a lost or blocked connection; null outside device mode.
+final Provider<void Function()?> deviceRetryProvider =
+    Provider<void Function()?>((ref) {
+      if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
+        return null;
+      }
+
+      return ref.watch(webSocketClientLinkProvider).retry;
+    });
+
+/// Debug builds only: show the latest glasses frame. `kDebugMode` is a compile-time constant,
+/// so in release the preview code path is never built or subscribed.
+final Provider<bool> framePreviewEnabledProvider = Provider<bool>(
+  (ref) =>
+      kDebugMode && ref.watch(appEnvironmentProvider) == AppEnvironment.device,
+);
+
+/// Raw frames from the glasses (no acknowledgement side effects).
+final Provider<Stream<CameraFrame>> deviceFrameStreamProvider =
+    Provider<Stream<CameraFrame>>(
+      (ref) => ref.watch(webSocketClientLinkProvider).frames,
+    );
