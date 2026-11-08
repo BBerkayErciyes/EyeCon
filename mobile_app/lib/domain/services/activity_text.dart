@@ -1,4 +1,5 @@
 import '../entities/persistence.dart';
+import 'obstacle_announcement_formatter.dart';
 
 /// Olay günlüğü satırının ana ekranda gösterilen kısa Türkçe metni.
 String describeEvent(EventLogEntry entry) {
@@ -40,8 +41,13 @@ String describeEvent(EventLogEntry entry) {
     case EventType.obstacle:
       final name = p['class'];
 
+      final mm = p['distanceMm'];
+      final distance = mm is int
+          ? ', ${const ObstacleAnnouncementFormatter().distanceText(mm)}'
+          : '';
+
       return 'Engel: ${_direction('${p['direction']}')}'
-          '${name == null ? '' : ' $name'}';
+          '${name == null ? '' : ' $name'}$distance';
     case EventType.barcode:
       return 'Barkod okundu';
     case EventType.error:
@@ -71,4 +77,13 @@ String recognitionKindLabel(RecognitionKind kind) => switch (kind) {
   RecognitionKind.object => 'Nesne',
   RecognitionKind.text => 'Metin',
   RecognitionKind.barcode => 'Barkod',
+};
+
+/// Where a recognition was started from; null when the trigger says nothing
+/// reliable (automatic mode triggers).
+String? recognitionSourceLabel(RecognitionTrigger trigger) => switch (trigger) {
+  RecognitionTrigger.buttonSingle ||
+  RecognitionTrigger.buttonDouble => 'Gözlükten başlatıldı',
+  RecognitionTrigger.ui => 'Telefondan başlatıldı',
+  RecognitionTrigger.saver || RecognitionTrigger.full => null,
 };

@@ -132,9 +132,14 @@ class HomePage extends ConsumerWidget {
         const SizedBox(height: 16),
         const SearchSelector(),
         const SizedBox(height: 16),
-        const _AnalysisCard(),
         const LastResultCard(),
-        const RecentActivityCard(),
+        // Two passive summaries read as one screen-reader stop.
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: const [_AnalysisCard(), RecentActivityCard()],
+          ),
+        ),
         if (environment != AppEnvironment.device) ...[
           const SizedBox(height: 16),
           const DeveloperTools(),
@@ -428,6 +433,7 @@ class _AnalysisCard extends ConsumerWidget {
 
     return Semantics(
       container: true,
+      header: true,
       label: 'Son analiz. $text',
       child: ExcludeSemantics(
         child: Card(

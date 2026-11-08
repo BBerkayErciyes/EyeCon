@@ -5,6 +5,7 @@ import '../../data/device/device_signal_source.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../app_environment.dart';
+import 'persistence_providers.dart';
 import 'device_providers.dart';
 import 'mode_providers.dart';
 
@@ -18,6 +19,15 @@ final StreamProvider<ModeState> deviceModeStateProvider =
 
       return ref.watch(modePortProvider).states;
     });
+
+/// SSID of the paired glasses (display only; never logged). Null when none is paired.
+final FutureProvider<String?> pairedSsidProvider = FutureProvider<String?>((
+  ref,
+) async {
+  final device = await ref.watch(pairedDeviceStoreProvider).active();
+
+  return device?.ssid;
+});
 
 /// "Retry now" for a lost, blocked or network-failed connection; null outside device mode.
 /// The device signal source re-joins the glasses' Wi-Fi first, then retries the WebSocket.
