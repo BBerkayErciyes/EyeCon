@@ -1,15 +1,6 @@
-enum HapticSide {
-  left,
-  right,
-  both,
-}
+enum HapticSide { left, right, both }
 
-enum HapticPattern {
-  pulse,
-  doublePulse,
-  rapid,
-  continuous,
-}
+enum HapticPattern { pulse, doublePulse, rapid, continuous }
 
 class HapticCommand {
   final HapticSide side;

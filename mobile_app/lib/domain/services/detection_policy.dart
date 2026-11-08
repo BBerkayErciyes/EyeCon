@@ -165,16 +165,19 @@ class DetectionPolicy {
       'saver': ModelProfile.fast,
       'lowBattery': ModelProfile.fast,
     },
-  })  : assert(smoothingRequired >= 1),
-        assert(smoothingRequired <= smoothingWindow),
-        assert(mediumConfidence <= highConfidence),
-        assert(overlayMinConfidence <= mediumConfidence);
+  }) : assert(smoothingRequired >= 1),
+       assert(smoothingRequired <= smoothingWindow),
+       assert(mediumConfidence <= highConfidence),
+       assert(overlayMinConfidence <= mediumConfidence);
 
   static const DetectionPolicy defaults = DetectionPolicy();
 
   /// Güç moduna göre otomatik profil. Düşük pil geçersiz kılması modu ezer
   /// (Saver ve Low-Battery: fast; Home/Full: balanced). Hiçbir zaman `accurate` dönmez.
-  ModelProfile profileForMode(OperatingMode mode, [ModeOverride override = ModeOverride.none]) {
+  ModelProfile profileForMode(
+    OperatingMode mode, [
+    ModeOverride override = ModeOverride.none,
+  ]) {
     final key = override == ModeOverride.lowBattery ? 'lowBattery' : mode.name;
 
     return powerModeProfiles[key] ?? defaultModelProfile;
@@ -270,7 +273,8 @@ class DetectionPolicy {
 
   /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
   bool isObstacleClass(String className) =>
-      obstacleClasses.contains(className) && !ignoredClasses.contains(className);
+      obstacleClasses.contains(className) &&
+      !ignoredClasses.contains(className);
 
   double highFor(String className) =>
       classHighConfidence[className] ?? highConfidence;
@@ -300,19 +304,25 @@ class DetectionPolicy {
 
     return DetectionPolicy(
       modelConfidence: number('modelConfidence', base.modelConfidence),
-      overlayMinConfidence:
-          number('overlayMinConfidence', base.overlayMinConfidence),
+      overlayMinConfidence: number(
+        'overlayMinConfidence',
+        base.overlayMinConfidence,
+      ),
       mediumConfidence: number('mediumConfidence', base.mediumConfidence),
       highConfidence: number('highConfidence', base.highConfidence),
       mediumStyle: style == 'generic'
           ? MediumStyle.generic
           : style == 'hedged'
-              ? MediumStyle.hedged
-              : base.mediumStyle,
-      genericMinConfidence:
-          number('genericMinConfidence', base.genericMinConfidence),
-      visionOnlyMinConfidence:
-          number('visionOnlyMinConfidence', base.visionOnlyMinConfidence),
+          ? MediumStyle.hedged
+          : base.mediumStyle,
+      genericMinConfidence: number(
+        'genericMinConfidence',
+        base.genericMinConfidence,
+      ),
+      visionOnlyMinConfidence: number(
+        'visionOnlyMinConfidence',
+        base.visionOnlyMinConfidence,
+      ),
       dangerBypassMm: integer('dangerBypassMm', base.dangerBypassMm),
       classHighConfidence: perClass is Map
           ? {
@@ -325,15 +335,19 @@ class DetectionPolicy {
       smoothingWindow: integer('smoothingWindow', base.smoothingWindow),
       smoothingRequired: integer('smoothingRequired', base.smoothingRequired),
       instantConfidence: number('instantConfidence', base.instantConfidence),
-      defaultModelProfile:
-          ModelProfile.parse(json['defaultModelProfile'] as String?),
+      defaultModelProfile: ModelProfile.parse(
+        json['defaultModelProfile'] as String?,
+      ),
       modelProfiles: _profiles(json['modelProfiles'], base.modelProfiles),
-      powerModeProfiles:
-          _powerModes(json['powerModeProfiles'], base.powerModeProfiles),
-      confidenceScaleEnabled: _scale(json['confidenceScale'])?['enabled'] == true,
+      powerModeProfiles: _powerModes(
+        json['powerModeProfiles'],
+        base.powerModeProfiles,
+      ),
+      confidenceScaleEnabled:
+          _scale(json['confidenceScale'])?['enabled'] == true,
       defaultConfidenceScale:
           (_scale(json['confidenceScale'])?['default'] as num?)?.toDouble() ??
-              base.defaultConfidenceScale,
+          base.defaultConfidenceScale,
       confidenceScaleByModel: _scaleVariants(
         _scale(json['confidenceScale'])?['variants'],
         base.confidenceScaleByModel,

@@ -12,12 +12,16 @@ void main() {
     expect(policy.smoothingRequired, 3);
   });
 
-  test('dosya okunamazsa ya da bozuksa derlenmiş varsayılan kullanılır', () async {
-    final missing =
-        await loadDetectionPolicy(loader: (_) async => throw Exception('yok'));
-    final broken = await loadDetectionPolicy(loader: (_) async => '{bozuk');
+  test(
+    'dosya okunamazsa ya da bozuksa derlenmiş varsayılan kullanılır',
+    () async {
+      final missing = await loadDetectionPolicy(
+        loader: (_) async => throw Exception('yok'),
+      );
+      final broken = await loadDetectionPolicy(loader: (_) async => '{bozuk');
 
-    expect(missing, same(DetectionPolicy.defaults));
-    expect(broken, same(DetectionPolicy.defaults));
-  });
+      expect(missing, same(DetectionPolicy.defaults));
+      expect(broken, same(DetectionPolicy.defaults));
+    },
+  );
 }

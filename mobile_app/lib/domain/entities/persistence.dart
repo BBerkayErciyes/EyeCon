@@ -85,7 +85,9 @@ class UserSettings {
       modelProfile: modelProfile ?? this.modelProfile,
       modelProfileAuto: modelProfileAuto ?? this.modelProfileAuto,
       capturePreset: capturePreset ?? this.capturePreset,
-      modelVariant: clearModelVariant ? null : (modelVariant ?? this.modelVariant),
+      modelVariant: clearModelVariant
+          ? null
+          : (modelVariant ?? this.modelVariant),
       onboardingDone: onboardingDone ?? this.onboardingDone,
     );
   }
@@ -108,19 +110,19 @@ class UserSettings {
 
   @override
   int get hashCode => Object.hash(
-        ttsRate,
-        ttsVolume,
-        hapticIntensity,
-        lastUserMode,
-        emergencyName,
-        emergencyNumber,
-        emergencyVerifiedAt,
-        modelProfile,
-        modelProfileAuto,
-        capturePreset,
-        modelVariant,
-        onboardingDone,
-      );
+    ttsRate,
+    ttsVolume,
+    hapticIntensity,
+    lastUserMode,
+    emergencyName,
+    emergencyNumber,
+    emergencyVerifiedAt,
+    modelProfile,
+    modelProfileAuto,
+    capturePreset,
+    modelVariant,
+    onboardingDone,
+  );
 }
 
 enum EventType {

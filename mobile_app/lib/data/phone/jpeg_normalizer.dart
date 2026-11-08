@@ -55,7 +55,11 @@ FrameNormalizer jpegNormalizer({
       );
     }
 
-    final rotated = await compute(rotateJpeg, (jpeg, degrees, info.exifOrientation != null));
+    final rotated = await compute(rotateJpeg, (
+      jpeg,
+      degrees,
+      info.exifOrientation != null,
+    ));
 
     return UprightJpeg(
       bytes: rotated,

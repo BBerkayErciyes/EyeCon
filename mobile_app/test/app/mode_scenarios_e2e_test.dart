@@ -98,10 +98,10 @@ class _Harness {
           }),
         ),
         scenarioEngineProvider.overrideWithValue(engine),
-        modeControllerProvider
-            .overrideWithValue(ModeController(clock: () => now)),
-        signalSourceProvider
-            .overrideWithValue(_ManualSource(engine, scenario)),
+        modeControllerProvider.overrideWithValue(
+          ModeController(clock: () => now),
+        ),
+        signalSourceProvider.overrideWithValue(_ManualSource(engine, scenario)),
         ttsProvider.overrideWithValue(tts),
         hapticProvider.overrideWithValue(FakeHaptic()),
         objectDetectorProvider.overrideWithValue(
@@ -185,7 +185,9 @@ Scenario _withEvents(List<ScenarioEvent> events, {int seconds = 10}) {
     description: '',
     duration: Duration(seconds: seconds),
     image: ScenarioImage.scene,
-    keyframes: const [ScenarioKeyframe(Duration.zero, leftMm: 3500, rightMm: 3500)],
+    keyframes: const [
+      ScenarioKeyframe(Duration.zero, leftMm: 3500, rightMm: 3500),
+    ],
     events: events,
   );
 }
@@ -211,7 +213,10 @@ void main() {
       // 1 sn: üçlü basış -> Tasarruf.
       await h.advance(0.3);
       expect(h.mode.effective, OperatingMode.saver);
-      expect(h.tts.spoken, contains('Tasarruf modu. Yakın engelde görüntü alınır.'));
+      expect(
+        h.tts.spoken,
+        contains('Tasarruf modu. Yakın engelde görüntü alınır.'),
+      );
 
       // 3 sn'de engel 1,2 m'ye gelir: Tasarruf'ta tetiklenen kareler.
       await h.advance(3.5);
@@ -250,80 +255,87 @@ void main() {
       );
     });
 
-    test('mod değişimleri günlüğe yazılır ve son mod kalıcılaştırılır',
-        () async {
-      await h.start();
-      await h.advance(12.0);
+    test(
+      'mod değişimleri günlüğe yazılır ve son mod kalıcılaştırılır',
+      () async {
+        await h.start();
+        await h.advance(12.0);
 
-      final types = h.log.entries.map((e) => e.type).toList();
+        final types = h.log.entries.map((e) => e.type).toList();
 
-      expect(types.where((t) => t == EventType.button), hasLength(3));
-      expect(types.where((t) => t == EventType.modeChange), hasLength(3));
-      expect((await h.settings.load()).lastUserMode, OperatingMode.home);
-    });
+        expect(types.where((t) => t == EventType.button), hasLength(3));
+        expect(types.where((t) => t == EventType.modeChange), hasLength(3));
+        expect((await h.settings.load()).lastUserMode, OperatingMode.home);
+      },
+    );
   });
 
   group('Pil azalıyor', () {
     setUp(() => h = _Harness(Scenarios.lowBattery));
 
-    test('düşük pilde Tam, Tasarruf\'a düşer; toparlanınca geri döner',
-        () async {
-      await h.start();
+    test(
+      'düşük pilde Tam, Tasarruf\'a düşer; toparlanınca geri döner',
+      () async {
+        await h.start();
 
-      await h.advance(1.5);
-      expect(h.mode.effective, OperatingMode.full);
+        await h.advance(1.5);
+        expect(h.mode.effective, OperatingMode.full);
 
-      // %14: Full -> Saver (kullanıcı modu korunur).
-      await h.advance(2.0);
-      expect(h.mode.overrideKind, ModeOverride.lowBattery);
-      expect(h.mode.effective, OperatingMode.saver);
-      expect(h.mode.userMode, OperatingMode.full);
-      expect(
-        h.tts.spoken,
-        contains('Pil düşük. Tam mod yerine tasarruf modu kullanılıyor.'),
-      );
+        // %14: Full -> Saver (kullanıcı modu korunur).
+        await h.advance(2.0);
+        expect(h.mode.overrideKind, ModeOverride.lowBattery);
+        expect(h.mode.effective, OperatingMode.saver);
+        expect(h.mode.userMode, OperatingMode.full);
+        expect(
+          h.tts.spoken,
+          contains('Pil düşük. Tam mod yerine tasarruf modu kullanılıyor.'),
+        );
 
-      // %17: histerezis, hâlâ düşük. %18: Tam'a döner.
-      await h.advance(1.0);
-      expect(h.mode.effective, OperatingMode.saver);
-      await h.advance(1.0);
-      expect(h.mode.overrideKind, ModeOverride.none);
-      expect(h.mode.effective, OperatingMode.full);
-    });
+        // %17: histerezis, hâlâ düşük. %18: Tam'a döner.
+        await h.advance(1.0);
+        expect(h.mode.effective, OperatingMode.saver);
+        await h.advance(1.0);
+        expect(h.mode.overrideKind, ModeOverride.none);
+        expect(h.mode.effective, OperatingMode.full);
+      },
+    );
 
-    test('kritik pilde bağlantı kapanır; %8 üstünde yeniden bağlanır',
-        () async {
-      await h.start();
-      await h.advance(6.5);
+    test(
+      'kritik pilde bağlantı kapanır; %8 üstünde yeniden bağlanır',
+      () async {
+        await h.start();
+        await h.advance(6.5);
 
-      expect(h.mode.power, PowerState.criticalStandby);
-      expect(h.mode.overrideKind, ModeOverride.critical);
-      expect(h.mode.effective, OperatingMode.home);
-      expect(h.tts.spoken.any((t) => t.startsWith('Pil kritik')), isTrue);
+        expect(h.mode.power, PowerState.criticalStandby);
+        expect(h.mode.overrideKind, ModeOverride.critical);
+        expect(h.mode.effective, OperatingMode.home);
+        expect(h.tts.spoken.any((t) => t.startsWith('Pil kritik')), isTrue);
 
-      // Kritikken kare akışı yok.
-      final from = h.now;
-      await h.advance(1.0);
-      expect(h.framesBetween(from, h.now), 0);
+        // Kritikken kare akışı yok.
+        final from = h.now;
+        await h.advance(1.0);
+        expect(h.framesBetween(from, h.now), 0);
 
-      // %9: Grace -> erişim noktası döner, telefon katılır.
-      await h.advance(1.0);
-      expect(h.mode.power, PowerState.active);
-      expect(h.mode.userMode, OperatingMode.full);
-      expect(
-        h.tts.spoken.any((t) => t.contains('yeniden bağlanıyor')),
-        isTrue,
-      );
-      // %9 hâlâ düşük bölgede: Full yerine Saver.
-      expect(h.mode.effective, OperatingMode.saver);
-    });
+        // %9: Grace -> erişim noktası döner, telefon katılır.
+        await h.advance(1.0);
+        expect(h.mode.power, PowerState.active);
+        expect(h.mode.userMode, OperatingMode.full);
+        expect(
+          h.tts.spoken.any((t) => t.contains('yeniden bağlanıyor')),
+          isTrue,
+        );
+        // %9 hâlâ düşük bölgede: Full yerine Saver.
+        expect(h.mode.effective, OperatingMode.saver);
+      },
+    );
 
     test('geçersiz kılmalar olay günlüğüne yazılır', () async {
       await h.start();
       await h.advance(9.0);
 
-      final overrides =
-          h.log.entries.where((e) => e.type == EventType.override).toList();
+      final overrides = h.log.entries
+          .where((e) => e.type == EventType.override)
+          .toList();
 
       expect(overrides, isNotEmpty);
       expect(
@@ -340,10 +352,9 @@ void main() {
       await h.advance(2.0);
 
       expect(h.call.calls, ['+905551112233']);
-      expect(
-        h.container.read(mockDeviceEventsProvider).acks,
-        [SosOutcome.callPlaced],
-      );
+      expect(h.container.read(mockDeviceEventsProvider).acks, [
+        SosOutcome.callPlaced,
+      ]);
       expect(h.tts.spoken, contains('Arama başlatıldı.'));
 
       final sos = h.log.entries.singleWhere((e) => e.type == EventType.sos);
@@ -357,45 +368,56 @@ void main() {
       await h.advance(2.0);
 
       expect(h.call.calls, isEmpty);
+      expect(h.container.read(mockDeviceEventsProvider).acks, [
+        SosOutcome.failed,
+      ]);
       expect(
-        h.container.read(mockDeviceEventsProvider).acks,
-        [SosOutcome.failed],
-      );
-      expect(
-        h.tts.spoken.any((t) => t.contains('doğrulanmış acil durum kişisi yok')),
+        h.tts.spoken.any(
+          (t) => t.contains('doğrulanmış acil durum kişisi yok'),
+        ),
         isTrue,
       );
     });
 
-    test('kritik pil: düğme uyandırır, SOS penceresinde arama yapılır',
-        () async {
-      h = _Harness(Scenarios.sosCritical);
-      await h.start();
+    test(
+      'kritik pil: düğme uyandırır, SOS penceresinde arama yapılır',
+      () async {
+        h = _Harness(Scenarios.sosCritical);
+        await h.start();
 
-      await h.advance(2.0);
-      expect(h.mode.power, PowerState.criticalStandby);
+        await h.advance(2.0);
+        expect(h.mode.power, PowerState.criticalStandby);
 
-      // 3 sn: tek basış uyandırır (tanıma çalışmaz); SosWindow açılır.
-      await h.advance(1.5);
-      expect(h.mode.power, PowerState.sosWindow);
-      expect(h.recognitions.records, isEmpty);
-      expect(h.tts.spoken.any((t) => t.contains('Acil durum penceresi')), isTrue);
+        // 3 sn: tek basış uyandırır (tanıma çalışmaz); SosWindow açılır.
+        await h.advance(1.5);
+        expect(h.mode.power, PowerState.sosWindow);
+        expect(h.recognitions.records, isEmpty);
+        expect(
+          h.tts.spoken.any((t) => t.contains('Acil durum penceresi')),
+          isTrue,
+        );
 
-      // 4 sn: SOS -> arama.
-      await h.advance(1.5);
-      expect(h.call.calls, ['+905551112233']);
-      expect(h.mode.power, PowerState.sosWindow);
+        // 4 sn: SOS -> arama.
+        await h.advance(1.5);
+        expect(h.call.calls, ['+905551112233']);
+        expect(h.mode.power, PowerState.sosWindow);
 
-      // Onaydan 30 sn sonra pencere kapanır.
-      await h.jump(const Duration(seconds: 31));
-      expect(h.mode.power, PowerState.criticalStandby);
-    });
+        // Onaydan 30 sn sonra pencere kapanır.
+        await h.jump(const Duration(seconds: 31));
+        expect(h.mode.power, PowerState.criticalStandby);
+      },
+    );
   });
 
   group('düğme eylemleri', () {
     test('tek basış: tanır, özetler ve RecognitionResult yazar', () async {
       h = _Harness(
-        _withEvents([ScenarioEvent.button(const Duration(seconds: 1), ButtonGesture.single)]),
+        _withEvents([
+          ScenarioEvent.button(
+            const Duration(seconds: 1),
+            ButtonGesture.single,
+          ),
+        ]),
       );
       await h.start();
       await h.advance(2.0);
@@ -410,7 +432,12 @@ void main() {
 
     test('çift basış: metin okur ve kaydeder', () async {
       h = _Harness(
-        _withEvents([ScenarioEvent.button(const Duration(seconds: 1), ButtonGesture.double)]),
+        _withEvents([
+          ScenarioEvent.button(
+            const Duration(seconds: 1),
+            ButtonGesture.double,
+          ),
+        ]),
       );
       h.reader.result = 'Çıkış';
       await h.start();
@@ -427,40 +454,48 @@ void main() {
   });
 
   group('Offline-Reflex', () {
-    test('istemci kopar, 2 dk sonra uykuya geçer; düğme uyandırır ve modu geri verir',
-        () async {
-      h = _Harness(
-        _withEvents([
-          ScenarioEvent.button(const Duration(milliseconds: 500), ButtonGesture.triple),
-          ScenarioEvent.connection(const Duration(seconds: 2), false),
-          ScenarioEvent.button(const Duration(seconds: 6), ButtonGesture.single),
-          ScenarioEvent.connection(const Duration(seconds: 6), true),
-        ]),
-      );
-      await h.start();
+    test(
+      'istemci kopar, 2 dk sonra uykuya geçer; düğme uyandırır ve modu geri verir',
+      () async {
+        h = _Harness(
+          _withEvents([
+            ScenarioEvent.button(
+              const Duration(milliseconds: 500),
+              ButtonGesture.triple,
+            ),
+            ScenarioEvent.connection(const Duration(seconds: 2), false),
+            ScenarioEvent.button(
+              const Duration(seconds: 6),
+              ButtonGesture.single,
+            ),
+            ScenarioEvent.connection(const Duration(seconds: 6), true),
+          ]),
+        );
+        await h.start();
 
-      await h.advance(1.5);
-      expect(h.mode.effective, OperatingMode.saver);
+        await h.advance(1.5);
+        expect(h.mode.effective, OperatingMode.saver);
 
-      // 2 sn: bağlantı koptu -> Grace.
-      await h.advance(1.0);
-      expect(h.mode.power, PowerState.grace);
-      expect(h.mode.userMode, OperatingMode.saver);
+        // 2 sn: bağlantı koptu -> Grace.
+        await h.advance(1.0);
+        expect(h.mode.power, PowerState.grace);
+        expect(h.mode.userMode, OperatingMode.saver);
 
-      // 2 dk sonra: erişim noktası kapanır.
-      await h.jump(const Duration(minutes: 2));
-      expect(h.mode.power, PowerState.offlineReflex);
-      expect(h.mode.overrideKind, ModeOverride.offlineReflex);
-      expect(
-        h.tts.spoken,
-        contains('Telefon bağlantısı yok. Yalnızca engel uyarısı açık.'),
-      );
+        // 2 dk sonra: erişim noktası kapanır.
+        await h.jump(const Duration(minutes: 2));
+        expect(h.mode.power, PowerState.offlineReflex);
+        expect(h.mode.overrideKind, ModeOverride.offlineReflex);
+        expect(
+          h.tts.spoken,
+          contains('Telefon bağlantısı yok. Yalnızca engel uyarısı açık.'),
+        );
 
-      // 6 sn: düğme (uyandırma) + telefon yeniden bağlanır -> önceki mod.
-      await h.advance(4.5);
-      expect(h.mode.power, PowerState.active);
-      expect(h.mode.effective, OperatingMode.saver);
-      expect(h.recognitions.records, isEmpty);
-    });
+        // 6 sn: düğme (uyandırma) + telefon yeniden bağlanır -> önceki mod.
+        await h.advance(4.5);
+        expect(h.mode.power, PowerState.active);
+        expect(h.mode.effective, OperatingMode.saver);
+        expect(h.recognitions.records, isEmpty);
+      },
+    );
   });
 }

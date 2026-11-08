@@ -30,7 +30,7 @@ class SqliteSettingsRepository implements SettingsRepository {
   final DateTime Function() _clock;
 
   SqliteSettingsRepository(this._db, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+    : _clock = clock ?? DateTime.now;
 
   @override
   Future<UserSettings> load() async {
@@ -64,27 +64,23 @@ class SqliteSettingsRepository implements SettingsRepository {
 
   @override
   Future<void> save(UserSettings settings) {
-    return _db.insert(
-      'UserSettings',
-      {
-        'id': 1,
-        'tts_rate': settings.ttsRate,
-        'tts_volume': settings.ttsVolume,
-        'haptic_intensity': settings.hapticIntensity,
-        'last_user_mode': settings.lastUserMode.index,
-        'emergency_name': settings.emergencyName,
-        'emergency_number': settings.emergencyNumber,
-        'emergency_verified_at':
-            settings.emergencyVerifiedAt?.millisecondsSinceEpoch,
-        'model_profile': settings.modelProfile.name,
-        'model_profile_auto': settings.modelProfileAuto ? 1 : 0,
-        'capture_preset': settings.capturePreset.name,
-        'model_variant': settings.modelVariant,
-        'onboarding_done': settings.onboardingDone ? 1 : 0,
-        'updated_at': _clock().millisecondsSinceEpoch,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return _db.insert('UserSettings', {
+      'id': 1,
+      'tts_rate': settings.ttsRate,
+      'tts_volume': settings.ttsVolume,
+      'haptic_intensity': settings.hapticIntensity,
+      'last_user_mode': settings.lastUserMode.index,
+      'emergency_name': settings.emergencyName,
+      'emergency_number': settings.emergencyNumber,
+      'emergency_verified_at':
+          settings.emergencyVerifiedAt?.millisecondsSinceEpoch,
+      'model_profile': settings.modelProfile.name,
+      'model_profile_auto': settings.modelProfileAuto ? 1 : 0,
+      'capture_preset': settings.capturePreset.name,
+      'model_variant': settings.modelVariant,
+      'onboarding_done': settings.onboardingDone ? 1 : 0,
+      'updated_at': _clock().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 }
 
@@ -178,7 +174,11 @@ class SqliteRecognitionRepository implements RecognitionRepository {
         RecognitionRecord(
           id: row['id'] as int,
           at: DateTime.fromMillisecondsSinceEpoch(row['ts'] as int),
-          kind: _byName(RecognitionKind.values, row['kind'], RecognitionKind.object),
+          kind: _byName(
+            RecognitionKind.values,
+            row['kind'],
+            RecognitionKind.object,
+          ),
           trigger: _byName(
             RecognitionTrigger.values,
             row['trigger'],

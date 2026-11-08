@@ -12,10 +12,10 @@ import '../../fakes/fakes.dart';
 
 void main() {
   Detection det(String name, double confidence) => Detection(
-        className: name,
-        confidence: confidence,
-        box: const BoundingBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
-      );
+    className: name,
+    confidence: confidence,
+    box: const BoundingBox(left: 0.1, top: 0.1, right: 0.9, bottom: 0.9),
+  );
 
   late FakeDetector raw;
   late VisionBasedDistanceEstimator estimator;

@@ -12,7 +12,8 @@ final frameImageSourceProvider = Provider<FrameImageSource>(
   (ref) => AssetFrameImageSource(),
 );
 
-final Provider<ScenarioEngine> scenarioEngineProvider = Provider<ScenarioEngine>((ref) {
+final Provider<ScenarioEngine>
+scenarioEngineProvider = Provider<ScenarioEngine>((ref) {
   final engine = ScenarioEngine(
     images: ref.watch(frameImageSourceProvider),
     // Kare akışı etkin moda uyar; okuma tick anında yapılır (döngüsel bağımlılık yok).
@@ -40,7 +41,10 @@ final mockDeviceConnectionProvider = Provider<MockDeviceConnection>((ref) {
   final connection = MockDeviceConnection();
 
   // Senaryodaki bağlantı kopma/dönme olayları.
-  final subscription = ref.watch(scenarioEngineProvider).connection.listen(
+  final subscription = ref
+      .watch(scenarioEngineProvider)
+      .connection
+      .listen(
         (connected) => connection.simulate(
           connected
               ? DeviceConnectionState.connected

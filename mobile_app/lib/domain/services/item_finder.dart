@@ -19,8 +19,11 @@ class FoundItem {
 
 /// Model etiketleri eklentiye göre büyük/küçük harf ya da `_` ile gelebilir
 /// ("cell phone", "Cell_Phone"); karşılaştırma bu farkları yok sayar.
-String normalizeClassName(String name) =>
-    name.trim().toLowerCase().replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ');
+String normalizeClassName(String name) => name
+    .trim()
+    .toLowerCase()
+    .replaceAll('_', ' ')
+    .replaceAll(RegExp(r'\s+'), ' ');
 
 /// Tespitler arasından aranan sınıfı bulur; yönü kutunun yatay konumundan
 /// (üçte bir kuralı), mesafeyi dışarıdan verilen işlevden alır. Saf iş mantığı.

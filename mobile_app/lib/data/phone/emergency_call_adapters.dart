@@ -8,13 +8,14 @@ import '../../domain/ports/emergency_call_port.dart';
 /// izni yoksa çeviriciyi numarayla açar (`awaitingUser`), böylece SOS yine de
 /// kullanıcıya bir adım uzaklıkta kalır.
 class AndroidCallAdapter implements EmergencyCallPort {
-  static const MethodChannel defaultChannel =
-      MethodChannel('eyecon/emergency_call');
+  static const MethodChannel defaultChannel = MethodChannel(
+    'eyecon/emergency_call',
+  );
 
   final MethodChannel _channel;
 
   AndroidCallAdapter({MethodChannel? channel})
-      : _channel = channel ?? defaultChannel;
+    : _channel = channel ?? defaultChannel;
 
   @override
   Future<bool> hasPermission() async {
@@ -41,10 +42,9 @@ class AndroidCallAdapter implements EmergencyCallPort {
   @override
   Future<SosOutcome> call(String number) async {
     try {
-      final result = await _channel.invokeMethod<String>(
-        'call',
-        {'number': number},
-      );
+      final result = await _channel.invokeMethod<String>('call', {
+        'number': number,
+      });
 
       switch (result) {
         case 'placed':
@@ -68,7 +68,7 @@ class IosCallAdapter implements EmergencyCallPort {
   final Future<bool> Function(Uri uri) _launch;
 
   IosCallAdapter({Future<bool> Function(Uri uri)? launcher})
-      : _launch = launcher ?? ((uri) => launchUrl(uri));
+    : _launch = launcher ?? ((uri) => launchUrl(uri));
 
   @override
   Future<bool> hasPermission() async => true;

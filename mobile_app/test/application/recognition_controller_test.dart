@@ -20,8 +20,8 @@ void main() {
   setUp(() {
     frames = FakeFrameSource();
     frames.onRequestCapture = () => frames.controller.add(
-          frameAt(1, DateTime.now(), tofLeftMm: 900, tofRightMm: 1500),
-        );
+      frameAt(1, DateTime.now(), tofLeftMm: 900, tofRightMm: 1500),
+    );
     detector = FakeDetector();
     tts = FakeTts();
     queue = AnnouncementQueue(tts: tts);
@@ -134,19 +134,22 @@ void main() {
 
   group('güven katmanları', () {
     Detection at(String name, double confidence) => Detection(
-          className: name,
-          confidence: confidence,
-          box: const BoundingBox(left: 0.1, top: 0.1, right: 0.5, bottom: 0.9),
-        );
+      className: name,
+      confidence: confidence,
+      box: const BoundingBox(left: 0.1, top: 0.1, right: 0.5, bottom: 0.9),
+    );
 
-    test('düşük güvenli (0.26) tespit okunmaz; "Tanınan bir şey yok."', () async {
-      detector.autoResult = [at('microwave', 0.26), at('person', 0.26)];
+    test(
+      'düşük güvenli (0.26) tespit okunmaz; "Tanınan bir şey yok."',
+      () async {
+        detector.autoResult = [at('microwave', 0.26), at('person', 0.26)];
 
-      await controller.recognise();
-      await pumpEventQueue();
+        await controller.recognise();
+        await pumpEventQueue();
 
-      expect(tts.spoken, ['Tanınan bir şey yok.']);
-    });
+        expect(tts.spoken, ['Tanınan bir şey yok.']);
+      },
+    );
 
     test('orta bant "muhtemelen", yüksek bant düz söylenir', () async {
       detector.autoResult = [at('chair', 0.40), at('couch', 0.70)];

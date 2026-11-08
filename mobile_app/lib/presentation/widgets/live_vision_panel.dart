@@ -40,18 +40,16 @@ class LiveVisionPanel extends ConsumerWidget {
                 : ValueListenableBuilder<CameraController?>(
                     valueListenable: preview,
                     builder: (context, controller, _) {
-                      if (controller == null || !controller.value.isInitialized) {
-                        return _Placeholder(
-                          switch (phase) {
-                            AssistantPhase.starting => 'Kamera açılıyor…',
-                            AssistantPhase.running =>
-                              'Kamera hazırlanıyor… Görüntü gelmezse asistanı durdurup yeniden başlatın.',
-                            AssistantPhase.failed =>
-                              'Kamera açılamadı. Asistanı yeniden başlatmayı deneyin.',
-                            _ =>
-                              'Kamera kapalı. Görüntü için Asistanı Başlatın.',
-                          },
-                        );
+                      if (controller == null ||
+                          !controller.value.isInitialized) {
+                        return _Placeholder(switch (phase) {
+                          AssistantPhase.starting => 'Kamera açılıyor…',
+                          AssistantPhase.running =>
+                            'Kamera hazırlanıyor… Görüntü gelmezse asistanı durdurup yeniden başlatın.',
+                          AssistantPhase.failed =>
+                            'Kamera açılamadı. Asistanı yeniden başlatmayı deneyin.',
+                          _ => 'Kamera kapalı. Görüntü için Asistanı Başlatın.',
+                        });
                       }
 
                       // Üst sınırlar sonsuzsa (kaydırılan bir ebeveyn) CameraPreview'in
@@ -138,8 +136,6 @@ class OverlayLayer extends ConsumerWidget {
           )
         : const <OverlayBox>[];
 
-    return RepaintBoundary(
-      child: DetectionOverlay(boxes: boxes),
-    );
+    return RepaintBoundary(child: DetectionOverlay(boxes: boxes));
   }
 }

@@ -87,7 +87,7 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
       info == null
           ? '[MODEL] yüklendi: dosya=$pluginPath'
           : '[MODEL] yüklendi: varyant=${info.name} ${info.describe()}'
-              '${info.reusedFile ? ' (hazır dosya yeniden kullanıldı)' : ' (yeni yazıldı)'}',
+                '${info.reusedFile ? ' (hazır dosya yeniden kullanıldı)' : ' (yeni yazıldı)'}',
     );
 
     for (var run = 0; run < config.warmupRuns; run++) {

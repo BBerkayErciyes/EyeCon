@@ -87,14 +87,15 @@ class BoxDistanceModel {
 
     if (fraction < config.minBoxWidthFraction) return null;
 
-    final width = typicalObjectWidthsM[detection.className] ??
-        config.defaultObjectWidthM;
+    final width =
+        typicalObjectWidthsM[detection.className] ?? config.defaultObjectWidthM;
     final halfFov = config.horizontalFovDegrees * math.pi / 180 / 2;
     final meters = width / (2 * math.tan(halfFov) * fraction);
 
-    return (meters * 1000)
-        .round()
-        .clamp(config.minDistanceMm, config.maxDistanceMm);
+    return (meters * 1000).round().clamp(
+      config.minDistanceMm,
+      config.maxDistanceMm,
+    );
   }
 }
 
@@ -120,10 +121,10 @@ class VisionBasedDistanceEstimator
     required ObjectDetectorPort inner,
     DistanceEstimateConfig config = const DistanceEstimateConfig(),
     DateTime Function()? clock,
-  })  : _inner = inner,
-        _config = config,
-        _model = BoxDistanceModel(config),
-        _clock = clock ?? DateTime.now;
+  }) : _inner = inner,
+       _config = config,
+       _model = BoxDistanceModel(config),
+       _clock = clock ?? DateTime.now;
 
   @override
   Stream<DistanceReading> get readings => _readings.stream;

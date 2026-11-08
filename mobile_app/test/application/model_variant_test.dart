@@ -43,9 +43,9 @@ class _FixedDetector implements ObjectDetectorPort {
 
   @override
   Future<DetectionResult?> detect(Uint8List jpegBytes) async => DetectionResult(
-        detections: detections,
-        timings: const StageTimings(inference: Duration(milliseconds: 40)),
-      );
+    detections: detections,
+    timings: const StageTimings(inference: Duration(milliseconds: 40)),
+  );
 
   @override
   Future<void> dispose() async => disposed = true;
@@ -76,15 +76,17 @@ class _Bundle extends AssetBundle {
   }
 
   @override
-  Future<T> loadStructuredData<T>(String key, Future<T> Function(String value) parser) async =>
-      parser(String.fromCharCodes(files[key]!));
+  Future<T> loadStructuredData<T>(
+    String key,
+    Future<T> Function(String value) parser,
+  ) async => parser(String.fromCharCodes(files[key]!));
 }
 
 Detection _det(String name, double confidence) => Detection(
-      className: name,
-      confidence: confidence,
-      box: const BoundingBox(left: 0.1, top: 0.1, right: 0.5, bottom: 0.9),
-    );
+  className: name,
+  confidence: confidence,
+  box: const BoundingBox(left: 0.1, top: 0.1, right: 0.5, bottom: 0.9),
+);
 
 void main() {
   // Ölçek MEKANİZMASINI sınamak için deneysel değerler (varsayılan ve JSON'da hepsi 1.0).
@@ -100,33 +102,54 @@ void main() {
   group('DetectionPolicy: varyant yolu, ad ve güven ölçeği', () {
     const policy = DetectionPolicy.defaults;
 
-    test('varyant dosyası profilin modelinin yerine geçer; yoksa profil modeli', () {
-      expect(policy.modelPathFor(ModelProfile.fast), 'assets/models/variants/yolo26n_int8.tflite');
-      expect(
-        policy.modelPathFor(ModelProfile.fast, variantFile: 'yolo26s_int8.tflite'),
-        'assets/models/variants/yolo26s_int8.tflite',
-      );
-      expect(
-        policy.modelPathFor(ModelProfile.balanced, variantFile: ''),
-        'assets/models/variants/yolo26n_w8a32.tflite',
-        reason: 'boş ad = varyant yok',
-      );
-    });
+    test(
+      'varyant dosyası profilin modelinin yerine geçer; yoksa profil modeli',
+      () {
+        expect(
+          policy.modelPathFor(ModelProfile.fast),
+          'assets/models/variants/yolo26n_int8.tflite',
+        );
+        expect(
+          policy.modelPathFor(
+            ModelProfile.fast,
+            variantFile: 'yolo26s_int8.tflite',
+          ),
+          'assets/models/variants/yolo26s_int8.tflite',
+        );
+        expect(
+          policy.modelPathFor(ModelProfile.balanced, variantFile: ''),
+          'assets/models/variants/yolo26n_w8a32.tflite',
+          reason: 'boş ad = varyant yok',
+        );
+      },
+    );
 
-    test('modelNameOf: assets/models/ altındaki yol, uzantısız (varsayılan ile varyant karışmaz)', () {
-      expect(
-        DetectionPolicy.modelNameOf('assets/models/variants/yolo26s_int8.tflite'),
-        'variants/yolo26s_int8',
-      );
-      expect(DetectionPolicy.modelNameOf('assets/models/yolo26n_int8.tflite'), 'yolo26n_int8');
-      expect(
-        DetectionPolicy.modelNameOf('assets/models/variants/yolo26n_int8.tflite'),
-        isNot(DetectionPolicy.modelNameOf('assets/models/yolo26n_int8.tflite')),
-        reason: 'aynı dosya adı, farklı kalibrasyon',
-      );
-      expect(DetectionPolicy.modelNameOf('x.bin'), 'x.bin');
-      expect(DetectionPolicy.modelNameOf('baska/yer/a.tflite'), 'a');
-    });
+    test(
+      'modelNameOf: assets/models/ altındaki yol, uzantısız (varsayılan ile varyant karışmaz)',
+      () {
+        expect(
+          DetectionPolicy.modelNameOf(
+            'assets/models/variants/yolo26s_int8.tflite',
+          ),
+          'variants/yolo26s_int8',
+        );
+        expect(
+          DetectionPolicy.modelNameOf('assets/models/yolo26n_int8.tflite'),
+          'yolo26n_int8',
+        );
+        expect(
+          DetectionPolicy.modelNameOf(
+            'assets/models/variants/yolo26n_int8.tflite',
+          ),
+          isNot(
+            DetectionPolicy.modelNameOf('assets/models/yolo26n_int8.tflite'),
+          ),
+          reason: 'aynı dosya adı, farklı kalibrasyon',
+        );
+        expect(DetectionPolicy.modelNameOf('x.bin'), 'x.bin');
+        expect(DetectionPolicy.modelNameOf('baska/yer/a.tflite'), 'a');
+      },
+    );
 
     test('ölçek varsayılan olarak KAPALI: her varyant için 1.0', () {
       expect(policy.confidenceScaleEnabled, isFalse);
@@ -138,38 +161,80 @@ void main() {
       expect(policy.confidenceScaleFor('bilinmeyen'), 1.0);
     });
 
-    test('KARAR: anahtar açılsa bile varsayılan/JSON değerlerinin hepsi 1.0 (tek çarpan geçerli değil)', () {
-      for (final name in policy.confidenceScaleByModel.keys) {
-        expect(policy.confidenceScaleFor(name, enabled: true), 1.0, reason: name);
-      }
+    test(
+      'KARAR: anahtar açılsa bile varsayılan/JSON değerlerinin hepsi 1.0 (tek çarpan geçerli değil)',
+      () {
+        for (final name in policy.confidenceScaleByModel.keys) {
+          expect(
+            policy.confidenceScaleFor(name, enabled: true),
+            1.0,
+            reason: name,
+          );
+        }
 
-      expect(policy.confidenceScaleFor('bilinmeyen', enabled: true), policy.defaultConfidenceScale);
-    });
+        expect(
+          policy.confidenceScaleFor('bilinmeyen', enabled: true),
+          policy.defaultConfidenceScale,
+        );
+      },
+    );
 
-    test('mekanizma: model anahtarına göre değer verilince uygulanır (deneysel politika)', () {
-      expect(experimental.confidenceScaleFor('variants/yolo26n_int8', enabled: true), 1.15);
-      expect(experimental.confidenceScaleFor('variants/yolo26s_int8', enabled: true), 1.08);
-      expect(experimental.confidenceScaleFor('variants/yolo26n_w8a32', enabled: true), 1.0);
-      expect(experimental.confidenceScaleFor('variants/yolo26n_int8'), 1.0, reason: 'kapalı');
-    });
+    test(
+      'mekanizma: model anahtarına göre değer verilince uygulanır (deneysel politika)',
+      () {
+        expect(
+          experimental.confidenceScaleFor(
+            'variants/yolo26n_int8',
+            enabled: true,
+          ),
+          1.15,
+        );
+        expect(
+          experimental.confidenceScaleFor(
+            'variants/yolo26s_int8',
+            enabled: true,
+          ),
+          1.08,
+        );
+        expect(
+          experimental.confidenceScaleFor(
+            'variants/yolo26n_w8a32',
+            enabled: true,
+          ),
+          1.0,
+        );
+        expect(
+          experimental.confidenceScaleFor('variants/yolo26n_int8'),
+          1.0,
+          reason: 'kapalı',
+        );
+      },
+    );
 
-    test('öneriler ölçülen oranlardan türetilir (1 / oran): n int8 0.87, s int8 0.93, w8a32 1.00', () {
-      double fromRatio(double ratio) => double.parse((1 / ratio).toStringAsFixed(2));
+    test(
+      'öneriler ölçülen oranlardan türetilir (1 / oran): n int8 0.87, s int8 0.93, w8a32 1.00',
+      () {
+        double fromRatio(double ratio) =>
+            double.parse((1 / ratio).toStringAsFixed(2));
 
-      expect(fromRatio(0.87), closeTo(1.15, 0.005));
-      expect(fromRatio(0.93), closeTo(1.08, 0.005));
-      expect(fromRatio(1.0), 1.0);
-    });
+        expect(fromRatio(0.87), closeTo(1.15, 0.005));
+        expect(fromRatio(0.93), closeTo(1.08, 0.005));
+        expect(fromRatio(1.0), 1.0);
+      },
+    );
 
-    test('JSON dosyası: ölçek bölümü derlenmiş varsayılanlarla aynı ve kapalı', () {
-      final fromFile = DetectionPolicy.fromJsonString(
-        File('assets/config/detection_policy.json').readAsStringSync(),
-      );
+    test(
+      'JSON dosyası: ölçek bölümü derlenmiş varsayılanlarla aynı ve kapalı',
+      () {
+        final fromFile = DetectionPolicy.fromJsonString(
+          File('assets/config/detection_policy.json').readAsStringSync(),
+        );
 
-      expect(fromFile.confidenceScaleEnabled, isFalse);
-      expect(fromFile.defaultConfidenceScale, policy.defaultConfidenceScale);
-      expect(fromFile.confidenceScaleByModel, policy.confidenceScaleByModel);
-    });
+        expect(fromFile.confidenceScaleEnabled, isFalse);
+        expect(fromFile.defaultConfidenceScale, policy.defaultConfidenceScale);
+        expect(fromFile.confidenceScaleByModel, policy.confidenceScaleByModel);
+      },
+    );
 
     test('fromJson: enabled ve değerler okunur', () {
       final parsed = DetectionPolicy.fromJson({
@@ -192,7 +257,10 @@ void main() {
 
     test('forProfile ölçek ayarlarını korur', () {
       final profile = DetectionPolicy.fromJson({
-        'confidenceScale': {'enabled': true, 'variants': {'x': 2.0}},
+        'confidenceScale': {
+          'enabled': true,
+          'variants': {'x': 2.0},
+        },
         'modelProfiles': {
           'balanced': {
             'modelPath': 'assets/models/variants/x.tflite',
@@ -208,41 +276,65 @@ void main() {
   });
 
   group('ScaledDetector', () {
-    test('skorları ölçekler, 1.0 ile sınırlar; kutu, sınıf, süre ve ad modu korunur', () async {
-      final inner = _FixedDetector([
-        _det('chair', 0.50),
-        _det('person', 0.90).withNameMode(NameMode.hedged),
-      ]);
-      final result = (await ScaledDetector(inner, 1.15).detect(Uint8List(1)))!;
+    test(
+      'skorları ölçekler, 1.0 ile sınırlar; kutu, sınıf, süre ve ad modu korunur',
+      () async {
+        final inner = _FixedDetector([
+          _det('chair', 0.50),
+          _det('person', 0.90).withNameMode(NameMode.hedged),
+        ]);
+        final result = (await ScaledDetector(
+          inner,
+          1.15,
+        ).detect(Uint8List(1)))!;
 
-      expect(result.detections[0].confidence, closeTo(0.575, 1e-9));
-      expect(result.detections[1].confidence, 1.0, reason: '0.90 x 1.15 > 1');
-      expect(result.detections[1].nameMode, NameMode.hedged);
-      expect(result.detections[0].className, 'chair');
-      expect(result.detections[0].box.right, 0.5);
-      expect(result.timings.inference, const Duration(milliseconds: 40));
-    });
+        expect(result.detections[0].confidence, closeTo(0.575, 1e-9));
+        expect(result.detections[1].confidence, 1.0, reason: '0.90 x 1.15 > 1');
+        expect(result.detections[1].nameMode, NameMode.hedged);
+        expect(result.detections[0].className, 'chair');
+        expect(result.detections[0].box.right, 0.5);
+        expect(result.timings.inference, const Duration(milliseconds: 40));
+      },
+    );
 
-    test('ölçek 1.0 skorları değiştirmez; meşgul (null) olduğu gibi geçer', () async {
-      final same = (await ScaledDetector(_FixedDetector([_det('chair', 0.42)]), 1.0).detect(Uint8List(1)))!;
+    test(
+      'ölçek 1.0 skorları değiştirmez; meşgul (null) olduğu gibi geçer',
+      () async {
+        final same = (await ScaledDetector(
+          _FixedDetector([_det('chair', 0.42)]),
+          1.0,
+        ).detect(Uint8List(1)))!;
 
-      expect(same.detections.single.confidence, 0.42);
+        expect(same.detections.single.confidence, 0.42);
 
-      final busy = _FixedDetector([]);
-      final scaled = ScaledDetector(busy, 1.2);
+        final busy = _FixedDetector([]);
+        final scaled = ScaledDetector(busy, 1.2);
 
-      await scaled.dispose();
+        await scaled.dispose();
 
-      expect(busy.disposed, isTrue);
-      expect(scaled.name, 'fixed');
-    });
+        expect(busy.disposed, isTrue);
+        expect(scaled.name, 'fixed');
+      },
+    );
 
-    test('eşikler varyantlar arasında aynı anlama gelir: int8 0.52 x 1.15 = 0.60 (adlı sınır)', () async {
-      final int8 = (await ScaledDetector(_FixedDetector([_det('chair', 0.52)]), 1.15).detect(Uint8List(1)))!;
-      final float = (await ScaledDetector(_FixedDetector([_det('chair', 0.60)]), 1.0).detect(Uint8List(1)))!;
+    test(
+      'eşikler varyantlar arasında aynı anlama gelir: int8 0.52 x 1.15 = 0.60 (adlı sınır)',
+      () async {
+        final int8 = (await ScaledDetector(
+          _FixedDetector([_det('chair', 0.52)]),
+          1.15,
+        ).detect(Uint8List(1)))!;
+        final float = (await ScaledDetector(
+          _FixedDetector([_det('chair', 0.60)]),
+          1.0,
+        ).detect(Uint8List(1)))!;
 
-      expect(int8.detections.single.confidence, closeTo(float.detections.single.confidence, 0.005));
-    });
+        expect(
+          int8.detections.single.confidence,
+          closeTo(float.detections.single.confidence, 0.005),
+        );
+      },
+    );
   });
 
   group('sağlayıcılar', () {
@@ -252,7 +344,9 @@ void main() {
     }) {
       final container = ProviderContainer(
         overrides: [
-          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository(settings)),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(settings),
+          ),
           if (policy != null) detectionPolicyProvider.overrideWithValue(policy),
         ],
       );
@@ -261,7 +355,10 @@ void main() {
       return container;
     }
 
-    Future<ProviderContainer> loaded(UserSettings settings, {DetectionPolicy? policy}) async {
+    Future<ProviderContainer> loaded(
+      UserSettings settings, {
+      DetectionPolicy? policy,
+    }) async {
       final container = make(settings: settings, policy: policy);
 
       await container.read(userSettingsControllerProvider.notifier).load();
@@ -272,7 +369,10 @@ void main() {
     test('varsayılan: balanced = yolo26n w8a32, profil yolu, ölçek 1.0', () {
       final container = make();
 
-      expect(container.read(activeModelPathProvider), 'assets/models/variants/yolo26n_w8a32.tflite');
+      expect(
+        container.read(activeModelPathProvider),
+        'assets/models/variants/yolo26n_w8a32.tflite',
+      );
       expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
       expect(container.read(activeConfidenceScaleProvider), 1.0);
       expect(
@@ -282,9 +382,14 @@ void main() {
     });
 
     test('kayıtlı varyant model yolunu ve VisionConfig\'i belirler', () async {
-      final container = await loaded(const UserSettings(modelVariant: 'yolo26s_int8.tflite'));
+      final container = await loaded(
+        const UserSettings(modelVariant: 'yolo26s_int8.tflite'),
+      );
 
-      expect(container.read(activeModelPathProvider), 'assets/models/variants/yolo26s_int8.tflite');
+      expect(
+        container.read(activeModelPathProvider),
+        'assets/models/variants/yolo26s_int8.tflite',
+      );
       expect(container.read(activeModelNameProvider), 'variants/yolo26s_int8');
       expect(
         container.read(visionConfigProvider).modelPath,
@@ -336,23 +441,31 @@ void main() {
       expect(container.read(activeConfidenceScaleProvider), 1.15);
     });
 
-    test('ayar kalıcıdır; setModelVariant(null) profil varsayılanına döner', () async {
-      final repo = InMemorySettingsRepository();
-      final container = ProviderContainer(
-        overrides: [settingsRepositoryProvider.overrideWithValue(repo)],
-      );
-      addTearDown(container.dispose);
-      final controller = container.read(userSettingsControllerProvider.notifier);
+    test(
+      'ayar kalıcıdır; setModelVariant(null) profil varsayılanına döner',
+      () async {
+        final repo = InMemorySettingsRepository();
+        final container = ProviderContainer(
+          overrides: [settingsRepositoryProvider.overrideWithValue(repo)],
+        );
+        addTearDown(container.dispose);
+        final controller = container.read(
+          userSettingsControllerProvider.notifier,
+        );
 
-      await controller.setModelVariant('yolo26n_w8a32.tflite');
+        await controller.setModelVariant('yolo26n_w8a32.tflite');
 
-      expect((await repo.load()).modelVariant, 'yolo26n_w8a32.tflite');
+        expect((await repo.load()).modelVariant, 'yolo26n_w8a32.tflite');
 
-      await controller.setModelVariant(null);
+        await controller.setModelVariant(null);
 
-      expect((await repo.load()).modelVariant, isNull);
-      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
-    });
+        expect((await repo.load()).modelVariant, isNull);
+        expect(
+          container.read(activeModelNameProvider),
+          'variants/yolo26n_w8a32',
+        );
+      },
+    );
   });
 
   group('SQLite: model_variant (şema v3)', () {
@@ -360,7 +473,11 @@ void main() {
     final factory = databaseFactoryFfi;
 
     test('kaydedilir ve geri okunur; null korunur', () async {
-      final db = await AppDatabase.open(factory: factory, path: inMemoryDatabasePath, singleInstance: false);
+      final db = await AppDatabase.open(
+        factory: factory,
+        path: inMemoryDatabasePath,
+        singleInstance: false,
+      );
       addTearDown(db.close);
       final repo = SqliteSettingsRepository(db);
 
@@ -375,7 +492,8 @@ void main() {
 
     test('v2 -> v3: eski ayarlar korunur, varyant null olur', () async {
       final dir = await factory.getDatabasesPath();
-      final path = '$dir/v2_variant_${DateTime.now().microsecondsSinceEpoch}.db';
+      final path =
+          '$dir/v2_variant_${DateTime.now().microsecondsSinceEpoch}.db';
       addTearDown(() => factory.deleteDatabase(path));
 
       final v2 = await AppDatabase.open(
@@ -400,7 +518,11 @@ void main() {
 
       expect(await upgraded.getVersion(), 4);
       expect(loaded.modelProfile, ModelProfile.balanced);
-      expect(loaded.modelProfileAuto, isTrue, reason: 'mevcut satırlar otomatik profile geçer');
+      expect(
+        loaded.modelProfileAuto,
+        isTrue,
+        reason: 'mevcut satırlar otomatik profile geçer',
+      );
       expect(loaded.lastUserMode, OperatingMode.saver);
       expect(loaded.modelVariant, isNull);
     });
@@ -408,64 +530,78 @@ void main() {
 
   group('[BENCH] çıktısı', () {
     BenchmarkResult run() => BenchmarkResult(
-          label: 'kamera profil=fast çözünürlük=medium',
-          modelName: 'yolo26n_int8',
-          inputSize: '640x640',
-          source: 'kamera medium',
-          confidenceScale: 1.15,
-          frames: 30,
-          skipped: 0,
-          inference: null,
-          total: null,
-          capture: null,
-          meanTopConfidence: 0.69,
-          meanDetections: 4,
-          meanFrameKb: 85,
-          frameSize: '480x640',
-          rssBytes: 410 * 1048576,
-          peakRssBytes: 450 * 1048576,
-        );
+      label: 'kamera profil=fast çözünürlük=medium',
+      modelName: 'yolo26n_int8',
+      inputSize: '640x640',
+      source: 'kamera medium',
+      confidenceScale: 1.15,
+      frames: 30,
+      skipped: 0,
+      inference: null,
+      total: null,
+      capture: null,
+      meanTopConfidence: 0.69,
+      meanDetections: 4,
+      meanFrameKb: 85,
+      frameSize: '480x640',
+      rssBytes: 410 * 1048576,
+      peakRssBytes: 450 * 1048576,
+    );
 
-    Future<BenchmarkResult> measured({double scale = 1.0, bool camera = true}) async {
+    Future<BenchmarkResult> measured({
+      double scale = 1.0,
+      bool camera = true,
+    }) async {
       var captured = 0;
       final lines = <String>[];
-      final result = await ModelBenchmark(
-        detector: _FixedDetector([_det('chair', 0.69)]),
-        nextFrame: () async => BenchFrame(
-          Uint8List(2048),
-          capture: camera ? Duration(milliseconds: 100 + 10 * captured++) : Duration.zero,
-          width: 480,
-          height: 640,
-        ),
-        log: lines.add,
-        rss: () => 410 * 1048576,
-        peakRss: () => 450 * 1048576,
-      ).run(
-        label: 'deneme',
-        modelName: 'yolo26n_int8',
-        inputSize: '640x640',
-        source: camera ? 'kamera medium' : 'model',
-        confidenceScale: scale,
-        frames: 10,
-        warmup: 0,
-      );
+      final result =
+          await ModelBenchmark(
+            detector: _FixedDetector([_det('chair', 0.69)]),
+            nextFrame: () async => BenchFrame(
+              Uint8List(2048),
+              capture: camera
+                  ? Duration(milliseconds: 100 + 10 * captured++)
+                  : Duration.zero,
+              width: 480,
+              height: 640,
+            ),
+            log: lines.add,
+            rss: () => 410 * 1048576,
+            peakRss: () => 450 * 1048576,
+          ).run(
+            label: 'deneme',
+            modelName: 'yolo26n_int8',
+            inputSize: '640x640',
+            source: camera ? 'kamera medium' : 'model',
+            confidenceScale: scale,
+            frames: 10,
+            warmup: 0,
+          );
 
       expect(lines, result.lines());
 
       return result;
     }
 
-    test('satırlar: varyant, giriş, p50/p95, yakalama, güven, RSS; hepsi [BENCH]', () async {
-      final lines = (await measured()).lines();
-      final text = lines.join('\n');
+    test(
+      'satırlar: varyant, giriş, p50/p95, yakalama, güven, RSS; hepsi [BENCH]',
+      () async {
+        final lines = (await measured()).lines();
+        final text = lines.join('\n');
 
-      expect(lines.every((l) => l.startsWith('[BENCH]')), isTrue);
-      expect(text, contains('varyant=yolo26n_int8 giriş=640x640 kaynak=kamera medium güven-ölçeği=1.00 (kapalı)'));
-      expect(text, contains('çıkarım p50=40 p95=40 ms'));
-      expect(text, contains('yakalama p50='));
-      expect(text, contains('ort. en yüksek güven=0.69'));
-      expect(text, contains('rss=410 MB tepe=450 MB'));
-    });
+        expect(lines.every((l) => l.startsWith('[BENCH]')), isTrue);
+        expect(
+          text,
+          contains(
+            'varyant=yolo26n_int8 giriş=640x640 kaynak=kamera medium güven-ölçeği=1.00 (kapalı)',
+          ),
+        );
+        expect(text, contains('çıkarım p50=40 p95=40 ms'));
+        expect(text, contains('yakalama p50='));
+        expect(text, contains('ort. en yüksek güven=0.69'));
+        expect(text, contains('rss=410 MB tepe=450 MB'));
+      },
+    );
 
     test('tek satırlık kopyalanabilir özet ve başlığı', () async {
       final result = await measured();
@@ -474,18 +610,29 @@ void main() {
         BenchmarkResult.summaryHeader,
         'varyant | sha256 | giriş | kaynak | sıra | çıkarım p50/p95 ms | yakalama p50/p95 ms | ort. en yüksek güven | rss MB',
       );
-      expect(result.summaryRow, startsWith('yolo26n_int8 | - | 640x640 | kamera medium | tek | 40/40 | '));
+      expect(
+        result.summaryRow,
+        startsWith(
+          'yolo26n_int8 | - | 640x640 | kamera medium | tek | 40/40 | ',
+        ),
+      );
       expect(result.summaryRow, endsWith(' | 0.69 | 410'));
       expect(result.summaryRow.split(' | '), hasLength(9));
       expect(result.lines().last, '[BENCH] özet: ${result.summaryRow}');
-      expect(result.lines()[result.lines().length - 2], '[BENCH] özet-başlık: ${BenchmarkResult.summaryHeader}');
+      expect(
+        result.lines()[result.lines().length - 2],
+        '[BENCH] özet-başlık: ${BenchmarkResult.summaryHeader}',
+      );
       expect(result.lines().last.contains('\n'), isFalse);
     });
 
     test('sabit karede yakalama "-" yazılır', () async {
       final result = await measured(camera: false);
 
-      expect(result.summaryRow, contains(' | model | tek | 40/40 | - | 0.69 | 410'));
+      expect(
+        result.summaryRow,
+        contains(' | model | tek | 40/40 | - | 0.69 | 410'),
+      );
     });
 
     test('ölçek açıkken ölçekli güven ayrıca yazılır', () async {
@@ -532,35 +679,59 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           if (policy != null) detectionPolicyProvider.overrideWithValue(policy),
-          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository(settings)),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(settings),
+          ),
           metricsLogProvider.overrideWithValue(logs.add),
-          benchDetectorFactoryProvider.overrideWithValue(() => _FixedDetector([_det('chair', 0.60)])),
+          benchDetectorFactoryProvider.overrideWithValue(
+            () => _FixedDetector([_det('chair', 0.60)]),
+          ),
           benchAssetFrameProvider.overrideWithValue(() async => Uint8List(64)),
           modelMetadataReaderProvider.overrideWithValue(
             (path) async => const TfliteMetadata(inputSize: 640, classes: 80),
           ),
-          benchMemoryProvider.overrideWithValue((rss: () => 1048576, peak: () => 2097152)),
+          benchMemoryProvider.overrideWithValue((
+            rss: () => 1048576,
+            peak: () => 2097152,
+          )),
         ],
       );
       addTearDown(container.dispose);
 
-      if (scaleOn) container.read(confidenceScaleEnabledProvider.notifier).state = true;
+      if (scaleOn) {
+        container.read(confidenceScaleEnabledProvider.notifier).state = true;
+      }
 
       return container;
     }
 
     setUp(() => logs = []);
 
-    test('varsayılan: balanced = yolo26n w8a32, giriş 640x640 (metadata\'dan), ölçek kapalı', () async {
-      final container = make();
+    test(
+      'varsayılan: balanced = yolo26n w8a32, giriş 640x640 (metadata\'dan), ölçek kapalı',
+      () async {
+        final container = make();
 
-      await container.read(benchmarkControllerProvider.notifier).runModel(frames: 4);
+        await container
+            .read(benchmarkControllerProvider.notifier)
+            .runModel(frames: 4);
 
-      final text = logs.join('\n');
+        final text = logs.join('\n');
 
-      expect(text, contains('[BENCH] varyant=variants/yolo26n_w8a32 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)'));
-      expect(text, contains('[BENCH] özet: variants/yolo26n_w8a32 | - | 640x640 | model | tek | '));
-    });
+        expect(
+          text,
+          contains(
+            '[BENCH] varyant=variants/yolo26n_w8a32 giriş=640x640 kaynak=model güven-ölçeği=1.00 (kapalı)',
+          ),
+        );
+        expect(
+          text,
+          contains(
+            '[BENCH] özet: variants/yolo26n_w8a32 | - | 640x640 | model | tek | ',
+          ),
+        );
+      },
+    );
 
     test('seçili varyant ve açık ölçek yansır', () async {
       final container = make(
@@ -570,7 +741,9 @@ void main() {
       );
 
       await container.read(userSettingsControllerProvider.notifier).load();
-      await container.read(benchmarkControllerProvider.notifier).runModel(frames: 4);
+      await container
+          .read(benchmarkControllerProvider.notifier)
+          .runModel(frames: 4);
 
       final text = logs.join('\n');
 
@@ -582,63 +755,96 @@ void main() {
     test('metadata okunamazsa giriş boyutu "bilinmiyor"', () async {
       final container = ProviderContainer(
         overrides: [
-          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository()),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(),
+          ),
           metricsLogProvider.overrideWithValue(logs.add),
-          benchDetectorFactoryProvider.overrideWithValue(() => _FixedDetector([])),
+          benchDetectorFactoryProvider.overrideWithValue(
+            () => _FixedDetector([]),
+          ),
           benchAssetFrameProvider.overrideWithValue(() async => Uint8List(64)),
           modelMetadataReaderProvider.overrideWithValue((_) async => null),
         ],
       );
       addTearDown(container.dispose);
 
-      await container.read(benchmarkControllerProvider.notifier).runModel(frames: 2);
+      await container
+          .read(benchmarkControllerProvider.notifier)
+          .runModel(frames: 2);
 
       expect(logs.join('\n'), contains('giriş=bilinmiyor'));
     });
   });
 
   group('AssetModelVariantSource', () {
-    final real = File('assets/models/variants/yolo26n_int8.tflite').readAsBytesSync();
+    final real = File(
+      'assets/models/variants/yolo26n_int8.tflite',
+    ).readAsBytesSync();
 
-    test('yalnızca variants/ altındaki .tflite dosyalarını ada göre sıralı, boyut ve metadata ile listeler',
-        () async {
-      final bundle = _Bundle({
-        'assets/models/variants/yolo26s_int8.tflite': real,
-        'assets/models/variants/yolo26n_w8a32.tflite': real,
-        'assets/models/variants/.gitkeep': Uint8List(0),
-        'assets/models/variants/notlar.txt': Uint8List.fromList([1, 2]),
-        'assets/models/baska.tflite': real,
-        'assets/config/detection_policy.json': Uint8List.fromList([1]),
-      });
+    test(
+      'yalnızca variants/ altındaki .tflite dosyalarını ada göre sıralı, boyut ve metadata ile listeler',
+      () async {
+        final bundle = _Bundle({
+          'assets/models/variants/yolo26s_int8.tflite': real,
+          'assets/models/variants/yolo26n_w8a32.tflite': real,
+          'assets/models/variants/.gitkeep': Uint8List(0),
+          'assets/models/variants/notlar.txt': Uint8List.fromList([1, 2]),
+          'assets/models/baska.tflite': real,
+          'assets/config/detection_policy.json': Uint8List.fromList([1]),
+        });
 
-      final variants = await AssetModelVariantSource(bundle: bundle).list();
+        final variants = await AssetModelVariantSource(bundle: bundle).list();
 
-      expect(variants.map((v) => v.fileName), ['yolo26n_w8a32.tflite', 'yolo26s_int8.tflite']);
-      expect(variants.first.name, 'variants/yolo26n_w8a32');
-      expect(variants.first.stem, 'yolo26n_w8a32');
-      expect(variants.first.sizeBytes, real.length);
-      expect(variants.first.inputSize, 640);
-      expect(variants.first.summary, contains('int8'));
-      expect(variants.first.label, 'yolo26n_w8a32 · ${(real.length / 1e6).toStringAsFixed(1)} MB');
-    });
+        expect(variants.map((v) => v.fileName), [
+          'yolo26n_w8a32.tflite',
+          'yolo26s_int8.tflite',
+        ]);
+        expect(variants.first.name, 'variants/yolo26n_w8a32');
+        expect(variants.first.stem, 'yolo26n_w8a32');
+        expect(variants.first.sizeBytes, real.length);
+        expect(variants.first.inputSize, 640);
+        expect(variants.first.summary, contains('int8'));
+        expect(
+          variants.first.label,
+          'yolo26n_w8a32 · ${(real.length / 1e6).toStringAsFixed(1)} MB',
+        );
+      },
+    );
 
-    test('klasör boşsa boş liste; metadata\'sı olmayan dosya yine listelenir', () async {
-      expect(await AssetModelVariantSource(bundle: _Bundle({})).list(), isEmpty);
+    test(
+      'klasör boşsa boş liste; metadata\'sı olmayan dosya yine listelenir',
+      () async {
+        expect(
+          await AssetModelVariantSource(bundle: _Bundle({})).list(),
+          isEmpty,
+        );
 
-      final variants = await AssetModelVariantSource(
-        bundle: _Bundle({'assets/models/variants/x.tflite': Uint8List.fromList([1, 2, 3])}),
-      ).list();
+        final variants = await AssetModelVariantSource(
+          bundle: _Bundle({
+            'assets/models/variants/x.tflite': Uint8List.fromList([1, 2, 3]),
+          }),
+        ).list();
 
-      expect(variants.single.sizeBytes, 3);
-      expect(variants.single.inputSize, isNull);
-      expect(variants.single.summary, isNull);
-    });
+        expect(variants.single.sizeBytes, 3);
+        expect(variants.single.inputSize, isNull);
+        expect(variants.single.summary, isNull);
+      },
+    );
 
     test('readModelMetadata yolu okur; yoksa null', () async {
       final bundle = _Bundle({'assets/models/a.tflite': real});
 
-      expect((await readModelMetadata('assets/models/a.tflite', bundle: bundle))?.inputSize, 640);
-      expect(await readModelMetadata('assets/models/yok.tflite', bundle: bundle), isNull);
+      expect(
+        (await readModelMetadata(
+          'assets/models/a.tflite',
+          bundle: bundle,
+        ))?.inputSize,
+        640,
+      );
+      expect(
+        await readModelMetadata('assets/models/yok.tflite', bundle: bundle),
+        isNull,
+      );
     });
   });
 }

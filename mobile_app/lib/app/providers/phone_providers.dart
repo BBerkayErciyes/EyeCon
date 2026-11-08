@@ -39,8 +39,9 @@ final localDeviceConnectionProvider = Provider<DeviceConnectionPort>(
 
 /// Canlı kamera önizlemesi için denetleyici; yalnızca telefon modunda vardır
 /// (diğer ortamlarda null). Kamera kapalıyken değeri null olur.
-final cameraPreviewProvider =
-    Provider<ValueListenable<CameraController?>?>((ref) {
+final cameraPreviewProvider = Provider<ValueListenable<CameraController?>?>((
+  ref,
+) {
   if (ref.watch(appEnvironmentProvider) != AppEnvironment.phone) return null;
 
   return ref.watch(phoneCameraAdapterProvider).previewController;
@@ -48,8 +49,9 @@ final cameraPreviewProvider =
 
 /// Bir tespitin kutusundan kaba mesafe (mm). Gerçek sensör olmayan telefon
 /// modunda tahmin yapar; diğer ortamlarda mesafe tahmini yoktur (null).
-final detectionDistanceProvider =
-    Provider<int? Function(Detection detection)>((ref) {
+final detectionDistanceProvider = Provider<int? Function(Detection detection)>((
+  ref,
+) {
   if (ref.watch(appEnvironmentProvider) != AppEnvironment.phone) {
     return (detection) => null;
   }

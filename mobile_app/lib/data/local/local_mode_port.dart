@@ -25,8 +25,8 @@ class LocalModePort implements ModePort {
     DeviceStatusPort? status,
     DeviceConnectionPort? connection,
     this.tickInterval = const Duration(seconds: 1),
-  })  : _status = status,
-        _connection = connection;
+  }) : _status = status,
+       _connection = connection;
 
   /// Tekrar çağrılması zararsızdır.
   @override
@@ -49,7 +49,8 @@ class LocalModePort implements ModePort {
     // Erişim noktası yeniden açılınca (uyanma, pil toparlanması, SOS penceresi)
     // telefon ağa tekrar katılır: bağlı bir bağlantı varsa istemci döner.
     _modeSubscription = _controller.changes.listen((state) {
-      final awaitingClient = state.power == PowerState.grace ||
+      final awaitingClient =
+          state.power == PowerState.grace ||
           state.power == PowerState.sosWindow;
 
       if (awaitingClient &&

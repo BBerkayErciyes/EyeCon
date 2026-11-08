@@ -393,7 +393,8 @@ class FakeModePort implements ModePort {
 }
 
 /// Ön plan servisi + bildirim izni; çağrıları sırayla `log`a yazar.
-class FakeBackground implements BackgroundServicePort, NotificationPermissionPort {
+class FakeBackground
+    implements BackgroundServicePort, NotificationPermissionPort {
   final List<String> log;
 
   NotificationPermission notification = NotificationPermission.denied;
@@ -475,7 +476,6 @@ class FakeDeviceNetwork implements DeviceNetworkPort {
   }
 }
 
-
 class FakeBarcodeReader implements BarcodeReaderPort {
   List<BarcodeResult> result = const [];
   Object? failWith;
@@ -497,7 +497,6 @@ class FakeBarcodeReader implements BarcodeReaderPort {
   @override
   Future<void> dispose() async {}
 }
-
 
 class FakeCameraPermission implements CameraPermissionPort {
   bool granted = true;

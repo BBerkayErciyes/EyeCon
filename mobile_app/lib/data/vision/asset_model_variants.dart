@@ -12,23 +12,27 @@ class AssetModelVariantSource implements ModelVariantSource {
   final String directory;
 
   AssetModelVariantSource({AssetBundle? bundle, String? directory})
-      : _bundle = bundle ?? rootBundle,
-        directory = directory ?? DetectionPolicy.variantsDirectory;
+    : _bundle = bundle ?? rootBundle,
+      directory = directory ?? DetectionPolicy.variantsDirectory;
 
   @override
   Future<List<ModelVariant>> list() async {
     final manifest = await AssetManifest.loadFromAssetBundle(_bundle);
-    final paths = manifest
-        .listAssets()
-        .where((p) => p.startsWith(directory) && p.endsWith('.tflite'))
-        .toList()
-      ..sort();
+    final paths =
+        manifest
+            .listAssets()
+            .where((p) => p.startsWith(directory) && p.endsWith('.tflite'))
+            .toList()
+          ..sort();
     final variants = <ModelVariant>[];
 
     for (final path in paths) {
       try {
         final data = await _bundle.load(path);
-        final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
         final meta = TfliteMetadata.parse(bytes);
 
         variants.add(
@@ -50,7 +54,10 @@ class AssetModelVariantSource implements ModelVariantSource {
 }
 
 /// Bir model dosyasının metadata'sı (giriş boyutu...) — [BENCH] satırları için.
-Future<TfliteMetadata?> readModelMetadata(String assetPath, {AssetBundle? bundle}) async {
+Future<TfliteMetadata?> readModelMetadata(
+  String assetPath, {
+  AssetBundle? bundle,
+}) async {
   try {
     final data = await (bundle ?? rootBundle).load(assetPath);
 

@@ -25,7 +25,8 @@ class OverlayBox {
   });
 }
 
-const ObstacleAnnouncementFormatter _formatter = ObstacleAnnouncementFormatter();
+const ObstacleAnnouncementFormatter _formatter =
+    ObstacleAnnouncementFormatter();
 
 double _unit(double value) => value < 0 ? 0 : (value > 1 ? 1 : value);
 
@@ -145,7 +146,8 @@ class DetectionOverlayPainter extends CustomPainter {
 
       canvas.drawRect(
         Rect.fromLTWH(rect.left, top, text.width + 8, text.height + 4),
-        Paint()..color = box.faint ? box.color.withValues(alpha: 0.45) : box.color,
+        Paint()
+          ..color = box.faint ? box.color.withValues(alpha: 0.45) : box.color,
       );
       text.paint(canvas, Offset(rect.left + 4, top + 2));
     }

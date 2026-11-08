@@ -32,8 +32,7 @@ sealed class ScenarioEvent {
     Duration at,
     int percent, {
     int? rssiDbm,
-  }) =
-      BatteryScenarioEvent;
+  }) = BatteryScenarioEvent;
 
   const factory ScenarioEvent.sos(Duration at) = SosScenarioEvent;
 

@@ -11,9 +11,7 @@ Future<void> main() async {
 
   // Dikey kilit: telefon elde ya da cepte kullanılır. Kamera karelerinin yönü
   // `PhoneCameraAdapter` içinde dik hale getirilir (bkz. jpeg_normalizer.dart).
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   runApp(
     ProviderScope(

@@ -29,15 +29,18 @@ void main() {
   });
 
   group('buildOverlayBoxes', () {
-    test('etiket: Türkçe ad · güven · mesafe; koordinatlar normalize kalır', () {
-      final boxes = buildOverlayBoxes(
-        detections: [_detection('person', 0.1, 0.2, 0.4, 0.9)],
-        distanceOf: (_) => 1732,
-      );
+    test(
+      'etiket: Türkçe ad · güven · mesafe; koordinatlar normalize kalır',
+      () {
+        final boxes = buildOverlayBoxes(
+          detections: [_detection('person', 0.1, 0.2, 0.4, 0.9)],
+          distanceOf: (_) => 1732,
+        );
 
-      expect(boxes.single.label, 'insan · 80% · 1,7 m');
-      expect(boxes.single.rect, const Rect.fromLTRB(0.1, 0.2, 0.4, 0.9));
-    });
+        expect(boxes.single.label, 'insan · 80% · 1,7 m');
+        expect(boxes.single.rect, const Rect.fromLTRB(0.1, 0.2, 0.4, 0.9));
+      },
+    );
 
     test('mesafe tahmini yoksa etikette mesafe olmaz', () {
       final boxes = buildOverlayBoxes(
@@ -59,9 +62,9 @@ void main() {
 
     test('renk mesafeye göre değişir', () {
       Color colorAt(int mm) => buildOverlayBoxes(
-            detections: [_detection('person', 0.1, 0.1, 0.4, 0.9)],
-            distanceOf: (_) => mm,
-          ).single.color;
+        detections: [_detection('person', 0.1, 0.1, 0.4, 0.9)],
+        distanceOf: (_) => mm,
+      ).single.color;
 
       expect(colorAt(800), Colors.redAccent);
       expect(colorAt(1500), Colors.orange);

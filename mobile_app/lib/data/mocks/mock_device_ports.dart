@@ -26,8 +26,7 @@ class MockFrameSource implements FrameSourcePort {
   Stream<CameraFrame> get frames => _engine.frames;
 
   @override
-  Future<void> acknowledge(int sequence) async =>
-      _engine.acknowledge(sequence);
+  Future<void> acknowledge(int sequence) async => _engine.acknowledge(sequence);
 
   @override
   Future<int?> requestCapture(CaptureResolution resolution) async {

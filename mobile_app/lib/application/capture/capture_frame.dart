@@ -24,7 +24,8 @@ Future<CameraFrame> captureFrame(
   int? wanted;
   var requested = false;
 
-  bool matches(CameraFrame frame) => wanted == null || frame.requestId == wanted;
+  bool matches(CameraFrame frame) =>
+      wanted == null || frame.requestId == wanted;
 
   final subscription = source.frames.listen((frame) {
     if (completer.isCompleted) return;

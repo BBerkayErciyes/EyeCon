@@ -29,29 +29,33 @@ void main() {
     expect(container.read(searchTargetProvider), isNull);
   });
 
-  test('seçim hedefi ayarlar ve diğer uyarıların kapandığını sesli söyler',
-      () async {
-    controller().select(bottle);
-    await pumpEventQueue();
+  test(
+    'seçim hedefi ayarlar ve diğer uyarıların kapandığını sesli söyler',
+    () async {
+      controller().select(bottle);
+      await pumpEventQueue();
 
-    expect(container.read(searchTargetProvider), same(bottle));
-    expect(tts.spoken, [
-      'Arama modu: şişe aranıyor. Diğer engel uyarıları kapalı.',
-    ]);
-  });
+      expect(container.read(searchTargetProvider), same(bottle));
+      expect(tts.spoken, [
+        'Arama modu: şişe aranıyor. Diğer engel uyarıları kapalı.',
+      ]);
+    },
+  );
 
-  test('null seçimi aramayı kapatır ve engel uyarılarının döndüğünü söyler',
-      () async {
-    controller().select(bottle);
-    tts.finishCurrent();
-    await pumpEventQueue();
+  test(
+    'null seçimi aramayı kapatır ve engel uyarılarının döndüğünü söyler',
+    () async {
+      controller().select(bottle);
+      tts.finishCurrent();
+      await pumpEventQueue();
 
-    controller().select(null);
-    await pumpEventQueue();
+      controller().select(null);
+      await pumpEventQueue();
 
-    expect(container.read(searchTargetProvider), isNull);
-    expect(tts.spoken.last, 'Arama modu kapatıldı. Engel uyarıları açık.');
-  });
+      expect(container.read(searchTargetProvider), isNull);
+      expect(tts.spoken.last, 'Arama modu kapatıldı. Engel uyarıları açık.');
+    },
+  );
 
   test('aynı hedefi tekrar seçmek yeni bildirim üretmez', () async {
     controller().select(bottle);

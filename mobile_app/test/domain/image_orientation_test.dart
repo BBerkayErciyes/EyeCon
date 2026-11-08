@@ -8,13 +8,25 @@ import '../support/jpeg_fixtures.dart';
 void main() {
   group('sensorRotationToUpright', () {
     test('arka kamera, sensör 90°, dikey telefon -> 90°', () {
-      expect(sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 0), 90);
+      expect(
+        sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 0),
+        90,
+      );
     });
 
     test('arka kamera: cihaz döndükçe dönüş azalır', () {
-      expect(sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 90), 0);
-      expect(sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 180), 270);
-      expect(sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 270), 180);
+      expect(
+        sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 90),
+        0,
+      );
+      expect(
+        sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 180),
+        270,
+      );
+      expect(
+        sensorRotationToUpright(sensorOrientation: 90, deviceDegrees: 270),
+        180,
+      );
     });
 
     test('ön kamera ters yönde toplanır', () {
@@ -85,13 +97,19 @@ void main() {
       );
     });
 
-    test('EXIF yok, dikey bekleniyor, kare yatay: ham sensör karesi döndürülür',
-        () {
-      expect(
-        rotationToUpright(landscape, expectPortrait: true, sensorRotation: 90),
-        90,
-      );
-    });
+    test(
+      'EXIF yok, dikey bekleniyor, kare yatay: ham sensör karesi döndürülür',
+      () {
+        expect(
+          rotationToUpright(
+            landscape,
+            expectPortrait: true,
+            sensorRotation: 90,
+          ),
+          90,
+        );
+      },
+    );
 
     test('EXIF yok ve kare zaten dikey: dönüş yok', () {
       expect(

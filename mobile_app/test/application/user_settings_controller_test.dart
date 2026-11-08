@@ -48,16 +48,18 @@ void main() {
     expect(tts.configured.last, (0.8, 0.5));
   });
 
-  test('konuşma hızı ve ses sınırlanır, kaydedilir ve TTS\'e iletilir',
-      () async {
-    await controller().setSpeechRate(5);
-    await controller().setVolume(-1);
+  test(
+    'konuşma hızı ve ses sınırlanır, kaydedilir ve TTS\'e iletilir',
+    () async {
+      await controller().setSpeechRate(5);
+      await controller().setVolume(-1);
 
-    expect(current().ttsRate, UserSettingsController.maxRate);
-    expect(current().ttsVolume, 0.0);
-    expect((await repository.load()).ttsRate, UserSettingsController.maxRate);
-    expect(tts.configured.last, (UserSettingsController.maxRate, 0.0));
-  });
+      expect(current().ttsRate, UserSettingsController.maxRate);
+      expect(current().ttsVolume, 0.0);
+      expect((await repository.load()).ttsRate, UserSettingsController.maxRate);
+      expect(tts.configured.last, (UserSettingsController.maxRate, 0.0));
+    },
+  );
 
   test('titreşim şiddeti 10-100 aralığına sınırlanır', () async {
     await controller().setHapticIntensity(3);
@@ -72,34 +74,40 @@ void main() {
 
   group('acil durum kişisi', () {
     test('geçersiz numara reddedilir, kaydedilmez', () async {
-      final result = await controller()
-          .saveEmergencyContact(name: 'Ayşe', number: 'abc');
+      final result = await controller().saveEmergencyContact(
+        name: 'Ayşe',
+        number: 'abc',
+      );
 
       expect(result, ContactSaveResult.invalidNumber);
       expect((await repository.load()).emergencyNumber, isEmpty);
       expect(call.prepareCount, 0);
     });
 
-    test('geçerli numara normalize edilir, doğrulanır ve arama izni istenir',
-        () async {
-      final result = await controller().saveEmergencyContact(
-        name: '  Ayşe ',
-        number: '+90 (555) 111 22 33',
-      );
+    test(
+      'geçerli numara normalize edilir, doğrulanır ve arama izni istenir',
+      () async {
+        final result = await controller().saveEmergencyContact(
+          name: '  Ayşe ',
+          number: '+90 (555) 111 22 33',
+        );
 
-      expect(result, ContactSaveResult.saved);
+        expect(result, ContactSaveResult.saved);
 
-      final stored = await repository.load();
+        final stored = await repository.load();
 
-      expect(stored.emergencyName, 'Ayşe');
-      expect(stored.emergencyNumber, '+905551112233');
-      expect(stored.hasVerifiedContact, isTrue);
-      expect(call.prepareCount, 1);
-    });
+        expect(stored.emergencyName, 'Ayşe');
+        expect(stored.emergencyNumber, '+905551112233');
+        expect(stored.hasVerifiedContact, isTrue);
+        expect(call.prepareCount, 1);
+      },
+    );
 
     test('kişi silinince doğrulama da kalkar', () async {
-      await controller()
-          .saveEmergencyContact(name: 'Ayşe', number: '+905551112233');
+      await controller().saveEmergencyContact(
+        name: 'Ayşe',
+        number: '+905551112233',
+      );
       await controller().clearEmergencyContact();
 
       final stored = await repository.load();
@@ -114,8 +122,9 @@ void main() {
     await pumpEventQueue();
 
     // ModeObserver depoya doğrudan yazar (denetleyicinin bayat durumu dışında).
-    await repository
-        .save((await repository.load()).copyWith(lastUserMode: OperatingMode.full));
+    await repository.save(
+      (await repository.load()).copyWith(lastUserMode: OperatingMode.full),
+    );
 
     await controller().setVolume(0.4);
 
@@ -132,11 +141,11 @@ void main() {
     });
 
     HapticCommand command(int intensity) => HapticCommand(
-          side: HapticSide.left,
-          pattern: HapticPattern.rapid,
-          intensity: intensity,
-          duration: const Duration(milliseconds: 300),
-        );
+      side: HapticSide.left,
+      pattern: HapticPattern.rapid,
+      intensity: intensity,
+      duration: const Duration(milliseconds: 300),
+    );
 
     test('yüzdeyi şiddete uygular, diğer alanları korur', () async {
       percent = 50;

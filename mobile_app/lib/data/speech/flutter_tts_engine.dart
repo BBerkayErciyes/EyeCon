@@ -35,8 +35,8 @@ class FlutterTtsEngine implements TtsPort {
   Completer<void>? _utterance;
 
   FlutterTtsEngine({FlutterTts? tts, TtsConfig config = const TtsConfig()})
-      : _tts = tts ?? FlutterTts(),
-        _config = config;
+    : _tts = tts ?? FlutterTts(),
+      _config = config;
 
   /// Başarısız olursa bir sonraki çağrıda yeniden denenir.
   Future<void> initialize() {

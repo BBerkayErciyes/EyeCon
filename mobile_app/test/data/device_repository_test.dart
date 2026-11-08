@@ -28,12 +28,18 @@ void main() {
         WifiCredentialError.emptySsid,
       );
       expect(
-        validateWifiCredentials(ssid: 'a' * 33, passphrase: 'gizli-parola').ssid,
+        validateWifiCredentials(
+          ssid: 'a' * 33,
+          passphrase: 'gizli-parola',
+        ).ssid,
         WifiCredentialError.ssidTooLong,
       );
       // 17 karakter ama 34 bayt.
       expect(
-        validateWifiCredentials(ssid: 'ç' * 17, passphrase: 'gizli-parola').ssid,
+        validateWifiCredentials(
+          ssid: 'ç' * 17,
+          passphrase: 'gizli-parola',
+        ).ssid,
         WifiCredentialError.ssidTooLong,
       );
     });
@@ -69,18 +75,20 @@ void main() {
       setUp(() async => repository = await create());
 
       DeviceRecord record(String ssid, DateTime pairedAt) => DeviceRecord(
-            hwId: ssid,
-            ssid: ssid,
-            pskKey: 'device_psk:$ssid',
-            pairedAt: pairedAt,
-          );
+        hwId: ssid,
+        ssid: ssid,
+        pskKey: 'device_psk:$ssid',
+        pairedAt: pairedAt,
+      );
 
       test('boşken active null', () async {
         expect(await repository.active(), isNull);
       });
 
       test('kaydeder ve kimliği doldurur', () async {
-        final saved = await repository.save(record('EyeCon-A1B2', DateTime(2026, 1, 1)));
+        final saved = await repository.save(
+          record('EyeCon-A1B2', DateTime(2026, 1, 1)),
+        );
 
         expect(saved.id, isNotNull);
         expect(saved.ssid, 'EyeCon-A1B2');
@@ -89,8 +97,12 @@ void main() {
       });
 
       test('aynı hwId yeniden kaydedilince tek satır kalır', () async {
-        final first = await repository.save(record('EyeCon-A1B2', DateTime(2026, 1, 1)));
-        final second = await repository.save(record('EyeCon-A1B2', DateTime(2026, 2, 1)));
+        final first = await repository.save(
+          record('EyeCon-A1B2', DateTime(2026, 1, 1)),
+        );
+        final second = await repository.save(
+          record('EyeCon-A1B2', DateTime(2026, 2, 1)),
+        );
 
         expect(second.id, first.id);
         expect(second.pairedAt, DateTime(2026, 2, 1));
@@ -104,27 +116,36 @@ void main() {
         expect((await repository.active())!.ssid, 'EyeCon-BBBB');
       });
 
-      test('markConnected bağlantı bilgilerini yazar; boş değerler eskisini ezmez',
-          () async {
-        final saved = await repository.save(record('EyeCon-A1B2', DateTime(2026, 1, 1)));
+      test(
+        'markConnected bağlantı bilgilerini yazar; boş değerler eskisini ezmez',
+        () async {
+          final saved = await repository.save(
+            record('EyeCon-A1B2', DateTime(2026, 1, 1)),
+          );
 
-        await repository.markConnected(
-          id: saved.id!,
-          at: DateTime(2026, 4, 1),
-          firmware: 'fw-0.2.0',
-          protoVersion: 2,
-        );
-        await repository.markConnected(id: saved.id!, at: DateTime(2026, 4, 2));
+          await repository.markConnected(
+            id: saved.id!,
+            at: DateTime(2026, 4, 1),
+            firmware: 'fw-0.2.0',
+            protoVersion: 2,
+          );
+          await repository.markConnected(
+            id: saved.id!,
+            at: DateTime(2026, 4, 2),
+          );
 
-        final device = (await repository.active())!;
+          final device = (await repository.active())!;
 
-        expect(device.lastConnectedAt, DateTime(2026, 4, 2));
-        expect(device.firmware, 'fw-0.2.0');
-        expect(device.protoVersion, 2);
-      });
+          expect(device.lastConnectedAt, DateTime(2026, 4, 2));
+          expect(device.firmware, 'fw-0.2.0');
+          expect(device.protoVersion, 2);
+        },
+      );
 
       test('updateBattery ve remove', () async {
-        final saved = await repository.save(record('EyeCon-A1B2', DateTime(2026, 1, 1)));
+        final saved = await repository.save(
+          record('EyeCon-A1B2', DateTime(2026, 1, 1)),
+        );
 
         await repository.updateBattery(saved.id!, 63);
         expect((await repository.active())!.lastBatteryPercent, 63);
@@ -164,7 +185,11 @@ void main() {
       devices = InMemoryDeviceRepository();
       secrets = InMemorySecretStore();
       now = DateTime(2026, 5, 1);
-      store = PairedDeviceStore(devices: devices, secrets: secrets, clock: () => now);
+      store = PairedDeviceStore(
+        devices: devices,
+        secrets: secrets,
+        clock: () => now,
+      );
     });
 
     test('hiç eşleşme yokken bilgi yok', () async {
@@ -180,16 +205,18 @@ void main() {
       expect(credentials.passphrase, 'gizli-parola');
     });
 
-    test('parola yalnızca güvenli depoya yazılır, Device kaydında yoktur',
-        () async {
-      await store.save(ssid: 'EyeCon-A1B2', passphrase: 'gizli-parola');
+    test(
+      'parola yalnızca güvenli depoya yazılır, Device kaydında yoktur',
+      () async {
+        await store.save(ssid: 'EyeCon-A1B2', passphrase: 'gizli-parola');
 
-      final record = devices.records.single;
+        final record = devices.records.single;
 
-      expect(record.pskKey, 'device_psk:EyeCon-A1B2');
-      expect(record.toString(), isNot(contains('gizli-parola')));
-      expect(secrets.values, {'device_psk:EyeCon-A1B2': 'gizli-parola'});
-    });
+        expect(record.pskKey, 'device_psk:EyeCon-A1B2');
+        expect(record.toString(), isNot(contains('gizli-parola')));
+        expect(secrets.values, {'device_psk:EyeCon-A1B2': 'gizli-parola'});
+      },
+    );
 
     test('SQLite satırlarının hiçbir sütunu parolayı içermez', () async {
       final sqliteStore = PairedDeviceStore(
@@ -210,14 +237,16 @@ void main() {
       expect((await sqliteStore.credentials())!.passphrase, 'gizli-parola');
     });
 
-    test('aynı SSID yeniden kaydedilince parola güncellenir, tek kayıt kalır',
-        () async {
-      await store.save(ssid: 'EyeCon-A1B2', passphrase: 'eski-parola');
-      await store.save(ssid: 'EyeCon-A1B2', passphrase: 'yeni-parola');
+    test(
+      'aynı SSID yeniden kaydedilince parola güncellenir, tek kayıt kalır',
+      () async {
+        await store.save(ssid: 'EyeCon-A1B2', passphrase: 'eski-parola');
+        await store.save(ssid: 'EyeCon-A1B2', passphrase: 'yeni-parola');
 
-      expect(devices.records, hasLength(1));
-      expect((await store.credentials())!.passphrase, 'yeni-parola');
-    });
+        expect(devices.records, hasLength(1));
+        expect((await store.credentials())!.passphrase, 'yeni-parola');
+      },
+    );
 
     test('active en son kaydedilen gözlüktür', () async {
       await store.save(ssid: 'EyeCon-AAAA', passphrase: 'parola-aaaa');
@@ -259,9 +288,12 @@ void main() {
       expect(device.lastBatteryPercent, 55);
     });
 
-    test('gözlük yokken markConnected / recordBattery sessizce geçer', () async {
-      await store.markConnected(firmware: 'x', protoVersion: 2);
-      await store.recordBattery(10);
-    });
+    test(
+      'gözlük yokken markConnected / recordBattery sessizce geçer',
+      () async {
+        await store.markConnected(firmware: 'x', protoVersion: 2);
+        await store.recordBattery(10);
+      },
+    );
   });
 }

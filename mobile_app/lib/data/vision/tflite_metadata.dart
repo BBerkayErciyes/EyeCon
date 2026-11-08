@@ -26,7 +26,8 @@ class TfliteMetadata {
   });
 
   /// "640x640" gibi; bilinmiyorsa null.
-  String? get inputLabel => inputSize == null ? null : '${inputSize}x$inputSize';
+  String? get inputLabel =>
+      inputSize == null ? null : '${inputSize}x$inputSize';
 
   /// Kullanıcıya kısa özet: "int8 · kalibrasyon coco8.yaml · v8.4.183".
   String get summary {
@@ -36,7 +37,8 @@ class TfliteMetadata {
         '8' => 'int8',
         final q => q,
       },
-      if (calibrationData != null) 'kalibrasyon ${calibrationData!.split('/').last}',
+      if (calibrationData != null)
+        'kalibrasyon ${calibrationData!.split('/').last}',
       if (version != null) 'v$version',
     ];
 
@@ -60,13 +62,20 @@ class TfliteMetadata {
 
       return TfliteMetadata(
         version: map['version'] as String?,
-        inputSize: imgsz is List && imgsz.isNotEmpty && imgsz.every((e) => e == imgsz.first)
+        inputSize:
+            imgsz is List &&
+                imgsz.isNotEmpty &&
+                imgsz.every((e) => e == imgsz.first)
             ? (imgsz.first as num).toInt()
             : null,
         classes: names is Map ? names.length : 0,
         end2end: map['end2end'] as bool?,
-        quantize: args is Map && args['quantize'] != null ? '${args['quantize']}' : null,
-        calibrationData: args is Map && args['data'] != null ? '${args['data']}' : null,
+        quantize: args is Map && args['quantize'] != null
+            ? '${args['quantize']}'
+            : null,
+        calibrationData: args is Map && args['data'] != null
+            ? '${args['data']}'
+            : null,
       );
     } catch (_) {
       return null;
@@ -99,7 +108,9 @@ class TfliteMetadata {
     var pos = centralOffset + concat;
 
     for (var n = 0; n < entries; n++) {
-      if (pos < 0 || pos + 46 > length || data.getUint32(pos, Endian.little) != 0x02014b50) {
+      if (pos < 0 ||
+          pos + 46 > length ||
+          data.getUint32(pos, Endian.little) != 0x02014b50) {
         return null;
       }
 
@@ -116,7 +127,8 @@ class TfliteMetadata {
 
         if (data.getUint32(local, Endian.little) != 0x04034b50) return null;
 
-        final start = local +
+        final start =
+            local +
             30 +
             data.getUint16(local + 26, Endian.little) +
             data.getUint16(local + 28, Endian.little);
@@ -124,8 +136,8 @@ class TfliteMetadata {
         final text = method == 0
             ? raw
             : method == 8
-                ? ZLibCodec(raw: true).decode(raw)
-                : null;
+            ? ZLibCodec(raw: true).decode(raw)
+            : null;
 
         return text == null ? null : utf8.decode(text);
       }

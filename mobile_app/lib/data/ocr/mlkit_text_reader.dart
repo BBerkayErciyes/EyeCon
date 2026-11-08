@@ -23,15 +23,16 @@ class MlKitTextReader implements TextReaderPort {
   MlKitTextReader({
     TextLayoutSorter sorter = const TextLayoutSorter(),
     void Function(String message)? log,
-  })  : _sorter = sorter,
-        _log = log;
+  }) : _sorter = sorter,
+       _log = log;
 
   @override
   Future<String> readText(Uint8List jpegBytes) async {
     if (jpegBytes.isEmpty) throw ArgumentError('Görüntü verisi boş.');
 
-    final recognizer =
-        _recognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
+    final recognizer = _recognizer ??= TextRecognizer(
+      script: TextRecognitionScript.latin,
+    );
 
     // ML Kit dosya yolu ister; geçici dizin okuma bitince silinir.
     final directory = await Directory.systemTemp.createTemp('eyecon_ocr_');
@@ -41,8 +42,9 @@ class MlKitTextReader implements TextReaderPort {
       await file.writeAsBytes(jpegBytes, flush: true);
 
       final watch = Stopwatch()..start();
-      final result =
-          await recognizer.processImage(InputImage.fromFilePath(file.path));
+      final result = await recognizer.processImage(
+        InputImage.fromFilePath(file.path),
+      );
       final lines = [
         for (final block in result.blocks)
           for (final line in block.lines)

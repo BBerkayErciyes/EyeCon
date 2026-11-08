@@ -71,7 +71,11 @@ void main() {
     test('histerezis: %17\'ye çıkmak yeniden kurmaz, %18 kurar', () {
       expect(policy.update(14), BatteryWarning.low);
       expect(policy.update(17), BatteryWarning.none);
-      expect(policy.update(14), BatteryWarning.none, reason: '%17 yeniden kurmadı');
+      expect(
+        policy.update(14),
+        BatteryWarning.none,
+        reason: '%17 yeniden kurmadı',
+      );
       expect(policy.update(18), BatteryWarning.none);
       expect(policy.update(14), BatteryWarning.low);
     });
@@ -116,7 +120,11 @@ void main() {
 
     Future<void> push(int percent, {bool charging = false, int? rssi}) async {
       statuses.controller.add(
-        DeviceStatus(batteryPercent: percent, charging: charging, rssiDbm: rssi),
+        DeviceStatus(
+          batteryPercent: percent,
+          charging: charging,
+          rssiDbm: rssi,
+        ),
       );
       await pumpEventQueue();
     }
@@ -169,12 +177,15 @@ void main() {
       expect(entry.payload, {'percent': 14, 'level': 'low'});
     });
 
-    test('kritik pil kritik önceliktedir ve kritik olay günlüğe yazılır', () async {
-      await push(4);
+    test(
+      'kritik pil kritik önceliktedir ve kritik olay günlüğe yazılır',
+      () async {
+        await push(4);
 
-      expect(tts.spoken.single, contains('yüzde 4, kritik'));
-      expect(log.entries.single.severity, EventSeverity.critical);
-    });
+        expect(tts.spoken.single, contains('yüzde 4, kritik'));
+        expect(log.entries.single.severity, EventSeverity.critical);
+      },
+    );
 
     test('şarj olurken uyarı verilmez', () async {
       await push(3, charging: true);
@@ -201,53 +212,59 @@ void main() {
   });
 
   group('mock senaryo "Pil azalıyor"', () {
-    test('düşük (%14) ve kritik (%4) birer kez söylenir; %17/%18/%9 sessiz',
-        () async {
-      var now = DateTime(2026, 1, 1, 12);
-      final engine = ScenarioEngine(
-        images: MemoryFrameImageSource({
-          ScenarioImage.scene: Uint8List.fromList([1]),
-          ScenarioImage.blank: Uint8List.fromList([2]),
-        }),
-        clock: () => now,
-      );
-      final tts = _InstantTts();
-      final container = ProviderContainer(
-        overrides: [
-          appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
-          deviceStatusPortProvider.overrideWithValue(MockDeviceStatus(engine)),
-          deviceConnectionProvider.overrideWithValue(FakeConnection()),
-          ttsProvider.overrideWithValue(tts),
-          eventLogRepositoryProvider.overrideWithValue(InMemoryEventLogRepository()),
-        ],
-      );
-      addTearDown(() async {
-        await engine.dispose();
-        container.dispose();
-      });
+    test(
+      'düşük (%14) ve kritik (%4) birer kez söylenir; %17/%18/%9 sessiz',
+      () async {
+        var now = DateTime(2026, 1, 1, 12);
+        final engine = ScenarioEngine(
+          images: MemoryFrameImageSource({
+            ScenarioImage.scene: Uint8List.fromList([1]),
+            ScenarioImage.blank: Uint8List.fromList([2]),
+          }),
+          clock: () => now,
+        );
+        final tts = _InstantTts();
+        final container = ProviderContainer(
+          overrides: [
+            appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+            deviceStatusPortProvider.overrideWithValue(
+              MockDeviceStatus(engine),
+            ),
+            deviceConnectionProvider.overrideWithValue(FakeConnection()),
+            ttsProvider.overrideWithValue(tts),
+            eventLogRepositoryProvider.overrideWithValue(
+              InMemoryEventLogRepository(),
+            ),
+          ],
+        );
+        addTearDown(() async {
+          await engine.dispose();
+          container.dispose();
+        });
 
-      container.read(deviceStatusControllerProvider.notifier).start();
-      await engine.play(Scenarios.lowBattery, autoTick: false);
+        container.read(deviceStatusControllerProvider.notifier).start();
+        await engine.play(Scenarios.lowBattery, autoTick: false);
 
-      final readings = <int?>[];
+        final readings = <int?>[];
 
-      container.listen(deviceStatusControllerProvider, (_, next) {
-        readings.add(next.batteryPercent);
-      });
+        container.listen(deviceStatusControllerProvider, (_, next) {
+          readings.add(next.batteryPercent);
+        });
 
-      for (var i = 0; i < 11 * 20; i++) {
-        engine.tick();
-        now = now.add(engine.tickInterval);
-        await pumpEventQueue();
-      }
+        for (var i = 0; i < 11 * 20; i++) {
+          engine.tick();
+          now = now.add(engine.tickInterval);
+          await pumpEventQueue();
+        }
 
-      expect(readings, containsAllInOrder([40, 14, 17, 18, 4, 9]));
-      expect(tts.spoken, [
-        'Gözlük pili yüzde 14, düşük.',
-        'Gözlük pili yüzde 4, kritik. Hemen şarj edin.',
-      ]);
-      expect(container.read(deviceStatusControllerProvider).rssiDbm, -78);
-    });
+        expect(readings, containsAllInOrder([40, 14, 17, 18, 4, 9]));
+        expect(tts.spoken, [
+          'Gözlük pili yüzde 14, düşük.',
+          'Gözlük pili yüzde 4, kritik. Hemen şarj edin.',
+        ]);
+        expect(container.read(deviceStatusControllerProvider).rssiDbm, -78);
+      },
+    );
   });
 
   group('describeDeviceStatus ve kart', () {
@@ -272,26 +289,30 @@ void main() {
       );
     });
 
-    testWidgets('kart gözlük/mock ortamında görünür, telefon modunda gizlidir',
-        (tester) async {
-      Future<void> pump(AppEnvironment environment) {
-        return tester.pumpWidget(
-          ProviderScope(
-            key: UniqueKey(),
-            overrides: [
-              appEnvironmentProvider.overrideWithValue(environment),
-              deviceConnectionProvider.overrideWithValue(FakeConnection()),
-            ],
-            child: const MaterialApp(home: Scaffold(body: DeviceStatusCard())),
-          ),
-        );
-      }
+    testWidgets(
+      'kart gözlük/mock ortamında görünür, telefon modunda gizlidir',
+      (tester) async {
+        Future<void> pump(AppEnvironment environment) {
+          return tester.pumpWidget(
+            ProviderScope(
+              key: UniqueKey(),
+              overrides: [
+                appEnvironmentProvider.overrideWithValue(environment),
+                deviceConnectionProvider.overrideWithValue(FakeConnection()),
+              ],
+              child: const MaterialApp(
+                home: Scaffold(body: DeviceStatusCard()),
+              ),
+            ),
+          );
+        }
 
-      await pump(AppEnvironment.phone);
-      expect(find.textContaining('Pil'), findsNothing);
+        await pump(AppEnvironment.phone);
+        expect(find.textContaining('Pil'), findsNothing);
 
-      await pump(AppEnvironment.device);
-      expect(find.textContaining('Pil bilinmiyor'), findsOneWidget);
-    });
+        await pump(AppEnvironment.device);
+        expect(find.textContaining('Pil bilinmiyor'), findsOneWidget);
+      },
+    );
   });
 }

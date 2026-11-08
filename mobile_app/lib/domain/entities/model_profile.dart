@@ -12,8 +12,10 @@ enum ModelProfile {
 
   static const ModelProfile fallback = ModelProfile.balanced;
 
-  static ModelProfile parse(String? name) => ModelProfile.values
-      .firstWhere((p) => p.name == name, orElse: () => fallback);
+  static ModelProfile parse(String? name) => ModelProfile.values.firstWhere(
+    (p) => p.name == name,
+    orElse: () => fallback,
+  );
 }
 
 /// Telefon kamerasının yakalama çözünürlüğü (`ResolutionPreset` karşılığı).
@@ -21,6 +23,8 @@ enum CapturePreset {
   medium,
   high;
 
-  static CapturePreset parse(String? name) => CapturePreset.values
-      .firstWhere((p) => p.name == name, orElse: () => CapturePreset.medium);
+  static CapturePreset parse(String? name) => CapturePreset.values.firstWhere(
+    (p) => p.name == name,
+    orElse: () => CapturePreset.medium,
+  );
 }

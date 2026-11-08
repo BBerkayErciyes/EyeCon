@@ -24,8 +24,9 @@ final detectionPolicyProvider = Provider<DetectionPolicy>(
 );
 
 /// Asistan başlarken gözlenen düşük pil geçersiz kılması (profil seçimi için).
-final profileOverrideProvider =
-    StateProvider<ModeOverride>((ref) => ModeOverride.none);
+final profileOverrideProvider = StateProvider<ModeOverride>(
+  (ref) => ModeOverride.none,
+);
 
 /// Ayarlardan ve güç modundan ÇÖZÜLEN profil: otomatik açıkken
 /// `powerModeProfiles` (Saver/düşük pil: fast, Home/Full: balanced), kapalıyken
@@ -40,10 +41,10 @@ final resolvedModelProfileProvider = Provider<ModelProfile>((ref) {
 
   if (!auto) return pinned;
 
-  return ref.watch(detectionPolicyProvider).profileForMode(
-        ref.watch(
-          userSettingsControllerProvider.select((s) => s.lastUserMode),
-        ),
+  return ref
+      .watch(detectionPolicyProvider)
+      .profileForMode(
+        ref.watch(userSettingsControllerProvider.select((s) => s.lastUserMode)),
         ref.watch(profileOverrideProvider),
       );
 });
@@ -55,7 +56,8 @@ final modelProfileLatchProvider = StateProvider<ModelProfile?>((ref) => null);
 /// Gerçekte kullanılan profil: asistan çalışırken sabitlenmiş, değilse çözülen.
 final modelProfileProvider = Provider<ModelProfile>(
   (ref) =>
-      ref.watch(modelProfileLatchProvider) ?? ref.watch(resolvedModelProfileProvider),
+      ref.watch(modelProfileLatchProvider) ??
+      ref.watch(resolvedModelProfileProvider),
 );
 
 /// Seçili profilin eşik geçersiz kılmaları uygulanmış politika.
@@ -78,7 +80,9 @@ final modelVariantFileProvider = Provider<String?>(
 
 /// Gerçekte yüklenen model dosyası (asset yolu): seçili varyant, yoksa profilin modeli.
 final activeModelPathProvider = Provider<String>(
-  (ref) => ref.watch(detectionPolicyProvider).modelPathFor(
+  (ref) => ref
+      .watch(detectionPolicyProvider)
+      .modelPathFor(
         ref.watch(modelProfileProvider),
         variantFile: ref.watch(modelVariantFileProvider),
       ),
@@ -97,7 +101,9 @@ final confidenceScaleEnabledProvider = StateProvider<bool>(
 
 /// Etkin güven ölçeği; anahtar kapalıyken her model için 1.0.
 final activeConfidenceScaleProvider = Provider<double>(
-  (ref) => ref.watch(detectionPolicyProvider).confidenceScaleFor(
+  (ref) => ref
+      .watch(detectionPolicyProvider)
+      .confidenceScaleFor(
         ref.watch(activeModelNameProvider),
         enabled: ref.watch(confidenceScaleEnabledProvider),
       ),
@@ -110,14 +116,14 @@ final modelVariantSourceProvider = Provider<ModelVariantSource>(
 /// Pakette gerçekten bulunan `variants/*.tflite` dosyaları (ad + boyut).
 final availableModelVariantsProvider =
     FutureProvider.autoDispose<List<ModelVariant>>(
-  (ref) => ref.read(modelVariantSourceProvider).list(),
-);
+      (ref) => ref.read(modelVariantSourceProvider).list(),
+    );
 
 /// Bir model dosyasının metadata'sı (giriş boyutu...) — benchmark için.
 final modelMetadataReaderProvider =
     Provider<Future<TfliteMetadata?> Function(String assetPath)>(
-  (ref) => readModelMetadata,
-);
+      (ref) => readModelMetadata,
+    );
 
 final visionConfigProvider = Provider<VisionConfig>(
   (ref) => VisionConfig.fromPolicy(
@@ -150,10 +156,12 @@ final _rawDetectorProvider = Provider<ObjectDetectorPort>((ref) {
 
 /// Phone-Only modda dedektörü sarar ve tespitlerden sol/sağ mesafe okuması
 /// üretir. Hem dedektör hem mesafe sensörü olarak aynı örnek kullanılır.
-final visionDistanceEstimatorProvider =
-    Provider<VisionBasedDistanceEstimator>((ref) {
-  final estimator =
-      VisionBasedDistanceEstimator(inner: ref.watch(_rawDetectorProvider));
+final visionDistanceEstimatorProvider = Provider<VisionBasedDistanceEstimator>((
+  ref,
+) {
+  final estimator = VisionBasedDistanceEstimator(
+    inner: ref.watch(_rawDetectorProvider),
+  );
 
   ref.onDispose(estimator.dispose);
 
@@ -180,10 +188,14 @@ final detectorArbiterProvider = Provider<DetectorArbiter?>((ref) {
   return DetectorArbiter(ref.watch(objectDetectorProvider));
 });
 
-final streamDetectorProvider = Provider<ObjectDetectorPort>((ref) =>
-    ref.watch(detectorArbiterProvider)?.stream ??
-    ref.watch(objectDetectorProvider));
+final streamDetectorProvider = Provider<ObjectDetectorPort>(
+  (ref) =>
+      ref.watch(detectorArbiterProvider)?.stream ??
+      ref.watch(objectDetectorProvider),
+);
 
-final userDetectorProvider = Provider<ObjectDetectorPort>((ref) =>
-    ref.watch(detectorArbiterProvider)?.user ??
-    ref.watch(objectDetectorProvider));
+final userDetectorProvider = Provider<ObjectDetectorPort>(
+  (ref) =>
+      ref.watch(detectorArbiterProvider)?.user ??
+      ref.watch(objectDetectorProvider),
+);

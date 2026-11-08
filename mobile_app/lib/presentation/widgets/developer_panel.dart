@@ -53,7 +53,7 @@ class DeveloperPanel extends ConsumerWidget {
                 command == null
                     ? 'Son titreşim: —'
                     : 'Son titreşim: ${command.side.name} · '
-                        '${command.pattern.name} · ${command.intensity}',
+                          '${command.pattern.name} · ${command.intensity}',
               );
             },
           ),

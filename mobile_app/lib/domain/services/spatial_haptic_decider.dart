@@ -32,7 +32,7 @@ class SpatialHapticDecider {
   final HapticConfig _config;
 
   const SpatialHapticDecider({HapticConfig config = const HapticConfig()})
-      : _config = config;
+    : _config = config;
 
   List<HapticCommand> decide(List<FusedObstacle> obstacles) {
     var left = ThreatLevel.none;
@@ -50,7 +50,8 @@ class SpatialHapticDecider {
       }
     }
 
-    final leftActive = left.atLeast(_config.minLevel) && left != ThreatLevel.none;
+    final leftActive =
+        left.atLeast(_config.minLevel) && left != ThreatLevel.none;
     final rightActive =
         right.atLeast(_config.minLevel) && right != ThreatLevel.none;
 

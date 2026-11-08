@@ -77,16 +77,16 @@ class SosController {
     this.duplicateAckWindow = const Duration(seconds: 3),
     DeviceConnectionPort? connection,
     this.dryRun = false,
-  })  : _events = events,
-        _device = device,
-        _call = call,
-        _settings = settings,
-        _announcements = announcements,
-        _logger = logger,
-        _mode = mode,
-        _connection = connection,
-        _keys = keys ?? AnnouncementKeyFactory.shared,
-        _clock = clock ?? DateTime.now;
+  }) : _events = events,
+       _device = device,
+       _call = call,
+       _settings = settings,
+       _announcements = announcements,
+       _logger = logger,
+       _mode = mode,
+       _connection = connection,
+       _keys = keys ?? AnnouncementKeyFactory.shared,
+       _clock = clock ?? DateTime.now;
 
   void start() {
     _subscription ??= _events.listen((event) => unawaited(_onEvent(event)));

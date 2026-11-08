@@ -30,10 +30,10 @@ ObstacleReport _sensor(List<FusedObstacle> obstacles) =>
     ObstacleReport(kind: ReportKind.sensor, obstacles: obstacles);
 
 ObstacleReport _vision(List<FusedObstacle> obstacles) => ObstacleReport(
-      kind: ReportKind.vision,
-      obstacles: obstacles,
-      frameSequence: 1,
-    );
+  kind: ReportKind.vision,
+  obstacles: obstacles,
+  frameSequence: 1,
+);
 
 void main() {
   var now = DateTime(2026, 1, 1, 12);
@@ -76,7 +76,9 @@ void main() {
 
   test('anons, raporu doğuran kare zamanını taşır; titreşim sayılır', () async {
     final started = <DateTime?>[];
-    queue.started.listen((event) => started.add(event.announcement.triggeredAt));
+    queue.started.listen(
+      (event) => started.add(event.announcement.triggeredAt),
+    );
 
     final trigger = DateTime(2026, 1, 1, 11, 59, 59);
 
@@ -98,7 +100,9 @@ void main() {
 
   test('vision raporu: hem titreşim hem Türkçe sesli mesaj', () async {
     reports.add(
-      _vision([_obstacle(Direction.left, ThreatLevel.danger, className: 'chair')]),
+      _vision([
+        _obstacle(Direction.left, ThreatLevel.danger, className: 'chair'),
+      ]),
     );
     await pumpEventQueue();
 
@@ -133,15 +137,19 @@ void main() {
     reports.add(_sensor([_obstacle(Direction.left, ThreatLevel.danger)]));
     await pumpEventQueue();
 
-    expect(haptic.sent.map((c) => c.pattern),
-        [HapticPattern.doublePulse, HapticPattern.rapid]);
+    expect(haptic.sent.map((c) => c.pattern), [
+      HapticPattern.doublePulse,
+      HapticPattern.rapid,
+    ]);
   });
 
   test('cihaz bağlı değilken titreşim hatası sesi engellemez', () async {
     haptic.connected = false;
 
     reports.add(
-      _vision([_obstacle(Direction.right, ThreatLevel.warning, className: 'person')]),
+      _vision([
+        _obstacle(Direction.right, ThreatLevel.warning, className: 'person'),
+      ]),
     );
     await pumpEventQueue();
 
@@ -149,21 +157,23 @@ void main() {
     expect(tts.spoken, ['Sağda insan, 40 santim']);
   });
 
-  test('rapor başına en fazla maxAnnouncementsPerReport mesaj kuyruğa girer',
-      () async {
-    reports.add(
-      _vision([
-        _obstacle(Direction.left, ThreatLevel.danger, className: 'chair'),
-        _obstacle(Direction.center, ThreatLevel.warning, className: 'person'),
-        _obstacle(Direction.right, ThreatLevel.info, className: 'dog'),
-      ]),
-    );
-    await pumpEventQueue();
+  test(
+    'rapor başına en fazla maxAnnouncementsPerReport mesaj kuyruğa girer',
+    () async {
+      reports.add(
+        _vision([
+          _obstacle(Direction.left, ThreatLevel.danger, className: 'chair'),
+          _obstacle(Direction.center, ThreatLevel.warning, className: 'person'),
+          _obstacle(Direction.right, ThreatLevel.info, className: 'dog'),
+        ]),
+      );
+      await pumpEventQueue();
 
-    // 1 konuşuluyor + 1 bekliyor; üçüncü hiç kuyruğa girmedi.
-    expect(tts.spoken, hasLength(1));
-    expect(queue.pendingCount, 1);
-  });
+      // 1 konuşuluyor + 1 bekliyor; üçüncü hiç kuyruğa girmedi.
+      expect(tts.spoken, hasLength(1));
+      expect(queue.pendingCount, 1);
+    },
+  );
 
   test('engel yoksa hiçbir şey gönderilmez', () async {
     reports.add(_vision([]));
@@ -174,28 +184,32 @@ void main() {
   });
 
   group('okuma sürerken tutma', () {
-    test('uyarı ve bilgi anonsları tutulur, Danger geçer, titreşim sürer',
-        () async {
-      held = true;
+    test(
+      'uyarı ve bilgi anonsları tutulur, Danger geçer, titreşim sürer',
+      () async {
+        held = true;
 
-      reports.add(
-        _vision([
-          _obstacle(Direction.left, ThreatLevel.warning, className: 'chair'),
-          _obstacle(Direction.right, ThreatLevel.info, className: 'person'),
-          _obstacle(Direction.center, ThreatLevel.danger, className: 'door'),
-        ]),
-      );
-      await pumpEventQueue();
+        reports.add(
+          _vision([
+            _obstacle(Direction.left, ThreatLevel.warning, className: 'chair'),
+            _obstacle(Direction.right, ThreatLevel.info, className: 'person'),
+            _obstacle(Direction.center, ThreatLevel.danger, className: 'door'),
+          ]),
+        );
+        await pumpEventQueue();
 
-      expect(tts.spoken, hasLength(1));
-      expect(tts.spoken.single, startsWith('Dikkat!'));
-      expect(haptic.sent, isNotEmpty);
-    });
+        expect(tts.spoken, hasLength(1));
+        expect(tts.spoken.single, startsWith('Dikkat!'));
+        expect(haptic.sent, isNotEmpty);
+      },
+    );
 
     test('tutma bırakılınca anonslar yeniden konuşulur', () async {
       held = true;
       reports.add(
-        _vision([_obstacle(Direction.left, ThreatLevel.warning, className: 'chair')]),
+        _vision([
+          _obstacle(Direction.left, ThreatLevel.warning, className: 'chair'),
+        ]),
       );
       await pumpEventQueue();
 
@@ -203,7 +217,9 @@ void main() {
 
       held = false;
       reports.add(
-        _vision([_obstacle(Direction.left, ThreatLevel.warning, className: 'chair')]),
+        _vision([
+          _obstacle(Direction.left, ThreatLevel.warning, className: 'chair'),
+        ]),
       );
       await pumpEventQueue();
 

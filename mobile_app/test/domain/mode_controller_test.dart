@@ -290,24 +290,26 @@ void main() {
       expect(controller.state.power, PowerState.sosWindow);
     });
 
-    test('T11 pil >=%8: CriticalStandby -> Grace; kullanıcı modu geri gelir',
-        () {
-      goActive(OperatingMode.saver);
-      controller.onBattery(4);
-      controller.onBattery(7);
+    test(
+      'T11 pil >=%8: CriticalStandby -> Grace; kullanıcı modu geri gelir',
+      () {
+        goActive(OperatingMode.saver);
+        controller.onBattery(4);
+        controller.onBattery(7);
 
-      expect(controller.state.power, PowerState.criticalStandby);
+        expect(controller.state.power, PowerState.criticalStandby);
 
-      controller.onBattery(8);
+        controller.onBattery(8);
 
-      expect(controller.state.power, PowerState.grace);
-      expect(controller.state.userMode, OperatingMode.saver);
-      expect(controller.state.overrideKind, ModeOverride.lowBattery);
+        expect(controller.state.power, PowerState.grace);
+        expect(controller.state.userMode, OperatingMode.saver);
+        expect(controller.state.overrideKind, ModeOverride.lowBattery);
 
-      controller.onClientConnected();
+        controller.onClientConnected();
 
-      expect(controller.state.effective, OperatingMode.saver);
-    });
+        expect(controller.state.effective, OperatingMode.saver);
+      },
+    );
 
     test('SosWindow\'dan da pil yükselince Grace\'e geçilir', () {
       controller.onBattery(4);
@@ -358,13 +360,15 @@ void main() {
       expect(controller.cycle(), isNull);
     });
 
-    test('OfflineReflex\'te istemci olayı yok sayılır (erişim noktası kapalı)',
-        () {
-      advance(const Duration(minutes: 2));
-      controller.onClientConnected();
+    test(
+      'OfflineReflex\'te istemci olayı yok sayılır (erişim noktası kapalı)',
+      () {
+        advance(const Duration(minutes: 2));
+        controller.onClientConnected();
 
-      expect(controller.state.power, PowerState.offlineReflex);
-    });
+        expect(controller.state.power, PowerState.offlineReflex);
+      },
+    );
 
     test('T8 düğme: Grace\'e döner, önceki kullanıcı modu geri gelir', () {
       goActive(OperatingMode.full);

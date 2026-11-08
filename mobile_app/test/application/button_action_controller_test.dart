@@ -96,23 +96,25 @@ void main() {
     expect(mode.cycleCount, 0);
   });
 
-  test('gözlük etkin değilken tek/çift basış reddedilir, üçlü çalışır',
-      () async {
-    mode.state = const ModeState(power: PowerState.grace);
+  test(
+    'gözlük etkin değilken tek/çift basış reddedilir, üçlü çalışır',
+    () async {
+      mode.state = const ModeState(power: PowerState.grace);
 
-    device.press(ButtonGesture.single);
-    device.press(ButtonGesture.double);
-    await pumpEventQueue();
+      device.press(ButtonGesture.single);
+      device.press(ButtonGesture.double);
+      await pumpEventQueue();
 
-    expect(recognised, 0);
-    expect(textReads, 0);
-    expect(tts.spoken, ['Gözlük bağlı değil.']);
+      expect(recognised, 0);
+      expect(textReads, 0);
+      expect(tts.spoken, ['Gözlük bağlı değil.']);
 
-    device.press(ButtonGesture.triple);
-    await pumpEventQueue();
+      device.press(ButtonGesture.triple);
+      await pumpEventQueue();
 
-    expect(mode.cycleCount, 1);
-  });
+      expect(mode.cycleCount, 1);
+    },
+  );
 
   test('aynı eylem sürerken gelen tekrar basış yok sayılır', () async {
     recogniseGate = Completer<void>();

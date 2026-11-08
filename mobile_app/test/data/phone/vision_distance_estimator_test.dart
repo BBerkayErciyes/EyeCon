@@ -29,9 +29,15 @@ void main() {
   group('BoxDistanceModel', () {
     const model = BoxDistanceModel();
 
-    test('pinhole modeli: görüntü genişliğinin 1/4\'ü kaplayan insan ≈ 1,7 m', () {
-      expect(model.estimateMm(_box('person', 0.0, 0.25)), inInclusiveRange(1731, 1733));
-    });
+    test(
+      'pinhole modeli: görüntü genişliğinin 1/4\'ü kaplayan insan ≈ 1,7 m',
+      () {
+        expect(
+          model.estimateMm(_box('person', 0.0, 0.25)),
+          inInclusiveRange(1731, 1733),
+        );
+      },
+    );
 
     test('nesne büyüdükçe mesafe küçülür', () {
       final far = model.estimateMm(_box('person', 0.0, 0.2))!;
@@ -40,19 +46,25 @@ void main() {
       expect(near, lessThan(far));
     });
 
-    test('sınıfın tipik genişliği kullanılır; bilinmeyen sınıf varsayılanı alır', () {
-      final car = model.estimateMm(_box('car', 0.0, 0.5))!;
-      final person = model.estimateMm(_box('person', 0.0, 0.5))!;
-      final unknown = model.estimateMm(_box('kite', 0.0, 0.5))!;
+    test(
+      'sınıfın tipik genişliği kullanılır; bilinmeyen sınıf varsayılanı alır',
+      () {
+        final car = model.estimateMm(_box('car', 0.0, 0.5))!;
+        final person = model.estimateMm(_box('person', 0.0, 0.5))!;
+        final unknown = model.estimateMm(_box('kite', 0.0, 0.5))!;
 
-      expect(car, greaterThan(person));
-      expect(unknown, person);
-    });
+        expect(car, greaterThan(person));
+        expect(unknown, person);
+      },
+    );
 
     test('çok yakın nesne alt sınıra, çok uzak olan üst sınıra kırpılır', () {
       expect(model.estimateMm(_box('person', 0.0, 1.0)), 433);
       expect(model.estimateMm(_box('person', 0.0, 0.05)), 4000);
-      expect(model.estimateMm(_box('person', 0.0, 1.0))!, greaterThanOrEqualTo(300));
+      expect(
+        model.estimateMm(_box('person', 0.0, 1.0))!,
+        greaterThanOrEqualTo(300),
+      );
     });
 
     test('çok dar kutu yok sayılır', () {
@@ -105,39 +117,43 @@ void main() {
     });
 
     test('bölgedeki en yakın nesne seçilir', () async {
-      await detect([
-        _box('person', 0.0, 0.1),
-        _box('person', 0.1, 0.4),
-      ]);
+      await detect([_box('person', 0.0, 0.1), _box('person', 0.1, 0.4)]);
 
-      final nearer = const BoxDistanceModel().estimateMm(_box('person', 0.1, 0.4));
+      final nearer = const BoxDistanceModel().estimateMm(
+        _box('person', 0.1, 0.4),
+      );
 
       expect(side(TofSide.left).distanceMm, nearer);
     });
 
-    test('düşük güvenli tespit yok sayılır; tespit yoksa iki taraf da boş', () async {
-      await detect([_box('person', 0.0, 0.5, confidence: 0.1)]);
+    test(
+      'düşük güvenli tespit yok sayılır; tespit yoksa iki taraf da boş',
+      () async {
+        await detect([_box('person', 0.0, 0.5, confidence: 0.1)]);
 
-      expect(readings.map((r) => r.distanceMm), [4000, 4000]);
+        expect(readings.map((r) => r.distanceMm), [4000, 4000]);
 
-      readings.clear();
-      await detect([]);
+        readings.clear();
+        await detect([]);
 
-      expect(readings.map((r) => r.distanceMm), [4000, 4000]);
-    });
+        expect(readings.map((r) => r.distanceMm), [4000, 4000]);
+      },
+    );
 
-    test('okumalar sonuç dönmeden önce yayınlanır (füzyon aynı kareyi kullanır)',
-        () async {
-      final order = <String>[];
+    test(
+      'okumalar sonuç dönmeden önce yayınlanır (füzyon aynı kareyi kullanır)',
+      () async {
+        final order = <String>[];
 
-      estimator.readings.listen((_) => order.add('okuma'));
-      inner.autoResult = [_box('person', 0.0, 0.25)];
+        estimator.readings.listen((_) => order.add('okuma'));
+        inner.autoResult = [_box('person', 0.0, 0.25)];
 
-      await estimator.detect(Uint8List.fromList([1]));
-      order.add('sonuç');
+        await estimator.detect(Uint8List.fromList([1]));
+        order.add('sonuç');
 
-      expect(order, ['okuma', 'okuma', 'sonuç']);
-    });
+        expect(order, ['okuma', 'okuma', 'sonuç']);
+      },
+    );
 
     test('dedektör meşgulse (null) okuma üretilmez', () async {
       final result = estimator.detect(Uint8List.fromList([1]));

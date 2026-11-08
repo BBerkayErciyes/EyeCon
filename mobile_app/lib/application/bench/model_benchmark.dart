@@ -84,7 +84,8 @@ class BenchmarkResult {
 
   String _ms(Duration d) => (d.inMicroseconds / 1000).toStringAsFixed(0);
 
-  String _pair(LatencyStats? s) => s == null ? '-' : '${_ms(s.p50)}/${_ms(s.p95)}';
+  String _pair(LatencyStats? s) =>
+      s == null ? '-' : '${_ms(s.p50)}/${_ms(s.p95)}';
 
   String _mb(int? bytes) =>
       bytes == null ? '-' : (bytes / 1048576).toStringAsFixed(0);
@@ -95,27 +96,26 @@ class BenchmarkResult {
       'ort. en yüksek güven | rss MB';
 
   String get summaryRow => [
-        modelName,
-        loadedModel?.shortSha ?? '-',
-        inputSize,
-        source,
-        order,
-        _pair(inference),
-        _pair(capture),
-        meanTopConfidence.toStringAsFixed(2),
-        _mb(rssBytes),
-      ].join(' | ');
+    modelName,
+    loadedModel?.shortSha ?? '-',
+    inputSize,
+    source,
+    order,
+    _pair(inference),
+    _pair(capture),
+    meanTopConfidence.toStringAsFixed(2),
+    _mb(rssBytes),
+  ].join(' | ');
 
   /// `[BENCH]` satırları (günlüğe ve ekrana).
   List<String> lines() {
-    String stats(String name, LatencyStats? s) => s == null
-        ? '$name -'
-        : '$name p50=${_ms(s.p50)} p95=${_ms(s.p95)} ms';
+    String stats(String name, LatencyStats? s) =>
+        s == null ? '$name -' : '$name p50=${_ms(s.p50)} p95=${_ms(s.p95)} ms';
 
     final scaled = confidenceScale == 1.0
         ? ''
         : ' (ölçekli x${confidenceScale.toStringAsFixed(2)}='
-            '${(meanTopConfidence * confidenceScale).clamp(0.0, 1.0).toStringAsFixed(2)})';
+              '${(meanTopConfidence * confidenceScale).clamp(0.0, 1.0).toStringAsFixed(2)})';
 
     return [
       '[BENCH] $label kare=$frames atlanan=$skipped sıra=$order',
@@ -150,11 +150,11 @@ class ModelBenchmark {
     required void Function(String line) log,
     int? Function()? rss,
     int? Function()? peakRss,
-  })  : _detector = detector,
-        _nextFrame = nextFrame,
-        _log = log,
-        _rss = rss,
-        _peakRss = peakRss;
+  }) : _detector = detector,
+       _nextFrame = nextFrame,
+       _log = log,
+       _rss = rss,
+       _peakRss = peakRss;
 
   /// [warmup] kare ölçüme katılmaz (ilk çıkarım başlatma maliyeti taşır).
   Future<BenchmarkResult> run({
@@ -199,8 +199,10 @@ class ModelBenchmark {
       inference.add(result.timings.inference);
       total.add(watch.elapsed);
       sumDetections += result.detections.length;
-      sumTop += result.detections
-          .fold<double>(0, (best, d) => d.confidence > best ? d.confidence : best);
+      sumTop += result.detections.fold<double>(
+        0,
+        (best, d) => d.confidence > best ? d.confidence : best,
+      );
       sumBytes += frame.jpeg.length;
 
       if (frame.capture > Duration.zero) {

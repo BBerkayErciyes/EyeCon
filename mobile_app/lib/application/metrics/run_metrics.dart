@@ -96,6 +96,5 @@ class RunMetrics {
   static String _stats(List<Duration> samples) =>
       samples.isEmpty ? 'veri yok' : LatencyStats.from(samples).toString();
 
-  static String _ms(Duration d) =>
-      (d.inMicroseconds / 1000).toStringAsFixed(1);
+  static String _ms(Duration d) => (d.inMicroseconds / 1000).toStringAsFixed(1);
 }

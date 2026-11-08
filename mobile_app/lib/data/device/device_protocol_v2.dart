@@ -249,10 +249,16 @@ class DeviceProtocolV2 {
         _require(data, _modeStateLength, 'MODE_STATE');
         return V2ModeState(
           userMode: _enumAt(OperatingMode.values, data[1], 'MODE_STATE mod'),
-          overrideKind:
-              _enumAt(ModeOverride.values, data[2], 'MODE_STATE override'),
-          effective:
-              _enumAt(OperatingMode.values, data[3], 'MODE_STATE etkin mod'),
+          overrideKind: _enumAt(
+            ModeOverride.values,
+            data[2],
+            'MODE_STATE override',
+          ),
+          effective: _enumAt(
+            OperatingMode.values,
+            data[3],
+            'MODE_STATE etkin mod',
+          ),
           cause: _enumAt(ModeCause.values, data[4], 'MODE_STATE neden'),
         );
 
@@ -260,7 +266,11 @@ class DeviceProtocolV2 {
         _require(data, _buttonLength, 'BUTTON_EVENT');
         return V2ButtonEvent(
           side: _enumAt(ButtonSide.values, data[1], 'BUTTON_EVENT düğme'),
-          gesture: _enumAt(ButtonGesture.values, data[2], 'BUTTON_EVENT hareket'),
+          gesture: _enumAt(
+            ButtonGesture.values,
+            data[2],
+            'BUTTON_EVENT hareket',
+          ),
           deviceMs: view.getUint32(3, Endian.little),
         );
 
@@ -368,7 +378,9 @@ class DeviceProtocolV2 {
 
   static void _require(Uint8List data, int length, String type) {
     if (data.length < length) {
-      throw FormatException('$type mesajı kısa: ${data.length} < $length bayt.');
+      throw FormatException(
+        '$type mesajı kısa: ${data.length} < $length bayt.',
+      );
     }
   }
 }

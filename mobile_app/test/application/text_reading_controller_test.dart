@@ -32,8 +32,8 @@ void main() {
 
   setUp(() {
     frames = FakeFrameSource()
-      ..onRequestCapture =
-          () => frames.controller.add(frameAt(1, DateTime.now()));
+      ..onRequestCapture = () =>
+          frames.controller.add(frameAt(1, DateTime.now()));
     reader = FakeTextReader();
     barcodes = FakeBarcodeReader();
     eventLog = InMemoryEventLogRepository();
@@ -63,18 +63,20 @@ void main() {
     expect(current().isBusy, isFalse);
   });
 
-  test('kareyi alır, OCR\'dan geçirir, metni temizleyip kritik öncelikle okutur',
-      () async {
-    reader.result = 'Merhaba\n  dünya  ';
+  test(
+    'kareyi alır, OCR\'dan geçirir, metni temizleyip kritik öncelikle okutur',
+    () async {
+      reader.result = 'Merhaba\n  dünya  ';
 
-    await controller().readText();
-    await pumpEventQueue();
+      await controller().readText();
+      await pumpEventQueue();
 
-    expect(current().phase, TextReadingPhase.done);
-    expect(current().text, 'Merhaba dünya');
-    expect(reader.seen.single, [1]);
-    expect(tts.spoken, ['Merhaba dünya']);
-  });
+      expect(current().phase, TextReadingPhase.done);
+      expect(current().text, 'Merhaba dünya');
+      expect(reader.seen.single, [1]);
+      expect(tts.spoken, ['Merhaba dünya']);
+    },
+  );
 
   test('okuma, konuşan düşük öncelikli mesajı keser', () async {
     final queue = container.read(announcementQueueProvider);
@@ -258,19 +260,22 @@ void main() {
       expect(logs.any((l) => l.contains('KESİLDİ')), isTrue);
     });
 
-    test('metin yoksa "Metin bulunamadı." konuşulur ve tutma bırakılır', () async {
-      reader.result = '';
+    test(
+      'metin yoksa "Metin bulunamadı." konuşulur ve tutma bırakılır',
+      () async {
+        reader.result = '';
 
-      await controller().readText();
-      await pumpEventQueue();
+        await controller().readText();
+        await pumpEventQueue();
 
-      expect(tts.spoken, ['Metin bulunamadı.']);
+        expect(tts.spoken, ['Metin bulunamadı.']);
 
-      tts.finishCurrent();
-      await pumpEventQueue();
+        tts.finishCurrent();
+        await pumpEventQueue();
 
-      expect(held(), isFalse);
-    });
+        expect(held(), isFalse);
+      },
+    );
 
     test('hata olursa da tutma bırakılır', () async {
       reader.failWith = Exception('ml kit çöktü');
@@ -316,22 +321,24 @@ void main() {
       expect(current().kind, RecognitionKind.text);
     });
 
-    test('metin yoksa AYNI kare barkoda verilir ve rakamlar tek tek okunur',
-        () async {
-      reader.result = '  ';
-      barcodes.result = const [
-        BarcodeResult(value: '8690504010', format: 'ean13'),
-      ];
+    test(
+      'metin yoksa AYNI kare barkoda verilir ve rakamlar tek tek okunur',
+      () async {
+        reader.result = '  ';
+        barcodes.result = const [
+          BarcodeResult(value: '8690504010', format: 'ean13'),
+        ];
 
-      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
-      await pumpEventQueue();
+        await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+        await pumpEventQueue();
 
-      expect(barcodes.seen.single, reader.seen.single);
-      expect(current().phase, TextReadingPhase.done);
-      expect(current().kind, RecognitionKind.barcode);
-      expect(current().text, 'Barkod: 8690504010');
-      expect(tts.spoken.single, 'Barkod: 8 6 9 0 5 0 4 0 1 0');
-    });
+        expect(barcodes.seen.single, reader.seen.single);
+        expect(current().phase, TextReadingPhase.done);
+        expect(current().kind, RecognitionKind.barcode);
+        expect(current().text, 'Barkod: 8690504010');
+        expect(tts.spoken.single, 'Barkod: 8 6 9 0 5 0 4 0 1 0');
+      },
+    );
 
     test('QR kod metni/URL olduğu gibi okunur ve etiketlenir', () async {
       barcodes.result = const [
@@ -350,7 +357,9 @@ void main() {
       await controller().readText(trigger: RecognitionTrigger.buttonDouble);
       await pumpEventQueue();
 
-      final entry = eventLog.entries.singleWhere((e) => e.type == EventType.barcode);
+      final entry = eventLog.entries.singleWhere(
+        (e) => e.type == EventType.barcode,
+      );
 
       expect(entry.payload['value'], '555');
       expect(entry.payload['format'], 'code128');
@@ -362,18 +371,21 @@ void main() {
       expect(records.single.payload['value'], '555');
     });
 
-    test('ne metin ne barkod: "Metin bulunamadı." ve tutma bırakılır', () async {
-      await controller().readText();
-      await pumpEventQueue();
+    test(
+      'ne metin ne barkod: "Metin bulunamadı." ve tutma bırakılır',
+      () async {
+        await controller().readText();
+        await pumpEventQueue();
 
-      expect(barcodes.calls, 1);
-      expect(tts.spoken, ['Metin bulunamadı.']);
+        expect(barcodes.calls, 1);
+        expect(tts.spoken, ['Metin bulunamadı.']);
 
-      tts.finishCurrent();
-      await pumpEventQueue();
+        tts.finishCurrent();
+        await pumpEventQueue();
 
-      expect(held(), isFalse);
-    });
+        expect(held(), isFalse);
+      },
+    );
 
     test('barkod okuyucu hata verirse "Metin bulunamadı." denir', () async {
       barcodes.failWith = Exception('ml kit');
@@ -385,26 +397,30 @@ void main() {
       expect(current().phase, TextReadingPhase.done);
     });
 
-    test('okuma boyunca engel anonsları bekletilir, Danger okumayı keser',
-        () async {
-      barcodes.result = const [BarcodeResult(value: '42')];
+    test(
+      'okuma boyunca engel anonsları bekletilir, Danger okumayı keser',
+      () async {
+        barcodes.result = const [BarcodeResult(value: '42')];
 
-      await controller().readText();
-      await pumpEventQueue();
+        await controller().readText();
+        await pumpEventQueue();
 
-      expect(held(), isTrue);
+        expect(held(), isTrue);
 
-      container.read(announcementQueueProvider).enqueue(
-            const Announcement(
-              key: 'danger',
-              text: 'Dikkat! Önde duvar',
-              priority: AnnouncementPriority.critical,
-              urgent: true,
-            ),
-          );
-      await pumpEventQueue();
+        container
+            .read(announcementQueueProvider)
+            .enqueue(
+              const Announcement(
+                key: 'danger',
+                text: 'Dikkat! Önde duvar',
+                priority: AnnouncementPriority.critical,
+                urgent: true,
+              ),
+            );
+        await pumpEventQueue();
 
-      expect(tts.stopCount, 1);
-    });
+        expect(tts.stopCount, 1);
+      },
+    );
   });
 }

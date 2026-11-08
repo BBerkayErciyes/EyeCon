@@ -26,7 +26,9 @@ class MlKitBarcodeReader implements BarcodeReaderPort {
     try {
       await file.writeAsBytes(jpegBytes, flush: true);
 
-      final found = await scanner.processImage(InputImage.fromFilePath(file.path));
+      final found = await scanner.processImage(
+        InputImage.fromFilePath(file.path),
+      );
       final results = <({BarcodeResult result, double area})>[];
 
       for (final barcode in found) {
@@ -44,7 +46,9 @@ class MlKitBarcodeReader implements BarcodeReaderPort {
 
       results.sort((a, b) => b.area.compareTo(a.area));
 
-      _log?.call('[BARCODE] ml kit bulgu=${found.length} kullanılabilir=${results.length}');
+      _log?.call(
+        '[BARCODE] ml kit bulgu=${found.length} kullanılabilir=${results.length}',
+      );
 
       return [for (final r in results) r.result];
     } finally {

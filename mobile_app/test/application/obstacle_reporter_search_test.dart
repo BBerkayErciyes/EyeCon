@@ -64,57 +64,71 @@ void main() {
     await reports.close();
   });
 
-  test('arama modunda diğer engeller yok sayılır: titreşim ve ses yok', () async {
-    reports.add(vision(
-      obstacles: [danger],
-      detections: [detectionAt('chair', 0.05, 0.4)],
-    ));
-    reports.add(
-      const ObstacleReport(kind: ReportKind.sensor, obstacles: [danger]),
-    );
-    await pumpEventQueue();
+  test(
+    'arama modunda diğer engeller yok sayılır: titreşim ve ses yok',
+    () async {
+      reports.add(
+        vision(
+          obstacles: [danger],
+          detections: [detectionAt('chair', 0.05, 0.4)],
+        ),
+      );
+      reports.add(
+        const ObstacleReport(kind: ReportKind.sensor, obstacles: [danger]),
+      );
+      await pumpEventQueue();
 
-    expect(haptic.sent, isEmpty);
-    expect(tts.spoken, isEmpty);
-  });
+      expect(haptic.sent, isEmpty);
+      expect(tts.spoken, isEmpty);
+    },
+  );
 
-  test('aranan nesne kadrajdaysa yönü ve mesafesi söylenir, özel titreşim çalar',
-      () async {
-    reports.add(vision(detections: [detectionAt('bottle', 0.7, 0.9)]));
-    await pumpEventQueue();
+  test(
+    'aranan nesne kadrajdaysa yönü ve mesafesi söylenir, özel titreşim çalar',
+    () async {
+      reports.add(vision(detections: [detectionAt('bottle', 0.7, 0.9)]));
+      await pumpEventQueue();
 
-    expect(tts.spoken, ['Aranan şişe sağda, 1 metre']);
-    expect(haptic.sent, hasLength(1));
-    expect(haptic.sent.single.side, HapticSide.right);
-    expect(haptic.sent.single.pattern, HapticPattern.pulse);
-    expect(haptic.sent.single.intensity, 255);
-  });
+      expect(tts.spoken, ['Aranan şişe sağda, 1 metre']);
+      expect(haptic.sent, hasLength(1));
+      expect(haptic.sent.single.side, HapticSide.right);
+      expect(haptic.sent.single.pattern, HapticPattern.pulse);
+      expect(haptic.sent.single.intensity, 255);
+    },
+  );
 
-  test('nesne eşik dışında (engel olmayan) bir mesafedeyse de bulunur', () async {
-    // Tehdit listesi boş: nesne 2 m'den uzakta olsa da kadrajdaysa bildirilir.
-    reports.add(vision(
-      obstacles: const [],
-      detections: [detectionAt('bottle', 0.4, 0.6)],
-    ));
-    await pumpEventQueue();
+  test(
+    'nesne eşik dışında (engel olmayan) bir mesafedeyse de bulunur',
+    () async {
+      // Tehdit listesi boş: nesne 2 m'den uzakta olsa da kadrajdaysa bildirilir.
+      reports.add(
+        vision(
+          obstacles: const [],
+          detections: [detectionAt('bottle', 0.4, 0.6)],
+        ),
+      );
+      await pumpEventQueue();
 
-    expect(tts.spoken, ['Aranan şişe önde, 1 metre']);
-    expect(haptic.sent.single.side, HapticSide.both);
-  });
+      expect(tts.spoken, ['Aranan şişe önde, 1 metre']);
+      expect(haptic.sent.single.side, HapticSide.both);
+    },
+  );
 
   test('füzyonun ölçtüğü mesafe varsa tahmin yerine o kullanılır', () async {
-    reports.add(vision(
-      obstacles: const [
-        FusedObstacle(
-          direction: Direction.right,
-          level: ThreatLevel.warning,
-          source: ObstacleSource.fused,
-          distanceMm: 1500,
-          className: 'bottle',
-        ),
-      ],
-      detections: [detectionAt('bottle', 0.7, 0.9)],
-    ));
+    reports.add(
+      vision(
+        obstacles: const [
+          FusedObstacle(
+            direction: Direction.right,
+            level: ThreatLevel.warning,
+            source: ObstacleSource.fused,
+            distanceMm: 1500,
+            className: 'bottle',
+          ),
+        ],
+        detections: [detectionAt('bottle', 0.7, 0.9)],
+      ),
+    );
     await pumpEventQueue();
 
     expect(tts.spoken, ['Aranan şişe sağda, 1,5 metre']);
@@ -150,10 +164,12 @@ void main() {
   test('arama kapanınca normal engel davranışı geri gelir', () async {
     target = null;
 
-    reports.add(vision(
-      obstacles: [danger],
-      detections: [detectionAt('chair', 0.05, 0.4)],
-    ));
+    reports.add(
+      vision(
+        obstacles: [danger],
+        detections: [detectionAt('chair', 0.05, 0.4)],
+      ),
+    );
     await pumpEventQueue();
 
     expect(haptic.sent.single.side, HapticSide.left);

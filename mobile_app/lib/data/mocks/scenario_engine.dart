@@ -36,7 +36,8 @@ class ScenarioEngine {
       StreamController<CameraFrame>.broadcast();
   final StreamController<ButtonEvent> _buttons =
       StreamController<ButtonEvent>.broadcast();
-  final StreamController<SosEvent> _sos = StreamController<SosEvent>.broadcast();
+  final StreamController<SosEvent> _sos =
+      StreamController<SosEvent>.broadcast();
   final StreamController<DeviceStatus> _statuses =
       StreamController<DeviceStatus>.broadcast();
   final StreamController<bool> _connection = StreamController<bool>.broadcast();
@@ -67,9 +68,9 @@ class ScenarioEngine {
     this.fullFrameInterval = const Duration(milliseconds: 100),
     OperatingMode Function()? modeProvider,
     DateTime Function()? clock,
-  })  : _images = images,
-        _mode = modeProvider ?? (() => OperatingMode.saver),
-        _clock = clock ?? DateTime.now;
+  }) : _images = images,
+       _mode = modeProvider ?? (() => OperatingMode.saver),
+       _clock = clock ?? DateTime.now;
 
   Stream<DistanceReading> get readings => _readings.stream;
 
@@ -179,10 +180,7 @@ class ScenarioEngine {
           _buttons.add(ButtonEvent(gesture: event.gesture, at: now));
         case BatteryScenarioEvent():
           _statuses.add(
-            DeviceStatus(
-              batteryPercent: event.percent,
-              rssiDbm: event.rssiDbm,
-            ),
+            DeviceStatus(batteryPercent: event.percent, rssiDbm: event.rssiDbm),
           );
         case SosScenarioEvent():
           _sos.add(SosEvent(at: now));
@@ -220,9 +218,9 @@ class ScenarioEngine {
     }
 
     final nearest = [left, right].whereType<int>().fold<int?>(
-          null,
-          (min, value) => min == null || value < min ? value : min,
-        );
+      null,
+      (min, value) => min == null || value < min ? value : min,
+    );
 
     if (nearest == null || nearest >= triggerMm) return;
 

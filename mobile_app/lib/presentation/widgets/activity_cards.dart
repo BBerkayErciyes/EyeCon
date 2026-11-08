@@ -21,7 +21,8 @@ class LastResultCard extends ConsumerWidget {
 
     if (record == null) return const SizedBox.shrink();
 
-    final title = 'Son sonuç · ${recognitionKindLabel(record.kind)} · ${clockText(record.at)}';
+    final title =
+        'Son sonuç · ${recognitionKindLabel(record.kind)} · ${clockText(record.at)}';
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -40,9 +41,8 @@ class LastResultCard extends ConsumerWidget {
                     children: [
                       Text(
                         title,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -62,7 +62,9 @@ class LastResultCard extends ConsumerWidget {
             label: 'Tekrar oku',
             icon: Icons.replay,
             semanticsLabel: 'Son sonucu tekrar sesli oku.',
-            onPressed: () => ref.read(announcementQueueProvider).enqueue(
+            onPressed: () => ref
+                .read(announcementQueueProvider)
+                .enqueue(
                   Announcement(
                     key: AnnouncementKeyFactory.shared.next('replay'),
                     text: record.summary,
@@ -85,7 +87,9 @@ class RecentActivityCard extends ConsumerWidget {
     final events = ref.watch(
       recentActivityControllerProvider.select((state) => state.events),
     );
-    final lines = [for (final e in events) '${clockText(e.at)}  ${describeEvent(e)}'];
+    final lines = [
+      for (final e in events) '${clockText(e.at)}  ${describeEvent(e)}',
+    ];
 
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -104,8 +108,8 @@ class RecentActivityCard extends ConsumerWidget {
                   Text(
                     'Son etkinlikler',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   if (lines.isEmpty)
@@ -117,7 +121,10 @@ class RecentActivityCard extends ConsumerWidget {
                     for (final line in lines)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(line, style: Theme.of(context).textTheme.bodyLarge),
+                        child: Text(
+                          line,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
                       ),
                 ],
               ),

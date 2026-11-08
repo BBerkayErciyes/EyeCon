@@ -41,18 +41,18 @@ class WsFrameSource implements FrameSourcePort {
   static const int _maxTracked = 64;
 
   WsFrameSource(this._link, {required bool Function() ackEnabled})
-      : _ackEnabled = ackEnabled;
+    : _ackEnabled = ackEnabled;
 
   @override
   Stream<CameraFrame> get frames => _link.frames.map((frame) {
-        _ackOnArrival[frame.sequence] = _ackEnabled();
+    _ackOnArrival[frame.sequence] = _ackEnabled();
 
-        if (_ackOnArrival.length > _maxTracked) {
-          _ackOnArrival.remove(_ackOnArrival.keys.first);
-        }
+    if (_ackOnArrival.length > _maxTracked) {
+      _ackOnArrival.remove(_ackOnArrival.keys.first);
+    }
 
-        return frame;
-      });
+    return frame;
+  });
 
   // Bağlantı yoksa ya da Full moddaysa onay anlamsız; sessizce yok sayılır.
   // Her bitirilen kare (işlenmiş ya da bilerek atılmış) için bir kez çağrılır.

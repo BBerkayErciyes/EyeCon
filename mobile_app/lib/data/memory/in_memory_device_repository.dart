@@ -9,7 +9,8 @@ class InMemoryDeviceRepository implements DeviceRepository {
   Future<DeviceRecord?> active() async {
     if (records.isEmpty) return null;
 
-    final sorted = [...records]..sort((a, b) {
+    final sorted = [...records]
+      ..sort((a, b) {
         final byTime = b.pairedAt.compareTo(a.pairedAt);
 
         return byTime != 0 ? byTime : (b.id ?? 0).compareTo(a.id ?? 0);

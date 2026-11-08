@@ -33,9 +33,9 @@ class BigButton extends StatelessWidget {
         label: Text(label),
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(96),
-          textStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          textStyle: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
           backgroundColor: destructive ? scheme.error : null,
           foregroundColor: destructive ? scheme.onError : null,
         ),

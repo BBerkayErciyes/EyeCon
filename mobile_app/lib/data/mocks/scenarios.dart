@@ -10,9 +10,7 @@ abstract final class Scenarios {
     description: 'Engel yok: kare gönderilmez, uyarı beklenmez.',
     duration: _s(10),
     image: ScenarioImage.blank,
-    keyframes: [
-      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
-    ],
+    keyframes: [ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500)],
   );
 
   static final Scenario approachingLeft = Scenario(
@@ -50,7 +48,8 @@ abstract final class Scenarios {
 
   static final Scenario sensorDropout = Scenario(
     name: 'Sol sensör kopması',
-    description: 'Sol ToF 3-6 sn arası okuma vermez: yalnızca görüntüye düşülür.',
+    description:
+        'Sol ToF 3-6 sn arası okuma vermez: yalnızca görüntüye düşülür.',
     duration: _s(8),
     image: ScenarioImage.scene,
     keyframes: [
@@ -62,7 +61,8 @@ abstract final class Scenarios {
 
   static final Scenario modeCycle = Scenario(
     name: 'Mod döngüsü',
-    description: 'Üçlü basışla Ev → Tasarruf → Tam → Ev. Ev\'de kare yok, '
+    description:
+        'Üçlü basışla Ev → Tasarruf → Tam → Ev. Ev\'de kare yok, '
         'Tasarruf\'ta yakın engelde kare, Tam\'da sürekli akış.',
     duration: _s(14),
     image: ScenarioImage.scene,
@@ -81,13 +81,12 @@ abstract final class Scenarios {
 
   static final Scenario lowBattery = Scenario(
     name: 'Pil azalıyor',
-    description: 'Tam mod → %14 (Tasarruf\'a düşer) → %18 (Tam\'a döner) → '
+    description:
+        'Tam mod → %14 (Tasarruf\'a düşer) → %18 (Tam\'a döner) → '
         '%4 (kritik, bağlantı kapanır) → %9 (toparlanır).',
     duration: _s(11),
     image: ScenarioImage.scene,
-    keyframes: [
-      ScenarioKeyframe(_s(0), leftMm: 1200, rightMm: 3500),
-    ],
+    keyframes: [ScenarioKeyframe(_s(0), leftMm: 1200, rightMm: 3500)],
     events: [
       ScenarioEvent.button(_s(0.5), ButtonGesture.triple),
       ScenarioEvent.button(_s(1), ButtonGesture.triple),
@@ -105,12 +104,8 @@ abstract final class Scenarios {
     description: 'Gözlük SOS gönderir; telefon doğrulanmış kişiyi arar.',
     duration: _s(5),
     image: ScenarioImage.scene,
-    keyframes: [
-      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
-    ],
-    events: [
-      ScenarioEvent.sos(_s(1)),
-    ],
+    keyframes: [ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500)],
+    events: [ScenarioEvent.sos(_s(1))],
   );
 
   /// Elle test için: Başlat'a bas, ekranı kapat, telefonu cebe koy; SOS 20 sn
@@ -121,23 +116,18 @@ abstract final class Scenarios {
     description: 'Ekranı kapatıp telefonu cebe koyun; 20 sn sonra SOS gelir.',
     duration: _s(40),
     image: ScenarioImage.blank,
-    keyframes: [
-      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
-    ],
-    events: [
-      ScenarioEvent.sos(_s(20)),
-    ],
+    keyframes: [ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500)],
+    events: [ScenarioEvent.sos(_s(20))],
   );
 
   static final Scenario sosCritical = Scenario(
     name: 'Kritik pilde SOS',
-    description: 'Pil %4: erişim noktası kapanır. Düğmeyle uyandırılır, SOS '
+    description:
+        'Pil %4: erişim noktası kapanır. Düğmeyle uyandırılır, SOS '
         'penceresinde arama yapılır.',
     duration: _s(8),
     image: ScenarioImage.scene,
-    keyframes: [
-      ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500),
-    ],
+    keyframes: [ScenarioKeyframe(_s(0), leftMm: 3500, rightMm: 3500)],
     events: [
       ScenarioEvent.battery(_s(1), 4),
       ScenarioEvent.button(_s(3), ButtonGesture.single),
