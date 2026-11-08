@@ -43,15 +43,15 @@ class SosController {
     DateTime Function()? clock,
     AnnouncementKeyFactory? keys,
     this.dedupeWindow = const Duration(seconds: 30),
-  }) : _events = events,
-       _device = device,
-       _call = call,
-       _settings = settings,
-       _announcements = announcements,
-       _logger = logger,
-       _mode = mode,
-       _keys = keys ?? AnnouncementKeyFactory.shared,
-       _clock = clock ?? DateTime.now;
+  })  : _events = events,
+        _device = device,
+        _call = call,
+        _settings = settings,
+        _announcements = announcements,
+        _logger = logger,
+        _mode = mode,
+        _keys = keys ?? AnnouncementKeyFactory.shared,
+        _clock = clock ?? DateTime.now;
 
   void start() {
     _subscription ??= _events.listen((event) => unawaited(_onEvent(event)));

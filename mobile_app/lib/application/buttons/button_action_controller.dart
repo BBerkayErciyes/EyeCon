@@ -33,12 +33,12 @@ class ButtonActionController {
     required Future<void> Function() onReadText,
     required AnnouncementQueue announcements,
     EventLogger? logger,
-  }) : _buttons = buttons,
-       _mode = mode,
-       _onRecognise = onRecognise,
-       _onReadText = onReadText,
-       _announcements = announcements,
-       _logger = logger;
+  })  : _buttons = buttons,
+        _mode = mode,
+        _onRecognise = onRecognise,
+        _onReadText = onReadText,
+        _announcements = announcements,
+        _logger = logger;
 
   void start() {
     _subscription ??= _buttons.listen((event) => unawaited(_handle(event)));
@@ -62,7 +62,8 @@ class ButtonActionController {
     final power = _mode.state.power;
 
     // Tanı ve metin okuma için gözlük bağlı olmalı (kamera istemciye gider).
-    if (event.gesture != ButtonGesture.triple && power != PowerState.active) {
+    if (event.gesture != ButtonGesture.triple &&
+        power != PowerState.active) {
       _say('button:offline', 'Gözlük bağlı değil.');
       return;
     }

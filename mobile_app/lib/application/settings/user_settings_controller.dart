@@ -50,9 +50,8 @@ class UserSettingsController extends Notifier<UserSettings> {
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
 
   /// Profili ELLE sabitler (otomatik seçimi kapatır). `accurate` yalnızca böyle seçilir.
-  Future<void> setModelProfile(ModelProfile profile) => _update(
-    (s) => s.copyWith(modelProfile: profile, modelProfileAuto: false),
-  );
+  Future<void> setModelProfile(ModelProfile profile) =>
+      _update((s) => s.copyWith(modelProfile: profile, modelProfileAuto: false));
 
   /// Açık: profil güç moduna göre seçilir; kapalı: [setModelProfile] ile sabitlenen profil.
   Future<void> setModelProfileAuto(bool auto) =>
@@ -60,10 +59,10 @@ class UserSettingsController extends Notifier<UserSettings> {
 
   /// `null` profilin varsayılan modeline döner.
   Future<void> setModelVariant(String? fileName) => _update(
-    (s) => fileName == null
-        ? s.copyWith(clearModelVariant: true)
-        : s.copyWith(modelVariant: fileName),
-  );
+        (s) => fileName == null
+            ? s.copyWith(clearModelVariant: true)
+            : s.copyWith(modelVariant: fileName),
+      );
 
   Future<void> setCapturePreset(CapturePreset preset) =>
       _update((s) => s.copyWith(capturePreset: preset));
@@ -72,8 +71,8 @@ class UserSettingsController extends Notifier<UserSettings> {
       _update((s) => s.copyWith(onboardingDone: done));
 
   Future<void> setHapticIntensity(int percent) => _update(
-    (s) => s.copyWith(hapticIntensity: percent.clamp(minHaptic, maxHaptic)),
-  );
+        (s) => s.copyWith(hapticIntensity: percent.clamp(minHaptic, maxHaptic)),
+      );
 
   /// Numarayı doğrular, arama iznini şimdiden ister ve kişiyi kaydeder.
   /// Çağıran, kullanıcıdan onay aldıktan sonra çağırmalıdır: kaydedilen kişi
@@ -100,18 +99,16 @@ class UserSettingsController extends Notifier<UserSettings> {
   }
 
   Future<void> clearEmergencyContact() => _update(
-    (s) => s.copyWith(
-      emergencyName: '',
-      emergencyNumber: '',
-      clearVerification: true,
-    ),
-  );
+        (s) => s.copyWith(
+          emergencyName: '',
+          emergencyNumber: '',
+          clearVerification: true,
+        ),
+      );
 
   /// Güncel hız ve ses düzeyiyle örnek cümle okutur.
   void previewSpeech() {
-    ref
-        .read(announcementQueueProvider)
-        .enqueue(
+    ref.read(announcementQueueProvider).enqueue(
           Announcement(
             key: AnnouncementKeyFactory.shared.next('settings:preview'),
             text: 'Bu, konuşma hızı ve ses düzeyi örneğidir.',
@@ -133,9 +130,10 @@ class UserSettingsController extends Notifier<UserSettings> {
 
   Future<void> _applyAudio(UserSettings settings) async {
     try {
-      await ref
-          .read(ttsProvider)
-          .configure(rate: settings.ttsRate, volume: settings.ttsVolume);
+      await ref.read(ttsProvider).configure(
+            rate: settings.ttsRate,
+            volume: settings.ttsVolume,
+          );
     } catch (_) {
       // Ses ayarı uygulanamazsa uyarılar yine mevcut ayarla okunur.
     }
@@ -144,5 +142,5 @@ class UserSettingsController extends Notifier<UserSettings> {
 
 final userSettingsControllerProvider =
     NotifierProvider<UserSettingsController, UserSettings>(
-      UserSettingsController.new,
-    );
+  UserSettingsController.new,
+);

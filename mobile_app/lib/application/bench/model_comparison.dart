@@ -39,15 +39,11 @@ class ModelComparisonReport {
   final List<ModelComparisonEntry> entries;
   final String frameLabel;
 
-  const ModelComparisonReport({
-    required this.entries,
-    required this.frameLabel,
-  });
+  const ModelComparisonReport({required this.entries, required this.frameLabel});
 
   static String _conf(double value) => value.toStringAsFixed(2);
 
-  static String _box(Detection d) =>
-      '[${d.box.left.toStringAsFixed(2)},'
+  static String _box(Detection d) => '[${d.box.left.toStringAsFixed(2)},'
       '${d.box.top.toStringAsFixed(2)},${d.box.right.toStringAsFixed(2)},'
       '${d.box.bottom.toStringAsFixed(2)}]';
 
@@ -78,9 +74,7 @@ class ModelComparisonReport {
         .map((d) => d.confidence)
         .reduce((a, b) => a > b ? a : b);
 
-    return detections.length == 1
-        ? _conf(top)
-        : '${_conf(top)} (x${detections.length})';
+    return detections.length == 1 ? _conf(top) : '${_conf(top)} (x${detections.length})';
   }
 
   /// `[COMPARE]` satırları: model başına ayrıntı, sınıf x model tablosu, yalnızca bazı
@@ -94,8 +88,7 @@ class ModelComparisonReport {
 
     for (var i = 0; i < entries.length; i++) {
       final e = entries[i];
-      final head =
-          '[COMPARE] ${i + 1}/${entries.length} ${e.target.name} '
+      final head = '[COMPARE] ${i + 1}/${entries.length} ${e.target.name} '
           'sha=${e.loaded?.shortSha ?? '-'}';
 
       if (e.error != null) {
@@ -106,12 +99,10 @@ class ModelComparisonReport {
       final list = e.detections.isEmpty
           ? 'yok'
           : e.detections
-                .map((d) => '${d.className} ${_conf(d.confidence)} ${_box(d)}')
-                .join('; ');
+              .map((d) => '${d.className} ${_conf(d.confidence)} ${_box(d)}')
+              .join('; ');
 
-      out.add(
-        '$head çıkarım=${_ms(e.inference)} ms tespit=${e.detections.length}: $list',
-      );
+      out.add('$head çıkarım=${_ms(e.inference)} ms tespit=${e.detections.length}: $list');
     }
 
     final classes = _byClass();
@@ -128,32 +119,20 @@ class ModelComparisonReport {
     out.add('[COMPARE] tablo-başlık: sınıf | ${names.join(' | ')}');
 
     for (final className in ordered) {
-      out.add(
-        '[COMPARE] tablo: $className | '
-        '${[for (final n in names) _cell(classes[className]![n])].join(' | ')}',
-      );
+      out.add('[COMPARE] tablo: $className | '
+          '${[for (final n in names) _cell(classes[className]![n])].join(' | ')}');
     }
 
-    out.add(
-      '[COMPARE] tablo: çıkarım ms | '
-      '${[for (final e in entries) e.error != null ? 'HATA' : _ms(e.inference)].join(' | ')}',
-    );
-    out.add(
-      '[COMPARE] tablo: tespit sayısı | '
-      '${[for (final e in entries) e.error != null ? 'HATA' : '${e.detections.length}'].join(' | ')}',
-    );
+    out.add('[COMPARE] tablo: çıkarım ms | '
+        '${[for (final e in entries) e.error != null ? 'HATA' : _ms(e.inference)].join(' | ')}');
+    out.add('[COMPARE] tablo: tespit sayısı | '
+        '${[for (final e in entries) e.error != null ? 'HATA' : '${e.detections.length}'].join(' | ')}');
 
-    final okNames = [
-      for (final e in entries)
-        if (e.error == null) e.target.name,
-    ];
+    final okNames = [for (final e in entries) if (e.error == null) e.target.name];
     final partial = <String>[];
 
     for (final className in ordered) {
-      final seenIn = [
-        for (final n in okNames)
-          if (classes[className]!.containsKey(n)) n,
-      ];
+      final seenIn = [for (final n in okNames) if (classes[className]!.containsKey(n)) n];
 
       if (seenIn.isNotEmpty && seenIn.length < okNames.length) {
         partial.add('$className (${seenIn.join(', ')})');
@@ -183,8 +162,8 @@ class ModelComparison {
     required ObjectDetectorPort Function(String assetPath) detectorFor,
     required void Function(String line) log,
     this.runs = 3,
-  }) : _detectorFor = detectorFor,
-       _log = log;
+  })  : _detectorFor = detectorFor,
+        _log = log;
 
   Future<ModelComparisonReport> run({
     required Uint8List jpeg,
@@ -197,10 +176,7 @@ class ModelComparison {
       entries.add(await _one(target, jpeg));
     }
 
-    final report = ModelComparisonReport(
-      entries: entries,
-      frameLabel: frameLabel,
-    );
+    final report = ModelComparisonReport(entries: entries, frameLabel: frameLabel);
 
     report.lines().forEach(_log);
 

@@ -47,15 +47,15 @@ class RecognitionController {
     AnnouncementKeyFactory? keys,
     this.frameTimeout = const Duration(seconds: 4),
     DetectionPolicy policy = DetectionPolicy.defaults,
-  }) : _policy = policy,
-       _frames = frames,
-       _detector = detector,
-       _announcements = announcements,
-       _repository = repository,
-       _mode = mode,
-       _formatter = formatter,
-       _keys = keys ?? AnnouncementKeyFactory.shared,
-       _clock = clock ?? DateTime.now;
+  })  : _policy = policy,
+        _frames = frames,
+        _detector = detector,
+        _announcements = announcements,
+        _repository = repository,
+        _mode = mode,
+        _formatter = formatter,
+        _keys = keys ?? AnnouncementKeyFactory.shared,
+        _clock = clock ?? DateTime.now;
 
   bool get isBusy => _busy;
 
@@ -108,8 +108,7 @@ class RecognitionController {
     for (final detection in detections) {
       if (detection.confidence < _policy.mediumConfidence) continue;
 
-      final hedged =
-          detection.confidence < _policy.highFor(detection.className);
+      final hedged = detection.confidence < _policy.highFor(detection.className);
       final label = _formatter.labelForClass(detection.className);
 
       counts.update(

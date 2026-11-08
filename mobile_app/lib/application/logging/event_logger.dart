@@ -12,7 +12,7 @@ class EventLogger {
       StreamController<EventLogEntry>.broadcast();
 
   EventLogger(this._repository, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+      : _clock = clock ?? DateTime.now;
 
   /// Başarıyla yazılan satırlar (ana ekran "Son etkinlikler" için).
   Stream<EventLogEntry> get logged => _logged.stream;
@@ -32,19 +32,22 @@ class EventLogger {
     );
 
     unawaited(
-      _repository.add(entry).then<void>((id) {
-        if (!_logged.isClosed) {
-          _logged.add(
-            EventLogEntry(
-              id: id,
-              at: entry.at,
-              type: type,
-              severity: severity,
-              payload: payload,
-            ),
-          );
-        }
-      }, onError: (Object _) {}),
+      _repository.add(entry).then<void>(
+        (id) {
+          if (!_logged.isClosed) {
+            _logged.add(
+              EventLogEntry(
+                id: id,
+                at: entry.at,
+                type: type,
+                severity: severity,
+                payload: payload,
+              ),
+            );
+          }
+        },
+        onError: (Object _) {},
+      ),
     );
   }
 }
