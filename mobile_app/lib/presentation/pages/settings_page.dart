@@ -158,6 +158,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               label: const Text('Örnek konuş'),
             ),
             const SizedBox(height: 24),
+            _sectionTitle(context, 'Görünüm'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Yüksek karşıtlık'),
+              subtitle: const Text(
+                'Renkleri daha belirgin yapar. Kapalıyken telefonun '
+                'yüksek karşıtlık ayarını izler.',
+              ),
+              // Kullanıcı seçmediyse sistem ayarı gösterilir.
+              value:
+                  settings.highContrast ?? MediaQuery.highContrastOf(context),
+              onChanged: _controller.setHighContrast,
+            ),
+            const SizedBox(height: 24),
             MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

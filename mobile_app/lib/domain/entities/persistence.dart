@@ -38,6 +38,10 @@ class UserSettings {
   /// İlk açılış kurulumu tamamlandı mı (bir kez çalışır).
   final bool onboardingDone;
 
+  /// Yüksek karşıtlık: null = sistem ayarını izle (varsayılan: kapalı), true/false =
+  /// kullanıcı seçimi (sistem bayrağını ezer).
+  final bool? highContrast;
+
   const UserSettings({
     this.ttsRate = 0.65,
     this.ttsVolume = 1.0,
@@ -51,6 +55,7 @@ class UserSettings {
     this.capturePreset = CapturePreset.medium,
     this.modelVariant,
     this.onboardingDone = false,
+    this.highContrast,
   });
 
   bool get hasVerifiedContact =>
@@ -71,6 +76,7 @@ class UserSettings {
     String? modelVariant,
     bool clearModelVariant = false,
     bool? onboardingDone,
+    bool? highContrast,
   }) {
     return UserSettings(
       ttsRate: ttsRate ?? this.ttsRate,
@@ -89,6 +95,7 @@ class UserSettings {
           ? null
           : (modelVariant ?? this.modelVariant),
       onboardingDone: onboardingDone ?? this.onboardingDone,
+      highContrast: highContrast ?? this.highContrast,
     );
   }
 
@@ -106,7 +113,8 @@ class UserSettings {
       other.modelProfileAuto == modelProfileAuto &&
       other.capturePreset == capturePreset &&
       other.modelVariant == modelVariant &&
-      other.onboardingDone == onboardingDone;
+      other.onboardingDone == onboardingDone &&
+      other.highContrast == highContrast;
 
   @override
   int get hashCode => Object.hash(
@@ -122,6 +130,7 @@ class UserSettings {
     capturePreset,
     modelVariant,
     onboardingDone,
+    highContrast,
   );
 }
 
