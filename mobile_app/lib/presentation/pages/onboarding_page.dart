@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/onboarding/onboarding_controller.dart';
 import '../widgets/big_button.dart';
+import '../widgets/connection_test_button.dart';
 
 /// İlk açılış kurulumu. Her adımın açıklaması hem sesli okunur hem ekranda
 /// görünür; her adımda büyük "Devam" ve "Atla" düğmeleri vardır.
@@ -111,7 +112,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         controller: _ssid,
         autocorrect: false,
         decoration: const InputDecoration(
-          labelText: 'Gözlük Wi-Fi ağ adı',
+          labelText: 'Gözlük ağ adı (SSID)',
           border: OutlineInputBorder(),
         ),
       ),
@@ -184,6 +185,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ];
       case OnboardingStep.glasses:
         return [
+          ConnectionTestButton(
+            ssid: () => _ssid.text,
+            passphrase: () => _passphrase.text,
+          ),
+          const SizedBox(height: 12),
           BigButton(
             label: 'Gözlüğü kaydet',
             icon: Icons.save,

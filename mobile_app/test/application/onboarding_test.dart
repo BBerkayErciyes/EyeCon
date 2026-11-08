@@ -276,7 +276,7 @@ void main() {
       expect(battery.requests, 1);
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Gözlük Wi-Fi ağ adı'),
+        find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)'),
         'EyeCon-1234',
       );
       await tester.enterText(

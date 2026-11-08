@@ -7,6 +7,7 @@ import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/services/wifi_credentials.dart';
 import '../widgets/big_button.dart';
+import '../widgets/connection_test_button.dart';
 
 /// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
 /// Her denetim ekran okuyucu için etiketlidir; kaydırıcılar bırakıldığında
@@ -262,6 +263,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     : 'Gözlük tanımlı değil. Gözlükle bağlanmak için bilgileri girin.',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+            ),
+            const SizedBox(height: 12),
+            ConnectionTestButton(
+              ssid: () => _ssid.text,
+              passphrase: () => _passphrase.text,
             ),
             const SizedBox(height: 12),
             BigButton(

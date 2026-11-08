@@ -193,23 +193,8 @@ class OnboardingController extends Notifier<OnboardingState> {
 
   String? _credentialMessage(
     ({WifiCredentialError? ssid, WifiCredentialError? passphrase}) errors,
-  ) {
-    final ssid = switch (errors.ssid) {
-      WifiCredentialError.emptySsid => 'Gözlüğün ağ adını girin.',
-      WifiCredentialError.ssidTooLong => 'Ağ adı en fazla 32 bayt olabilir.',
-      _ => null,
-    };
-    final passphrase = switch (errors.passphrase) {
-      WifiCredentialError.passphraseLength =>
-        'Parola 8 ile 63 karakter arasında olmalı.',
-      WifiCredentialError.passphraseCharacters =>
-        'Parolada yalnızca standart harf, rakam ve işaret kullanın.',
-      _ => null,
-    };
-    final all = [ssid, passphrase].whereType<String>().toList();
-
-    return all.isEmpty ? null : all.join(' ');
-  }
+  ) =>
+      describeWifiCredentialErrors(errors);
 
   /// Sonucu söyleyip gösterir, sonra sonraki adımın açıklamasını okutur.
   void _advance(String result) {
