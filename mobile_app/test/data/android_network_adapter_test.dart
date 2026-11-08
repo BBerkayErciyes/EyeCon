@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/data/device/android_network_adapter.dart';
@@ -77,6 +79,123 @@ void main() {
     );
 
     expect(adapter.state, NetworkState.failed);
+  });
+
+  group('Kotlin hata kodları (NetworkJoiner.kt)', () {
+    test('unsupported_api (API < 29) -> unsupported', () async {
+      respond(
+        (call) async => throw PlatformException(
+          code: 'unsupported_api',
+          message: 'Gözlük ağına katılma Android 10 (API 29) gerektirir.',
+        ),
+      );
+
+      await expectLater(
+        adapter.join(ssid: 'EyeCon-A1B2', passphrase: 'gizli-parola'),
+        throwsA(
+          isA<NetworkJoinException>()
+              .having((e) => e.reason, 'reason', 'unsupported')
+              .having(
+                (e) => e.message,
+                'message',
+                'Bu cihaz gözlük ağına katılmayı desteklemiyor.',
+              ),
+        ),
+      );
+
+      expect(adapter.state, NetworkState.failed);
+    });
+
+    for (final (code, message) in [
+      ('cancelled', 'Ağ isteği iptal edildi.'),
+      ('invalid', 'Ağ adı ve 8-63 karakterlik parola gerekli.'),
+      ('denied', 'Ağ izni verilmedi.'),
+      ('unavailable', 'Gözlük ağı bağlanırken kayboldu.'),
+    ]) {
+      test('$code olduğu gibi geçer', () async {
+        respond(
+          (call) async => throw PlatformException(code: code, message: message),
+        );
+
+        await expectLater(
+          adapter.join(ssid: 'EyeCon-A1B2', passphrase: 'gizli-parola'),
+          throwsA(
+            isA<NetworkJoinException>()
+                .having((e) => e.reason, 'reason', code)
+                .having((e) => e.message, 'message', message),
+          ),
+        );
+
+        expect(adapter.state, NetworkState.failed);
+      });
+    }
+
+    test('beklerken leave: join cancelled ile biter, asılı kalmaz', () async {
+      final pending = Completer<Object?>();
+
+      respond((call) async {
+        if (call.method == 'leave') {
+          // Kotlin: leave() bekleyen Result'ı `cancelled` ile yanıtlar.
+          pending.completeError(
+            PlatformException(
+              code: 'cancelled',
+              message: 'Ağ isteği iptal edildi.',
+            ),
+          );
+
+          return null;
+        }
+
+        return pending.future;
+      });
+
+      final join = adapter.join(
+        ssid: 'EyeCon-A1B2',
+        passphrase: 'gizli-parola',
+      );
+      final outcome = expectLater(
+        join,
+        throwsA(
+          isA<NetworkJoinException>().having(
+            (e) => e.reason,
+            'reason',
+            'cancelled',
+          ),
+        ),
+      );
+
+      await pumpEventQueue();
+      await adapter.leave();
+      await outcome;
+
+      expect(adapter.state, NetworkState.idle);
+    });
+
+    test('hata metinleri SSID ve parolayı içermez', () async {
+      const ssid = 'EyeCon-A1B2';
+      const passphrase = 'gizli-parola';
+
+      for (final code in [
+        'unsupported_api',
+        'invalid',
+        'denied',
+        'unavailable',
+        'cancelled',
+      ]) {
+        respond(
+          (call) async => throw PlatformException(code: code, message: 'sabit'),
+        );
+
+        try {
+          await adapter.join(ssid: ssid, passphrase: passphrase);
+          fail('hata bekleniyordu');
+        } on NetworkJoinException catch (error) {
+          expect('$error', isNot(contains(ssid)));
+          expect('$error', isNot(contains(passphrase)));
+          expect(error.reason, isNot(contains(ssid)));
+        }
+      }
+    });
   });
 
   test('platform yoksa unsupported', () async {

@@ -16,8 +16,11 @@ enum NetworkState {
   failed,
 }
 
-/// `join` başarısızlığı. `reason`: `unsupported`, `unavailable`, `timeout`,
-/// `denied`, `invalid`.
+/// `join` başarısızlığı. `reason`: `unsupported` (API < 29 ya da platform yok),
+/// `unavailable`, `denied`, `invalid`, `cancelled` (bekleyen istek `leave` ya da
+/// yeni bir `join` ile kaldırıldı). `timeout` Android tarafından üretilmez
+/// (zaman aşımı da `unavailable` gelir); yalnızca uyumluluk için tanınır.
+/// `message` sabit bir metindir; SSID ya da parola içermez.
 class NetworkJoinException implements Exception {
   final String reason;
   final String message;
