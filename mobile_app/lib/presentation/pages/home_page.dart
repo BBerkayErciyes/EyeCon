@@ -222,6 +222,24 @@ class HomePage extends ConsumerWidget {
     );
   }
 
+  /// One row per announced obstacle; [percent] is shown on screen only.
+  static List<({String text, int? percent})> _analysisRows(
+    ObstacleReport? report,
+  ) {
+    if (report == null) return const [];
+
+    return [
+      for (final obstacle in report.obstacles)
+        if ((_formatter.format(obstacle)?.text ?? '').isNotEmpty)
+          (
+            text: _formatter.format(obstacle)!.text,
+            percent: obstacle.confidence == null
+                ? null
+                : (obstacle.confidence! * 100).round(),
+          ),
+    ];
+  }
+
   static String _analysisText(ObstacleReport? report) {
     if (report == null) return 'Henüz analiz yok.';
     if (report.obstacles.isEmpty) return 'Engel yok.';
@@ -427,9 +445,11 @@ class _AnalysisCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final text = HomePage._analysisText(
-      ref.watch(assistantControllerProvider.select((s) => s.lastReport)),
+    final report = ref.watch(
+      assistantControllerProvider.select((s) => s.lastReport),
     );
+    final text = HomePage._analysisText(report);
+    final rows = HomePage._analysisRows(report);
 
     return Semantics(
       container: true,
@@ -449,7 +469,31 @@ class _AnalysisCard extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(text, style: Theme.of(context).textTheme.bodyLarge),
+                if (rows.isEmpty)
+                  Text(text, style: Theme.of(context).textTheme.bodyLarge)
+                else
+                  // Confidence is visual only: the card's single semantics label
+                  // above never contains it (the spoken text is unchanged).
+                  for (final row in rows)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            row.text,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ),
+                        if (row.percent != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Text(
+                              'Güven %${row.percent}',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                      ],
+                    ),
               ],
             ),
           ),
