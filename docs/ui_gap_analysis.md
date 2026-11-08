@@ -196,3 +196,12 @@ eksik SOS'un ekranda hiç görünmemesi ve arama durumunun izlenmemesi.
 | UI-03 Object | M | Widget testleri (liste, "konuşuyor" göstergesi, tekrar oku); `obstacle_announcement_formatter` testleri |
 | UI-04 Text | M | `TtsPort` ilerleme sahtesiyle birim testi; canlı bölgenin ilerlemeyi duyurmadığını anlam ağacı testiyle; telefonda TalkBack + TTS dinleme |
 | UI-05 Settings | M (Audio output ile L) | `user_settings_controller` testleri (yeni alanlar, kalıcılık); Ayarlar widget testleri; yüksek karşıtlık için gözle kontrol |
+
+## Güncelleme: kapanan ve kalan farklar (dev-next)
+
+- UI-01: Wi-Fi adı, kaynak etiketi ("Gözlükten/Telefondan başlatıldı"), engel satırında mesafe, başlıklar eklendi.
+  Mod ayrı kartta kaldı. Durak sayısı device 13 → 11, phone 12 → 11.
+- UI-02: SOS kartı süresi 60 sn; sayaç 1:00'da durur.
+- UI-03: Güven yüzdesi yalnız ekranda. "Konuşuyor…" kapsam dışı (TTS bitiş bildirimi yok).
+- UI-04: "Barkod görünmüyor." metni eklendi; ilerleme çubuğu kapsam dışı (veri yok).
+- UI-05: Kaydırıcılar "yüzde" okur; "Onaylandı"; yüksek karşıtlık anahtarı. Durak 29 → 25 (hedef 14 tutmadı).
