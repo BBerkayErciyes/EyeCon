@@ -38,30 +38,28 @@ class ModeSelector extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Semantics(
-              container: true,
-              label:
-                  'Çalışma modu. Seçili: ${modeLabel(state.userMode)}. '
-                  '${modeDescription(state.userMode)}'
-                  '${limited ? ' Şu an geçerli mod: ${modeLabel(state.effective)}, otomatik sınırlandı.' : ''}',
-              child: ExcludeSemantics(
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<OperatingMode>(
-                    segments: [
-                      for (final mode in OperatingMode.values)
-                        ButtonSegment(
-                          value: mode,
-                          label: Text(modeLabel(mode)),
-                          tooltip: modeDescription(mode),
-                        ),
-                    ],
-                    selected: {state.userMode},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (selection) =>
-                        _select(context, port, selection.single),
-                  ),
-                ),
+            // Bölümler ekran okuyucuda ayrı, seçilebilir düğmelerdir: ad, seçili
+            // durumu (SegmentedButton bunu yalnızca görsel gösterir) ve ipucu
+            // olarak açıklama. Otomatik sınırlama aşağıdaki metinde okunur.
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<OperatingMode>(
+                segments: [
+                  for (final mode in OperatingMode.values)
+                    ButtonSegment(
+                      value: mode,
+                      label: Semantics(
+                        selected: mode == state.userMode,
+                        hint: modeDescription(mode),
+                        child: Text(modeLabel(mode)),
+                      ),
+                      tooltip: modeDescription(mode),
+                    ),
+                ],
+                selected: {state.userMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    _select(context, port, selection.single),
               ),
             ),
             const SizedBox(height: 8),
