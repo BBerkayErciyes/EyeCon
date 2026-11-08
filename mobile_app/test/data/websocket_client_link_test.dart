@@ -156,20 +156,23 @@ void main() {
       });
     });
 
-    test('3 sn içinde HELLO gelmezse bağlantı kapatılır ve yeniden denenir', () {
-      fakeAsync((async) {
-        final h = _Harness();
+    test(
+      '3 sn içinde HELLO gelmezse bağlantı kapatılır ve yeniden denenir',
+      () {
+        fakeAsync((async) {
+          final h = _Harness();
 
-        h.link.start();
-        async.flushMicrotasks();
+          h.link.start();
+          async.flushMicrotasks();
 
-        async.elapse(const Duration(seconds: 3));
-        expect(h.connector.channels.first.closed, isTrue);
+          async.elapse(const Duration(seconds: 3));
+          expect(h.connector.channels.first.closed, isTrue);
 
-        async.elapse(const Duration(milliseconds: 500));
-        expect(h.connector.channels, hasLength(2));
-      });
-    });
+          async.elapse(const Duration(milliseconds: 500));
+          expect(h.connector.channels, hasLength(2));
+        });
+      },
+    );
   });
 
   group('yeniden bağlanma', () {
@@ -241,53 +244,57 @@ void main() {
       });
     });
 
-    test('kopunca durum listening olur ve yeni bağlantıda yeniden el sıkışılır',
-        () {
-      fakeAsync((async) {
-        final h = _Harness();
-        final first = h.connect(async);
+    test(
+      'kopunca durum listening olur ve yeni bağlantıda yeniden el sıkışılır',
+      () {
+        fakeAsync((async) {
+          final h = _Harness();
+          final first = h.connect(async);
 
-        first.peerClose();
-        async.flushMicrotasks();
-        async.elapse(const Duration(milliseconds: 500));
+          first.peerClose();
+          async.flushMicrotasks();
+          async.elapse(const Duration(milliseconds: 500));
 
-        final second = h.connector.last;
+          final second = h.connector.last;
 
-        expect(second, isNot(same(first)));
-        second.receive(helloBytes());
-        async.flushMicrotasks();
+          expect(second, isNot(same(first)));
+          second.receive(helloBytes());
+          async.flushMicrotasks();
 
-        expect(second.sent.single, [0x80, 2, 2, 0]);
-        expect(h.states, [
-          DeviceConnectionState.connected,
-          DeviceConnectionState.listening,
-          DeviceConnectionState.connected,
-        ]);
-      });
-    });
+          expect(second.sent.single, [0x80, 2, 2, 0]);
+          expect(h.states, [
+            DeviceConnectionState.connected,
+            DeviceConnectionState.listening,
+            DeviceConnectionState.connected,
+          ]);
+        });
+      },
+    );
 
-    test('canlılık: 12 sn mesaj gelmezse kopmuş sayılır; mesaj sayacı sıfırlar',
-        () {
-      fakeAsync((async) {
-        final h = _Harness();
-        final channel = h.connect(async);
+    test(
+      'canlılık: 12 sn mesaj gelmezse kopmuş sayılır; mesaj sayacı sıfırlar',
+      () {
+        fakeAsync((async) {
+          final h = _Harness();
+          final channel = h.connect(async);
 
-        async.elapse(const Duration(seconds: 11));
-        expect(h.link.isConnected, isTrue);
+          async.elapse(const Duration(seconds: 11));
+          expect(h.link.isConnected, isTrue);
 
-        channel.receive(tofBytes());
-        async.elapse(const Duration(seconds: 11));
-        expect(h.link.isConnected, isTrue);
+          channel.receive(tofBytes());
+          async.elapse(const Duration(seconds: 11));
+          expect(h.link.isConnected, isTrue);
 
-        async.elapse(const Duration(seconds: 1));
-        expect(h.link.isConnected, isFalse);
-        expect(channel.closed, isTrue);
-        expect(h.link.connectionState, DeviceConnectionState.listening);
+          async.elapse(const Duration(seconds: 1));
+          expect(h.link.isConnected, isFalse);
+          expect(channel.closed, isTrue);
+          expect(h.link.connectionState, DeviceConnectionState.listening);
 
-        async.elapse(const Duration(milliseconds: 500));
-        expect(h.connector.channels, hasLength(2));
-      });
-    });
+          async.elapse(const Duration(milliseconds: 500));
+          expect(h.connector.channels, hasLength(2));
+        });
+      },
+    );
 
     test('stop(): bağlantı kapanır ve yeniden bağlanılmaz', () {
       fakeAsync((async) {
@@ -346,7 +353,9 @@ void main() {
           ..receive(tofBytes(side: 1, mm: 900))
           ..receive(frameBytes(sequence: 9, reason: 2, requestId: 7))
           ..receive(statusBytes(battery: 42))
-          ..receive(modeStateBytes(user: 2, override: 1, effective: 1, cause: 3))
+          ..receive(
+            modeStateBytes(user: 2, override: 1, effective: 1, cause: 3),
+          )
           ..receive(buttonBytes(button: 1, gesture: 2))
           ..receive(sosBytes(3))
           ..receive(streamStateBytes());
@@ -389,26 +398,28 @@ void main() {
       });
     });
 
-    test('bilinmeyen tür sayılır ve yok sayılır; bozuk mesaj bağlantıyı düşürmez',
-        () {
-      fakeAsync((async) {
-        final h = _Harness();
-        final errors = [];
+    test(
+      'bilinmeyen tür sayılır ve yok sayılır; bozuk mesaj bağlantıyı düşürmez',
+      () {
+        fakeAsync((async) {
+          final h = _Harness();
+          final errors = [];
 
-        h.link.protocolErrors.listen(errors.add);
+          h.link.protocolErrors.listen(errors.add);
 
-        final channel = h.connect(async);
+          final channel = h.connect(async);
 
-        channel
-          ..receive(Uint8List.fromList([0x7f, 0x00]))
-          ..receive(Uint8List.fromList([0x02, 0x00]));
-        async.flushMicrotasks();
+          channel
+            ..receive(Uint8List.fromList([0x7f, 0x00]))
+            ..receive(Uint8List.fromList([0x02, 0x00]));
+          async.flushMicrotasks();
 
-        expect(h.link.unknownMessages, 1);
-        expect(errors, hasLength(1));
-        expect(h.link.isConnected, isTrue);
-      });
-    });
+          expect(h.link.unknownMessages, 1);
+          expect(errors, hasLength(1));
+          expect(h.link.isConnected, isTrue);
+        });
+      },
+    );
   });
 
   group('giden mesajlar', () {
@@ -481,29 +492,31 @@ void main() {
       });
     });
 
-    test('requestId 1\'den başlar, artar, 65535\'ten sonra 0 atlanıp 1\'e döner',
-        () {
-      fakeAsync((async) {
-        final h = _Harness();
-        final channel = h.connect(async);
+    test(
+      'requestId 1\'den başlar, artar, 65535\'ten sonra 0 atlanıp 1\'e döner',
+      () {
+        fakeAsync((async) {
+          final h = _Harness();
+          final channel = h.connect(async);
 
-        expect(h.link.sendCaptureRequest(CaptureResolution.svga), 1);
-        expect(h.link.sendCaptureRequest(CaptureResolution.vga), 2);
+          expect(h.link.sendCaptureRequest(CaptureResolution.svga), 1);
+          expect(h.link.sendCaptureRequest(CaptureResolution.vga), 2);
 
-        // Gönderilen mesajda kimlik little-endian taşınır.
-        expect(channel.sentOfType(0x82).first.toList(), [0x82, 2, 1, 0]);
-        expect(channel.sentOfType(0x82)[1].toList(), [0x82, 1, 2, 0]);
+          // Gönderilen mesajda kimlik little-endian taşınır.
+          expect(channel.sentOfType(0x82).first.toList(), [0x82, 2, 1, 0]);
+          expect(channel.sentOfType(0x82)[1].toList(), [0x82, 1, 2, 0]);
 
-        late int last;
+          late int last;
 
-        for (var i = 3; i <= 65535; i++) {
-          last = h.link.sendCaptureRequest(CaptureResolution.qvga)!;
-        }
+          for (var i = 3; i <= 65535; i++) {
+            last = h.link.sendCaptureRequest(CaptureResolution.qvga)!;
+          }
 
-        expect(last, 65535);
-        expect(h.link.sendCaptureRequest(CaptureResolution.qvga), 1);
-      });
-    });
+          expect(last, 65535);
+          expect(h.link.sendCaptureRequest(CaptureResolution.qvga), 1);
+        });
+      },
+    );
   });
 
   group('SOS_EVENT yeniden gönderimi ve SOS_ACK', () {
@@ -600,6 +613,136 @@ void main() {
         async.flushMicrotasks();
 
         expect(h.connector.last.sentOfType(0x86), isEmpty);
+      });
+    });
+  });
+
+  group('gözlüğün kapanış kodu', () {
+    test(
+      '4001: uyumsuz; yeniden bağlanma döngüsü yok (el sıkışmadan sonra)',
+      () {
+        fakeAsync((async) {
+          final h = _Harness();
+          final channel = h.connect(async);
+
+          channel.peerClose(4001);
+          async.flushMicrotasks();
+
+          expect(h.link.connectionState, DeviceConnectionState.incompatible);
+          expect(h.states, [
+            DeviceConnectionState.connected,
+            DeviceConnectionState.incompatible,
+          ]);
+
+          async.elapse(const Duration(minutes: 5));
+          expect(h.connector.channels, hasLength(1));
+
+          // "Yeniden dene" uyumsuzluktan çıkarır.
+          h.link.retry();
+          async.flushMicrotasks();
+          expect(h.connector.channels, hasLength(2));
+        });
+      },
+    );
+
+    test('4001: HELLO gelmeden kapanışta da uyumsuz', () {
+      fakeAsync((async) {
+        final h = _Harness();
+
+        h.link.start();
+        async.flushMicrotasks();
+        h.connector.last.peerClose(4001);
+        async.flushMicrotasks();
+
+        expect(h.link.connectionState, DeviceConnectionState.incompatible);
+        async.elapse(const Duration(minutes: 1));
+        expect(h.connector.channels, hasLength(1));
+      });
+    });
+
+    for (final code in [1000, 1001, 1006, 1011, null]) {
+      test('$code: normal geri çekilme', () {
+        fakeAsync((async) {
+          final h = _Harness();
+          final channel = h.connect(async);
+
+          channel.peerClose(code);
+          async.flushMicrotasks();
+
+          expect(h.link.connectionState, DeviceConnectionState.listening);
+
+          async.elapse(const Duration(milliseconds: 500));
+          expect(h.connector.channels, hasLength(2));
+        });
+      });
+    }
+  });
+
+  group('ağ beklemesi (networkFailed)', () {
+    test('holdForNetwork: bağlantı kapanır, denemeler durur', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        final channel = h.connect(async);
+
+        h.link.holdForNetwork();
+        async.flushMicrotasks();
+
+        expect(channel.closed, isTrue);
+        expect(h.link.connectionState, DeviceConnectionState.networkFailed);
+
+        async.elapse(const Duration(minutes: 5));
+        expect(h.connector.channels, hasLength(1));
+      });
+    });
+
+    test('clearNetworkHold listening yapar ama bağlanmaz; retry bağlanır', () {
+      fakeAsync((async) {
+        final h = _Harness();
+
+        h.connect(async);
+        h.link.holdForNetwork();
+        async.flushMicrotasks();
+
+        h.link.clearNetworkHold();
+        async.elapse(const Duration(minutes: 1));
+
+        expect(h.link.connectionState, DeviceConnectionState.listening);
+        expect(h.connector.channels, hasLength(1));
+
+        h.link.retry();
+        async.flushMicrotasks();
+        expect(h.connector.channels, hasLength(2));
+      });
+    });
+
+    test('çalışmıyorken de tutulabilir; start() çıkarır ve bağlanır', () {
+      fakeAsync((async) {
+        final h = _Harness();
+
+        h.link.holdForNetwork();
+        expect(h.link.connectionState, DeviceConnectionState.networkFailed);
+        expect(h.link.isRunning, isFalse);
+
+        h.link.start();
+        async.flushMicrotasks();
+
+        expect(h.link.connectionState, DeviceConnectionState.listening);
+        expect(h.connector.channels, hasLength(1));
+      });
+    });
+
+    test('uyumsuz durumda clearNetworkHold etkisizdir', () {
+      fakeAsync((async) {
+        final h = _Harness();
+
+        h.link.start();
+        async.flushMicrotasks();
+        h.connector.last.receive(helloBytes(version: 1, minCompatible: 1));
+        async.flushMicrotasks();
+
+        h.link.clearNetworkHold();
+
+        expect(h.link.connectionState, DeviceConnectionState.incompatible);
       });
     });
   });

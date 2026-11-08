@@ -12,13 +12,13 @@ enum DeviceConnectionState {
   /// Protokol sürümleri uyuşmuyor: yeniden bağlanma denenmez, uygulama ya da
   /// gözlük yazılımı güncellenmelidir.
   incompatible,
+
+  /// Gözlüğün Wi-Fi ağına ard arda katılınamadı (yalnızca gözlük modu): otomatik
+  /// deneme durdu, kullanıcı "Yeniden dene" ile yeniden başlatır.
+  networkFailed,
 }
 
-enum CaptureResolution {
-  qvga,
-  vga,
-  svga,
-}
+enum CaptureResolution { qvga, vga, svga }
 
 abstract class DeviceConnectionPort {
   DeviceConnectionState get state;

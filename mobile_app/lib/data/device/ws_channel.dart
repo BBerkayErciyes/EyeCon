@@ -10,6 +10,11 @@ abstract class WsChannel {
   void send(Uint8List data);
 
   Future<void> close([int? code, String? reason]);
+
+  /// Karşı tarafın kapanış kodu (ör. gözlükten 4001 `protocol_mismatch`).
+  /// Yalnızca `messages` bittikten sonra anlamlıdır; bilinmiyorsa null
+  /// (kapanış çerçevesi gelmeden kopan bağlantı).
+  int? get closeCode;
 }
 
 typedef WsConnector = Future<WsChannel> Function(Uri uri);
@@ -51,4 +56,7 @@ class _DartIoWsChannel implements WsChannel {
   @override
   Future<void> close([int? code, String? reason]) =>
       _socket.close(code, reason);
+
+  @override
+  int? get closeCode => _socket.closeCode;
 }
