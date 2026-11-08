@@ -68,6 +68,10 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setCapturePreset(CapturePreset preset) =>
       _update((s) => s.copyWith(capturePreset: preset));
 
+  /// Kullanıcının seçimi; sistem yüksek karşıtlık bayrağını ezer.
+  Future<void> setHighContrast(bool on) =>
+      _update((s) => s.copyWith(highContrast: on));
+
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));
 

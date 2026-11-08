@@ -131,9 +131,81 @@ void main() {
 
     await pumpSettings(tester);
 
-    // Ölçüm: önce 29, şimdi 23. Hedef 14'e inmedi (bölümleri daraltmak gerekir).
-    expect(screenReaderStops(tester).length, lessThanOrEqualTo(23));
+    // Ölçüm: önce 29, şimdi 25 (Görünüm bölümü +2). Hedef 14'e inmedi (bölümleri daraltmak gerekir).
+    expect(screenReaderStops(tester).length, lessThanOrEqualTo(25));
 
     handle.dispose();
+  });
+
+  group('yüksek karşıtlık anahtarı', _highContrastGroup);
+}
+
+void _highContrastGroup() {
+  late InMemorySettingsRepository repository;
+
+  setUp(() => repository = InMemorySettingsRepository());
+
+  Future<void> pump(
+    WidgetTester tester, {
+    bool systemHighContrast = false,
+  }) async {
+    tester.view.physicalSize = const Size(360, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        FakeAccessibilityFeatures(highContrast: systemHighContrast);
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          settingsRepositoryProvider.overrideWithValue(repository),
+          ttsProvider.overrideWithValue(FakeTts()),
+          emergencyCallPortProvider.overrideWithValue(FakeEmergencyCall()),
+          deviceRepositoryProvider.overrideWithValue(
+            InMemoryDeviceRepository(),
+          ),
+          secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+        ],
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  bool switchOn(WidgetTester tester) => tester
+      .widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Yüksek karşıtlık'),
+      )
+      .value;
+
+  testWidgets('Görünüm: varsayılan kapalı; açınca kaydedilir', (tester) async {
+    await pump(tester);
+
+    expect(find.text('Görünüm'), findsOneWidget);
+    expect(switchOn(tester), isFalse);
+
+    await tester.tap(find.text('Yüksek karşıtlık'));
+    await tester.pumpAndSettle();
+
+    expect(switchOn(tester), isTrue);
+    expect((await repository.load()).highContrast, isTrue);
+  });
+
+  testWidgets('sistem bayrağı açıksa anahtar açık görünür', (tester) async {
+    await pump(tester, systemHighContrast: true);
+
+    expect(switchOn(tester), isTrue);
+  });
+
+  testWidgets('kullanıcı kapatınca seçim kaydedilir (sistemi ezer)', (
+    tester,
+  ) async {
+    await pump(tester, systemHighContrast: true);
+    await tester.tap(find.text('Yüksek karşıtlık'));
+    await tester.pumpAndSettle();
+
+    expect(switchOn(tester), isFalse);
+    expect((await repository.load()).highContrast, isFalse);
   });
 }

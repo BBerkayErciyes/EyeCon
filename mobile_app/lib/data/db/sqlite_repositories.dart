@@ -59,6 +59,10 @@ class SqliteSettingsRepository implements SettingsRepository {
       capturePreset: CapturePreset.parse(row['capture_preset'] as String?),
       modelVariant: row['model_variant'] as String?,
       onboardingDone: (row['onboarding_done'] as int? ?? 0) != 0,
+      highContrast: switch (row['high_contrast'] as int?) {
+        null => null,
+        final v => v != 0,
+      },
     );
   }
 
@@ -79,6 +83,10 @@ class SqliteSettingsRepository implements SettingsRepository {
       'capture_preset': settings.capturePreset.name,
       'model_variant': settings.modelVariant,
       'onboarding_done': settings.onboardingDone ? 1 : 0,
+      'high_contrast': switch (settings.highContrast) {
+        null => null,
+        final v => v ? 1 : 0,
+      },
       'updated_at': _clock().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }

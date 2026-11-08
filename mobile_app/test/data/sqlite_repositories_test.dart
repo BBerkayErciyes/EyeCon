@@ -19,7 +19,7 @@ void main() {
   tearDown(() => db.close());
 
   group('şema ve geçiş', () {
-    test('dört tabloyu ve dizinleri kurar (sürüm 4)', () async {
+    test('dört tabloyu ve dizinleri kurar (sürüm 5)', () async {
       final tables = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type='table' "
         "AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'",
@@ -44,7 +44,7 @@ void main() {
         indexes.map((r) => r['name']),
         containsAll(['idx_eventlog_ts', 'idx_eventlog_type_ts']),
       );
-      expect(await db.getVersion(), 4);
+      expect(await db.getVersion(), 5);
     });
 
     test(

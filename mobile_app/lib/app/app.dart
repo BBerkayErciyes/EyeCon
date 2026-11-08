@@ -2,23 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/onboarding/onboarding_controller.dart';
+import '../application/settings/user_settings_controller.dart';
 import '../presentation/pages/home_page.dart';
 import '../presentation/pages/onboarding_page.dart';
+import 'app_theme.dart';
 
-class EyeConApp extends StatelessWidget {
+class EyeConApp extends ConsumerWidget {
   const EyeConApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themes = AppThemes.resolve(
+      ref.watch(userSettingsControllerProvider.select((s) => s.highContrast)),
+    );
+
     return MaterialApp(
       title: 'EyeCon',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.blue),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-        brightness: Brightness.dark,
-      ),
+      theme: themes.light,
+      darkTheme: themes.dark,
+      highContrastTheme: themes.highContrastLight,
+      highContrastDarkTheme: themes.highContrastDark,
       home: const AppGate(),
     );
   }
