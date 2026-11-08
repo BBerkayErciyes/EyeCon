@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
+import 'package:mobile_app/app/providers/device_ui_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/search_providers.dart';
@@ -18,7 +19,8 @@ import 'package:mobile_app/presentation/pages/home_page.dart';
 import '../fakes/fakes.dart';
 
 class _PushAssistant extends AssistantController {
-  void push(ObstacleReport report) => state = state.copyWith(lastReport: report);
+  void push(ObstacleReport report) =>
+      state = state.copyWith(lastReport: report);
 
   void setPhase(AssistantPhase phase) => state = state.copyWith(phase: phase);
 }
@@ -38,7 +40,11 @@ void main() {
     reader = FakeTextReader();
   });
 
-  Future<void> pumpHome(WidgetTester tester) async {
+  Future<void> pumpHome(
+    WidgetTester tester, {
+    AppEnvironment environment = AppEnvironment.mock,
+    List<Override> extra = const [],
+  }) async {
     // Yatay (görüntü solda, denetimler sağda) yerleşim ve tüm düğmeler görünsün.
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1.0;
@@ -47,7 +53,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+          ...extra,
+          appEnvironmentProvider.overrideWithValue(environment),
           ttsProvider.overrideWithValue(tts),
           hapticProvider.overrideWithValue(FakeHaptic()),
           frameSourceProvider.overrideWithValue(frames),
@@ -98,7 +105,9 @@ void main() {
     expect(buttonLabeled(tester, 'Başlat').onPressed, isNotNull);
   });
 
-  testWidgets('TTS sorunu varsa çalışır ve uyarı kartı gösterilir', (tester) async {
+  testWidgets('TTS sorunu varsa çalışır ve uyarı kartı gösterilir', (
+    tester,
+  ) async {
     tts.status = TtsStatus.languageMissing;
 
     await pumpHome(tester);
@@ -106,11 +115,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Çalışıyor'), findsOneWidget);
-    expect(find.textContaining('Türkçe ses paketi yüklü değil'), findsOneWidget);
+    expect(
+      find.textContaining('Türkçe ses paketi yüklü değil'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('gözlük bağlantısı kopunca Bağlantı hatası gösterilir',
-      (tester) async {
+  testWidgets('gözlük bağlantısı kopunca Bağlantı hatası gösterilir', (
+    tester,
+  ) async {
     await pumpHome(tester);
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
@@ -127,7 +140,49 @@ void main() {
     expect(find.text('Çalışıyor'), findsOneWidget);
   });
 
-  testWidgets('başlatma başarısız olursa hata nedeni gösterilir', (tester) async {
+  testWidgets('gözlük modu: ağa katılınamadı → Bağlantı hatası ve Yeniden dene '
+      '(retry çağrılır)', (tester) async {
+    final retries = <int>[];
+
+    await pumpHome(
+      tester,
+      environment: AppEnvironment.device,
+      extra: [deviceRetryProvider.overrideWithValue(() => retries.add(1))],
+    );
+    await tester.tap(find.text('Başlat'));
+    await tester.pumpAndSettle();
+
+    connection.emit(DeviceConnectionState.networkFailed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bağlantı hatası'), findsOneWidget);
+    expect(find.textContaining('Gözlük ağına katılınamadı'), findsOneWidget);
+
+    await tester.tap(find.text('Yeniden dene'));
+    await tester.pump();
+
+    expect(retries, [1]);
+
+    // "Bağlanıyor…" süresinin zamanlayıcısı bitsin.
+    await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('telefon/mock modunda Yeniden dene düğmesi yoktur', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    await tester.tap(find.text('Başlat'));
+    await tester.pumpAndSettle();
+
+    connection.emit(DeviceConnectionState.networkFailed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yeniden dene'), findsNothing);
+  });
+
+  testWidgets('başlatma başarısız olursa hata nedeni gösterilir', (
+    tester,
+  ) async {
     source.failOnStart = StateError('port kullanımda');
 
     await pumpHome(tester);
@@ -139,8 +194,9 @@ void main() {
     expect(buttonLabeled(tester, 'Başlat').onPressed, isNotNull);
   });
 
-  testWidgets('kaynak kendiliğinden bitince Durduruldu ve neden gösterilir',
-      (tester) async {
+  testWidgets('kaynak kendiliğinden bitince Durduruldu ve neden gösterilir', (
+    tester,
+  ) async {
     await pumpHome(tester);
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
@@ -153,8 +209,9 @@ void main() {
     expect(find.text('Senaryo tamamlandı.'), findsOneWidget);
   });
 
-  testWidgets('düğmeler ve durum ekran okuyucu etiketlerine sahiptir',
-      (tester) async {
+  testWidgets('düğmeler ve durum ekran okuyucu etiketlerine sahiptir', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
 
     await pumpHome(tester);
@@ -167,15 +224,18 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('canlı görüntü paneli, önizleme olmayan ortamda yer tutucu gösterir',
-      (tester) async {
-    await pumpHome(tester);
+  testWidgets(
+    'canlı görüntü paneli, önizleme olmayan ortamda yer tutucu gösterir',
+    (tester) async {
+      await pumpHome(tester);
 
-    expect(find.textContaining('yalnızca telefon modunda'), findsOneWidget);
-  });
+      expect(find.textContaining('yalnızca telefon modunda'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Metin Oku asistan çalışmıyorken kapalı, çalışırken açıktır',
-      (tester) async {
+  testWidgets('Metin Oku asistan çalışmıyorken kapalı, çalışırken açıktır', (
+    tester,
+  ) async {
     await pumpHome(tester);
 
     expect(buttonLabeled(tester, 'Metin Oku').onPressed, isNull);
@@ -186,11 +246,12 @@ void main() {
     expect(buttonLabeled(tester, 'Metin Oku').onPressed, isNotNull);
   });
 
-  testWidgets('Metin Oku: okunan metin kartta görünür ve sesli okunur',
-      (tester) async {
+  testWidgets('Metin Oku: okunan metin kartta görünür ve sesli okunur', (
+    tester,
+  ) async {
     reader.result = 'Merhaba   dünya\n';
-    frames.onRequestCapture =
-        () => frames.controller.add(frameAt(1, DateTime.now()));
+    frames.onRequestCapture = () =>
+        frames.controller.add(frameAt(1, DateTime.now()));
 
     await pumpHome(tester);
     await tester.tap(find.text('Başlat'));
@@ -206,22 +267,27 @@ void main() {
     expect(tts.spoken.last, 'Merhaba dünya');
   });
 
-  testWidgets('Eşya Bul: seçim arama modunu açar, banner gösterir ve sesli bildirir',
-      (tester) async {
-    await pumpHome(tester);
+  testWidgets(
+    'Eşya Bul: seçim arama modunu açar, banner gösterir ve sesli bildirir',
+    (tester) async {
+      await pumpHome(tester);
 
-    await tester.tap(find.text('Arama kapalı'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('şişe').last);
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Arama kapalı'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('şişe').last);
+      await tester.pumpAndSettle();
 
-    expect(containerOf(tester).read(searchTargetProvider)?.className, 'bottle');
-    expect(find.textContaining('Arama modu açık: şişe'), findsOneWidget);
-    expect(
-      tts.spoken,
-      contains('Arama modu: şişe aranıyor. Diğer engel uyarıları kapalı.'),
-    );
-  });
+      expect(
+        containerOf(tester).read(searchTargetProvider)?.className,
+        'bottle',
+      );
+      expect(find.textContaining('Arama modu açık: şişe'), findsOneWidget);
+      expect(
+        tts.spoken,
+        contains('Arama modu: şişe aranıyor. Diğer engel uyarıları kapalı.'),
+      );
+    },
+  );
 
   testWidgets('kare başına rapor güncellemesi HomePage yeniden kurulmaz; '
       'son analiz kartı güncellenir', (tester) async {
@@ -247,8 +313,11 @@ void main() {
     };
     addTearDown(() => debugOnRebuildDirtyWidget = null);
 
-    final assistant = ProviderScope.containerOf(tester.element(find.byType(HomePage)))
-        .read(assistantControllerProvider.notifier) as _PushAssistant;
+    final assistant =
+        ProviderScope.containerOf(
+              tester.element(find.byType(HomePage)),
+            ).read(assistantControllerProvider.notifier)
+            as _PushAssistant;
 
     expect(find.text('Henüz analiz yok.'), findsOneWidget);
 

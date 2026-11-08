@@ -69,10 +69,13 @@ void main() {
   late ProviderContainer container;
   late List<String> logLines;
 
-  ProviderContainer makeContainer({List<Override> extra = const []}) {
+  ProviderContainer makeContainer({
+    List<Override> extra = const [],
+    AppEnvironment environment = AppEnvironment.mock,
+  }) {
     return ProviderContainer(
       overrides: [
-        appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+        appEnvironmentProvider.overrideWithValue(environment),
         ttsProvider.overrideWithValue(tts),
         hapticProvider.overrideWithValue(haptic),
         frameSourceProvider.overrideWithValue(frames),
@@ -121,30 +124,36 @@ void main() {
     expect(tts.spoken, ['Asistan hazır.']);
   });
 
-  test('Türkçe ses paketi yoksa: çalışır ama durumda net hata vardır, ses yoktur',
-      () async {
-    tts.status = TtsStatus.languageMissing;
+  test(
+    'Türkçe ses paketi yoksa: çalışır ama durumda net hata vardır, ses yoktur',
+    () async {
+      tts.status = TtsStatus.languageMissing;
 
-    await controller().start();
-    await pumpEventQueue();
+      await controller().start();
+      await pumpEventQueue();
 
-    expect(current().phase, AssistantPhase.running);
-    expect(current().issues, [AssistantIssue.ttsLanguageMissing]);
-    expect(current().issues.single.message, contains('Türkçe ses paketi'));
-    expect(source.startCount, 1);
-    expect(tts.spoken, isEmpty);
-  });
+      expect(current().phase, AssistantPhase.running);
+      expect(current().issues, [AssistantIssue.ttsLanguageMissing]);
+      expect(current().issues.single.message, contains('Türkçe ses paketi'));
+      expect(source.startCount, 1);
+      expect(tts.spoken, isEmpty);
+    },
+  );
 
-  test('model, sinyal kaynağı başlamadan önce yüklenir ve süre loglanır', () async {
-    var initializedBeforeSource = false;
+  test(
+    'model, sinyal kaynağı başlamadan önce yüklenir ve süre loglanır',
+    () async {
+      var initializedBeforeSource = false;
 
-    source.onStart = () => initializedBeforeSource = detector.initializeCount == 1;
+      source.onStart = () =>
+          initializedBeforeSource = detector.initializeCount == 1;
 
-    await controller().start();
+      await controller().start();
 
-    expect(initializedBeforeSource, isTrue);
-    expect(logLines.any((l) => l.contains('model yükleme+ısınma')), isTrue);
-  });
+      expect(initializedBeforeSource, isTrue);
+      expect(logLines.any((l) => l.contains('model yükleme+ısınma')), isTrue);
+    },
+  );
 
   test('model yüklenemezse: çalışır ama durumda net sorun vardır', () async {
     detector.failInitialize = StateError('dosya yok');
@@ -157,74 +166,83 @@ void main() {
     expect(source.startCount, 1);
   });
 
-  test('motor yok ve motor erişilemiyor durumları ayrı sorun olarak raporlanır',
-      () async {
-    tts.status = TtsStatus.engineMissing;
-    await controller().start();
-    expect(current().issues, [AssistantIssue.ttsEngineMissing]);
+  test(
+    'motor yok ve motor erişilemiyor durumları ayrı sorun olarak raporlanır',
+    () async {
+      tts.status = TtsStatus.engineMissing;
+      await controller().start();
+      expect(current().issues, [AssistantIssue.ttsEngineMissing]);
 
-    await controller().stop();
+      await controller().stop();
 
-    tts.status = TtsStatus.unavailable;
-    await controller().start();
-    expect(current().issues, [AssistantIssue.ttsUnavailable]);
-  });
+      tts.status = TtsStatus.unavailable;
+      await controller().start();
+      expect(current().issues, [AssistantIssue.ttsUnavailable]);
+    },
+  );
 
-  test('kaynak başlatılamazsa: failed, hata mesajı, temizlik yapılır', () async {
-    source.failOnStart = StateError('port kullanımda');
+  test(
+    'kaynak başlatılamazsa: failed, hata mesajı, temizlik yapılır',
+    () async {
+      source.failOnStart = StateError('port kullanımda');
 
-    await controller().start();
+      await controller().start();
 
-    expect(current().phase, AssistantPhase.failed);
-    expect(current().errorMessage, contains('port kullanımda'));
-    expect(source.stopCount, 1);
+      expect(current().phase, AssistantPhase.failed);
+      expect(current().errorMessage, contains('port kullanımda'));
+      expect(source.stopCount, 1);
 
-    // Başarısızlıktan sonra yeniden denenebilir.
-    source.failOnStart = null;
-    await controller().start();
+      // Başarısızlıktan sonra yeniden denenebilir.
+      source.failOnStart = null;
+      await controller().start();
 
-    expect(current().phase, AssistantPhase.running);
-  });
+      expect(current().phase, AssistantPhase.running);
+    },
+  );
 
-  test('stop: stopped\'a döner, yeniden başlatınca hat taze pipeline ile çalışır',
-      () async {
-    await controller().start();
-    await controller().stop();
+  test(
+    'stop: stopped\'a döner, yeniden başlatınca hat taze pipeline ile çalışır',
+    () async {
+      await controller().start();
+      await controller().stop();
 
-    expect(current().phase, AssistantPhase.stopped);
-    expect(current().stopReason, AssistantStopReason.user);
-    expect(source.stopCount, 1);
+      expect(current().phase, AssistantPhase.stopped);
+      expect(current().stopReason, AssistantStopReason.user);
+      expect(source.stopCount, 1);
 
-    await controller().start();
-    expect(current().phase, AssistantPhase.running);
+      await controller().start();
+      expect(current().phase, AssistantPhase.running);
 
-    frames.controller.add(frameAt(7, DateTime.now(), tofLeftMm: 800));
-    await pumpEventQueue();
+      frames.controller.add(frameAt(7, DateTime.now(), tofLeftMm: 800));
+      await pumpEventQueue();
 
-    expect(current().lastReport?.frameSequence, 7);
-  });
+      expect(current().lastReport?.frameSequence, 7);
+    },
+  );
 
-  test('kaynak kendiliğinden bitince son anons bitince otomatik stopped olur',
-      () async {
-    await controller().start();
-    await pumpEventQueue();
+  test(
+    'kaynak kendiliğinden bitince son anons bitince otomatik stopped olur',
+    () async {
+      await controller().start();
+      await pumpEventQueue();
 
-    frames.controller.add(frameAt(1, DateTime.now(), tofLeftMm: 800));
-    await pumpEventQueue();
+      frames.controller.add(frameAt(1, DateTime.now(), tofLeftMm: 800));
+      await pumpEventQueue();
 
-    source.finish();
-    await pumpEventQueue();
+      source.finish();
+      await pumpEventQueue();
 
-    // "Asistan hazır." hâlâ okunuyor: son anonsun bitmesi beklenir.
-    expect(current().phase, AssistantPhase.running);
+      // "Asistan hazır." hâlâ okunuyor: son anonsun bitmesi beklenir.
+      expect(current().phase, AssistantPhase.running);
 
-    tts.finishCurrent();
-    await pumpEventQueue();
+      tts.finishCurrent();
+      await pumpEventQueue();
 
-    expect(current().phase, AssistantPhase.stopped);
-    expect(current().stopReason, AssistantStopReason.sourceFinished);
-    expect(current().lastReport?.frameSequence, 1);
-  });
+      expect(current().phase, AssistantPhase.stopped);
+      expect(current().stopReason, AssistantStopReason.sourceFinished);
+      expect(current().lastReport?.frameSequence, 1);
+    },
+  );
 
   test('otomatik duruştan sonra yeniden başlatılabilir; eski bitiş sinyali '
       'yeni çalışmayı durdurmaz', () async {
@@ -242,21 +260,22 @@ void main() {
     expect(source.startCount, 2);
   });
 
-  test('kullanıcı durdurduktan sonra gelen bitiş sinyali durumu değiştirmez',
-      () async {
-    await controller().start();
-    await controller().stop();
+  test(
+    'kullanıcı durdurduktan sonra gelen bitiş sinyali durumu değiştirmez',
+    () async {
+      await controller().start();
+      await controller().stop();
 
-    source.finish();
-    await pumpEventQueue();
+      source.finish();
+      await pumpEventQueue();
 
-    expect(current().phase, AssistantPhase.stopped);
-    expect(current().stopReason, AssistantStopReason.user);
-    expect(source.stopCount, 1);
-  });
+      expect(current().phase, AssistantPhase.stopped);
+      expect(current().stopReason, AssistantStopReason.user);
+      expect(source.stopCount, 1);
+    },
+  );
 
-  test('[METRICS]: TTS durumu başta, çalışma özeti durdurulunca yazılır',
-      () async {
+  test('[METRICS]: TTS durumu başta, çalışma özeti durdurulunca yazılır', () async {
     detector.autoResult = [detectionAt('chair', 0.05, 0.4)];
 
     await controller().start();
@@ -283,7 +302,8 @@ void main() {
 
     expect(summary, contains('[DETECT] eşikler: $thresholds'));
     expect(summary, contains('[METRICS] eşikler: $thresholds'));
-    const model = 'variants/yolo26n_w8a32 (profil balanced [otomatik: mod=home], '
+    const model =
+        'variants/yolo26n_w8a32 (profil balanced [otomatik: mod=home], '
         'dosya: assets/models/variants/yolo26n_w8a32.tflite, güven ölçeği 1.00, kapalı)';
 
     expect(summary, contains('[DETECT] model: $model'));
@@ -310,24 +330,28 @@ void main() {
     expect(summary, contains('anons: başlatılan=2'));
   });
 
-  test('ilk engel uyarısı "Asistan hazır." cümlesini bekletmez, onu keser',
-      () async {
-    detector.autoResult = [detectionAt('chair', 0.05, 0.4)];
+  test(
+    'ilk engel uyarısı "Asistan hazır." cümlesini bekletmez, onu keser',
+    () async {
+      detector.autoResult = [detectionAt('chair', 0.05, 0.4)];
 
-    await controller().start();
-    await pumpEventQueue();
-
-    expect(tts.spoken, ['Asistan hazır.']);
-
-    // info seviyesi 2/3 onay kuralından geçmek için iki kare gerekir.
-    for (final sequence in [1, 2]) {
-      frames.controller.add(frameAt(sequence, DateTime.now(), tofLeftMm: 1500));
+      await controller().start();
       await pumpEventQueue();
-    }
 
-    expect(tts.stopCount, 1);
-    expect(tts.spoken, ['Asistan hazır.', 'Solda sandalye, 1,5 metre']);
-  });
+      expect(tts.spoken, ['Asistan hazır.']);
+
+      // info seviyesi 2/3 onay kuralından geçmek için iki kare gerekir.
+      for (final sequence in [1, 2]) {
+        frames.controller.add(
+          frameAt(sequence, DateTime.now(), tofLeftMm: 1500),
+        );
+        await pumpEventQueue();
+      }
+
+      expect(tts.stopCount, 1);
+      expect(tts.spoken, ['Asistan hazır.', 'Solda sandalye, 1,5 metre']);
+    },
+  );
 
   test('çift start çağrısı kaynağı bir kez başlatır', () async {
     await Future.wait([controller().start(), controller().start()]);
@@ -335,62 +359,139 @@ void main() {
     expect(source.startCount, 1);
   });
 
-  test('gözlük bağlantısı kopunca durum güncellenir ve kritik uyarı okunur',
-      () async {
-    await controller().start();
-    await pumpEventQueue();
-
-    connection.emit(DeviceConnectionState.listening);
-    await pumpEventQueue();
-
-    expect(current().connection, DeviceConnectionState.listening);
-    expect(tts.spoken, ['Asistan hazır.', 'Gözlük bağlantısı koptu.']);
-  });
-
-  test('uçtan uca: soldan yaklaşan engel sol motoru çalıştırır ve konuşur',
-      () async {
-    final engine = ScenarioEngine(
-      images: MemoryFrameImageSource({
-        ScenarioImage.scene: Uint8List.fromList([1]),
-        ScenarioImage.blank: Uint8List.fromList([2]),
-      }),
-      frameInterval: Duration.zero,
-    );
-    final mockHaptic = container.read(mockHapticDriverProvider);
-
-    container.dispose();
-    container = ProviderContainer(
-      overrides: [
-        appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
-        ttsProvider.overrideWithValue(tts),
-        objectDetectorProvider.overrideWithValue(
-          detector..autoResult = [detectionAt('chair', 0.05, 0.4)],
-        ),
-        scenarioEngineProvider.overrideWithValue(engine),
-        mockHapticDriverProvider.overrideWithValue(mockHaptic),
-        signalSourceProvider.overrideWithValue(
-          _ManualScenarioSource(engine, Scenarios.approachingLeft),
-        ),
-      ],
-    );
-
-    await controller().start();
-
-    for (var i = 0; i < 140; i++) {
-      engine.tick();
+  test(
+    'gözlük bağlantısı kopunca durum güncellenir ve kritik uyarı okunur',
+    () async {
+      await controller().start();
       await pumpEventQueue();
-    }
 
-    final sides = mockHaptic.commands.map((c) => c.side).toSet();
+      connection.emit(DeviceConnectionState.listening);
+      await pumpEventQueue();
 
-    expect(sides, {HapticSide.left});
-    expect(
-      mockHaptic.commands.map((c) => c.pattern),
-      contains(HapticPattern.rapid),
+      expect(current().connection, DeviceConnectionState.listening);
+      expect(tts.spoken, ['Asistan hazır.', 'Gözlük bağlantısı koptu.']);
+    },
+  );
+
+  group('gözlük ağına katılınamadı (networkFailed)', () {
+    const failed =
+        'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+        'parolasını kontrol edin.';
+
+    test(
+      'bir kez söylenir ve günlüğe yazılır; aynı dönemde tekrar yok',
+      () async {
+        final log = InMemoryEventLogRepository();
+
+        container.dispose();
+        container = makeContainer(
+          extra: [eventLogRepositoryProvider.overrideWithValue(log)],
+        );
+
+        await controller().start();
+        await pumpEventQueue();
+
+        connection.emit(DeviceConnectionState.networkFailed);
+        connection.emit(DeviceConnectionState.networkFailed);
+        await pumpEventQueue();
+
+        expect(current().connection, DeviceConnectionState.networkFailed);
+        expect(tts.spoken.where((t) => t == failed), hasLength(1));
+        expect(
+          log.entries.where(
+            (e) =>
+                e.type == EventType.disconnect &&
+                e.severity == EventSeverity.critical,
+          ),
+          hasLength(1),
+        );
+      },
     );
-    expect(tts.spoken.any((text) => text.contains('Solda sandalye')), isTrue);
-    expect(current().lastReport, isNotNull);
+
+    test(
+      '"Yeniden dene" ile listening olunca "koptu" denmez; yeni dönem yeniden',
+      () async {
+        final log = InMemoryEventLogRepository();
+
+        container.dispose();
+        container = makeContainer(
+          extra: [eventLogRepositoryProvider.overrideWithValue(log)],
+        );
+
+        await controller().start();
+        await pumpEventQueue();
+
+        connection.emit(DeviceConnectionState.networkFailed);
+        await pumpEventQueue();
+        connection.emit(DeviceConnectionState.listening);
+        await pumpEventQueue();
+
+        expect(tts.spoken, isNot(contains('Gözlük bağlantısı koptu.')));
+        expect(
+          log.entries.where((e) => e.severity == EventSeverity.warning),
+          isEmpty,
+          reason: 'kopma kaydı yazılmaz',
+        );
+
+        // Yeni hata dönemi yeniden ele alınır. (Anons kuyruğu aynı anahtarı 4 sn
+        // içinde tekrarlamaz; gerçekte dönemler en az 9 sn arayla gelir.)
+        connection.emit(DeviceConnectionState.networkFailed);
+        await pumpEventQueue();
+
+        expect(
+          log.entries.where((e) => e.severity == EventSeverity.critical),
+          hasLength(2),
+        );
+      },
+    );
   });
+
+  test(
+    'uçtan uca: soldan yaklaşan engel sol motoru çalıştırır ve konuşur',
+    () async {
+      final engine = ScenarioEngine(
+        images: MemoryFrameImageSource({
+          ScenarioImage.scene: Uint8List.fromList([1]),
+          ScenarioImage.blank: Uint8List.fromList([2]),
+        }),
+        frameInterval: Duration.zero,
+      );
+      final mockHaptic = container.read(mockHapticDriverProvider);
+
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+          ttsProvider.overrideWithValue(tts),
+          objectDetectorProvider.overrideWithValue(
+            detector..autoResult = [detectionAt('chair', 0.05, 0.4)],
+          ),
+          scenarioEngineProvider.overrideWithValue(engine),
+          mockHapticDriverProvider.overrideWithValue(mockHaptic),
+          signalSourceProvider.overrideWithValue(
+            _ManualScenarioSource(engine, Scenarios.approachingLeft),
+          ),
+        ],
+      );
+
+      await controller().start();
+
+      for (var i = 0; i < 140; i++) {
+        engine.tick();
+        await pumpEventQueue();
+      }
+
+      final sides = mockHaptic.commands.map((c) => c.side).toSet();
+
+      expect(sides, {HapticSide.left});
+      expect(
+        mockHaptic.commands.map((c) => c.pattern),
+        contains(HapticPattern.rapid),
+      );
+      expect(tts.spoken.any((text) => text.contains('Solda sandalye')), isTrue);
+      expect(current().lastReport, isNotNull);
+    },
+  );
 
   group('model profili: güç moduna göre, başlarken sabitlenir', () {
     ProviderContainer withSettings(UserSettings settings) {
@@ -398,35 +499,60 @@ void main() {
 
       return container = makeContainer(
         extra: [
-          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository(settings)),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(settings),
+          ),
         ],
       );
     }
 
-    String detectModelLine() => logLines.firstWhere((l) => l.startsWith('[DETECT] model: '));
+    String detectModelLine() =>
+        logLines.firstWhere((l) => l.startsWith('[DETECT] model: '));
 
-    test('Saver -> fast; çalışırken profil sabit, durdurunca kilit kalkar', () async {
-      withSettings(const UserSettings(lastUserMode: OperatingMode.saver));
+    test(
+      'Saver -> fast; çalışırken profil sabit, durdurunca kilit kalkar',
+      () async {
+        withSettings(const UserSettings(lastUserMode: OperatingMode.saver));
 
-      await controller().start();
-      await pumpEventQueue();
+        await controller().start();
+        await pumpEventQueue();
 
-      expect(detectModelLine(), contains('variants/yolo26n_int8 (profil fast [otomatik: mod=saver]'));
-      expect(container.read(modelProfileLatchProvider), ModelProfile.fast);
+        expect(
+          detectModelLine(),
+          contains('variants/yolo26n_int8 (profil fast [otomatik: mod=saver]'),
+        );
+        expect(container.read(modelProfileLatchProvider), ModelProfile.fast);
 
-      // Çalışırken mod Full'a dönse de çalışan model değişmez.
-      await container.read(userSettingsControllerProvider.notifier).setModelProfileAuto(true);
-      container.read(userSettingsControllerProvider.notifier).state =
-          container.read(userSettingsControllerProvider).copyWith(lastUserMode: OperatingMode.full);
+        // Çalışırken mod Full'a dönse de çalışan model değişmez.
+        await container
+            .read(userSettingsControllerProvider.notifier)
+            .setModelProfileAuto(true);
+        container
+            .read(userSettingsControllerProvider.notifier)
+            .state = container
+            .read(userSettingsControllerProvider)
+            .copyWith(lastUserMode: OperatingMode.full);
 
-      expect(container.read(resolvedModelProfileProvider), ModelProfile.balanced);
-      expect(container.read(modelProfileProvider), ModelProfile.fast, reason: 'sabitlenmiş');
+        expect(
+          container.read(resolvedModelProfileProvider),
+          ModelProfile.balanced,
+        );
+        expect(
+          container.read(modelProfileProvider),
+          ModelProfile.fast,
+          reason: 'sabitlenmiş',
+        );
 
-      await controller().stop();
+        await controller().stop();
 
-      expect(container.read(modelProfileLatchProvider), isNull);
-      expect(container.read(modelProfileProvider), ModelProfile.balanced, reason: 'boşta yeniden çözülür');
-    });
+        expect(container.read(modelProfileLatchProvider), isNull);
+        expect(
+          container.read(modelProfileProvider),
+          ModelProfile.balanced,
+          reason: 'boşta yeniden çözülür',
+        );
+      },
+    );
 
     test('Full -> balanced', () async {
       withSettings(const UserSettings(lastUserMode: OperatingMode.full));
@@ -434,20 +560,37 @@ void main() {
       await controller().start();
       await pumpEventQueue();
 
-      expect(detectModelLine(), contains('variants/yolo26n_w8a32 (profil balanced [otomatik: mod=full]'));
-    });
-
-    test('elle seçilen accurate otomatik değil, "elle" yazılır ve yolo26s w8a32 yüklenir', () async {
-      withSettings(
-        const UserSettings(modelProfile: ModelProfile.accurate, modelProfileAuto: false),
+      expect(
+        detectModelLine(),
+        contains(
+          'variants/yolo26n_w8a32 (profil balanced [otomatik: mod=full]',
+        ),
       );
-
-      await controller().start();
-      await pumpEventQueue();
-
-      expect(detectModelLine(), contains('variants/yolo26s_w8a32 (profil accurate [elle]'));
-      expect(detectModelLine(), contains('dosya: assets/models/variants/yolo26s_w8a32.tflite'));
     });
+
+    test(
+      'elle seçilen accurate otomatik değil, "elle" yazılır ve yolo26s w8a32 yüklenir',
+      () async {
+        withSettings(
+          const UserSettings(
+            modelProfile: ModelProfile.accurate,
+            modelProfileAuto: false,
+          ),
+        );
+
+        await controller().start();
+        await pumpEventQueue();
+
+        expect(
+          detectModelLine(),
+          contains('variants/yolo26s_w8a32 (profil accurate [elle]'),
+        );
+        expect(
+          detectModelLine(),
+          contains('dosya: assets/models/variants/yolo26s_w8a32.tflite'),
+        );
+      },
+    );
 
     test('başlatma başarısız olsa da kilit kalkar', () async {
       withSettings(const UserSettings(lastUserMode: OperatingMode.saver));
@@ -479,23 +622,25 @@ void main() {
       );
     });
 
-    test('Başlat izinleri açıklar, servisi başlatır, sonra kaynağı açar',
-        () async {
-      await controller().start();
-      await pumpEventQueue();
+    test(
+      'Başlat izinleri açıklar, servisi başlatır, sonra kaynağı açar',
+      () async {
+        await controller().start();
+        await pumpEventQueue();
 
-      // Bildirim izni sesli açıklamadan sonra istenir; servis izinden sonra,
-      // sinyal kaynağından önce başlar.
-      expect(order, [
-        'notification:request',
-        'service:start',
-        'source:start',
-      ]);
-      expect(
-        tts.spoken.any((t) => t.contains('bildirim izni gerekiyor')),
-        isTrue,
-      );
-    });
+        // Bildirim izni sesli açıklamadan sonra istenir; servis izinden sonra,
+        // sinyal kaynağından önce başlar.
+        expect(order, [
+          'notification:request',
+          'service:start',
+          'source:start',
+        ]);
+        expect(
+          tts.spoken.any((t) => t.contains('bildirim izni gerekiyor')),
+          isTrue,
+        );
+      },
+    );
 
     test('Durdur servisi kapatır', () async {
       await controller().start();
@@ -511,6 +656,72 @@ void main() {
       await controller().start();
 
       expect(current().phase, AssistantPhase.running);
+    });
+
+    group('servis başlatılamazsa uyarı', () {
+      const warning =
+          'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.';
+
+      ProviderContainer containerFor(
+        AppEnvironment environment, {
+        bool supported = true,
+      }) {
+        container.dispose();
+
+        return makeContainer(
+          environment: environment,
+          extra: [
+            backgroundServiceProvider.overrideWithValue(background),
+            notificationPermissionProvider.overrideWithValue(background),
+            backgroundServiceSupportedProvider.overrideWithValue(supported),
+          ],
+        );
+      }
+
+      test('gözlük modunda bir kez söylenir ve günlüğe yazılır', () async {
+        background.startResult = false;
+        container = containerFor(AppEnvironment.device);
+
+        await controller().start();
+        await pumpEventQueue();
+
+        expect(tts.spoken.where((t) => t == warning), hasLength(1));
+        expect(logLines.where((l) => l.contains('[BACKGROUND]')), hasLength(1));
+        expect(current().phase, AssistantPhase.running);
+      });
+
+      test('servis başladıysa söylenmez', () async {
+        container = containerFor(AppEnvironment.device);
+
+        await controller().start();
+        await pumpEventQueue();
+
+        expect(tts.spoken, isNot(contains(warning)));
+      });
+
+      test('servisi olmayan platformda söylenmez', () async {
+        background.startResult = false;
+        container = containerFor(AppEnvironment.device, supported: false);
+
+        await controller().start();
+        await pumpEventQueue();
+
+        expect(tts.spoken, isNot(contains(warning)));
+        expect(logLines.where((l) => l.contains('[BACKGROUND]')), isEmpty);
+      });
+
+      for (final environment in [AppEnvironment.phone, AppEnvironment.mock]) {
+        test('${environment.name} ortamı değişmez: söylenmez', () async {
+          background.startResult = false;
+          container = containerFor(environment);
+
+          await controller().start();
+          await pumpEventQueue();
+
+          expect(tts.spoken, isNot(contains(warning)));
+          expect(logLines.where((l) => l.contains('[BACKGROUND]')), isEmpty);
+        });
+      }
     });
 
     test('başlatma başarısız olursa servis kapatılır', () async {

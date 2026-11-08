@@ -123,10 +123,10 @@ class WebSocketClientLink {
       Duration(seconds: 5),
       Duration(seconds: 10),
     ],
-  })  : _connector = connector,
-        uri = uri ?? defaultUri,
-        _policy = policy,
-        _clock = clock ?? DateTime.now;
+  }) : _connector = connector,
+       uri = uri ?? defaultUri,
+       _policy = policy,
+       _clock = clock ?? DateTime.now;
 
   // --- Akışlar ---
 
@@ -154,6 +154,9 @@ class WebSocketClientLink {
 
   bool get isConnected => _handshaken;
 
+  /// `start()` çağrıldı ve `stop()` çağrılmadı.
+  bool get isRunning => _running;
+
   // --- Yaşam döngüsü ---
 
   /// Bağlanmayı (ve kopunca yeniden denemeyi) başlatır. Tekrar çağrılması zararsızdır.
@@ -166,7 +169,33 @@ class WebSocketClientLink {
     _lastOverrideCritical = false;
     _fastReconnectUntil = null;
 
+    if (_state == DeviceConnectionState.networkFailed) {
+      _setState(DeviceConnectionState.listening);
+    }
+
     unawaited(_connect());
+  }
+
+  /// Gözlüğün ağına katılınamadı (`DeviceSignalSource`): bağlantı denemeleri
+  /// durur ve durum `networkFailed` olur. `clearNetworkHold()` / `retry()` /
+  /// `start()` ile çıkılır. Çalışmıyorken de çağrılabilir.
+  void holdForNetwork() {
+    _blocked = true;
+    _generation++;
+    _fastReconnectUntil = null;
+
+    _cancelTimers();
+    _dropChannel(closeCode: 1001, closeReason: 'network unavailable');
+    _setState(DeviceConnectionState.networkFailed);
+  }
+
+  /// `holdForNetwork()` durumundan çıkar (`listening`), ama bağlanmaz: çağıran
+  /// ağa katılınca `retry()` ya da `start()` çağırır. Başka durumlarda etkisizdir.
+  void clearNetworkHold() {
+    if (_state != DeviceConnectionState.networkFailed) return;
+
+    _blocked = false;
+    _setState(DeviceConnectionState.listening);
   }
 
   Future<void> stop() async {
@@ -238,12 +267,15 @@ class WebSocketClientLink {
     _channel = channel;
     _subscription = channel.messages.listen(
       (data) => _onData(generation, data),
-      onDone: () => _onClosed(generation),
-      onError: (Object _) => _onClosed(generation),
+      onDone: () => _onClosed(generation, channel),
+      onError: (Object _) => _onClosed(generation, channel),
       cancelOnError: true,
     );
 
-    _handshakeTimer = Timer(handshakeTimeout, () => _onHandshakeTimeout(generation));
+    _handshakeTimer = Timer(
+      handshakeTimeout,
+      () => _onHandshakeTimeout(generation),
+    );
   }
 
   void _scheduleReconnect() {
@@ -278,10 +310,31 @@ class WebSocketClientLink {
     _loseConnection(generation);
   }
 
-  void _onClosed(int generation) {
+  void _onClosed(int generation, WsChannel channel) {
     if (generation != _generation) return;
 
+    // Gözlük uyumsuzluğu kendisi tespit etti (§3): HELLO_ACK(status=1) ile aynı
+    // sonuç, yeniden bağlanma döngüsü yok. Diğer kodlar (1001, 1006, ...) ve
+    // kodsuz kopma normal geri çekilmeye gider.
+    if (channel.closeCode == mismatchCloseCode) {
+      _blockIncompatible();
+      return;
+    }
+
     _loseConnection(generation);
+  }
+
+  void _blockIncompatible() {
+    _blocked = true;
+    _generation++;
+    _fastReconnectUntil = null;
+    _cancelTimers();
+
+    _dropChannel(
+      closeCode: mismatchCloseCode,
+      closeReason: mismatchCloseReason,
+    );
+    _setState(DeviceConnectionState.incompatible);
   }
 
   /// Bağlantıyı bırakır ve (durmadıysak, uyumsuz değilse) yeniden bağlanır.
@@ -376,15 +429,7 @@ class WebSocketClientLink {
     _handshakeTimer = null;
 
     if (!compatible) {
-      _blocked = true;
-      _generation++;
-      _cancelTimers();
-
-      _dropChannel(
-        closeCode: mismatchCloseCode,
-        closeReason: mismatchCloseReason,
-      );
-      _setState(DeviceConnectionState.incompatible);
+      _blockIncompatible();
       return;
     }
 

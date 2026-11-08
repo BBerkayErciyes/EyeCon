@@ -19,7 +19,8 @@ void main() {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
 
     server.listen((request) async {
-      if (request.uri.path == '/ws' && WebSocketTransformer.isUpgradeRequest(request)) {
+      if (request.uri.path == '/ws' &&
+          WebSocketTransformer.isUpgradeRequest(request)) {
         sockets.add(await WebSocketTransformer.upgrade(request));
       } else {
         request.response.statusCode = HttpStatus.notFound;
@@ -35,31 +36,37 @@ void main() {
 
   Uri uri() => Uri.parse('ws://127.0.0.1:${server.port}/ws');
 
-  test('kanal ikili mesaj alır/gönderir ve kapanışı akışı bitirerek bildirir',
-      () async {
-    final accepted = sockets.stream.first;
-    final channel = await connectDartIoWebSocket(uri());
-    final remote = await accepted;
+  test(
+    'kanal ikili mesaj alır/gönderir ve kapanışı akışı bitirerek bildirir',
+    () async {
+      final accepted = sockets.stream.first;
+      final channel = await connectDartIoWebSocket(uri());
+      final remote = await accepted;
 
-    final received = Completer<Uint8List>();
+      final received = Completer<Uint8List>();
 
-    channel.messages.listen((m) {
-      if (!received.isCompleted) received.complete(m);
-    });
-    remote.add([1, 2, 3]);
+      channel.messages.listen((m) {
+        if (!received.isCompleted) received.complete(m);
+      });
+      remote.add([1, 2, 3]);
 
-    expect(await received.future.timeout(const Duration(seconds: 5)), [1, 2, 3]);
+      expect(await received.future.timeout(const Duration(seconds: 5)), [
+        1,
+        2,
+        3,
+      ]);
 
-    final echoed = remote.first;
+      final echoed = remote.first;
 
-    channel.send(Uint8List.fromList([9, 8]));
-    expect(await echoed.timeout(const Duration(seconds: 5)), [9, 8]);
+      channel.send(Uint8List.fromList([9, 8]));
+      expect(await echoed.timeout(const Duration(seconds: 5)), [9, 8]);
 
-    final done = channel.messages.drain<void>();
+      final done = channel.messages.drain<void>();
 
-    await remote.close();
-    await done.timeout(const Duration(seconds: 5));
-  });
+      await remote.close();
+      await done.timeout(const Duration(seconds: 5));
+    },
+  );
 
   test('bağlanılamayan adres hata verir', () async {
     final port = server.port;
@@ -83,8 +90,9 @@ void main() {
     );
     addTearDown(link.dispose);
 
-    final connected = link.connectionStates
-        .firstWhere((s) => s == DeviceConnectionState.connected);
+    final connected = link.connectionStates.firstWhere(
+      (s) => s == DeviceConnectionState.connected,
+    );
     final readings = link.readings.first;
 
     link.start();
@@ -99,11 +107,15 @@ void main() {
 
     remote.add(tofBytes(mm: 777));
 
-    expect((await readings.timeout(const Duration(seconds: 5))).distanceMm, 777);
+    expect(
+      (await readings.timeout(const Duration(seconds: 5))).distanceMm,
+      777,
+    );
 
     // Sunucu kapanınca link kopmayı fark eder.
-    final lost = link.connectionStates
-        .firstWhere((s) => s == DeviceConnectionState.listening);
+    final lost = link.connectionStates.firstWhere(
+      (s) => s == DeviceConnectionState.listening,
+    );
 
     await remote.close();
     await lost.timeout(const Duration(seconds: 5));
@@ -131,4 +143,58 @@ void main() {
     expect(remote.closeReason, 'protocol_mismatch');
     expect(link.connectionState, DeviceConnectionState.incompatible);
   });
+
+  test('kanal karşı tarafın kapanış kodunu verir', () async {
+    final accepted = sockets.stream.first;
+    final channel = await connectDartIoWebSocket(uri());
+    final remote = await accepted;
+
+    remote.listen((_) {});
+
+    final done = channel.messages.toList();
+
+    await remote.close(4001, 'protocol_mismatch');
+    await done.timeout(const Duration(seconds: 5));
+
+    expect(channel.closeCode, 4001);
+  });
+
+  test(
+    'gözlük 4001 ile kapatırsa (gerçek soket) uyumsuz, yeniden denenmez',
+    () async {
+      final accepted = sockets.stream.first;
+      final link = WebSocketClientLink(
+        connector: connectDartIoWebSocket,
+        uri: uri(),
+      );
+      addTearDown(link.dispose);
+
+      link.start();
+
+      final remote = await accepted;
+
+      remote.listen((_) {});
+      remote.add(helloBytes());
+
+      await link.connectionStates
+          .firstWhere((s) => s == DeviceConnectionState.connected)
+          .timeout(const Duration(seconds: 5));
+
+      final incompatible = link.connectionStates.firstWhere(
+        (s) => s == DeviceConnectionState.incompatible,
+      );
+
+      await remote.close(4001, 'protocol_mismatch');
+      await incompatible.timeout(const Duration(seconds: 5));
+
+      // Geri çekilmenin ilk adımı (0,5 sn) geçse de yeni bağlantı açılmaz.
+      var reconnected = false;
+      final sub = sockets.stream.listen((_) => reconnected = true);
+
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await sub.cancel();
+
+      expect(reconnected, isFalse);
+    },
+  );
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/device/device_signal_source.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../app_environment.dart';
@@ -18,12 +19,17 @@ final StreamProvider<ModeState> deviceModeStateProvider =
       return ref.watch(modePortProvider).states;
     });
 
-/// "Retry now" for a lost or blocked connection; null outside device mode.
+/// "Retry now" for a lost, blocked or network-failed connection; null outside device mode.
+/// The device signal source re-joins the glasses' Wi-Fi first, then retries the WebSocket.
 final Provider<void Function()?> deviceRetryProvider =
     Provider<void Function()?>((ref) {
       if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
         return null;
       }
+
+      final source = ref.watch(signalSourceProvider);
+
+      if (source is DeviceSignalSource) return source.retry;
 
       return ref.watch(webSocketClientLinkProvider).retry;
     });

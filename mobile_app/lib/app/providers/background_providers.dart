@@ -30,16 +30,22 @@ final backgroundServiceProvider = Provider<BackgroundServicePort>(
   (ref) => ref.watch(backgroundAdapterProvider) as BackgroundServicePort,
 );
 
+/// Platformda ön plan servisi var mı (yalnızca Android). Yoksa `start()`'ın
+/// `false` dönmesi beklenen durumdur ve kullanıcıya uyarı verilmez.
+final backgroundServiceSupportedProvider = Provider<bool>(
+  (ref) => Platform.isAndroid,
+);
+
 final notificationPermissionProvider = Provider<NotificationPermissionPort>(
   (ref) => ref.watch(backgroundAdapterProvider) as NotificationPermissionPort,
 );
 
 final backgroundPermissionCoordinatorProvider =
     Provider<BackgroundPermissionCoordinator>((ref) {
-  return BackgroundPermissionCoordinator(
-    notifications: ref.watch(notificationPermissionProvider),
-    call: ref.watch(emergencyCallPortProvider),
-    settings: ref.watch(settingsRepositoryProvider),
-    announcements: ref.watch(announcementQueueProvider),
-  );
-});
+      return BackgroundPermissionCoordinator(
+        notifications: ref.watch(notificationPermissionProvider),
+        call: ref.watch(emergencyCallPortProvider),
+        settings: ref.watch(settingsRepositoryProvider),
+        announcements: ref.watch(announcementQueueProvider),
+      );
+    });

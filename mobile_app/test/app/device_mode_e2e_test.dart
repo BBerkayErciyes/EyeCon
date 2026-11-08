@@ -42,7 +42,8 @@ class _Rig {
   final call = FakeEmergencyCall();
   final log = InMemoryEventLogRepository();
   final recognitions = InMemoryRecognitionRepository();
-  final detector = FakeDetector()..autoResult = [detectionAt('chair', 0.1, 0.5)];
+  final detector = FakeDetector()
+    ..autoResult = [detectionAt('chair', 0.1, 0.5)];
   final reader = FakeTextReader();
   final barcodes = FakeBarcodeReader();
   final settings = InMemorySettingsRepository(
@@ -124,80 +125,96 @@ void main() {
   tearDown(() => rig.dispose());
 
   group('gözlük modu uçtan uca', () {
-    test('ağa katılır, bağlanır, HELLO_ACK gönderir ve "Gözlük bağlandı." der',
-        () async {
-      await rig.start();
+    test(
+      'ağa katılır, bağlanır, HELLO_ACK gönderir ve "Gözlük bağlandı." der',
+      () async {
+        await rig.start();
 
-      expect(rig.state.phase, AssistantPhase.running);
-      expect(rig.network.joins.single.ssid, 'EyeCon-1234');
-      expect(rig.network.joins.single.passphrase, 'gizli-parola');
-      expect(rig.connector.uris.single, Uri.parse('ws://192.168.4.1:8765/ws'));
+        expect(rig.state.phase, AssistantPhase.running);
+        expect(rig.network.joins.single.ssid, 'EyeCon-1234');
+        expect(rig.network.joins.single.passphrase, 'gizli-parola');
+        expect(
+          rig.connector.uris.single,
+          Uri.parse('ws://192.168.4.1:8765/ws'),
+        );
 
-      await rig.hello();
+        await rig.hello();
 
-      // HELLO_ACK: [0x80, sürüm, minUyumlu, durum]; durum 0 = kabul.
-      final ack = rig.glasses.sentOfType(0x80).single;
+        // HELLO_ACK: [0x80, sürüm, minUyumlu, durum]; durum 0 = kabul.
+        final ack = rig.glasses.sentOfType(0x80).single;
 
-      expect(ack.last, 0, reason: 'kabul edildi');
-      expect(rig.state.connection, DeviceConnectionState.connected);
-      expect(rig.tts.spoken, contains('Gözlük bağlandı.'));
+        expect(ack.last, 0, reason: 'kabul edildi');
+        expect(rig.state.connection, DeviceConnectionState.connected);
+        expect(rig.tts.spoken, contains('Gözlük bağlandı.'));
 
-      // Bağlantı gözlük kaydına işlenir.
-      final device = await rig.container.read(pairedDeviceStoreProvider).active();
+        // Bağlantı gözlük kaydına işlenir.
+        final device = await rig.container
+            .read(pairedDeviceStoreProvider)
+            .active();
 
-      expect(device?.firmware, '2.0.0');
-      expect(device?.protoVersion, 2);
-    });
+        expect(device?.firmware, '2.0.0');
+        expect(device?.protoVersion, 2);
+      },
+    );
 
-    test('MODE_STATE ile mod değişir, bildirilir ve kalıcılaştırılır', () async {
-      await rig.start();
-      await rig.hello();
+    test(
+      'MODE_STATE ile mod değişir, bildirilir ve kalıcılaştırılır',
+      () async {
+        await rig.start();
+        await rig.hello();
 
-      await rig.fromGlasses(
-        modeStateBytes(
-          user: OperatingMode.saver.index,
-          effective: OperatingMode.saver.index,
-          cause: ModeCause.button.index,
-        ),
-      );
+        await rig.fromGlasses(
+          modeStateBytes(
+            user: OperatingMode.saver.index,
+            effective: OperatingMode.saver.index,
+            cause: ModeCause.button.index,
+          ),
+        );
 
-      final mode = rig.container.read(modePortProvider).state;
+        final mode = rig.container.read(modePortProvider).state;
 
-      expect(mode.userMode, OperatingMode.saver);
-      expect(mode.effective, OperatingMode.saver);
-      expect(rig.tts.spoken, contains('Tasarruf modu. Yakın engelde görüntü alınır.'));
-      expect((await rig.settings.load()).lastUserMode, OperatingMode.saver);
-      expect(
-        rig.log.entries.map((e) => e.type),
-        contains(EventType.modeChange),
-      );
-    });
+        expect(mode.userMode, OperatingMode.saver);
+        expect(mode.effective, OperatingMode.saver);
+        expect(
+          rig.tts.spoken,
+          contains('Tasarruf modu. Yakın engelde görüntü alınır.'),
+        );
+        expect((await rig.settings.load()).lastUserMode, OperatingMode.saver);
+        expect(
+          rig.log.entries.map((e) => e.type),
+          contains(EventType.modeChange),
+        );
+      },
+    );
 
-    test('MODE_SET gönderilir ve cevap firmware MODE_STATE ile gelir', () async {
-      await rig.start();
-      await rig.hello();
+    test(
+      'MODE_SET gönderilir ve cevap firmware MODE_STATE ile gelir',
+      () async {
+        await rig.start();
+        await rig.hello();
 
-      final port = rig.container.read(modePortProvider);
-      final result = port.setMode(OperatingMode.full);
+        final port = rig.container.read(modePortProvider);
+        final result = port.setMode(OperatingMode.full);
 
-      await pumpEventQueue();
+        await pumpEventQueue();
 
-      expect(
-        rig.glasses.sentOfType(0x84).single.toList(),
-        [0x84, OperatingMode.full.index],
-      );
+        expect(rig.glasses.sentOfType(0x84).single.toList(), [
+          0x84,
+          OperatingMode.full.index,
+        ]);
 
-      await rig.fromGlasses(
-        modeStateBytes(
-          user: OperatingMode.full.index,
-          effective: OperatingMode.full.index,
-          cause: ModeCause.phone.index,
-        ),
-      );
+        await rig.fromGlasses(
+          modeStateBytes(
+            user: OperatingMode.full.index,
+            effective: OperatingMode.full.index,
+            cause: ModeCause.phone.index,
+          ),
+        );
 
-      expect(await result, isTrue);
-      expect(port.state.userMode, OperatingMode.full);
-    });
+        expect(await result, isTrue);
+        expect(port.state.userMode, OperatingMode.full);
+      },
+    );
 
     test('düğme olayı olay günlüğüne yazılır', () async {
       await rig.start();
@@ -206,37 +223,43 @@ void main() {
       // Üçlü basış: mod döngüsünü firmware yürütür, telefonda ek etki yok.
       await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.triple.index));
 
-      final entries =
-          rig.log.entries.where((e) => e.type == EventType.button).toList();
+      final entries = rig.log.entries
+          .where((e) => e.type == EventType.button)
+          .toList();
 
       expect(entries, hasLength(1));
       expect(entries.single.payload['gesture'], 'triple');
     });
 
-    test('SOS_EVENT -> arama -> SOS_ACK; tekrar gelen olay yeniden aranmaz',
-        () async {
-      await rig.start();
-      await rig.hello();
+    test(
+      'SOS_EVENT -> arama -> SOS_ACK; tekrar gelen olay yeniden aranmaz',
+      () async {
+        await rig.start();
+        await rig.hello();
 
-      await rig.fromGlasses(sosBytes(1));
+        await rig.fromGlasses(sosBytes(1));
 
-      expect(rig.call.calls, ['+905551112233']);
+        expect(rig.call.calls, ['+905551112233']);
 
-      final acks = rig.glasses.sentOfType(0x86);
+        final acks = rig.glasses.sentOfType(0x86);
 
-      expect(acks.single.toList(), [0x86, SosOutcome.callPlaced.index]);
-      expect(
-        rig.tts.spoken,
-        containsAll(['Acil durum araması başlatılıyor.', 'Arama başlatıldı.']),
-      );
+        expect(acks.single.toList(), [0x86, SosOutcome.callPlaced.index]);
+        expect(
+          rig.tts.spoken,
+          containsAll([
+            'Acil durum araması başlatılıyor.',
+            'Arama başlatıldı.',
+          ]),
+        );
 
-      // Firmware onayı almadıysa olayı yeniden gönderir: ikinci arama yok,
-      // yalnızca onay tekrarlanır.
-      await rig.fromGlasses(sosBytes(2));
+        // Firmware onayı almadıysa olayı yeniden gönderir: ikinci arama yok,
+        // yalnızca onay tekrarlanır.
+        await rig.fromGlasses(sosBytes(2));
 
-      expect(rig.call.calls, hasLength(1));
-      expect(rig.glasses.sentOfType(0x86), hasLength(2));
-    });
+        expect(rig.call.calls, hasLength(1));
+        expect(rig.glasses.sentOfType(0x86), hasLength(2));
+      },
+    );
   });
 
   group('tek ve çift basış', () {
@@ -251,7 +274,10 @@ void main() {
 
       expect(
         request.toList(),
-        DeviceProtocolV2.encodeCaptureRequest(CaptureResolution.vga, 1).toList(),
+        DeviceProtocolV2.encodeCaptureRequest(
+          CaptureResolution.vga,
+          1,
+        ).toList(),
       );
 
       await rig.answerCapture(1);
@@ -265,22 +291,24 @@ void main() {
       expect(rig.log.entries.map((e) => e.type), contains(EventType.button));
     });
 
-    test('tek basış: akıştaki başka kimlikli kare yok sayılır, doğru kare beklenir',
-        () async {
-      await rig.start();
-      await rig.hello();
-      await rig.activate();
-      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
+    test(
+      'tek basış: akıştaki başka kimlikli kare yok sayılır, doğru kare beklenir',
+      () async {
+        await rig.start();
+        await rig.hello();
+        await rig.activate();
+        await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
 
-      // Akış karesi engel hattına gider ama tanıma isteğinin cevabı sayılmaz.
-      await rig.fromGlasses(frameBytes(requestId: 0, reason: 1));
-      expect(rig.recognitions.records, isEmpty);
-      expect(rig.tts.spoken.where((t) => t.startsWith('Görüntüde')), isEmpty);
+        // Akış karesi engel hattına gider ama tanıma isteğinin cevabı sayılmaz.
+        await rig.fromGlasses(frameBytes(requestId: 0, reason: 1));
+        expect(rig.recognitions.records, isEmpty);
+        expect(rig.tts.spoken.where((t) => t.startsWith('Görüntüde')), isEmpty);
 
-      await rig.answerCapture(1);
+        await rig.answerCapture(1);
 
-      expect(rig.recognitions.records, hasLength(1));
-    });
+        expect(rig.recognitions.records, hasLength(1));
+      },
+    );
 
     test('çift basış: SVGA kare istenir, yazı OCR ile sesli okunur', () async {
       rig.reader.result = 'Çıkış';
@@ -292,7 +320,10 @@ void main() {
 
       expect(
         rig.glasses.sentOfType(0x82).single.toList(),
-        DeviceProtocolV2.encodeCaptureRequest(CaptureResolution.svga, 1).toList(),
+        DeviceProtocolV2.encodeCaptureRequest(
+          CaptureResolution.svga,
+          1,
+        ).toList(),
       );
 
       await rig.answerCapture(1);
@@ -307,32 +338,39 @@ void main() {
       expect(rig.barcodes.calls, 0, reason: 'metin varsa barkoda bakılmaz');
     });
 
-    test('çift basış: metin yoksa aynı kareden barkod okunur (UC-04)', () async {
-      rig.reader.result = '';
-      rig.barcodes.result = const [BarcodeResult(value: '8690504', format: 'ean13')];
+    test(
+      'çift basış: metin yoksa aynı kareden barkod okunur (UC-04)',
+      () async {
+        rig.reader.result = '';
+        rig.barcodes.result = const [
+          BarcodeResult(value: '8690504', format: 'ean13'),
+        ];
 
-      await rig.start();
-      await rig.hello();
-      await rig.activate();
-      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.double.index));
-      await rig.answerCapture(1);
+        await rig.start();
+        await rig.hello();
+        await rig.activate();
+        await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.double.index));
+        await rig.answerCapture(1);
 
-      expect(rig.tts.spoken, contains('Barkod: 8 6 9 0 5 0 4'));
-      expect(rig.barcodes.seen.single, rig.reader.seen.single);
-      expect(rig.recognitions.records.single.kind, RecognitionKind.barcode);
-      expect(rig.log.entries.map((e) => e.type), contains(EventType.barcode));
-    });
+        expect(rig.tts.spoken, contains('Barkod: 8 6 9 0 5 0 4'));
+        expect(rig.barcodes.seen.single, rig.reader.seen.single);
+        expect(rig.recognitions.records.single.kind, RecognitionKind.barcode);
+        expect(rig.log.entries.map((e) => e.type), contains(EventType.barcode));
+      },
+    );
 
-    test('bağlantı etkin değilken (MODE_STATE gelmeden) basış "bağlı değil" der',
-        () async {
-      await rig.start();
-      await rig.hello();
+    test(
+      'bağlantı etkin değilken (MODE_STATE gelmeden) basış "bağlı değil" der',
+      () async {
+        await rig.start();
+        await rig.hello();
 
-      await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
+        await rig.fromGlasses(buttonBytes(gesture: ButtonGesture.single.index));
 
-      expect(rig.tts.spoken, contains('Gözlük bağlı değil.'));
-      expect(rig.glasses.sentOfType(0x82), isEmpty);
-    });
+        expect(rig.tts.spoken, contains('Gözlük bağlı değil.'));
+        expect(rig.glasses.sentOfType(0x82), isEmpty);
+      },
+    );
 
     test('okuma sürerken (çift basış) normal engel anonsları bekler', () async {
       rig.reader.result = 'Uzun yazı';
@@ -347,32 +385,68 @@ void main() {
       await rig.answerCapture(1);
       await pumpEventQueue();
 
-      expect(rig.container.read(announcementHoldProvider).active, isFalse,
-          reason: 'konuşma bitince serbest (anlık TTS)');
+      expect(
+        rig.container.read(announcementHoldProvider).active,
+        isFalse,
+        reason: 'konuşma bitince serbest (anlık TTS)',
+      );
     });
   });
 
   group('protokol sürümü uyuşmazlığı', () {
-    test('v1 gözlük: kullanıcıya söylenir, bağlantı 4001 ile kapanır', () async {
-      await rig.start();
-      await rig.hello(helloBytes(version: 1, minCompatible: 1, fw: '1.0.0'));
+    test(
+      'v1 gözlük: kullanıcıya söylenir, bağlantı 4001 ile kapanır',
+      () async {
+        await rig.start();
+        await rig.hello(helloBytes(version: 1, minCompatible: 1, fw: '1.0.0'));
 
-      expect(rig.state.connection, DeviceConnectionState.incompatible);
-      expect(rig.glasses.closeCode, 4001);
-      expect(rig.glasses.sentOfType(0x80).single.last, 1, reason: 'reddedildi');
-      expect(
-        rig.tts.spoken.where((t) => t.contains('uyumlu değil')),
-        hasLength(1),
-      );
-      expect(
-        rig.log.entries.map((e) => e.type),
-        contains(EventType.handshakeFail),
-      );
+        expect(rig.state.connection, DeviceConnectionState.incompatible);
+        expect(rig.glasses.closeCode, 4001);
+        expect(
+          rig.glasses.sentOfType(0x80).single.last,
+          1,
+          reason: 'reddedildi',
+        );
+        expect(
+          rig.tts.spoken.where((t) => t.contains('uyumlu değil')),
+          hasLength(1),
+        );
+        expect(
+          rig.log.entries.map((e) => e.type),
+          contains(EventType.handshakeFail),
+        );
 
-      // Yeniden denenmez: tek bağlantı girişimi vardır.
-      expect(rig.connector.channels, hasLength(1));
-      expect(rig.tts.spoken, isNot(contains('Gözlük bağlandı.')));
-    });
+        // Yeniden denenmez: tek bağlantı girişimi vardır.
+        expect(rig.connector.channels, hasLength(1));
+        expect(rig.tts.spoken, isNot(contains('Gözlük bağlandı.')));
+      },
+    );
+
+    test(
+      'gözlük uyumsuzluğu kendisi bulup 4001 ile kapatırsa aynı sonuç',
+      () async {
+        await rig.start();
+        await rig.hello();
+        expect(rig.state.connection, DeviceConnectionState.connected);
+
+        rig.glasses.peerClose(4001);
+        await pumpEventQueue();
+
+        expect(rig.state.connection, DeviceConnectionState.incompatible);
+        expect(
+          rig.tts.spoken.where((t) => t.contains('uyumlu değil')),
+          hasLength(1),
+        );
+        expect(
+          rig.log.entries.map((e) => e.type),
+          contains(EventType.handshakeFail),
+        );
+
+        // Yeniden bağlanma döngüsü yok (ilk geri çekilme adımı 0,5 sn).
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        expect(rig.connector.channels, hasLength(1));
+      },
+    );
 
     test('gözlük bizden yeni bir sürüm bekliyorsa da bildirilir', () async {
       await rig.start();

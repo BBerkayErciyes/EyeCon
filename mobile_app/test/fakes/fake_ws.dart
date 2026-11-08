@@ -13,6 +13,9 @@ class FakeWsChannel implements WsChannel {
   final List<Uint8List> sent = [];
 
   bool closed = false;
+
+  /// Telefonun `close` ile verdiği ya da gözlüğün `peerClose` ile gönderdiği kod.
+  @override
   int? closeCode;
   String? closeReason;
 
@@ -40,8 +43,12 @@ class FakeWsChannel implements WsChannel {
 
   void receive(Uint8List data) => _incoming.add(data);
 
-  /// Gözlük bağlantıyı kapattı / Wi-Fi koptu.
-  void peerClose() => _incoming.close();
+  /// Gözlük bağlantıyı kapattı ([code] kapanış koduyla) / Wi-Fi koptu (kodsuz).
+  void peerClose([int? code]) {
+    if (code != null) closeCode = code;
+
+    _incoming.close();
+  }
 
   /// Telefonun gönderdiği mesajlardan belirli türdekiler.
   List<Uint8List> sentOfType(int type) =>
@@ -75,11 +82,27 @@ class FakeWsConnector {
 
 // --- Gözlük mesajı üreticileri (protokol v2) ---
 
-Uint8List helloBytes({int version = 2, int minCompatible = 2, String fw = 'fw'}) {
-  return Uint8List.fromList([0x01, version, minCompatible, 0x1f, 0x00, ...utf8.encode(fw)]);
+Uint8List helloBytes({
+  int version = 2,
+  int minCompatible = 2,
+  String fw = 'fw',
+}) {
+  return Uint8List.fromList([
+    0x01,
+    version,
+    minCompatible,
+    0x1f,
+    0x00,
+    ...utf8.encode(fw),
+  ]);
 }
 
-Uint8List tofBytes({int side = 0, int status = 0, int mm = 1500, int deviceMs = 1000}) {
+Uint8List tofBytes({
+  int side = 0,
+  int status = 0,
+  int mm = 1500,
+  int deviceMs = 1000,
+}) {
   final b = ByteData(9)
     ..setUint8(0, 0x02)
     ..setUint8(1, side)
@@ -125,8 +148,12 @@ Uint8List statusBytes({int battery = 80, int flags = 0x38}) {
   return b.buffer.asUint8List();
 }
 
-Uint8List modeStateBytes({int user = 1, int override = 0, int effective = 1, int cause = 4}) =>
-    Uint8List.fromList([0x05, user, override, effective, cause]);
+Uint8List modeStateBytes({
+  int user = 1,
+  int override = 0,
+  int effective = 1,
+  int cause = 4,
+}) => Uint8List.fromList([0x05, user, override, effective, cause]);
 
 Uint8List buttonBytes({int button = 0, int gesture = 0}) =>
     Uint8List.fromList([0x06, button, gesture, 0, 0, 0, 0]);

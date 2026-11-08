@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
 import '../../app/providers/background_providers.dart';
 import '../../app/providers/device_providers.dart';
 import '../../app/providers/mode_providers.dart';
@@ -30,7 +31,7 @@ class AssistantController extends Notifier<AssistantState> {
   StreamSubscription<ObstacleReport>? _reportSubscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
   StreamSubscription<({Announcement announcement, DateTime at})>?
-      _speechSubscription;
+  _speechSubscription;
 
   /// Her çalışmada artar; eski çalışmanın `finished` sinyali yenisini durdurmasın.
   int _runId = 0;
@@ -84,7 +85,9 @@ class AssistantController extends Notifier<AssistantState> {
       await ref
           .read(backgroundPermissionCoordinatorProvider)
           .ensure(speak: _speechEnabled);
-      await ref.read(backgroundServiceProvider).start();
+      final serviceStarted = await ref.read(backgroundServiceProvider).start();
+
+      _warnIfServiceFailed(serviceStarted);
       _metrics = RunMetrics();
       _startedAt = DateTime.now();
       _detectLogged = 0;
@@ -103,8 +106,10 @@ class AssistantController extends Notifier<AssistantState> {
       try {
         await ref.read(objectDetectorProvider).initialize();
 
-        log('[METRICS] model yükleme+ısınma: '
-            '${modelWatch.elapsedMilliseconds} ms');
+        log(
+          '[METRICS] model yükleme+ısınma: '
+          '${modelWatch.elapsedMilliseconds} ms',
+        );
       } catch (error) {
         issues.add(AssistantIssue.visionModelUnavailable);
         log('[METRICS] model hazırlanamadı: $error');
@@ -121,8 +126,9 @@ class AssistantController extends Notifier<AssistantState> {
           _logDetect(report);
         }
       });
-      _speechSubscription = queue.started
-          .listen((event) => _metrics.addSpeech(event.announcement, event.at));
+      _speechSubscription = queue.started.listen(
+        (event) => _metrics.addSpeech(event.announcement, event.at),
+      );
       _connectionSubscription = connection.states.listen(_onConnection);
 
       // Kaynak başlamadan dinlemeye geçilir; ilk düğme/SOS olayı kaçmasın.
@@ -239,16 +245,21 @@ class AssistantController extends Notifier<AssistantState> {
   void _logDetect(ObstacleReport report) {
     final policy = ref.read(activePolicyProvider);
     final raw = report.detections;
-    final shown =
-        raw.where((d) => d.confidence >= policy.overlayMinConfidence).length;
-    final medium = raw.where((d) => d.confidence >= policy.mediumConfidence).length;
-    final high = raw.where((d) => d.confidence >= policy.highFor(d.className)).length;
+    final shown = raw
+        .where((d) => d.confidence >= policy.overlayMinConfidence)
+        .length;
+    final medium = raw
+        .where((d) => d.confidence >= policy.mediumConfidence)
+        .length;
+    final high = raw
+        .where((d) => d.confidence >= policy.highFor(d.className))
+        .length;
     final top = raw.isEmpty
         ? '-'
         : (raw.toList()..sort((a, b) => b.confidence.compareTo(a.confidence)))
-            .take(3)
-            .map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}')
-            .join(',');
+              .take(3)
+              .map((d) => '${d.className}@${d.confidence.toStringAsFixed(2)}')
+              .join(',');
 
     _detectLogged++;
 
@@ -273,7 +284,7 @@ class AssistantController extends Notifier<AssistantState> {
     final profile = ref.read(modelProfileProvider);
     final how = settings.modelProfileAuto
         ? 'otomatik: mod=${settings.lastUserMode.name}'
-            '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
+              '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
         : 'elle';
 
     return '${ref.read(activeModelNameProvider)} '
@@ -282,7 +293,26 @@ class AssistantController extends Notifier<AssistantState> {
         'güven ölçeği ${scale.toStringAsFixed(2)}, ${enabled ? 'AÇIK' : 'kapalı'})';
   }
 
+  /// Gözlük modu: ön plan servisi başlatılamadıysa (ör. Android 12+ kısıtı) bir
+  /// kez söyler ve günlüğe yazar. Servisi olmayan platformlarda sessizdir.
+  void _warnIfServiceFailed(bool serviceStarted) {
+    if (serviceStarted ||
+        ref.read(appEnvironmentProvider) != AppEnvironment.device ||
+        !ref.read(backgroundServiceSupportedProvider)) {
+      return;
+    }
+
+    ref.read(metricsLogProvider)('[BACKGROUND] ön plan servisi başlatılamadı');
+    _say(
+      'system:background_failed',
+      'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.',
+      AnnouncementPriority.high,
+    );
+  }
+
   void _onConnection(DeviceConnectionState connection) {
+    final previous = state.connection;
+
     state = state.copyWith(connection: connection);
 
     if (!state.isRunning) return;
@@ -299,6 +329,9 @@ class AssistantController extends Notifier<AssistantState> {
           interruptible: true,
         );
       case DeviceConnectionState.listening:
+        // "Yeniden dene" ağ hatasından çıkışı: kopma değildir.
+        if (previous == DeviceConnectionState.networkFailed) return;
+
         logger.log(EventType.disconnect, severity: EventSeverity.warning);
         _say(
           'system:disconnected',
@@ -314,6 +347,22 @@ class AssistantController extends Notifier<AssistantState> {
               'gözlük yazılımını güncelleyin.',
           AnnouncementPriority.critical,
         );
+      case DeviceConnectionState.networkFailed:
+        // Otomatik deneme durdu. Aynı hata döneminde (yeniden dene ya da başarılı
+        // katılmaya kadar) tekrar söylenmez.
+        if (previous == DeviceConnectionState.networkFailed) return;
+
+        logger.log(
+          EventType.disconnect,
+          severity: EventSeverity.critical,
+          payload: const {'reason': 'network'},
+        );
+        _say(
+          'system:network_failed',
+          'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+              'parolasını kontrol edin.',
+          AnnouncementPriority.critical,
+        );
     }
   }
 
@@ -325,7 +374,9 @@ class AssistantController extends Notifier<AssistantState> {
   }) {
     if (!_speechEnabled) return;
 
-    ref.read(announcementQueueProvider).enqueue(
+    ref
+        .read(announcementQueueProvider)
+        .enqueue(
           Announcement(
             key: key,
             text: text,
@@ -385,10 +436,13 @@ class AssistantController extends Notifier<AssistantState> {
   }
 
   void _latchModelProfile() {
-    ref.read(profileOverrideProvider.notifier).state =
-        ref.read(modePortProvider).state.overrideKind;
-    ref.read(modelProfileLatchProvider.notifier).state =
-        ref.read(resolvedModelProfileProvider);
+    ref.read(profileOverrideProvider.notifier).state = ref
+        .read(modePortProvider)
+        .state
+        .overrideKind;
+    ref.read(modelProfileLatchProvider.notifier).state = ref.read(
+      resolvedModelProfileProvider,
+    );
   }
 
   void _cancelSubscriptions() {
@@ -409,5 +463,5 @@ class AssistantController extends Notifier<AssistantState> {
 
 final assistantControllerProvider =
     NotifierProvider<AssistantController, AssistantState>(
-  AssistantController.new,
-);
+      AssistantController.new,
+    );

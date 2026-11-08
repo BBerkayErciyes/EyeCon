@@ -23,6 +23,7 @@ enum _HomeStatus {
   starting,
   running,
   disconnected,
+  networkFailed,
   incompatible,
   stopping,
   stopped,
@@ -41,6 +42,8 @@ _HomeStatus _statusOf(AssistantState state) {
           return _HomeStatus.disconnected;
         case DeviceConnectionState.incompatible:
           return _HomeStatus.incompatible;
+        case DeviceConnectionState.networkFailed:
+          return _HomeStatus.networkFailed;
         case DeviceConnectionState.connected:
         case null:
           return _HomeStatus.running;
@@ -88,7 +91,8 @@ class HomePage extends ConsumerWidget {
     final environment = ref.watch(appEnvironmentProvider);
     final isMock = environment == AppEnvironment.mock;
 
-    final canStart = state.phase == AssistantPhase.idle ||
+    final canStart =
+        state.phase == AssistantPhase.idle ||
         state.phase == AssistantPhase.stopped ||
         state.phase == AssistantPhase.failed;
     final canStop = state.phase == AssistantPhase.running;
@@ -99,6 +103,7 @@ class HomePage extends ConsumerWidget {
         _StatusCard(state: state),
         if (environment == AppEnvironment.device &&
             (_statusOf(state) == _HomeStatus.disconnected ||
+                _statusOf(state) == _HomeStatus.networkFailed ||
                 _statusOf(state) == _HomeStatus.incompatible))
           const ConnectionRetryButton(),
         const DeviceStatusCard(),
@@ -136,7 +141,8 @@ class HomePage extends ConsumerWidget {
         if (isMock) ...[
           const SizedBox(height: 24),
           DeveloperPanel(
-            locked: state.phase != AssistantPhase.idle &&
+            locked:
+                state.phase != AssistantPhase.idle &&
                 state.phase != AssistantPhase.stopped &&
                 state.phase != AssistantPhase.failed,
           ),
@@ -248,8 +254,9 @@ class _StatusCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         subtitle,
-                        style: Theme.of(context).textTheme.bodyLarge
-                            ?.copyWith(color: look.foreground),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(color: look.foreground),
                       ),
                     ],
                   ),
@@ -272,6 +279,9 @@ class _StatusCard extends StatelessWidget {
         return 'Engel uyarıları açık.';
       case _HomeStatus.disconnected:
         return 'Gözlük bağlı değil; gözlükten gelen uyarılar alınamıyor.';
+      case _HomeStatus.networkFailed:
+        return 'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+            'parolasını kontrol edip Yeniden dene düğmesine basın.';
       case _HomeStatus.incompatible:
         return 'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
             'gözlük yazılımını güncelleyin.';
@@ -313,6 +323,7 @@ class _StatusCard extends StatelessWidget {
           foreground: scheme.onPrimaryContainer,
         );
       case _HomeStatus.disconnected:
+      case _HomeStatus.networkFailed:
         return (
           title: 'Bağlantı hatası',
           icon: Icons.bluetooth_disabled,
@@ -379,8 +390,8 @@ class _IssueBanner extends StatelessWidget {
                   child: Text(
                     text,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: scheme.onTertiaryContainer,
-                        ),
+                      color: scheme.onTertiaryContainer,
+                    ),
                   ),
                 ),
               ],
@@ -414,8 +425,8 @@ class _AnalysisCard extends ConsumerWidget {
                 Text(
                   'Son analiz',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(text, style: Theme.of(context).textTheme.bodyLarge),
