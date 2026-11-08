@@ -19,6 +19,11 @@ v1 and v2 are **not** interoperable (topology is reversed), so v2 sets `minCompa
 PSK provisioning (how the phone learns the SSID/PSK) is outside the wire protocol; see
 `architecture_plan.md` §5 (printed label / QR → `Device` row, PSK kept in the OS secure store).
 
+SSID letter case (decision 2026-11-08, D11): the hex digits in `EyeCon-<last 2 MAC bytes hex>` are **upper case**
+(e.g. `EyeCon-A1B2`; the prefix stays `EyeCon`). SSIDs are case-sensitive. With manual entry the app uses the SSID
+exactly as typed; when the join fails it SHOULD remind the user that letter case matters. Documented only: the app
+does not show that reminder yet.
+
 Distance fields: `0xFFFF` = no reading. Device clock `deviceMs` is diagnostic only (unchanged from v1).
 
 ## 2. Message table
@@ -184,10 +189,13 @@ below; points where the system now differs from the SRS are listed for the SRS o
 - **Q15** The glasses MUST send a TOF message for each side every 100 ms (20 messages/s in total), also when the value has not changed, and MUST use `status=2` on a sensor error. The radio budget together with the Full stream (10 fps JPEG) is measured on hardware.
 - **Q17** A TOF message with `status` 1 or 2 MUST carry `mm = 0xFFFF`; a message with `status` 0 MUST NOT.
 
-### 7.8 Capture timeout and battery warnings (app side)
+### 7.8 App-side decisions (capture timeout, battery warnings, STREAM_CONTROL, SSID case, MODE_SET reply)
 
 - **D8** The app keeps its 4 s capture timeout until it is measured on hardware (the SRS says 2 s for the transfer; see `srs_v1_1_notes.md`).
 - **D9** In device mode the phone's battery warnings MUST follow the glasses' flags: STATUS `lowBattery` / `critical` and MODE_STATE `override`. The app's own 15 % / 5 % thresholds are only a fallback when the glasses send no flags.
+- **D10 (2026-11-08, STREAM_CONTROL)** The app does not throttle the stream with STREAM_CONTROL in this iteration. Reason: on Android a foreground service and a wake lock keep the app running, so no throttling in the background is needed. iOS and the case where analysis cannot keep up are revisited in the second term. Difference from §2.2: the text there ("lets the phone throttle when inference falls behind or the app is backgrounded") describes what the message allows; it is unchanged, but the app does not use it yet. The firmware MUST still implement STREAM_CONTROL as specified (Q2, Q3).
+- **D11 (2026-11-08, SSID case)** See §1: upper-case hex in the SSID; the app uses a typed SSID as is.
+- **D12 (2026-11-08, MODE_SET reply)** The phone treats only a MODE_STATE with `cause=1` (phone) or `cause=4` (sync, Q1) as the reply to its MODE_SET. MODE_STATE with `cause=0` (boot), `2` (button) or `3` (override) is a normal state update, also while a MODE_SET is waiting. No reply within 2 s, or a lost connection while waiting, means the request failed. Open point for the firmware owner: the cause of the reply to a MODE_SET that requests the current mode is not stated; the app accepts `phone` or `sync`.
 
 ### 7.9 To be measured on hardware (firmware owner)
 

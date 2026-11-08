@@ -318,6 +318,158 @@ void main() {
       });
     });
 
+    group('setMode yanıt eşleme (cause=phone/sync)', () {
+      test('önce override MODE_STATE, sonra yanıt: override yanıt sayılmaz', () {
+        fakeAsync((async) {
+          final rig = _Rig();
+          final port = WsModePort(rig.link)..start();
+          final channel = rig.connect(async);
+          states = ModeStates(port);
+
+          bool? result;
+
+          port.setMode(OperatingMode.full).then((v) => result = v);
+          async.flushMicrotasks();
+
+          // Aynı anda pil sınırı başladı (user Saver, cause=override).
+          channel.receive(
+            modeStateBytes(user: 1, override: 1, effective: 1, cause: 3),
+          );
+          async.flushMicrotasks();
+
+          expect(result, isNull, reason: 'override yanıt değildir');
+          expect(port.state.cause, ModeCause.override);
+
+          channel.receive(
+            modeStateBytes(user: 2, override: 1, effective: 1, cause: 1),
+          );
+          async.flushMicrotasks();
+
+          expect(result, isTrue);
+          expect(port.state.userMode, OperatingMode.full);
+          expect(port.state.effective, OperatingMode.saver);
+          expect(
+            states.seen.map((s) => s.cause),
+            [ModeCause.override, ModeCause.phone],
+          );
+        });
+      });
+
+      test('önce yanıt, sonra override: yanıt eşlenir, override durum olur', () {
+        fakeAsync((async) {
+          final rig = _Rig();
+          final port = WsModePort(rig.link)..start();
+          final channel = rig.connect(async);
+
+          bool? result;
+
+          port.setMode(OperatingMode.full).then((v) => result = v);
+          async.flushMicrotasks();
+
+          channel.receive(modeStateBytes(user: 2, effective: 2, cause: 1));
+          channel.receive(
+            modeStateBytes(user: 2, override: 1, effective: 1, cause: 3),
+          );
+          async.flushMicrotasks();
+
+          expect(result, isTrue);
+          expect(port.state.cause, ModeCause.override);
+          expect(port.state.effective, OperatingMode.saver);
+        });
+      });
+
+      for (final (name, cause) in [('boot', 0), ('button', 2), ('override', 3)]) {
+        test('yalnızca $name MODE_STATE gelirse yanıt sayılmaz: zaman aşımı false',
+            () {
+          fakeAsync((async) {
+            final rig = _Rig();
+            final port = WsModePort(rig.link)..start();
+            final channel = rig.connect(async);
+
+            bool? result;
+
+            port.setMode(OperatingMode.full).then((v) => result = v);
+            async.flushMicrotasks();
+
+            // İstenen kullanıcı modunu taşısa bile yanıt değildir.
+            channel.receive(modeStateBytes(user: 2, effective: 2, cause: cause));
+            async.flushMicrotasks();
+
+            expect(result, isNull);
+            expect(port.state.userMode, OperatingMode.full,
+                reason: 'normal durum güncellemesi olarak işlenir');
+
+            async.elapse(const Duration(seconds: 2));
+            expect(result, isFalse);
+          });
+        });
+      }
+
+      test('sync yanıtı (geçersiz istek, Q1) eşlenir', () {
+        fakeAsync((async) {
+          final rig = _Rig();
+          final port = WsModePort(rig.link)..start();
+          final channel = rig.connect(async);
+
+          bool? result;
+
+          port.setMode(OperatingMode.saver).then((v) => result = v);
+          async.flushMicrotasks();
+
+          channel.receive(modeStateBytes(user: 1, effective: 1, cause: 4));
+          async.flushMicrotasks();
+
+          expect(result, isTrue);
+        });
+      });
+
+      test('beklerken bağlantı koparsa hemen false; yeni el sıkışma yanıt değil',
+          () {
+        fakeAsync((async) {
+          final rig = _Rig();
+          final port = WsModePort(rig.link)..start();
+          final channel = rig.connect(async);
+
+          bool? result;
+
+          port.setMode(OperatingMode.full).then((v) => result = v);
+          async.flushMicrotasks();
+
+          channel.peerClose();
+          async.flushMicrotasks();
+
+          expect(result, isFalse);
+
+          // Yeni bağlantının MODE_STATE(cause=sync) sonucu değiştirmez.
+          async.elapse(const Duration(milliseconds: 500));
+          rig.connector.last.receive(helloBytes());
+          async.flushMicrotasks();
+          rig.connector.last.receive(modeStateBytes(user: 2, effective: 2));
+          async.flushMicrotasks();
+
+          expect(result, isFalse);
+        });
+      });
+
+      test('yanıt gelirse ve zaman geçerse dinleyici kalmaz (tek sonuç)', () {
+        fakeAsync((async) {
+          final rig = _Rig();
+          final port = WsModePort(rig.link)..start();
+          final channel = rig.connect(async);
+          final results = <bool>[];
+
+          port.setMode(OperatingMode.full).then(results.add);
+          async.flushMicrotasks();
+          channel.receive(modeStateBytes(user: 2, effective: 2, cause: 1));
+          async.elapse(const Duration(seconds: 5));
+          channel.receive(modeStateBytes(user: 0, effective: 0, cause: 1));
+          async.flushMicrotasks();
+
+          expect(results, [true]);
+        });
+      });
+    });
+
     test('cycle etkisizdir (firmware yürütür) ve mevcut modu döner; uyandırma yok',
         () {
       fakeAsync((async) {

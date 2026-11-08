@@ -78,19 +78,42 @@ class WsModePort implements ModePort {
     );
   }
 
+  /// MODE_SET'in yanıtı sayılan MODE_STATE nedenleri (docs/device_protocol_v2.md
+  /// §2.1 `cause`, §2.2 MODE_SET, §7 Q1): `phone` geçerli bir MODE_SET'in
+  /// sonucudur, `sync` geçersiz bir MODE_SET'in yanıtıdır. `boot` (el sıkışma),
+  /// `button` (üçlü basış) ve `override` (pil, Q20) yanıt değildir; bunlar
+  /// yalnızca durum güncellemesi olarak işlenir (`_onModeState`).
+  static const Set<ModeCause> replyCauses = {ModeCause.phone, ModeCause.sync};
+
+  /// Yanıt gelir ve istenen kullanıcı moduysa true. Bağlı değilse, yanıt
+  /// [setTimeout] içinde gelmezse (ör. Kritik pencerede MODE_SET yok sayılır)
+  /// ya da beklerken bağlantı koparsa false.
   @override
   Future<bool> setMode(OperatingMode mode) async {
-    final reply = _link.modeStates.first.timeout(setTimeout);
+    final reply = Completer<bool>();
 
-    if (!_link.sendModeSet(mode)) {
-      unawaited(reply.then<void>((_) {}, onError: (Object _) {}));
-      return false;
-    }
+    // Gönderimden önce dinlenir: yanıt hemen gelebilir.
+    final modeSubscription = _link.modeStates.listen((message) {
+      if (reply.isCompleted || !replyCauses.contains(message.cause)) return;
+
+      reply.complete(message.userMode == mode);
+    });
+    final connectionSubscription = _link.connectionStates.listen((state) {
+      if (reply.isCompleted || state == DeviceConnectionState.connected) {
+        return;
+      }
+
+      // Kopunca yeni bağlantının el sıkışma MODE_STATE'i yanıt sanılmasın.
+      reply.complete(false);
+    });
 
     try {
-      return (await reply).userMode == mode;
-    } on TimeoutException {
-      return false;
+      if (!_link.sendModeSet(mode)) return false;
+
+      return await reply.future.timeout(setTimeout, onTimeout: () => false);
+    } finally {
+      unawaited(modeSubscription.cancel());
+      unawaited(connectionSubscription.cancel());
     }
   }
 
