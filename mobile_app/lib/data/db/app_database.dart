@@ -9,7 +9,7 @@ class SchemaMigration {
 }
 
 /// docs/architecture_plan.md §6. Sürüm 1: UserSettings, Device, EventLog,
-/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Sürüm 5: yüksek karşıtlık. Eski sürümlerden yükseltme için yeni bir
+/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Sürüm 5: yüksek karşıtlık. Sürüm 6: geliştirici modu. Eski sürümlerden yükseltme için yeni bir
 /// `SchemaMigration` eklenir; var olanlar asla değiştirilmez.
 final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(1, _createV1),
@@ -17,7 +17,15 @@ final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(3, _addModelVariant),
   SchemaMigration(4, _addModelProfileAuto),
   SchemaMigration(5, _addHighContrast),
+  SchemaMigration(6, _addDeveloperMode),
 ];
+
+/// Sürüm 6: geliştirici modu (0 = kapalı).
+Future<void> _addDeveloperMode(DatabaseExecutor db) async {
+  await db.execute(
+    'ALTER TABLE UserSettings ADD COLUMN developer_mode INTEGER NOT NULL DEFAULT 0',
+  );
+}
 
 /// Sürüm 5: yüksek karşıtlık (NULL = sistem ayarını izle, 0/1 = kullanıcı seçimi).
 Future<void> _addHighContrast(DatabaseExecutor db) async {

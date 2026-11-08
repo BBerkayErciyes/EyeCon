@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
+import '../../app/providers/diagnostics_providers.dart';
 import '../../application/pipeline/obstacle_report.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
@@ -89,6 +90,8 @@ class HomePage extends ConsumerWidget {
       stopReason: view.stopReason,
     );
     final controller = ref.read(assistantControllerProvider.notifier);
+    // Read-only developer diagnostics observer (starts listening; no behaviour).
+    ref.read(diagnosticsCollectorProvider);
     final environment = ref.watch(appEnvironmentProvider);
     final isMock = environment == AppEnvironment.mock;
 
