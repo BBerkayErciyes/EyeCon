@@ -166,7 +166,7 @@ class _FramePreviewBodyState extends ConsumerState<_FramePreviewBody> {
   Timer? _timer;
   CameraFrame? _latest;
   CameraFrame? _shown;
-  DateTime? _lastBuild;
+  bool _pending = false;
 
   @override
   void initState() {
@@ -181,31 +181,29 @@ class _FramePreviewBodyState extends ConsumerState<_FramePreviewBody> {
     super.dispose();
   }
 
+  /// Timer-only throttle (no wall clock): the first frame is shown at once and starts a
+  /// cooldown; frames during the cooldown only replace [_latest]; when it ends the newest
+  /// one is shown (and a new cooldown starts).
   void _onFrame(CameraFrame frame) {
     _latest = frame;
 
-    if (_timer != null) return;
-
-    final last = _lastBuild;
-    final wait = last == null
-        ? Duration.zero
-        : _minGap - DateTime.now().difference(last);
-
-    if (wait <= Duration.zero) {
-      _show();
-    } else {
-      _timer = Timer(wait, () {
-        _timer = null;
-        _show();
-      });
+    if (_timer != null) {
+      _pending = true;
+      return;
     }
+
+    _show();
   }
 
   void _show() {
     if (!mounted) return;
 
-    _lastBuild = DateTime.now();
+    _pending = false;
     setState(() => _shown = _latest);
+    _timer = Timer(_minGap, () {
+      _timer = null;
+      if (_pending) _show();
+    });
   }
 
   @override
