@@ -66,7 +66,10 @@ import '../../application/sos/sos_controller.dart';
 /// placed and counts seconds with a periodic timer (no call-state access).
 class SosStatusCard extends ConsumerStatefulWidget {
   /// How long the card stays after the SOS ended.
-  static const Duration defaultLinger = Duration(seconds: 10);
+  static const Duration defaultLinger = Duration(seconds: 60);
+
+  /// The approximate counter stops here.
+  static const int maxCounterSeconds = 60;
 
   final Duration lingerFor;
 
@@ -80,6 +83,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
   SosStatus? _shown;
   int _episode = -1;
   int _seconds = 0;
+  bool _counting = false;
   bool _visible = false;
   Timer? _ticker;
   Timer? _linger;
@@ -108,6 +112,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
     if (status.episode != _episode) {
       _episode = status.episode;
       _seconds = 0;
+      _counting = false;
       _ticker?.cancel();
       _ticker = null;
     }
@@ -116,8 +121,14 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
     _linger = null;
 
     if (status.phase == SosPhase.placed && !status.dryRun) {
+      _counting = true;
       _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() => _seconds++);
+        if (!mounted) return;
+        setState(() => _seconds++);
+        if (_seconds >= SosStatusCard.maxCounterSeconds) {
+          _ticker?.cancel();
+          _ticker = null;
+        }
       });
     }
 
@@ -144,7 +155,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
 
     final text = describeSosStatus(
       status,
-      elapsed: _ticker == null ? null : Duration(seconds: _seconds),
+      elapsed: _counting ? Duration(seconds: _seconds) : null,
     );
     final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context).textTheme;
