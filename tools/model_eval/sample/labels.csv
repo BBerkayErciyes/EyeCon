@@ -1,0 +1,4 @@
+filename,objects,obstacle
+# Dry-run sample. Images: mobile_app/assets/benchmark/ (run with --images pointing there).
+bus_640x480.jpg,bus;person,yes
+blank_640x480.jpg,,no
