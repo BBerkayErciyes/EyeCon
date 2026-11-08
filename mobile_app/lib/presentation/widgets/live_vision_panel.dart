@@ -25,45 +25,48 @@ class LiveVisionPanel extends ConsumerWidget {
       assistantControllerProvider.select((state) => state.phase),
     );
 
+    // Ekran okuyucu ekrandakini okur: önizleme varken "Canlı kamera görüntüsü.",
+    // yokken yer tutucu metni (ör. "yalnızca telefon modunda"). Kutular okunmaz;
+    // tespitleri uygulamanın sesli anonsları bildirir.
     return Semantics(
       container: true,
-      label: 'Canlı kamera görüntüsü.',
-      child: ExcludeSemantics(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: ColoredBox(
-            color: Colors.black,
-            child: preview == null
-                ? const _Placeholder(
-                    'Canlı görüntü yalnızca telefon modunda kullanılabilir.',
-                  )
-                : ValueListenableBuilder<CameraController?>(
-                    valueListenable: preview,
-                    builder: (context, controller, _) {
-                      if (controller == null ||
-                          !controller.value.isInitialized) {
-                        return _Placeholder(switch (phase) {
-                          AssistantPhase.starting => 'Kamera açılıyor…',
-                          AssistantPhase.running =>
-                            'Kamera hazırlanıyor… Görüntü gelmezse asistanı durdurup yeniden başlatın.',
-                          AssistantPhase.failed =>
-                            'Kamera açılamadı. Asistanı yeniden başlatmayı deneyin.',
-                          _ => 'Kamera kapalı. Görüntü için Asistanı Başlatın.',
-                        });
-                      }
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: ColoredBox(
+          color: Colors.black,
+          child: preview == null
+              ? const _Placeholder(
+                  'Canlı görüntü yalnızca telefon modunda kullanılabilir.',
+                )
+              : ValueListenableBuilder<CameraController?>(
+                  valueListenable: preview,
+                  builder: (context, controller, _) {
+                    if (controller == null || !controller.value.isInitialized) {
+                      return _Placeholder(switch (phase) {
+                        AssistantPhase.starting => 'Kamera açılıyor…',
+                        AssistantPhase.running =>
+                          'Kamera hazırlanıyor… Görüntü gelmezse asistanı durdurup yeniden başlatın.',
+                        AssistantPhase.failed =>
+                          'Kamera açılamadı. Asistanı yeniden başlatmayı deneyin.',
+                        _ => 'Kamera kapalı. Görüntü için asistanı başlatın.',
+                      });
+                    }
 
-                      // Üst sınırlar sonsuzsa (kaydırılan bir ebeveyn) CameraPreview'in
-                      // AspectRatio'su boyut bulamaz; sınırlı bir kutuya sabitlenir.
-                      return LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.hasBoundedWidth
-                              ? constraints.maxWidth
-                              : MediaQuery.sizeOf(context).width;
-                          final height = constraints.hasBoundedHeight
-                              ? constraints.maxHeight
-                              : width * 9 / 16;
+                    // Üst sınırlar sonsuzsa (kaydırılan bir ebeveyn) CameraPreview'in
+                    // AspectRatio'su boyut bulamaz; sınırlı bir kutuya sabitlenir.
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.hasBoundedWidth
+                            ? constraints.maxWidth
+                            : MediaQuery.sizeOf(context).width;
+                        final height = constraints.hasBoundedHeight
+                            ? constraints.maxHeight
+                            : width * 9 / 16;
 
-                          return SizedBox(
+                        return Semantics(
+                          label: 'Canlı kamera görüntüsü.',
+                          excludeSemantics: true,
+                          child: SizedBox(
                             width: width,
                             height: height,
                             child: Center(
@@ -74,12 +77,12 @@ class LiveVisionPanel extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                          );
-                        },
-                      );
-                    },
-                  ),
-          ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
         ),
       ),
     );

@@ -21,13 +21,15 @@ class DeviceStatusCard extends ConsumerWidget {
     final status = ref.watch(deviceStatusControllerProvider);
     final summary = describeDeviceStatus(status);
     final scheme = Theme.of(context).colorScheme;
-    final low = (status.batteryPercent ?? 100) < 15 && !status.charging;
+    final low = isDeviceBatteryLow(status);
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
+      // Canlı bölge DEĞİL: pil yüzdesi ve sinyal her STATUS'ta (5 sn) değişebilir
+      // ve TalkBack'i sürekli konuşturur. Bağlantı değişimini ana durum kartı
+      // (canlı bölge) ve uygulamanın sesli anonsları bildirir.
       child: Semantics(
         container: true,
-        liveRegion: true,
         label: 'Gözlük durumu. ${summary.spoken}',
         child: ExcludeSemantics(
           child: Card(
@@ -54,7 +56,12 @@ class DeviceStatusCard extends ConsumerWidget {
   }
 }
 
-/// Ekranda ve ekran okuyucuda gösterilen özet (saf; test edilir).
+/// Kartın kırmızı gösterildiği düşük pil durumu (%15 altı, şarj olmuyor).
+bool isDeviceBatteryLow(DeviceStatusState status) =>
+    (status.batteryPercent ?? 100) < 15 && !status.charging;
+
+/// Ekranda ve ekran okuyucuda gösterilen özet (saf; test edilir). Düşük pil
+/// yalnızca renkle değil metinle de belirtilir ("(düşük)").
 ({String text, String spoken, IconData icon}) describeDeviceStatus(
   DeviceStatusState status,
 ) {
@@ -63,9 +70,14 @@ class DeviceStatusCard extends ConsumerWidget {
     DeviceConnectionState.incompatible => 'Uyumsuz yazılım',
     _ => 'Bağlı değil',
   };
+  final note = status.charging
+      ? ' (şarj oluyor)'
+      : isDeviceBatteryLow(status)
+      ? ' (düşük)'
+      : '';
   final battery = status.batteryPercent == null
       ? 'Pil bilinmiyor'
-      : 'Pil %${status.batteryPercent}${status.charging ? ' (şarj oluyor)' : ''}';
+      : 'Pil %${status.batteryPercent}$note';
   final signal = switch (status.signal) {
     SignalQuality.good => 'Sinyal iyi',
     SignalQuality.fair => 'Sinyal orta',
