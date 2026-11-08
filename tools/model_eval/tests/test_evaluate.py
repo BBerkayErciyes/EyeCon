@@ -66,6 +66,15 @@ class ClassListTest(unittest.TestCase):
             self.assertIn(f"`{name}`", guide, name)
             self.assertIn(turkish, guide, name)
 
+    @unittest.skipUnless(os.path.exists(GUIDE_PATH), "docs/photo_labeling_guide.md not added yet")
+    def test_guide_csv_example_is_valid(self):
+        with open(GUIDE_PATH, encoding="utf-8") as f:
+            guide = f.read()
+        example = guide.split("```csv\n", 1)[1].split("```", 1)[0]
+        labels = ev.read_labels(write_csv(example))
+        self.assertEqual(labels["koridor_02.jpg"].objects, frozenset())
+        self.assertEqual(labels["masa_01.jpg"].objects, {"dining table", "chair", "laptop"})
+
     def test_model_names_check(self):
         names = dict(enumerate(coco_classes.CLASS_NAMES))
         ev.check_model_names(names, "m.tflite")  # no error
