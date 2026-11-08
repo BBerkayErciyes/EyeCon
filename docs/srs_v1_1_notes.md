@@ -90,3 +90,18 @@ Her not: SRS referansı, sistemin şimdiki davranışı, önerilen SRS metni.
 | D5, D6 | SOS penceresi tek saat: SOS yokken son trafikten 30 sn; SOS etkinken 30 sn sayacı durur, en geç 60 sn. Pil ≥%8 olunca AP her zaman hemen açılır | Kritik pil çıkışı |
 | D7 | Kritik pencerede gözlük yalnızca STATUS, MODE_STATE, TOF, SOS_EVENT gönderir (BUTTON_EVENT, STREAM_STATE, FRAME yok) | Yok |
 | D9 | Cihaz modunda pil uyarıları gözlüğün bayraklarını izler (STATUS `lowBattery`/`critical`, MODE_STATE `override`); uygulamanın %15/%5 eşiği yalnızca yedek | Pil uyarı kaynağı |
+
+## 8. SRS 2.1 wireframe farkları (UI-01..UI-05, bilgi)
+
+SRS metni değiştirilmedi; aşağıdakiler uygulamanın wireframe'den bilerek ayrıldığı noktalardır (ayrıntı:
+`docs/ui_gap_analysis.md`).
+
+| Wireframe | Uygulamada | Neden / durum |
+|---|---|---|
+| UI-02 "SOS ends when the call ends" | SOS, arama **başlatılıp** SOS_ACK gönderilince biter; aramanın bitişi izlenmez. Ekrandaki sayaç uygulama sayacıdır ("Yaklaşık 0:12"), arama başlatma anından sayar | Arama durumunu izlemek `READ_PHONE_STATE` izni ister; **istenmiyor** (karar 2026-11-08) |
+| UI-02 / UI-05 "Emergency contact (verified)" | "Acil kişi: <ad> (**onaylandı**)" | Gerçek doğrulama (deneme araması, SMS) yok; kullanıcı kaydederken onay penceresiyle onaylar. "Doğrulandı" denmez |
+| UI-02 iptal düğmesi yok | İptal yok; yanlış SOS yalnız sistem arama ekranından kapatılarak durdurulur | Telefon tarafında geri sayım + iptal denendi ve ertelendi: SOS_ACK'i 5 sn geciktirir (gözlüğün 10 denemelik bütçesinin 6-7'si), iptalin protokolde karşılığı yok, kör kullanıcı için ekran iptali pratik değil. Öneri gözlük tarafında (`device_protocol_v2_open_questions.md` #31) |
+| UI-02 "Speaker on" | Arama ahizede başlar | Karar bekliyor (`ui_gap_analysis.md` soru 3) |
+| UI-05 "Audio output" | Uygulanmıyor | Android ses yönlendirmesini sistem yönetiyor (kulaklık/Bluetooth takılınca otomatik) |
+| UI-05 "High contrast" | Henüz yok | Planlı (uygulama teması ya da sistem ayarı izlenecek; karar bekliyor) |
+| Wireframe dili İngilizce | Arayüz **Türkçe** | Hedef kullanıcı Türkçe; teknik terimler belgelerde İngilizce |
