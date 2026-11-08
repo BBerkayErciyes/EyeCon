@@ -57,8 +57,8 @@ are changed to match. Nothing here changes the spec yet.
 
 ## Mock gaps, not spec questions
 
-- The mock does not model Saver bursts (`reason=0`, burst flags, per-side ToF trigger, cooldown). Only on-demand and
-  Full frames are produced.
+- Saver bursts (`reason=0`, flags, one frame in flight, FRAME_DONE or 1 s timeout) are modelled and started by the `burst`
+  command. The per-side ToF trigger, re-arm and the 3 s cooldown are not.
 - A "drop" is a WebSocket close frame (code 1011). A real Wi-Fi loss or AP-off looks different (no close frame, a
   half-open socket). dart:io cannot send a TCP reset.
 - FRAME headers always carry `0xFFFF` for the two ToF distances.

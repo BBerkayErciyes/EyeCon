@@ -1,0 +1,13 @@
+{
+  "name": "saver_burst_no_ack",
+  "description": "Like saver_burst, but FRAME_DONE for burst frames is ignored (as if lost, dropFrameDone true). The glasses fall back to the 1 s ack timeout per frame, so the 1 s burst carries only one frame; the next burst can start afterwards. The app must keep working and send no FRAME_DONE-dependent state of its own.",
+  "savedMode": 1,
+  "burstFrames": 5,
+  "burstIntervalMs": 100,
+  "burstDurationMs": 1000,
+  "burstAckTimeoutMs": 1000,
+  "dropFrameDone": true,
+  "script": [
+    { "atMs": 1500, "cmd": "burst both", "once": true }
+  ]
+}

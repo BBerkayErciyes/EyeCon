@@ -99,6 +99,27 @@ class Scenario {
   /// capture_no_reply: CAPTURE_REQUEST is read but never answered.
   final bool ignoreCapture;
 
+  /// Saver burst (spec §5: ack-based, <= 1 frame in flight, ~1 s window). Started by the
+  /// `burst` console command / script step (the per-side ToF trigger is not modelled).
+  /// Max frames per burst; the burst also ends after [burstDurationMs].
+  final int burstFrames;
+
+  /// Minimum gap between two burst frames.
+  final int burstIntervalMs;
+
+  /// Length of the burst window (spec: ~1 s, kBurstDurationMs).
+  final int burstDurationMs;
+
+  /// The glasses send the next frame this long after FRAME_DONE arrived (capture time).
+  final int frameDoneDelayMs;
+
+  /// Without FRAME_DONE the glasses send the next frame after this timeout (spec: 1 s).
+  final int burstAckTimeoutMs;
+
+  /// True: FRAME_DONE for burst frames is ignored, as if lost on the way (only the
+  /// [burstAckTimeoutMs] paces the burst).
+  final bool dropFrameDone;
+
   /// Critical: after STATUS + MODE_STATE(override=2) the SoftAP goes off and stays off until
   /// a button press (`wake`, `b ...`, `sos`). False keeps the AP on in Critical (not firmware
   /// behaviour; lets a script continue, and lets tests exercise the window on one socket).
@@ -145,6 +166,12 @@ class Scenario {
     this.silent = false,
     this.stopPongs = false,
     this.ignoreCapture = false,
+    this.burstFrames = 5,
+    this.burstIntervalMs = 100,
+    this.burstDurationMs = 1000,
+    this.frameDoneDelayMs = 0,
+    this.burstAckTimeoutMs = 1000,
+    this.dropFrameDone = false,
     this.criticalApOff = true,
     this.criticalDropDelayMs = 300,
     this.criticalWindowMs = 30000,
@@ -262,6 +289,12 @@ class Scenario {
       silent: boolOf('silent'),
       stopPongs: boolOf('stopPongs'),
       ignoreCapture: boolOf('ignoreCapture'),
+      burstFrames: intOf('burstFrames', 5, max: 255),
+      burstIntervalMs: intOf('burstIntervalMs', 100),
+      burstDurationMs: intOf('burstDurationMs', 1000),
+      frameDoneDelayMs: intOf('frameDoneDelayMs', 0),
+      burstAckTimeoutMs: intOf('burstAckTimeoutMs', 1000),
+      dropFrameDone: boolOf('dropFrameDone'),
       criticalApOff: boolOr('criticalApOff', true),
       criticalDropDelayMs: intOf('criticalDropDelayMs', 300),
       criticalWindowMs: intOf('criticalWindowMs', 30000),
@@ -298,6 +331,12 @@ class Scenario {
     silent: silent,
     stopPongs: stopPongs,
     ignoreCapture: ignoreCapture,
+    burstFrames: burstFrames,
+    burstIntervalMs: burstIntervalMs,
+    burstDurationMs: burstDurationMs,
+    frameDoneDelayMs: frameDoneDelayMs,
+    burstAckTimeoutMs: burstAckTimeoutMs,
+    dropFrameDone: dropFrameDone,
     criticalApOff: criticalApOff,
     criticalDropDelayMs: criticalDropDelayMs,
     criticalWindowMs: criticalWindowMs,
