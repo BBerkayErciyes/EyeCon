@@ -192,15 +192,29 @@ void main() {
       expect(find.text('Yaklaşık 0:12'), findsOneWidget);
     });
 
-    testWidgets('sonuçlandıktan sonra 10 sn kalır ve kalkar', (tester) async {
+    testWidgets('sonuçlandıktan sonra 60 sn kalır ve kalkar', (tester) async {
       await pumpCard(tester);
       await emit(tester, _placed);
 
-      await tester.pump(const Duration(seconds: 9));
+      await tester.pump(const Duration(seconds: 59));
       expect(find.text('SOS'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('SOS'), findsNothing);
+    });
+
+    testWidgets('sayaç 1:00 değerinde durur', (tester) async {
+      await pumpCard(tester, linger: const Duration(minutes: 5));
+      await emit(tester, _placed);
+
+      await tester.pump(const Duration(seconds: 59));
+      expect(find.text('Yaklaşık 0:59'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Yaklaşık 1:00'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('Yaklaşık 1:00'), findsOneWidget);
     });
 
     testWidgets('başarısız (kişi yok) da görünür ve kalkar; sayaç yok', (
