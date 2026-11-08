@@ -19,9 +19,9 @@ class PairedDeviceStore {
     required DeviceRepository devices,
     required SecretStore secrets,
     DateTime Function()? clock,
-  }) : _devices = devices,
-       _secrets = secrets,
-       _clock = clock ?? DateTime.now;
+  })  : _devices = devices,
+        _secrets = secrets,
+        _clock = clock ?? DateTime.now;
 
   static String secretKey(String ssid) => 'device_psk:$ssid';
 

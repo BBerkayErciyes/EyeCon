@@ -24,10 +24,10 @@ class ModeObserver {
     required AnnouncementQueue announcements,
     EventLogger? logger,
     SettingsRepository? settings,
-  }) : _mode = mode,
-       _announcements = announcements,
-       _logger = logger,
-       _settings = settings;
+  })  : _mode = mode,
+        _announcements = announcements,
+        _logger = logger,
+        _settings = settings;
 
   /// Kayıtlı son kullanıcı modunu cihaza uygular (firmware yeniden başladıysa
   /// protokoldeki `cause=boot` durumuna karşılık gelir) ve dinlemeye başlar.
@@ -207,7 +207,11 @@ class ModeObserver {
               AnnouncementPriority.high,
             );
           case ModeOverride.offlineReflex:
-            _say('override:awake', 'Gözlük uyandı.', AnnouncementPriority.high);
+            _say(
+              'override:awake',
+              'Gözlük uyandı.',
+              AnnouncementPriority.high,
+            );
           case ModeOverride.lowBattery:
             _say(
               'override:recovered',
