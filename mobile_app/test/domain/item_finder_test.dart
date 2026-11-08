@@ -21,12 +21,18 @@ void main() {
   const finder = ItemFinder();
 
   test('yön, kutu merkezine göre üçte bir kuralıyla belirlenir', () {
-    expect(finder.find([_box('bottle', 0.0, 0.2)], 'bottle')?.direction,
-        Direction.left);
-    expect(finder.find([_box('bottle', 0.4, 0.6)], 'bottle')?.direction,
-        Direction.center);
-    expect(finder.find([_box('bottle', 0.7, 0.9)], 'bottle')?.direction,
-        Direction.right);
+    expect(
+      finder.find([_box('bottle', 0.0, 0.2)], 'bottle')?.direction,
+      Direction.left,
+    );
+    expect(
+      finder.find([_box('bottle', 0.4, 0.6)], 'bottle')?.direction,
+      Direction.center,
+    );
+    expect(
+      finder.find([_box('bottle', 0.7, 0.9)], 'bottle')?.direction,
+      Direction.right,
+    );
   });
 
   test('aynı sınıftan birden çok varsa en güvenilir olan seçilir', () {

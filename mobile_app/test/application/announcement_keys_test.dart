@@ -50,46 +50,49 @@ void main() {
       expect(a, isNot(b));
     });
 
-    test('kontrol: sabit anahtar aynı anda gelen ikinci mesajı bastırır',
-        () async {
-      for (final text in ['bir', 'iki']) {
-        queue.enqueue(
-          Announcement(
-            key: 'sabit',
-            text: text,
-            priority: AnnouncementPriority.critical,
-          ),
-        );
-      }
-      await pumpEventQueue();
+    test(
+      'kontrol: sabit anahtar aynı anda gelen ikinci mesajı bastırır',
+      () async {
+        for (final text in ['bir', 'iki']) {
+          queue.enqueue(
+            Announcement(
+              key: 'sabit',
+              text: text,
+              priority: AnnouncementPriority.critical,
+            ),
+          );
+        }
+        await pumpEventQueue();
 
-      expect(tts.spoken, ['bir']);
-    });
+        expect(tts.spoken, ['bir']);
+      },
+    );
 
-    test('fabrika anahtarlarıyla aynı milisaniyedeki iki mesaj da kalır',
-        () async {
-      final factory = AnnouncementKeyFactory();
+    test(
+      'fabrika anahtarlarıyla aynı milisaniyedeki iki mesaj da kalır',
+      () async {
+        final factory = AnnouncementKeyFactory();
 
-      for (final text in ['bir', 'iki']) {
-        queue.enqueue(
-          Announcement(
-            key: factory.next('mesaj'),
-            text: text,
-            priority: AnnouncementPriority.critical,
-          ),
-        );
-      }
-      await pumpEventQueue();
+        for (final text in ['bir', 'iki']) {
+          queue.enqueue(
+            Announcement(
+              key: factory.next('mesaj'),
+              text: text,
+              priority: AnnouncementPriority.critical,
+            ),
+          );
+        }
+        await pumpEventQueue();
 
-      expect(tts.spoken, ['bir', 'iki']);
-    });
+        expect(tts.spoken, ['bir', 'iki']);
+      },
+    );
   });
 
   group('denetleyiciler donmuş saatle', () {
     test('RecognitionController: art arda iki tanıma da okunur', () async {
       final frames = FakeFrameSource();
-      frames.onRequestCapture = () =>
-          frames.controller.add(frameAt(1, frozen));
+      frames.onRequestCapture = () => frames.controller.add(frameAt(1, frozen));
       final detector = FakeDetector()
         ..autoResult = [detectionAt('person', 0.1, 0.4)];
       final controller = RecognitionController(
@@ -111,8 +114,9 @@ void main() {
         overrides: [
           ttsProvider.overrideWithValue(tts),
           announcementQueueProvider.overrideWithValue(queue),
-          settingsRepositoryProvider
-              .overrideWithValue(InMemorySettingsRepository()),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(),
+          ),
         ],
       );
       addTearDown(container.dispose);

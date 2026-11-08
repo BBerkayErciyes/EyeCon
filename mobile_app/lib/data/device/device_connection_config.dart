@@ -25,10 +25,10 @@ class DeviceConnectionConfig {
 
   /// Varsayılan: `ws://192.168.4.1:8765/ws` ve Wi-Fi katılımı.
   factory DeviceConnectionConfig.defaults() => DeviceConnectionConfig._(
-        WebSocketClientLink.defaultUri,
-        DeviceNetMode.wifi,
-        false,
-      );
+    WebSocketClientLink.defaultUri,
+    DeviceNetMode.wifi,
+    false,
+  );
 
   /// Açık değerlerden kurar. Boş `uri` / `net` varsayılan demektir.
   ///
@@ -41,7 +41,9 @@ class DeviceConnectionConfig {
   }) {
     if (isRelease) return DeviceConnectionConfig.defaults();
 
-    final parsedUri = uri.isEmpty ? WebSocketClientLink.defaultUri : _parseUri(uri);
+    final parsedUri = uri.isEmpty
+        ? WebSocketClientLink.defaultUri
+        : _parseUri(uri);
     final mode = _parseNet(net);
 
     return DeviceConnectionConfig._(
@@ -65,7 +67,7 @@ class DeviceConnectionConfig {
   /// Geçersiz kılma etkinken günlüğe yazılacak açık uyarı; yoksa `null`.
   String? get warning => overridden
       ? 'UYARI: cihaz bağlantısı geçersiz kılındı (geliştirme): '
-          'uri=$uri, net=${netMode.name}'
+            'uri=$uri, net=${netMode.name}'
       : null;
 
   static Uri _parseUri(String value) {
@@ -74,10 +76,15 @@ class DeviceConnectionConfig {
     try {
       parsed = Uri.parse(value);
     } on FormatException {
-      throw ArgumentError.value(value, 'EYECON_DEVICE_URI', 'geçerli bir URI değil');
+      throw ArgumentError.value(
+        value,
+        'EYECON_DEVICE_URI',
+        'geçerli bir URI değil',
+      );
     }
 
-    if ((parsed.scheme != 'ws' && parsed.scheme != 'wss') || parsed.host.isEmpty) {
+    if ((parsed.scheme != 'ws' && parsed.scheme != 'wss') ||
+        parsed.host.isEmpty) {
       throw ArgumentError.value(
         value,
         'EYECON_DEVICE_URI',
@@ -96,7 +103,11 @@ class DeviceConnectionConfig {
       case 'none':
         return DeviceNetMode.none;
       default:
-        throw ArgumentError.value(value, 'EYECON_NET', '"wifi" ya da "none" olmalı');
+        throw ArgumentError.value(
+          value,
+          'EYECON_NET',
+          '"wifi" ya da "none" olmalı',
+        );
     }
   }
 }

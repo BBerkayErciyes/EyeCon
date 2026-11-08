@@ -53,9 +53,7 @@ void main() {
     final metrics = RunMetrics()
       ..addReport(_vision(200, 150))
       ..addReport(_vision(300, 180))
-      ..addReport(
-        const ObstacleReport(kind: ReportKind.sensor, obstacles: []),
-      );
+      ..addReport(const ObstacleReport(kind: ReportKind.sensor, obstacles: []));
 
     final text = metrics
         .format(
@@ -125,8 +123,10 @@ void main() {
     expect(text, contains('kaynak: Senaryo: X'));
     expect(
       text,
-      contains('kare: alınan=12 işlenen=10 atılan(üzerine yazılan)=1 '
-          'atılan(bayat)=1 hatalı=2'),
+      contains(
+        'kare: alınan=12 işlenen=10 atılan(üzerine yazılan)=1 '
+        'atılan(bayat)=1 hatalı=2',
+      ),
     );
     expect(text, contains('titreşim: gönderilen=5 hatalı=1'));
     expect(text, contains('cooldown ile bastırılan=4 bayatlayan=3'));

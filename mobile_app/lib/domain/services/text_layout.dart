@@ -77,7 +77,9 @@ class TextLayoutSorter {
     required bool largestOnly,
   }) {
     final sorted = [...boxes]..sort((a, b) => start(a).compareTo(start(b)));
-    final groups = <List<TextLineBox>>[[sorted.first]];
+    final groups = <List<TextLineBox>>[
+      [sorted.first],
+    ];
     final gaps = <double>[];
     var reach = end(sorted.first);
 
@@ -150,7 +152,8 @@ class TextLayoutSorter {
     final top = row.map((b) => b.top).reduce((a, b) => a < b ? a : b);
     final bottom = row.map((b) => b.bottom).reduce((a, b) => a > b ? a : b);
     final overlap =
-        (bottom < box.bottom ? bottom : box.bottom) - (top > box.top ? top : box.top);
+        (bottom < box.bottom ? bottom : box.bottom) -
+        (top > box.top ? top : box.top);
     final smaller = box.height < bottom - top ? box.height : bottom - top;
 
     return smaller > 0 && overlap / smaller > 0.5;

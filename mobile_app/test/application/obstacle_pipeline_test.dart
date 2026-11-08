@@ -47,31 +47,34 @@ void main() {
 
   tearDown(() => pipeline.stop());
 
-  test('kare → tespit → fusion: sınıflı vision raporu, kare onaylanır', () async {
-    frames.controller.add(frameAt(1, now, tofLeftMm: 400));
-    await pumpEventQueue();
+  test(
+    'kare → tespit → fusion: sınıflı vision raporu, kare onaylanır',
+    () async {
+      frames.controller.add(frameAt(1, now, tofLeftMm: 400));
+      await pumpEventQueue();
 
-    expect(detector.calls, hasLength(1));
+      expect(detector.calls, hasLength(1));
 
-    detector.completeWith(0, [detectionAt('chair', 0.05, 0.4)]);
-    await pumpEventQueue();
+      detector.completeWith(0, [detectionAt('chair', 0.05, 0.4)]);
+      await pumpEventQueue();
 
-    expect(reports, hasLength(1));
+      expect(reports, hasLength(1));
 
-    final report = reports.single;
+      final report = reports.single;
 
-    expect(report.kind, ReportKind.vision);
-    expect(report.frameSequence, 1);
-    expect(report.triggeredAt, now);
-    expect(report.detections.single.className, 'chair');
-    expect(report.obstacles.single.direction, Direction.left);
-    expect(report.obstacles.single.level, ThreatLevel.danger);
-    expect(report.obstacles.single.source, ObstacleSource.fused);
-    expect(report.obstacles.single.className, 'chair');
-    expect(report.timings?.inference, const Duration(milliseconds: 150));
-    expect(frames.acknowledged, [1]);
-    expect(pipeline.processedFrames, 1);
-  });
+      expect(report.kind, ReportKind.vision);
+      expect(report.frameSequence, 1);
+      expect(report.triggeredAt, now);
+      expect(report.detections.single.className, 'chair');
+      expect(report.obstacles.single.direction, Direction.left);
+      expect(report.obstacles.single.level, ThreatLevel.danger);
+      expect(report.obstacles.single.source, ObstacleSource.fused);
+      expect(report.obstacles.single.className, 'chair');
+      expect(report.timings?.inference, const Duration(milliseconds: 150));
+      expect(frames.acknowledged, [1]);
+      expect(pipeline.processedFrames, 1);
+    },
+  );
 
   test('kare fırtınası: dedektöre yalnızca en güncel kare gider', () async {
     frames.controller
@@ -112,69 +115,75 @@ void main() {
     expect(frames.acknowledged, unorderedEquals([1, 2]));
   });
 
-  test('akıştan gelen daha yeni ToF, kareye iliştirilen eski değeri geçersiz kılar',
-      () async {
-    final capturedAt = now;
+  test(
+    'akıştan gelen daha yeni ToF, kareye iliştirilen eski değeri geçersiz kılar',
+    () async {
+      final capturedAt = now;
 
-    frames.controller.add(frameAt(1, capturedAt, tofLeftMm: 400));
-    await pumpEventQueue();
+      frames.controller.add(frameAt(1, capturedAt, tofLeftMm: 400));
+      await pumpEventQueue();
 
-    // Çıkarım sürerken engel uzaklaştı.
-    now = capturedAt.add(const Duration(milliseconds: 150));
-    sensors.controller.add(reading(TofSide.left, 3000, now));
-    await pumpEventQueue();
+      // Çıkarım sürerken engel uzaklaştı.
+      now = capturedAt.add(const Duration(milliseconds: 150));
+      sensors.controller.add(reading(TofSide.left, 3000, now));
+      await pumpEventQueue();
 
-    detector.completeWith(0, [detectionAt('chair', 0.05, 0.4)]);
-    await pumpEventQueue();
+      detector.completeWith(0, [detectionAt('chair', 0.05, 0.4)]);
+      await pumpEventQueue();
 
-    final vision = reports.where((r) => r.kind == ReportKind.vision).single;
+      final vision = reports.where((r) => r.kind == ReportKind.vision).single;
 
-    expect(vision.obstacles, isEmpty);
-  });
+      expect(vision.obstacles, isEmpty);
+    },
+  );
 
-  test('dedektör hata verirse failure yayılır, kare onaylanır, hat devam eder',
-      () async {
-    frames.controller.add(frameAt(1, now));
-    await pumpEventQueue();
+  test(
+    'dedektör hata verirse failure yayılır, kare onaylanır, hat devam eder',
+    () async {
+      frames.controller.add(frameAt(1, now));
+      await pumpEventQueue();
 
-    detector.failWith(0, StateError('model çöktü'));
-    await pumpEventQueue();
+      detector.failWith(0, StateError('model çöktü'));
+      await pumpEventQueue();
 
-    expect(failures.single.frameSequence, 1);
-    expect(frames.acknowledged, [1]);
-    expect(pipeline.failedFrames, 1);
+      expect(failures.single.frameSequence, 1);
+      expect(frames.acknowledged, [1]);
+      expect(pipeline.failedFrames, 1);
 
-    frames.controller.add(frameAt(2, now));
-    await pumpEventQueue();
+      frames.controller.add(frameAt(2, now));
+      await pumpEventQueue();
 
-    expect(detector.calls, hasLength(2));
+      expect(detector.calls, hasLength(2));
 
-    detector.completeWith(1);
-    await pumpEventQueue();
+      detector.completeWith(1);
+      await pumpEventQueue();
 
-    expect(pipeline.processedFrames, 1);
-  });
+      expect(pipeline.processedFrames, 1);
+    },
+  );
 
-  test('ToF okuması anında sensor raporu üretir; boş sonuç yalnızca geçişte',
-      () async {
-    sensors.controller.add(reading(TofSide.left, 3000, now));
-    await pumpEventQueue();
+  test(
+    'ToF okuması anında sensor raporu üretir; boş sonuç yalnızca geçişte',
+    () async {
+      sensors.controller.add(reading(TofSide.left, 3000, now));
+      await pumpEventQueue();
 
-    expect(reports, isEmpty);
+      expect(reports, isEmpty);
 
-    sensors.controller.add(reading(TofSide.left, 300, now));
-    await pumpEventQueue();
+      sensors.controller.add(reading(TofSide.left, 300, now));
+      await pumpEventQueue();
 
-    expect(reports, hasLength(1));
-    expect(reports.single.kind, ReportKind.sensor);
-    expect(reports.single.obstacles.single.source, ObstacleSource.tofOnly);
-    expect(reports.single.obstacles.single.level, ThreatLevel.danger);
+      expect(reports, hasLength(1));
+      expect(reports.single.kind, ReportKind.sensor);
+      expect(reports.single.obstacles.single.source, ObstacleSource.tofOnly);
+      expect(reports.single.obstacles.single.level, ThreatLevel.danger);
 
-    sensors.controller.add(reading(TofSide.left, 3000, now));
-    sensors.controller.add(reading(TofSide.left, 3200, now));
-    await pumpEventQueue();
+      sensors.controller.add(reading(TofSide.left, 3000, now));
+      sensors.controller.add(reading(TofSide.left, 3200, now));
+      await pumpEventQueue();
 
-    expect(reports, hasLength(2));
-    expect(reports.last.obstacles, isEmpty);
-  });
+      expect(reports, hasLength(2));
+      expect(reports.last.obstacles, isEmpty);
+    },
+  );
 }

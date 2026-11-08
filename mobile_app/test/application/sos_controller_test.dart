@@ -63,18 +63,20 @@ void main() {
     expect(tts.spoken.first, contains('Acil durum araması'));
   });
 
-  test('iOS yolu: awaitingUser döner, ACK = awaitingUser ve onay istenir',
-      () async {
-    call.result = SosOutcome.awaitingUser;
+  test(
+    'iOS yolu: awaitingUser döner, ACK = awaitingUser ve onay istenir',
+    () async {
+      call.result = SosOutcome.awaitingUser;
 
-    device.sos();
-    await pumpEventQueue();
-    tts.finishCurrent();
-    await pumpEventQueue();
+      device.sos();
+      await pumpEventQueue();
+      tts.finishCurrent();
+      await pumpEventQueue();
 
-    expect(device.acks, [SosOutcome.awaitingUser]);
-    expect(tts.spoken.join(' '), contains('onaylayın'));
-  });
+      expect(device.acks, [SosOutcome.awaitingUser]);
+      expect(tts.spoken.join(' '), contains('onaylayın'));
+    },
+  );
 
   test('kişi tanımlı değilse aranmaz, ACK = failed', () async {
     await settings.save(const UserSettings());
@@ -88,9 +90,7 @@ void main() {
   });
 
   test('numara var ama doğrulanmamışsa aranmaz', () async {
-    await settings.save(
-      const UserSettings(emergencyNumber: '+905551112233'),
-    );
+    await settings.save(const UserSettings(emergencyNumber: '+905551112233'));
 
     device.sos();
     await pumpEventQueue();
@@ -108,21 +108,23 @@ void main() {
     expect(device.acks, [SosOutcome.failed]);
   });
 
-  test('yeniden gönderimler ikinci arama başlatmaz (devam eden arama)',
-      () async {
-    call.gate = Completer<void>();
+  test(
+    'yeniden gönderimler ikinci arama başlatmaz (devam eden arama)',
+    () async {
+      call.gate = Completer<void>();
 
-    device.sos(1);
-    device.sos(2);
-    device.sos(3);
-    await pumpEventQueue();
+      device.sos(1);
+      device.sos(2);
+      device.sos(3);
+      await pumpEventQueue();
 
-    call.gate!.complete();
-    await pumpEventQueue();
+      call.gate!.complete();
+      await pumpEventQueue();
 
-    expect(call.calls, hasLength(1));
-    expect(device.acks, [SosOutcome.callPlaced]);
-  });
+      expect(call.calls, hasLength(1));
+      expect(device.acks, [SosOutcome.callPlaced]);
+    },
+  );
 
   test('pencere içindeki tekrar yalnızca son sonucu yeniden onaylar', () async {
     device.sos(1);

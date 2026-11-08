@@ -28,7 +28,12 @@ void main() {
 
       expect(
         names,
-        containsAll(['UserSettings', 'Device', 'EventLog', 'RecognitionResult']),
+        containsAll([
+          'UserSettings',
+          'Device',
+          'EventLog',
+          'RecognitionResult',
+        ]),
       );
 
       final indexes = await db.rawQuery(
@@ -42,24 +47,36 @@ void main() {
       expect(await db.getVersion(), 4);
     });
 
-    test('v4: model_profile_auto varsayılan 1; otomatik/elle profil kaydedilir ve okunur', () async {
-      final repo = SqliteSettingsRepository(db);
+    test(
+      'v4: model_profile_auto varsayılan 1; otomatik/elle profil kaydedilir ve okunur',
+      () async {
+        final repo = SqliteSettingsRepository(db);
 
-      expect(await repo.load(), const UserSettings(), reason: 'satır yokken varsayılan: balanced + otomatik');
-      expect(const UserSettings().modelProfile, ModelProfile.balanced);
-      expect(const UserSettings().modelProfileAuto, isTrue);
+        expect(
+          await repo.load(),
+          const UserSettings(),
+          reason: 'satır yokken varsayılan: balanced + otomatik',
+        );
+        expect(const UserSettings().modelProfile, ModelProfile.balanced);
+        expect(const UserSettings().modelProfileAuto, isTrue);
 
-      await repo.save(const UserSettings());
+        await repo.save(const UserSettings());
 
-      expect((await repo.load()).modelProfileAuto, isTrue);
+        expect((await repo.load()).modelProfileAuto, isTrue);
 
-      await repo.save(const UserSettings(modelProfile: ModelProfile.accurate, modelProfileAuto: false));
+        await repo.save(
+          const UserSettings(
+            modelProfile: ModelProfile.accurate,
+            modelProfileAuto: false,
+          ),
+        );
 
-      final pinned = await repo.load();
+        final pinned = await repo.load();
 
-      expect(pinned.modelProfile, ModelProfile.accurate);
-      expect(pinned.modelProfileAuto, isFalse);
-    });
+        expect(pinned.modelProfile, ModelProfile.accurate);
+        expect(pinned.modelProfileAuto, isFalse);
+      },
+    );
 
     test('UserSettings tek satırla sınırlıdır', () async {
       final settings = SqliteSettingsRepository(db);
@@ -79,75 +96,83 @@ void main() {
       );
     });
 
-    test('eski sürümden yükseltme veriyi korur ve yeni geçişi uygular', () async {
-      final dir = await factory.getDatabasesPath();
-      final path = '$dir/migration_test_${DateTime.now().microsecondsSinceEpoch}.db';
-      addTearDown(() => factory.deleteDatabase(path));
+    test(
+      'eski sürümden yükseltme veriyi korur ve yeni geçişi uygular',
+      () async {
+        final dir = await factory.getDatabasesPath();
+        final path =
+            '$dir/migration_test_${DateTime.now().microsecondsSinceEpoch}.db';
+        addTearDown(() => factory.deleteDatabase(path));
 
-      final v1 = await AppDatabase.open(
-        factory: factory,
-        path: path,
-        migrations: [schemaMigrations.first],
-      );
-      await SqliteEventLogRepository(v1).add(
-        EventLogEntry(at: DateTime(2026, 1, 1), type: EventType.connect),
-      );
-      await v1.close();
+        final v1 = await AppDatabase.open(
+          factory: factory,
+          path: path,
+          migrations: [schemaMigrations.first],
+        );
+        await SqliteEventLogRepository(
+          v1,
+        ).add(EventLogEntry(at: DateTime(2026, 1, 1), type: EventType.connect));
+        await v1.close();
 
-      final v2 = await AppDatabase.open(
-        factory: factory,
-        path: path,
-        migrations: [
-          ...schemaMigrations,
-          SchemaMigration(
-            5,
-            (db) => db.execute('ALTER TABLE EventLog ADD COLUMN note TEXT'),
-          ),
-        ],
-      );
-      addTearDown(v2.close);
+        final v2 = await AppDatabase.open(
+          factory: factory,
+          path: path,
+          migrations: [
+            ...schemaMigrations,
+            SchemaMigration(
+              5,
+              (db) => db.execute('ALTER TABLE EventLog ADD COLUMN note TEXT'),
+            ),
+          ],
+        );
+        addTearDown(v2.close);
 
-      expect(await v2.getVersion(), 5);
+        expect(await v2.getVersion(), 5);
 
-      final rows = await v2.query('EventLog');
+        final rows = await v2.query('EventLog');
 
-      expect(rows, hasLength(1));
-      expect(rows.single.containsKey('note'), isTrue);
-      expect(rows.single['type'], 'connect');
-    });
+        expect(rows, hasLength(1));
+        expect(rows.single.containsKey('note'), isTrue);
+        expect(rows.single['type'], 'connect');
+      },
+    );
 
-    test('v1 -> v2: mevcut ayarlar korunur, yeni sütunlar varsayılan alır', () async {
-      final dir = await factory.getDatabasesPath();
-      final path = '$dir/v1_settings_${DateTime.now().microsecondsSinceEpoch}.db';
-      addTearDown(() => factory.deleteDatabase(path));
+    test(
+      'v1 -> v2: mevcut ayarlar korunur, yeni sütunlar varsayılan alır',
+      () async {
+        final dir = await factory.getDatabasesPath();
+        final path =
+            '$dir/v1_settings_${DateTime.now().microsecondsSinceEpoch}.db';
+        addTearDown(() => factory.deleteDatabase(path));
 
-      final v1 = await AppDatabase.open(
-        factory: factory,
-        path: path,
-        migrations: [schemaMigrations.first],
-      );
-      await v1.insert('UserSettings', {
-        'id': 1,
-        'tts_rate': 0.7,
-        'tts_volume': 1.0,
-        'haptic_intensity': 80,
-        'last_user_mode': OperatingMode.full.index,
-        'updated_at': 1,
-      });
-      await v1.close();
+        final v1 = await AppDatabase.open(
+          factory: factory,
+          path: path,
+          migrations: [schemaMigrations.first],
+        );
+        await v1.insert('UserSettings', {
+          'id': 1,
+          'tts_rate': 0.7,
+          'tts_volume': 1.0,
+          'haptic_intensity': 80,
+          'last_user_mode': OperatingMode.full.index,
+          'updated_at': 1,
+        });
+        await v1.close();
 
-      final upgraded = await AppDatabase.open(factory: factory, path: path);
-      addTearDown(upgraded.close);
+        final upgraded = await AppDatabase.open(factory: factory, path: path);
+        addTearDown(upgraded.close);
 
-      final loaded = await SqliteSettingsRepository(upgraded).load();
+        final loaded = await SqliteSettingsRepository(upgraded).load();
 
-      expect(loaded.ttsRate, 0.7);
-      expect(loaded.hapticIntensity, 80);
-      expect(loaded.lastUserMode, OperatingMode.full);
-      expect(loaded.modelProfile, ModelProfile.fast);
-      expect(loaded.capturePreset, CapturePreset.medium);
-      expect(loaded.onboardingDone, isFalse);
-    });
+        expect(loaded.ttsRate, 0.7);
+        expect(loaded.hapticIntensity, 80);
+        expect(loaded.lastUserMode, OperatingMode.full);
+        expect(loaded.modelProfile, ModelProfile.fast);
+        expect(loaded.capturePreset, CapturePreset.medium);
+        expect(loaded.onboardingDone, isFalse);
+      },
+    );
 
     test('sıfırdan açılışta tüm geçişler sırayla uygulanır', () async {
       final applied = <int>[];

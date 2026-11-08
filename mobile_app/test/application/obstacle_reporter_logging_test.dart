@@ -28,10 +28,10 @@ FusedObstacle _obstacle(
 }
 
 ObstacleReport _vision(List<FusedObstacle> obstacles) => ObstacleReport(
-      kind: ReportKind.vision,
-      obstacles: obstacles,
-      frameSequence: 1,
-    );
+  kind: ReportKind.vision,
+  obstacles: obstacles,
+  frameSequence: 1,
+);
 
 void main() {
   var now = DateTime(2026, 1, 1, 12);
@@ -61,7 +61,9 @@ void main() {
 
   test('duyurulan engel olay günlüğüne yazılır', () async {
     reports.add(
-      _vision([_obstacle(Direction.left, ThreatLevel.danger, className: 'chair')]),
+      _vision([
+        _obstacle(Direction.left, ThreatLevel.danger, className: 'chair'),
+      ]),
     );
     await pumpEventQueue();
 
@@ -79,8 +81,9 @@ void main() {
   });
 
   test('aynı engel cooldown içinde tekrar yazılmaz, sonra yazılır', () async {
-    final report =
-        _vision([_obstacle(Direction.left, ThreatLevel.warning, className: 'chair')]);
+    final report = _vision([
+      _obstacle(Direction.left, ThreatLevel.warning, className: 'chair'),
+    ]);
 
     reports.add(report);
     await pumpEventQueue();
@@ -110,15 +113,18 @@ void main() {
     expect(log.entries, hasLength(2));
   });
 
-  test('yalnızca sensör raporu (sınıfsız anons yok) günlüğe yazılmaz', () async {
-    reports.add(
-      ObstacleReport(
-        kind: ReportKind.sensor,
-        obstacles: [_obstacle(Direction.left, ThreatLevel.danger)],
-      ),
-    );
-    await pumpEventQueue();
+  test(
+    'yalnızca sensör raporu (sınıfsız anons yok) günlüğe yazılmaz',
+    () async {
+      reports.add(
+        ObstacleReport(
+          kind: ReportKind.sensor,
+          obstacles: [_obstacle(Direction.left, ThreatLevel.danger)],
+        ),
+      );
+      await pumpEventQueue();
 
-    expect(log.entries, isEmpty);
-  });
+      expect(log.entries, isEmpty);
+    },
+  );
 }

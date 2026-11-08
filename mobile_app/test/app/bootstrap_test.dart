@@ -19,9 +19,18 @@ void main() {
     final container = ProviderContainer(overrides: overrides);
     addTearDown(container.dispose);
 
-    expect(container.read(settingsRepositoryProvider), isA<SqliteSettingsRepository>());
-    expect(container.read(deviceRepositoryProvider), isA<SqliteDeviceRepository>());
-    expect(container.read(eventLogRepositoryProvider), isA<SqliteEventLogRepository>());
+    expect(
+      container.read(settingsRepositoryProvider),
+      isA<SqliteSettingsRepository>(),
+    );
+    expect(
+      container.read(deviceRepositoryProvider),
+      isA<SqliteDeviceRepository>(),
+    );
+    expect(
+      container.read(eventLogRepositoryProvider),
+      isA<SqliteEventLogRepository>(),
+    );
     expect(
       container.read(recognitionRepositoryProvider),
       isA<SqliteRecognitionRepository>(),
@@ -31,12 +40,16 @@ void main() {
         .read(settingsRepositoryProvider)
         .save(const UserSettings(ttsRate: 0.9));
 
-    expect((await container.read(settingsRepositoryProvider).load()).ttsRate, 0.9);
+    expect(
+      (await container.read(settingsRepositoryProvider).load()).ttsRate,
+      0.9,
+    );
   });
 
   test('açılışta 30 günden eski olay satırları silinir', () async {
     final now = DateTime(2026, 6, 1);
-    final path = '${await databaseFactoryFfi.getDatabasesPath()}/bootstrap_${now.microsecondsSinceEpoch}_${DateTime.now().microsecondsSinceEpoch}.db';
+    final path =
+        '${await databaseFactoryFfi.getDatabasesPath()}/bootstrap_${now.microsecondsSinceEpoch}_${DateTime.now().microsecondsSinceEpoch}.db';
     addTearDown(() => databaseFactoryFfi.deleteDatabase(path));
 
     // İlk açılış: biri eski biri yeni iki satır yaz.
@@ -50,10 +63,16 @@ void main() {
     final log = first.read(eventLogRepositoryProvider);
 
     await log.add(
-      EventLogEntry(at: now.subtract(const Duration(days: 45)), type: EventType.connect),
+      EventLogEntry(
+        at: now.subtract(const Duration(days: 45)),
+        type: EventType.connect,
+      ),
     );
     await log.add(
-      EventLogEntry(at: now.subtract(const Duration(days: 2)), type: EventType.sos),
+      EventLogEntry(
+        at: now.subtract(const Duration(days: 2)),
+        type: EventType.sos,
+      ),
     );
     first.dispose();
 
@@ -82,6 +101,9 @@ void main() {
     addTearDown(container.dispose);
 
     expect(overrides, isEmpty);
-    expect(container.read(settingsRepositoryProvider), isA<InMemorySettingsRepository>());
+    expect(
+      container.read(settingsRepositoryProvider),
+      isA<InMemorySettingsRepository>(),
+    );
   });
 }

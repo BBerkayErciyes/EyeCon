@@ -31,9 +31,9 @@ class ModelFileStager {
     required Future<Directory> Function() stagingDirectory,
     Future<Directory?> Function()? legacyDirectory,
     AssetBytesLoader? loadAsset,
-  })  : _stagingDirectory = stagingDirectory,
-        _legacyDirectory = legacyDirectory,
-        _loadAsset = loadAsset ?? _defaultLoader;
+  }) : _stagingDirectory = stagingDirectory,
+       _legacyDirectory = legacyDirectory,
+       _loadAsset = loadAsset ?? _defaultLoader;
 
   /// Gerçek cihaz: uygulama destek klasörü; eski eklenti kopyaları documents'ta aranır.
   factory ModelFileStager.platform() {
@@ -62,7 +62,10 @@ class ModelFileStager {
     await directory.create(recursive: true);
 
     final target = File(
-      p.join(directory.path, '${digest.substring(0, 16)}_${p.basename(assetPath)}'),
+      p.join(
+        directory.path,
+        '${digest.substring(0, 16)}_${p.basename(assetPath)}',
+      ),
     );
     var reused = false;
 

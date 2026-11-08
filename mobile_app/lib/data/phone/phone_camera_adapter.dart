@@ -174,16 +174,17 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
     DateTime Function()? clock,
     FrameNormalizer? normalizer,
     void Function(String message)? log,
-  })  : _driver = driver,
-        _normalizer = normalizer ??
-            jpegNormalizer(
-              sensorRotation: sensorRotationToUpright(
-                sensorOrientation: driver.sensorOrientation,
-                deviceDegrees: 0,
-              ),
-            ),
-        _log = log,
-        _clock = clock ?? DateTime.now;
+  }) : _driver = driver,
+       _normalizer =
+           normalizer ??
+           jpegNormalizer(
+             sensorRotation: sensorRotationToUpright(
+               sensorOrientation: driver.sensorOrientation,
+               deviceDegrees: 0,
+             ),
+           ),
+       _log = log,
+       _clock = clock ?? DateTime.now;
 
   @override
   String get label => 'Telefon kamerası';

@@ -76,9 +76,9 @@ class PhoneHapticAdapter implements HapticPort {
     PhoneVibrator? vibrator,
     PhoneHapticPatterns patterns = const PhoneHapticPatterns(),
     DateTime Function()? clock,
-  })  : _vibrator = vibrator ?? VibrationPackageVibrator(),
-        _patterns = patterns,
-        _clock = clock ?? DateTime.now;
+  }) : _vibrator = vibrator ?? VibrationPackageVibrator(),
+       _patterns = patterns,
+       _clock = clock ?? DateTime.now;
 
   @override
   Future<void> send(HapticCommand command) async {
@@ -92,7 +92,8 @@ class PhoneHapticAdapter implements HapticPort {
     if (now.isBefore(_busyUntil) && level.index < _busyLevel.index) return;
 
     final pattern = _patternFor(level);
-    final intensities = await (_hasAmplitude ??= _vibrator.hasAmplitudeControl())
+    final intensities =
+        await (_hasAmplitude ??= _vibrator.hasAmplitudeControl())
         ? _intensitiesFor(pattern, command.intensity)
         : const <int>[];
 
@@ -132,8 +133,6 @@ class PhoneHapticAdapter implements HapticPort {
   List<int> _intensitiesFor(List<int> pattern, int intensity) {
     final amplitude = intensity.clamp(1, 255);
 
-    return [
-      for (var i = 0; i < pattern.length; i++) i.isOdd ? amplitude : 0,
-    ];
+    return [for (var i = 0; i < pattern.length; i++) i.isOdd ? amplitude : 0];
   }
 }

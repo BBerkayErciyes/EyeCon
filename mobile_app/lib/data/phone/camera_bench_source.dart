@@ -14,7 +14,7 @@ class CameraBenchSource implements BenchCamera {
   FrameNormalizer? _normalizer;
 
   CameraBenchSource(this.preset, {PhoneCameraDriver? driver})
-      : _driver = driver ?? CameraPackageDriver(preset: resolutionFor(preset));
+    : _driver = driver ?? CameraPackageDriver(preset: resolutionFor(preset));
 
   @override
   Future<void> open() async {

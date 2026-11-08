@@ -48,7 +48,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('kayıtlı değerler ve doğrulanmış kişi gösterilir', (tester) async {
+  testWidgets('kayıtlı değerler ve doğrulanmış kişi gösterilir', (
+    tester,
+  ) async {
     await repository.save(
       UserSettings(
         ttsRate: 0.8,
@@ -87,8 +89,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('kaydırıcı bırakılınca değer kaydedilir ve TTS\'e uygulanır',
-      (tester) async {
+  testWidgets('kaydırıcı bırakılınca değer kaydedilir ve TTS\'e uygulanır', (
+    tester,
+  ) async {
     await pumpSettings(tester);
 
     await tester.drag(find.byType(Slider).first, const Offset(-300, 0));
@@ -113,7 +116,10 @@ void main() {
     testWidgets('geçersiz numara hata gösterir ve kaydedilmez', (tester) async {
       await pumpSettings(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Telefon numarası'), 'abc');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Telefon numarası'),
+        'abc',
+      );
       await tester.tap(find.text('Kaydet ve doğrula'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Evet, kaydet'));
@@ -123,11 +129,15 @@ void main() {
       expect((await repository.load()).emergencyNumber, isEmpty);
     });
 
-    testWidgets('onaylanırsa kaydedilir, doğrulanır, izin istenir',
-        (tester) async {
+    testWidgets('onaylanırsa kaydedilir, doğrulanır, izin istenir', (
+      tester,
+    ) async {
       await pumpSettings(tester);
 
-      await tester.enterText(find.widgetWithText(TextField, 'Kişi adı'), 'Ayşe');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Kişi adı'),
+        'Ayşe',
+      );
       await tester.enterText(
         find.widgetWithText(TextField, 'Telefon numarası'),
         '+90 555 111 22 33',
@@ -164,8 +174,9 @@ void main() {
       expect(call.prepareCount, 0);
     });
 
-    testWidgets('kişi silinince alanlar boşalır, doğrulama kalkar',
-        (tester) async {
+    testWidgets('kişi silinince alanlar boşalır, doğrulama kalkar', (
+      tester,
+    ) async {
       await repository.save(
         UserSettings(
           emergencyName: 'Ayşe',
@@ -178,26 +189,33 @@ void main() {
       await tester.tap(find.text('Kişiyi sil'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Acil durum kişisi tanımlı değil'), findsOneWidget);
+      expect(
+        find.textContaining('Acil durum kişisi tanımlı değil'),
+        findsOneWidget,
+      );
       expect((await repository.load()).hasVerifiedContact, isFalse);
       expect(find.text('Ayşe'), findsNothing);
     });
   });
 
   group('gözlük eşleştirme', () {
-    Finder ssidField() => find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)');
+    Finder ssidField() =>
+        find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)');
     Finder passphraseField() =>
         find.widgetWithText(TextField, 'Gözlük Wi-Fi parolası');
 
-    testWidgets('başlangıçta tanımlı değil; parola alanı gizli', (tester) async {
+    testWidgets('başlangıçta tanımlı değil; parola alanı gizli', (
+      tester,
+    ) async {
       await pumpSettings(tester);
 
       expect(find.textContaining('Gözlük tanımlı değil'), findsOneWidget);
       expect(tester.widget<TextField>(passphraseField()).obscureText, isTrue);
     });
 
-    testWidgets('kaydedilir: SSID Device kaydında, parola güvenli depoda',
-        (tester) async {
+    testWidgets('kaydedilir: SSID Device kaydında, parola güvenli depoda', (
+      tester,
+    ) async {
       await pumpSettings(tester);
 
       await tester.enterText(ssidField(), 'EyeCon-A1B2');
@@ -210,7 +228,10 @@ void main() {
       expect(find.text('Kayıtlı gözlük: EyeCon-A1B2'), findsOneWidget);
 
       // Parola alanı temizlenir; değer ekranda kalmaz.
-      expect(tester.widget<TextField>(passphraseField()).controller!.text, isEmpty);
+      expect(
+        tester.widget<TextField>(passphraseField()).controller!.text,
+        isEmpty,
+      );
     });
 
     testWidgets('geçersiz bilgi hata gösterir ve kaydedilmez', (tester) async {
@@ -222,13 +243,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Gözlüğün ağ adını girin.'), findsOneWidget);
-      expect(find.text('Parola 8 ile 63 karakter arasında olmalı.'), findsOneWidget);
+      expect(
+        find.text('Parola 8 ile 63 karakter arasında olmalı.'),
+        findsOneWidget,
+      );
       expect(devices.records, isEmpty);
       expect(secrets.values, isEmpty);
     });
 
-    testWidgets('kayıtlı gözlük açılışta gösterilir; silinince temizlenir',
-        (tester) async {
+    testWidgets('kayıtlı gözlük açılışta gösterilir; silinince temizlenir', (
+      tester,
+    ) async {
       await secrets.write('device_psk:EyeCon-A1B2', 'gizli-parola');
       await devices.save(
         DeviceRecord(
@@ -263,7 +288,9 @@ void main() {
       expect(find.bySemanticsLabel('Gözlük ağ adı (SSID)'), findsOneWidget);
       expect(find.bySemanticsLabel('Gözlük Wi-Fi parolası'), findsOneWidget);
       expect(
-        find.bySemanticsLabel(RegExp('^Gözlüğün ağ adını ve parolasını kaydet')),
+        find.bySemanticsLabel(
+          RegExp('^Gözlüğün ağ adını ve parolasını kaydet'),
+        ),
         findsOneWidget,
       );
 

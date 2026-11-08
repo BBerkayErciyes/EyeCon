@@ -251,8 +251,7 @@ class ModeController {
     var effective = OperatingMode.home;
 
     if (_power == PowerState.active) {
-      effective = _battery == _BatteryLevel.low &&
-              _user == OperatingMode.full
+      effective = _battery == _BatteryLevel.low && _user == OperatingMode.full
           ? OperatingMode.saver
           : _user;
     }

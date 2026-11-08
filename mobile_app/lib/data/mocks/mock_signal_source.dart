@@ -7,7 +7,7 @@ class MockSignalSource implements SignalSourcePort {
   final Scenario Function() _selected;
 
   MockSignalSource(this._engine, {required Scenario Function() selected})
-      : _selected = selected;
+    : _selected = selected;
 
   @override
   String get label => 'Senaryo: ${_selected().name}';

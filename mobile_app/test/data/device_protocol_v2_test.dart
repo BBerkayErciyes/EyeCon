@@ -12,20 +12,22 @@ import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 
 Uint8List _bytes(String hex) => Uint8List.fromList([
-      for (var i = 0; i < hex.length; i += 2)
-        int.parse(hex.substring(i, i + 2), radix: 16),
-    ]);
+  for (var i = 0; i < hex.length; i += 2)
+    int.parse(hex.substring(i, i + 2), radix: 16),
+]);
 
 void main() {
   // Aynı dosya ileride firmware ana makine testlerinde de kullanılacak.
-  final vectors = (jsonDecode(File('../docs/protocol_vectors.json').readAsStringSync())
-          as Map<String, dynamic>)['vectors'] as List<dynamic>;
+  final vectors =
+      (jsonDecode(File('../docs/protocol_vectors.json').readAsStringSync())
+              as Map<String, dynamic>)['vectors']
+          as List<dynamic>;
 
   Uint8List vector(String name) {
     final entry = vectors.cast<Map<String, dynamic>>().firstWhere(
-          (v) => v['name'] == name,
-          orElse: () => throw StateError('Vektör yok: $name'),
-        );
+      (v) => v['name'] == name,
+      orElse: () => throw StateError('Vektör yok: $name'),
+    );
 
     return _bytes(entry['hex'] as String);
   }
@@ -177,7 +179,10 @@ void main() {
     });
 
     test('MODE_SET', () {
-      expect(DeviceProtocolV2.encodeModeSet(OperatingMode.full), vector('mode_set'));
+      expect(
+        DeviceProtocolV2.encodeModeSet(OperatingMode.full),
+        vector('mode_set'),
+      );
     });
 
     test('STREAM_CONTROL', () {
@@ -219,7 +224,16 @@ void main() {
     });
 
     test('bilinen tür kısaysa FormatException', () {
-      for (final hex in ['01', '0200', '03000000', '0403', '0501', '0601', '0701', '0801']) {
+      for (final hex in [
+        '01',
+        '0200',
+        '03000000',
+        '0403',
+        '0501',
+        '0601',
+        '0701',
+        '0801',
+      ]) {
         expect(
           () => DeviceProtocolV2.decode(_bytes(hex)),
           throwsFormatException,
@@ -235,11 +249,26 @@ void main() {
     });
 
     test('aralık dışı sabit değerler FormatException', () {
-      expect(() => DeviceProtocolV2.decode(_bytes('0509000000')), throwsFormatException);
-      expect(() => DeviceProtocolV2.decode(_bytes('0501090000')), throwsFormatException);
-      expect(() => DeviceProtocolV2.decode(_bytes('0501000009')), throwsFormatException);
-      expect(() => DeviceProtocolV2.decode(_bytes('06090000000000')), throwsFormatException);
-      expect(() => DeviceProtocolV2.decode(_bytes('020900dc05e8030000')), throwsFormatException);
+      expect(
+        () => DeviceProtocolV2.decode(_bytes('0509000000')),
+        throwsFormatException,
+      );
+      expect(
+        () => DeviceProtocolV2.decode(_bytes('0501090000')),
+        throwsFormatException,
+      );
+      expect(
+        () => DeviceProtocolV2.decode(_bytes('0501000009')),
+        throwsFormatException,
+      );
+      expect(
+        () => DeviceProtocolV2.decode(_bytes('06090000000000')),
+        throwsFormatException,
+      );
+      expect(
+        () => DeviceProtocolV2.decode(_bytes('020900dc05e8030000')),
+        throwsFormatException,
+      );
     });
 
     test('uzun yük kabul edilir (ileri uyumluluk)', () {
@@ -261,21 +290,43 @@ void main() {
     });
 
     test('gözlük daha yeni uygulama istiyorsa uyumsuz (min > bizim sürüm)', () {
-      expect(policy.isCompatible(peerVersion: 3, peerMinCompatible: 3), isFalse);
+      expect(
+        policy.isCompatible(peerVersion: 3, peerMinCompatible: 3),
+        isFalse,
+      );
     });
 
     test('v1 gözlük uyumsuz (min altında)', () {
-      expect(policy.isCompatible(peerVersion: 1, peerMinCompatible: 1), isFalse);
+      expect(
+        policy.isCompatible(peerVersion: 1, peerMinCompatible: 1),
+        isFalse,
+      );
     });
   });
 
   test('vektör dosyasındaki her vektör için en az bir test vardır', () {
     final names = vectors.map((v) => (v as Map)['name']).toSet();
 
-    expect(names, containsAll([
-      'hello', 'tof', 'frame', 'status', 'mode_state', 'button_event',
-      'sos_event', 'stream_state', 'unknown', 'hello_ack', 'haptic',
-      'capture_request', 'frame_done', 'mode_set', 'stream_control', 'sos_ack',
-    ]));
+    expect(
+      names,
+      containsAll([
+        'hello',
+        'tof',
+        'frame',
+        'status',
+        'mode_state',
+        'button_event',
+        'sos_event',
+        'stream_state',
+        'unknown',
+        'hello_ack',
+        'haptic',
+        'capture_request',
+        'frame_done',
+        'mode_set',
+        'stream_control',
+        'sos_ack',
+      ]),
+    );
   });
 }

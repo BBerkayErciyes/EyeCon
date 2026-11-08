@@ -31,7 +31,9 @@ void main() {
 
     messenger.setMockStreamHandler(
       events,
-      MockStreamHandler.inline(onListen: (arguments, eventSink) => sink = eventSink),
+      MockStreamHandler.inline(
+        onListen: (arguments, eventSink) => sink = eventSink,
+      ),
     );
     adapter = AndroidNetworkAdapter();
     adapter.states.listen(states.add);
@@ -58,10 +60,12 @@ void main() {
   });
 
   test('sistem reddederse NetworkJoinException(reason) ve failed', () async {
-    respond((call) async => throw PlatformException(
-          code: 'unavailable',
-          message: 'Gözlük ağına katılınamadı.',
-        ));
+    respond(
+      (call) async => throw PlatformException(
+        code: 'unavailable',
+        message: 'Gözlük ağına katılınamadı.',
+      ),
+    );
 
     await expectLater(
       adapter.join(ssid: 'EyeCon-A1B2', passphrase: 'gizli-parola'),
@@ -79,7 +83,11 @@ void main() {
     await expectLater(
       adapter.join(ssid: 'x', passphrase: 'y'),
       throwsA(
-        isA<NetworkJoinException>().having((e) => e.reason, 'reason', 'unsupported'),
+        isA<NetworkJoinException>().having(
+          (e) => e.reason,
+          'reason',
+          'unsupported',
+        ),
       ),
     );
 
@@ -121,9 +129,11 @@ void main() {
   });
 
   test('leave: kanala iletilir ve idle olur; hata yutulur', () async {
-    respond((call) async => call.method == 'leave'
-        ? throw PlatformException(code: 'x')
-        : 'joined');
+    respond(
+      (call) async => call.method == 'leave'
+          ? throw PlatformException(code: 'x')
+          : 'joined',
+    );
 
     await adapter.join(ssid: 'a', passphrase: 'bbbbbbbb');
     await adapter.leave();

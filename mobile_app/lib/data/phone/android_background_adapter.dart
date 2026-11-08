@@ -10,12 +10,14 @@ class AndroidBackgroundAdapter
         BackgroundServicePort,
         NotificationPermissionPort,
         BatteryOptimizationPort {
-  static const MethodChannel defaultChannel = MethodChannel('eyecon/background');
+  static const MethodChannel defaultChannel = MethodChannel(
+    'eyecon/background',
+  );
 
   final MethodChannel _channel;
 
   AndroidBackgroundAdapter({MethodChannel? channel})
-      : _channel = channel ?? defaultChannel;
+    : _channel = channel ?? defaultChannel;
 
   @override
   Future<bool> start() async {
@@ -73,7 +75,9 @@ class AndroidBackgroundAdapter
 
   Future<BatteryOptimization> _batteryStatus() async {
     try {
-      switch (await _channel.invokeMethod<String>('batteryOptimizationStatus')) {
+      switch (await _channel.invokeMethod<String>(
+        'batteryOptimizationStatus',
+      )) {
         case 'exempt':
           return BatteryOptimization.exempt;
         case 'notRequired':
@@ -91,7 +95,8 @@ class AndroidBackgroundAdapter
   @override
   Future<bool> requestExemption() async {
     try {
-      return await _channel.invokeMethod<bool>('requestBatteryExemption') ?? false;
+      return await _channel.invokeMethod<bool>('requestBatteryExemption') ??
+          false;
     } on PlatformException {
       return false;
     } on MissingPluginException {

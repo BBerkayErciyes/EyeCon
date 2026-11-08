@@ -32,11 +32,14 @@ class DeveloperTools extends ConsumerWidget {
     final phase = ref.watch(
       assistantControllerProvider.select((state) => state.phase),
     );
-    final busy = bench.running ||
+    final busy =
+        bench.running ||
         phase == AssistantPhase.running ||
         phase == AssistantPhase.starting ||
         phase == AssistantPhase.stopping;
-    final settingsController = ref.read(userSettingsControllerProvider.notifier);
+    final settingsController = ref.read(
+      userSettingsControllerProvider.notifier,
+    );
     final benchController = ref.read(benchmarkControllerProvider.notifier);
 
     return Card(
@@ -79,7 +82,10 @@ class DeveloperTools extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
-          Text('Model dosyası (varyant)', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            'Model dosyası (varyant)',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 4),
           _VariantSelector(
             selected: settings.modelVariant,
@@ -109,7 +115,8 @@ class DeveloperTools extends ConsumerWidget {
             onChanged: busy
                 ? null
                 : (value) =>
-                    ref.read(confidenceScaleEnabledProvider.notifier).state = value,
+                      ref.read(confidenceScaleEnabledProvider.notifier).state =
+                          value,
           ),
           const SizedBox(height: 8),
           SwitchListTile(
@@ -126,7 +133,10 @@ class DeveloperTools extends ConsumerWidget {
                 ref.read(showAllDetectionsProvider.notifier).state = value,
           ),
           const SizedBox(height: 8),
-          Text('Kamera çözünürlüğü', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            'Kamera çözünürlüğü',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 8),
           SegmentedButton<CapturePreset>(
             segments: const [
@@ -172,10 +182,14 @@ class DeveloperTools extends ConsumerWidget {
             value: reversed,
             onChanged: busy
                 ? null
-                : (value) => ref.read(benchReversedProvider.notifier).state = value,
+                : (value) =>
+                      ref.read(benchReversedProvider.notifier).state = value,
           ),
           const SizedBox(height: 8),
-          Text('Model karşılaştırma', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            'Model karşılaştırma',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 4),
           Text(
             'Aynı tek kareyi profil varsayılanları ve variants/ içindeki her dosyadan '
@@ -193,8 +207,9 @@ class DeveloperTools extends ConsumerWidget {
                 child: const Text('Aynı kareyi tüm modellerle karşılaştır'),
               ),
               OutlinedButton(
-                onPressed:
-                    busy ? null : () => benchController.compareAll(useCamera: false),
+                onPressed: busy
+                    ? null
+                    : () => benchController.compareAll(useCamera: false),
                 child: const Text('Karşılaştır: sabit kare'),
               ),
             ],
@@ -255,7 +270,8 @@ class _VariantSelector extends StatelessWidget {
       ),
       error: (error, _) => Text('Model dosyaları okunamadı: $error'),
       data: (files) {
-        final missing = selected != null && !files.any((f) => f.fileName == selected);
+        final missing =
+            selected != null && !files.any((f) => f.fileName == selected);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

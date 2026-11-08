@@ -18,7 +18,9 @@ void main() {
   const decider = SpatialHapticDecider();
 
   test('sol tehlike: yalnızca sol motor, en güçlü desen', () {
-    final commands = decider.decide([_obstacle(Direction.left, ThreatLevel.danger)]);
+    final commands = decider.decide([
+      _obstacle(Direction.left, ThreatLevel.danger),
+    ]);
 
     expect(commands, hasLength(1));
     expect(commands.single.side, HapticSide.left);
@@ -27,7 +29,9 @@ void main() {
   });
 
   test('sağ uyarı: yalnızca sağ motor, orta şiddet', () {
-    final commands = decider.decide([_obstacle(Direction.right, ThreatLevel.warning)]);
+    final commands = decider.decide([
+      _obstacle(Direction.right, ThreatLevel.warning),
+    ]);
 
     expect(commands.single.side, HapticSide.right);
     expect(commands.single.pattern, HapticPattern.doublePulse);
@@ -35,7 +39,9 @@ void main() {
   });
 
   test('orta engel: iki motor birlikte', () {
-    final commands = decider.decide([_obstacle(Direction.center, ThreatLevel.danger)]);
+    final commands = decider.decide([
+      _obstacle(Direction.center, ThreatLevel.danger),
+    ]);
 
     expect(commands.single.side, HapticSide.both);
   });
@@ -73,7 +79,10 @@ void main() {
   });
 
   test('info seviyesi ve boş liste titreşim üretmez', () {
-    expect(decider.decide([_obstacle(Direction.left, ThreatLevel.info)]), isEmpty);
+    expect(
+      decider.decide([_obstacle(Direction.left, ThreatLevel.info)]),
+      isEmpty,
+    );
     expect(decider.decide([]), isEmpty);
   });
 
@@ -82,7 +91,9 @@ void main() {
       config: HapticConfig(minLevel: ThreatLevel.info),
     );
 
-    final commands = sensitive.decide([_obstacle(Direction.left, ThreatLevel.info)]);
+    final commands = sensitive.decide([
+      _obstacle(Direction.left, ThreatLevel.info),
+    ]);
 
     expect(commands.single.side, HapticSide.left);
   });

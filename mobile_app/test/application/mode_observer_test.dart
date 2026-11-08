@@ -119,20 +119,22 @@ void main() {
       expect(tts.spoken, ['Pil düşük.']);
     });
 
-    test('kritik pil kritik öncelikle ve SOS yönlendirmesiyle bildirilir',
-        () async {
-      mode.emit(
-        state(
-          override: ModeOverride.critical,
-          power: PowerState.criticalStandby,
-          cause: ModeCause.override,
-        ),
-      );
-      await settle();
+    test(
+      'kritik pil kritik öncelikle ve SOS yönlendirmesiyle bildirilir',
+      () async {
+        mode.emit(
+          state(
+            override: ModeOverride.critical,
+            power: PowerState.criticalStandby,
+            cause: ModeCause.override,
+          ),
+        );
+        await settle();
 
-      expect(tts.spoken.single, contains('Pil kritik'));
-      expect(tts.spoken.single, contains('basılı tutun'));
-    });
+        expect(tts.spoken.single, contains('Pil kritik'));
+        expect(tts.spoken.single, contains('basılı tutun'));
+      },
+    );
 
     test('SosWindow açılışı bildirilir', () async {
       mode.emit(
@@ -145,10 +147,7 @@ void main() {
       tts.spoken.clear();
 
       mode.emit(
-        state(
-          override: ModeOverride.critical,
-          power: PowerState.sosWindow,
-        ),
+        state(override: ModeOverride.critical, power: PowerState.sosWindow),
       );
       await settle();
 
@@ -251,8 +250,9 @@ void main() {
 
     group('firmware yeniden başlatması (cause=boot)', () {
       setUp(() async {
-        await settings
-            .save(const UserSettings(lastUserMode: OperatingMode.full));
+        await settings.save(
+          const UserSettings(lastUserMode: OperatingMode.full),
+        );
         mode.setModes.clear();
       });
 

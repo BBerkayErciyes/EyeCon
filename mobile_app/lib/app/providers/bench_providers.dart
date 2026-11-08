@@ -16,7 +16,8 @@ import 'vision_providers.dart';
 /// Benchmark için ayrı model örneği (asistanın modelini paylaşmaz). `[MODEL]` satırı
 /// günlüğe yazılır.
 final benchDetectorFactoryProvider = Provider<ObjectDetectorPort Function()>(
-  (ref) => () => VisionModelManager(
+  (ref) =>
+      () => VisionModelManager(
         config: ref.read(visionConfigProvider),
         log: ref.read(metricsLogProvider),
       ),
@@ -25,11 +26,12 @@ final benchDetectorFactoryProvider = Provider<ObjectDetectorPort Function()>(
 /// Verilen model dosyası için ayrı örnek (çoklu model ölçümü ve karşılaştırma).
 final benchDetectorForPathProvider =
     Provider<ObjectDetectorPort Function(String assetPath)>(
-  (ref) => (assetPath) => VisionModelManager(
-        config: ref.read(visionConfigProvider).withModelPath(assetPath),
-        log: ref.read(metricsLogProvider),
-      ),
-);
+      (ref) =>
+          (assetPath) => VisionModelManager(
+            config: ref.read(visionConfigProvider).withModelPath(assetPath),
+            log: ref.read(metricsLogProvider),
+          ),
+    );
 
 /// Çoklu model ölçümünü TERS sırada çalıştır (ısınma/termal kısıtlama etkisini görmek için).
 /// Oturumluk; kaydedilmez.
@@ -44,7 +46,8 @@ final benchPresetProvider = Provider<CapturePreset>(
 );
 
 final benchCameraFactoryProvider = Provider<BenchCamera Function()>(
-  (ref) => () => CameraBenchSource(ref.read(benchPresetProvider)),
+  (ref) =>
+      () => CameraBenchSource(ref.read(benchPresetProvider)),
 );
 
 /// Model-only ölçümde kullanılan sabit kare.
@@ -57,21 +60,22 @@ final benchAssetFrameProvider = Provider<Future<Uint8List> Function()>(
 );
 
 /// Süreç belleği (Android'de de çalışır); okunamazsa null.
-final benchMemoryProvider = Provider<({int? Function() rss, int? Function() peak})>(
-  (ref) => (
-    rss: () {
-      try {
-        return ProcessInfo.currentRss;
-      } catch (_) {
-        return null;
-      }
-    },
-    peak: () {
-      try {
-        return ProcessInfo.maxRss;
-      } catch (_) {
-        return null;
-      }
-    },
-  ),
-);
+final benchMemoryProvider =
+    Provider<({int? Function() rss, int? Function() peak})>(
+      (ref) => (
+        rss: () {
+          try {
+            return ProcessInfo.currentRss;
+          } catch (_) {
+            return null;
+          }
+        },
+        peak: () {
+          try {
+            return ProcessInfo.maxRss;
+          } catch (_) {
+            return null;
+          }
+        },
+      ),
+    );

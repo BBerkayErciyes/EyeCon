@@ -17,6 +17,7 @@ class FusedObstacle {
   final ThreatLevel level;
   final ObstacleSource source;
   final int? distanceMm;
+
   /// Söylenecek sınıf adı; null ise genel "engel".
   final String? className;
   final double? confidence;

@@ -190,8 +190,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Text(
                 settings.hasVerifiedContact
                     ? 'Doğrulandı: '
-                        '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
-                        ', ${settings.emergencyNumber}'
+                          '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
+                          ', ${settings.emergencyNumber}'
                     : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
@@ -243,8 +243,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               enableSuggestions: false,
               decoration: InputDecoration(
                 labelText: 'Gözlük Wi-Fi parolası',
-                helperText:
-                    pairing.hasPassphrase ? 'Kayıtlı parola gizli tutuluyor.' : null,
+                helperText: pairing.hasPassphrase
+                    ? 'Kayıtlı parola gizli tutuluyor.'
+                    : null,
                 errorText: _passphraseError,
                 border: const OutlineInputBorder(),
               ),

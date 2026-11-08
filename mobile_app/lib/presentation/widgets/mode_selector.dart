@@ -6,16 +6,16 @@ import '../../domain/entities/operating_mode.dart';
 import '../../domain/ports/mode_ports.dart';
 
 String modeLabel(OperatingMode mode) => switch (mode) {
-      OperatingMode.home => 'Ev',
-      OperatingMode.saver => 'Tasarruf',
-      OperatingMode.full => 'Tam',
-    };
+  OperatingMode.home => 'Ev',
+  OperatingMode.saver => 'Tasarruf',
+  OperatingMode.full => 'Tam',
+};
 
 String modeDescription(OperatingMode mode) => switch (mode) {
-      OperatingMode.home => 'Kamera kapalı; yalnızca mesafe sensörü uyarır.',
-      OperatingMode.saver => 'Yakın engelde görüntü alınır.',
-      OperatingMode.full => 'Kamera sürekli açık; en çok pil harcar.',
-    };
+  OperatingMode.home => 'Kamera kapalı; yalnızca mesafe sensörü uyarır.',
+  OperatingMode.saver => 'Yakın engelde görüntü alınır.',
+  OperatingMode.full => 'Kamera sürekli açık; en çok pil harcar.',
+};
 
 /// Ayarlar'daki çalışma modu seçici. Seçim mevcut `ModePort` üzerinden gider
 /// (gözlükte MODE_SET); arayüz iyimser güncelleme yapmaz, gösterilen mod
@@ -40,7 +40,8 @@ class ModeSelector extends ConsumerWidget {
           children: [
             Semantics(
               container: true,
-              label: 'Çalışma modu. Seçili: ${modeLabel(state.userMode)}. '
+              label:
+                  'Çalışma modu. Seçili: ${modeLabel(state.userMode)}. '
                   '${modeDescription(state.userMode)}'
                   '${limited ? ' Şu an geçerli mod: ${modeLabel(state.effective)}, otomatik sınırlandı.' : ''}',
               child: ExcludeSemantics(
@@ -74,8 +75,8 @@ class ModeSelector extends ConsumerWidget {
                 child: Text(
                   'Şu an geçerli: ${modeLabel(state.effective)} (otomatik sınırlandı).',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                 ),
               ),
           ],

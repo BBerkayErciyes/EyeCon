@@ -25,8 +25,12 @@ void main() {
 
   test('uyarı: yön, Türkçe sınıf adı ve santim', () {
     final announcement = formatter.format(
-      _obstacle(Direction.left, ThreatLevel.warning,
-          className: 'chair', distanceMm: 400),
+      _obstacle(
+        Direction.left,
+        ThreatLevel.warning,
+        className: 'chair',
+        distanceMm: 400,
+      ),
     )!;
 
     expect(announcement.text, 'Solda sandalye, 40 santim');
@@ -36,8 +40,12 @@ void main() {
 
   test('tehlike: "Dikkat!" öneki ve kritik öncelik', () {
     final announcement = formatter.format(
-      _obstacle(Direction.right, ThreatLevel.danger,
-          className: 'person', distanceMm: 300),
+      _obstacle(
+        Direction.right,
+        ThreatLevel.danger,
+        className: 'person',
+        distanceMm: 300,
+      ),
     )!;
 
     expect(announcement.text, 'Dikkat! Sağda insan, 30 santim');
@@ -71,7 +79,10 @@ void main() {
   });
 
   test('none seviyesi mesaj üretmez', () {
-    expect(formatter.format(_obstacle(Direction.left, ThreatLevel.none)), isNull);
+    expect(
+      formatter.format(_obstacle(Direction.left, ThreatLevel.none)),
+      isNull,
+    );
   });
 
   test('mesafe yuvarlama: santim, 1 metre, yarım metre adımları', () {

@@ -35,28 +35,24 @@ void main() {
     expect(queue.isSpeaking, isTrue);
   });
 
-  test('bekleyenler öncelik sırasına göre, eşitlikte geliş sırasına göre okunur',
-      () async {
-    queue.enqueue(_say('first', 'ilk'));
-    queue
-      ..enqueue(_say('low', 'düşük', AnnouncementPriority.low))
-      ..enqueue(_say('n1', 'normal 1'))
-      ..enqueue(_say('high', 'yüksek', AnnouncementPriority.high))
-      ..enqueue(_say('n2', 'normal 2'));
+  test(
+    'bekleyenler öncelik sırasına göre, eşitlikte geliş sırasına göre okunur',
+    () async {
+      queue.enqueue(_say('first', 'ilk'));
+      queue
+        ..enqueue(_say('low', 'düşük', AnnouncementPriority.low))
+        ..enqueue(_say('n1', 'normal 1'))
+        ..enqueue(_say('high', 'yüksek', AnnouncementPriority.high))
+        ..enqueue(_say('n2', 'normal 2'));
 
-    for (var i = 0; i < 5; i++) {
-      tts.finishCurrent();
-      await pumpEventQueue();
-    }
+      for (var i = 0; i < 5; i++) {
+        tts.finishCurrent();
+        await pumpEventQueue();
+      }
 
-    expect(tts.spoken, [
-      'ilk',
-      'yüksek',
-      'normal 1',
-      'normal 2',
-      'düşük',
-    ]);
-  });
+      expect(tts.spoken, ['ilk', 'yüksek', 'normal 1', 'normal 2', 'düşük']);
+    },
+  );
 
   test('kritik mesaj konuşan mesajı keser ve hemen okunur', () async {
     queue.enqueue(_say('n', 'normal'));
@@ -67,16 +63,19 @@ void main() {
     expect(tts.spoken, ['normal', 'dur!']);
   });
 
-  test('kesilebilir sistem mesajı, engel uyarısı gelince hemen kesilir', () async {
-    queue.enqueue(
-      const Announcement(key: 'sys', text: 'hazır', interruptible: true),
-    );
-    queue.enqueue(_say('left:chair', 'Solda sandalye'));
-    await pumpEventQueue();
+  test(
+    'kesilebilir sistem mesajı, engel uyarısı gelince hemen kesilir',
+    () async {
+      queue.enqueue(
+        const Announcement(key: 'sys', text: 'hazır', interruptible: true),
+      );
+      queue.enqueue(_say('left:chair', 'Solda sandalye'));
+      await pumpEventQueue();
 
-    expect(tts.stopCount, 1);
-    expect(tts.spoken, ['hazır', 'Solda sandalye']);
-  });
+      expect(tts.stopCount, 1);
+      expect(tts.spoken, ['hazır', 'Solda sandalye']);
+    },
+  );
 
   test('kesilebilir mesaj başka bir kesilebilir mesajı kesmez', () async {
     queue.enqueue(
@@ -136,9 +135,7 @@ void main() {
     await pumpEventQueue();
 
     now = now.add(const Duration(seconds: 1));
-    queue.enqueue(
-      _say('left:chair', 'dur!', AnnouncementPriority.critical),
-    );
+    queue.enqueue(_say('left:chair', 'dur!', AnnouncementPriority.critical));
 
     expect(tts.spoken, ['dikkat', 'dur!']);
     expect(queue.suppressedByCooldown, 0);
@@ -185,44 +182,49 @@ void main() {
     expect(failing.spoken, ['bozuk', 'sağlam']);
   });
 
-  test('started akışı her konuşma komutunda mesajı ve zamanı yayınlar', () async {
-    final events = <({Announcement announcement, DateTime at})>[];
-    queue.started.listen(events.add);
+  test(
+    'started akışı her konuşma komutunda mesajı ve zamanı yayınlar',
+    () async {
+      final events = <({Announcement announcement, DateTime at})>[];
+      queue.started.listen(events.add);
 
-    final trigger = now.subtract(const Duration(milliseconds: 300));
+      final trigger = now.subtract(const Duration(milliseconds: 300));
 
-    queue.enqueue(
-      Announcement(key: 'a', text: 'bir', triggeredAt: trigger),
-    );
-    await pumpEventQueue();
+      queue.enqueue(Announcement(key: 'a', text: 'bir', triggeredAt: trigger));
+      await pumpEventQueue();
 
-    expect(events.single.announcement.text, 'bir');
-    expect(events.single.at, now);
-    expect(events.single.at.difference(events.single.announcement.triggeredAt!),
-        const Duration(milliseconds: 300));
-  });
+      expect(events.single.announcement.text, 'bir');
+      expect(events.single.at, now);
+      expect(
+        events.single.at.difference(events.single.announcement.triggeredAt!),
+        const Duration(milliseconds: 300),
+      );
+    },
+  );
 
-  test('whenIdle: boştayken hemen, doluyken konuşma bitince tamamlanır',
-      () async {
-    await queue.whenIdle;
+  test(
+    'whenIdle: boştayken hemen, doluyken konuşma bitince tamamlanır',
+    () async {
+      await queue.whenIdle;
 
-    queue.enqueue(_say('a', 'bir'));
-    queue.enqueue(_say('b', 'iki'));
+      queue.enqueue(_say('a', 'bir'));
+      queue.enqueue(_say('b', 'iki'));
 
-    var idle = false;
-    queue.whenIdle.then((_) => idle = true);
+      var idle = false;
+      queue.whenIdle.then((_) => idle = true);
 
-    await pumpEventQueue();
-    expect(idle, isFalse);
+      await pumpEventQueue();
+      expect(idle, isFalse);
 
-    tts.finishCurrent();
-    await pumpEventQueue();
-    expect(idle, isFalse);
+      tts.finishCurrent();
+      await pumpEventQueue();
+      expect(idle, isFalse);
 
-    tts.finishCurrent();
-    await pumpEventQueue();
-    expect(idle, isTrue);
-  });
+      tts.finishCurrent();
+      await pumpEventQueue();
+      expect(idle, isTrue);
+    },
+  );
 
   test('resetCounters sayaçları sıfırlar', () async {
     queue.enqueue(_say('a', 'bir'));
@@ -236,21 +238,23 @@ void main() {
     expect(queue.droppedStale, 0);
   });
 
-  test('clear bekleyenleri ve cooldown kayıtlarını siler, kuyruk yeniden kullanılır',
-      () async {
-    queue.enqueue(_say('a', 'bir'));
-    queue.enqueue(_say('b', 'iki'));
+  test(
+    'clear bekleyenleri ve cooldown kayıtlarını siler, kuyruk yeniden kullanılır',
+    () async {
+      queue.enqueue(_say('a', 'bir'));
+      queue.enqueue(_say('b', 'iki'));
 
-    await queue.clear();
-    await pumpEventQueue();
+      await queue.clear();
+      await pumpEventQueue();
 
-    expect(queue.pendingCount, 0);
-    expect(tts.stopCount, 1);
+      expect(queue.pendingCount, 0);
+      expect(tts.stopCount, 1);
 
-    queue.enqueue(_say('a', 'bir'));
+      queue.enqueue(_say('a', 'bir'));
 
-    expect(tts.spoken, ['bir', 'bir']);
-  });
+      expect(tts.spoken, ['bir', 'bir']);
+    },
+  );
 
   test('dispose bekleyenleri siler ve konuşmayı durdurur', () async {
     queue.enqueue(_say('a', 'bir'));
@@ -276,18 +280,20 @@ void main() {
       exclusive: true,
     );
 
-    test('exclusive okuma, bekleme süresi dolsa da bayat sayılıp atılmaz',
-        () async {
-      queue.enqueue(_say('busy', 'meşgul', AnnouncementPriority.critical));
-      queue.enqueue(reading);
+    test(
+      'exclusive okuma, bekleme süresi dolsa da bayat sayılıp atılmaz',
+      () async {
+        queue.enqueue(_say('busy', 'meşgul', AnnouncementPriority.critical));
+        queue.enqueue(reading);
 
-      now = now.add(const Duration(seconds: 10));
-      tts.finishCurrent();
-      await pumpEventQueue();
+        now = now.add(const Duration(seconds: 10));
+        tts.finishCurrent();
+        await pumpEventQueue();
 
-      expect(tts.spoken, ['meşgul', 'uzun okuma']);
-      expect(queue.droppedStale, 0);
-    });
+        expect(tts.spoken, ['meşgul', 'uzun okuma']);
+        expect(queue.droppedStale, 0);
+      },
+    );
 
     test('okumayı normal kritik mesaj kesmez', () async {
       queue.enqueue(reading);
@@ -297,26 +303,28 @@ void main() {
       expect(tts.spoken, ['uzun okuma']);
     });
 
-    test('okumayı yalnızca urgent (Danger) keser ve interrupted yayınlanır',
-        () async {
-      final cut = <String>[];
+    test(
+      'okumayı yalnızca urgent (Danger) keser ve interrupted yayınlanır',
+      () async {
+        final cut = <String>[];
 
-      queue.interrupted.listen((a) => cut.add(a.key));
-      queue.enqueue(reading);
-      queue.enqueue(
-        const Announcement(
-          key: 'danger',
-          text: 'Dikkat! Önde sandalye',
-          priority: AnnouncementPriority.critical,
-          urgent: true,
-        ),
-      );
-      await pumpEventQueue();
+        queue.interrupted.listen((a) => cut.add(a.key));
+        queue.enqueue(reading);
+        queue.enqueue(
+          const Announcement(
+            key: 'danger',
+            text: 'Dikkat! Önde sandalye',
+            priority: AnnouncementPriority.critical,
+            urgent: true,
+          ),
+        );
+        await pumpEventQueue();
 
-      expect(tts.stopCount, 1);
-      expect(cut, ['ocr']);
-      expect(tts.spoken, ['uzun okuma', 'Dikkat! Önde sandalye']);
-    });
+        expect(tts.stopCount, 1);
+        expect(cut, ['ocr']);
+        expect(tts.spoken, ['uzun okuma', 'Dikkat! Önde sandalye']);
+      },
+    );
 
     test('dropPending: eşleşmeyen bekleyenler silinir, konuşan kalır', () {
       queue.enqueue(_say('speaking', 'konuşan'));

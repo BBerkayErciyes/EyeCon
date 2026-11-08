@@ -65,8 +65,10 @@ void main() {
       right: _reading(TofSide.right, 450),
     );
 
-    expect(result.map((o) => o.direction),
-        containsAll([Direction.left, Direction.right]));
+    expect(
+      result.map((o) => o.direction),
+      containsAll([Direction.left, Direction.right]),
+    );
     expect(result.every((o) => o.source == ObstacleSource.tofOnly), isTrue);
     expect(result.every((o) => o.className == null), isTrue);
   });
@@ -152,8 +154,7 @@ void main() {
       right: _reading(TofSide.right, 300),
     );
 
-    expect(result.map((o) => o.direction),
-        [Direction.right, Direction.left]);
+    expect(result.map((o) => o.direction), [Direction.right, Direction.left]);
   });
 
   test('histerezis: band sınırında seviye titremez', () {

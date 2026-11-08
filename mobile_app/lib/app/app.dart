@@ -13,10 +13,7 @@ class EyeConApp extends StatelessWidget {
     return MaterialApp(
       title: 'EyeCon',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: Colors.blue,
-      ),
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.blue),
       darkTheme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: Colors.blue,
@@ -43,7 +40,8 @@ class AppGate extends ConsumerWidget {
           : OnboardingPage(
               onFinished: () => ref.invalidate(onboardingDoneProvider),
             ),
-      loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (_, _) => const HomePage(),
     );
   }

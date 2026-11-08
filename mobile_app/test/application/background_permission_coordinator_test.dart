@@ -54,14 +54,16 @@ void main() {
 
   tearDown(() => queue.dispose());
 
-  test('bildirim izni yoksa önce açıklar, sonra sistem penceresini açar',
-      () async {
-    await coordinator.ensure(speak: true);
+  test(
+    'bildirim izni yoksa önce açıklar, sonra sistem penceresini açar',
+    () async {
+      await coordinator.ensure(speak: true);
 
-    expect(log.first, startsWith('say:Ekran kapalıyken de çalışabilmek'));
-    expect(log[1], 'notification:request');
-    expect(tts.spoken, hasLength(1));
-  });
+      expect(log.first, startsWith('say:Ekran kapalıyken de çalışabilmek'));
+      expect(log[1], 'notification:request');
+      expect(tts.spoken, hasLength(1));
+    },
+  );
 
   test('izin verilmişse hiçbir şey söylenmez ve istenmez', () async {
     background.notification = NotificationPermission.granted;

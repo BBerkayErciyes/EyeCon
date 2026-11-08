@@ -27,9 +27,9 @@ class Detection {
   });
 
   Detection withNameMode(NameMode mode) => Detection(
-        className: className,
-        confidence: confidence,
-        box: box,
-        nameMode: mode,
-      );
+    className: className,
+    confidence: confidence,
+    box: box,
+    nameMode: mode,
+  );
 }

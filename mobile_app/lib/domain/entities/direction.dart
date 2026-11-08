@@ -1,5 +1,1 @@
-enum Direction {
-  left,
-  center,
-  right,
-}
+enum Direction { left, center, right }

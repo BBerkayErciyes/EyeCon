@@ -10,10 +10,7 @@ enum WifiCredentialError {
 /// Gözlüğün SoftAP bilgileri için WPA2-PSK kuralları: SSID 1-32 bayt,
 /// parola 8-63 yazdırılabilir ASCII karakter. Alan geçerliyse hatası null'dır.
 ({WifiCredentialError? ssid, WifiCredentialError? passphrase})
-    validateWifiCredentials({
-  required String ssid,
-  required String passphrase,
-}) {
+validateWifiCredentials({required String ssid, required String passphrase}) {
   WifiCredentialError? ssidError;
   WifiCredentialError? passphraseError;
 

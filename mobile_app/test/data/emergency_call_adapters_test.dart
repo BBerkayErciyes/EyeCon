@@ -17,22 +17,24 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
 
-    test('placed -> callPlaced (onaysız arama); numara kanala iletilir',
-        () async {
-      MethodCall? received;
+    test(
+      'placed -> callPlaced (onaysız arama); numara kanala iletilir',
+      () async {
+        MethodCall? received;
 
-      respond((call) async {
-        received = call;
-        return 'placed';
-      });
+        respond((call) async {
+          received = call;
+          return 'placed';
+        });
 
-      expect(
-        await AndroidCallAdapter().call('+905551112233'),
-        SosOutcome.callPlaced,
-      );
-      expect(received!.method, 'call');
-      expect(received!.arguments, {'number': '+905551112233'});
-    });
+        expect(
+          await AndroidCallAdapter().call('+905551112233'),
+          SosOutcome.callPlaced,
+        );
+        expect(received!.method, 'call');
+        expect(received!.arguments, {'number': '+905551112233'});
+      },
+    );
 
     test('izin yoksa çevirici açılır -> awaitingUser', () async {
       respond((call) async => 'dialer');
@@ -80,8 +82,9 @@ void main() {
         SosOutcome.failed,
       );
       expect(
-        await IosCallAdapter(launcher: (_) async => throw StateError('x'))
-            .call('112'),
+        await IosCallAdapter(
+          launcher: (_) async => throw StateError('x'),
+        ).call('112'),
         SosOutcome.failed,
       );
     });

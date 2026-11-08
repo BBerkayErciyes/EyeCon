@@ -1,13 +1,6 @@
-enum TofSide {
-  left,
-  right,
-}
+enum TofSide { left, right }
 
-enum RangeStatus {
-  valid,
-  outOfRange,
-  invalid,
-}
+enum RangeStatus { valid, outOfRange, invalid }
 
 class DistanceReading {
   final TofSide side;

@@ -25,8 +25,14 @@ void main() {
     });
 
     test('geçerli ws ve wss adresleri kabul edilir ve uyarı verir', () {
-      final ws = DeviceConnectionConfig(uri: 'ws://10.0.2.2:8765/ws', isRelease: false);
-      final wss = DeviceConnectionConfig(uri: 'wss://pc.local:9000/x', isRelease: false);
+      final ws = DeviceConnectionConfig(
+        uri: 'ws://10.0.2.2:8765/ws',
+        isRelease: false,
+      );
+      final wss = DeviceConnectionConfig(
+        uri: 'wss://pc.local:9000/x',
+        isRelease: false,
+      );
 
       expect(ws.uri, Uri.parse('ws://10.0.2.2:8765/ws'));
       expect(ws.overridden, isTrue);
@@ -35,7 +41,13 @@ void main() {
     });
 
     test('ws/wss dışı şema ya da host yok reddedilir', () {
-      for (final bad in ['http://x:1/ws', 'tcp://x:1', 'x:8765/ws', 'ws://', '192.168.1.5']) {
+      for (final bad in [
+        'http://x:1/ws',
+        'tcp://x:1',
+        'x:8765/ws',
+        'ws://',
+        '192.168.1.5',
+      ]) {
         expect(
           () => DeviceConnectionConfig(uri: bad, isRelease: false),
           throwsArgumentError,
@@ -44,31 +56,47 @@ void main() {
       }
     });
 
-    test('EYECON_NET: none ağı atlar, wifi varsayılan, bilinmeyen değer reddedilir', () {
-      final none = DeviceConnectionConfig(net: 'none', isRelease: false);
+    test(
+      'EYECON_NET: none ağı atlar, wifi varsayılan, bilinmeyen değer reddedilir',
+      () {
+        final none = DeviceConnectionConfig(net: 'none', isRelease: false);
 
-      expect(none.skipNetwork, isTrue);
-      expect(none.overridden, isTrue);
-      expect(none.uri, WebSocketClientLink.defaultUri);
-      expect(DeviceConnectionConfig(net: 'wifi', isRelease: false).skipNetwork, isFalse);
-      expect(() => DeviceConnectionConfig(net: 'lan', isRelease: false), throwsArgumentError);
-    });
+        expect(none.skipNetwork, isTrue);
+        expect(none.overridden, isTrue);
+        expect(none.uri, WebSocketClientLink.defaultUri);
+        expect(
+          DeviceConnectionConfig(net: 'wifi', isRelease: false).skipNetwork,
+          isFalse,
+        );
+        expect(
+          () => DeviceConnectionConfig(net: 'lan', isRelease: false),
+          throwsArgumentError,
+        );
+      },
+    );
 
-    test('release derlemesinde geçersiz kılmalar yok sayılır (geçersiz olanlar bile)', () {
-      final config = DeviceConnectionConfig(
-        uri: 'ws://10.0.2.2:8765/ws',
-        net: 'none',
-        isRelease: true,
-      );
-      final garbage = DeviceConnectionConfig(uri: 'http://x', net: '??', isRelease: true);
+    test(
+      'release derlemesinde geçersiz kılmalar yok sayılır (geçersiz olanlar bile)',
+      () {
+        final config = DeviceConnectionConfig(
+          uri: 'ws://10.0.2.2:8765/ws',
+          net: 'none',
+          isRelease: true,
+        );
+        final garbage = DeviceConnectionConfig(
+          uri: 'http://x',
+          net: '??',
+          isRelease: true,
+        );
 
-      for (final c in [config, garbage]) {
-        expect(c.uri, WebSocketClientLink.defaultUri);
-        expect(c.skipNetwork, isFalse);
-        expect(c.overridden, isFalse);
-        expect(c.warning, isNull);
-      }
-    });
+        for (final c in [config, garbage]) {
+          expect(c.uri, WebSocketClientLink.defaultUri);
+          expect(c.skipNetwork, isFalse);
+          expect(c.overridden, isFalse);
+          expect(c.warning, isNull);
+        }
+      },
+    );
 
     test('fromEnvironment tanımsızken varsayılanı verir', () {
       final config = DeviceConnectionConfig.fromEnvironment(isRelease: false);
@@ -79,13 +107,18 @@ void main() {
   });
 
   group('sağlayıcı bağlantısı', () {
-    ProviderContainer containerFor(DeviceConnectionConfig config, FakeWsConnector connector) {
-      return ProviderContainer(overrides: [
-        appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
-        deviceConnectionConfigProvider.overrideWithValue(config),
-        wsConnectorProvider.overrideWithValue(connector.call),
-        deviceNetworkPortProvider.overrideWithValue(FakeDeviceNetwork()),
-      ]);
+    ProviderContainer containerFor(
+      DeviceConnectionConfig config,
+      FakeWsConnector connector,
+    ) {
+      return ProviderContainer(
+        overrides: [
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
+          deviceConnectionConfigProvider.overrideWithValue(config),
+          wsConnectorProvider.overrideWithValue(connector.call),
+          deviceNetworkPortProvider.overrideWithValue(FakeDeviceNetwork()),
+        ],
+      );
     }
 
     test('istemci ayardaki adrese bağlanır', () async {
@@ -104,7 +137,10 @@ void main() {
 
     test('varsayılan ayarda SoftAP adresi kullanılır', () async {
       final connector = FakeWsConnector();
-      final container = containerFor(DeviceConnectionConfig(isRelease: false), connector);
+      final container = containerFor(
+        DeviceConnectionConfig(isRelease: false),
+        connector,
+      );
       addTearDown(container.dispose);
 
       container.read(webSocketClientLinkProvider).start();
@@ -116,14 +152,20 @@ void main() {
     test('net=none: kayıtlı gözlük ve ağ katılımı olmadan başlar', () async {
       final connector = FakeWsConnector();
       final network = FakeDeviceNetwork();
-      final container = ProviderContainer(overrides: [
-        appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
-        deviceConnectionConfigProvider.overrideWithValue(
-          DeviceConnectionConfig(uri: 'ws://10.0.2.2:8765/ws', net: 'none', isRelease: false),
-        ),
-        wsConnectorProvider.overrideWithValue(connector.call),
-        deviceNetworkPortProvider.overrideWithValue(network),
-      ]);
+      final container = ProviderContainer(
+        overrides: [
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
+          deviceConnectionConfigProvider.overrideWithValue(
+            DeviceConnectionConfig(
+              uri: 'ws://10.0.2.2:8765/ws',
+              net: 'none',
+              isRelease: false,
+            ),
+          ),
+          wsConnectorProvider.overrideWithValue(connector.call),
+          deviceNetworkPortProvider.overrideWithValue(network),
+        ],
+      );
       addTearDown(container.dispose);
 
       final source = container.read(signalSourceProvider);
@@ -143,7 +185,10 @@ void main() {
     });
 
     test('net=wifi (varsayılan): kayıtlı gözlük şartı sürer', () async {
-      final container = containerFor(DeviceConnectionConfig(isRelease: false), FakeWsConnector());
+      final container = containerFor(
+        DeviceConnectionConfig(isRelease: false),
+        FakeWsConnector(),
+      );
       addTearDown(container.dispose);
 
       final source = container.read(signalSourceProvider);

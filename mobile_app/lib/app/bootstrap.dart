@@ -15,8 +15,9 @@ Future<DetectionPolicy> loadDetectionPolicy({
   Future<String> Function(String key)? loader,
 }) async {
   try {
-    final source =
-        await (loader ?? rootBundle.loadString)('assets/config/detection_policy.json');
+    final source = await (loader ?? rootBundle.loadString)(
+      'assets/config/detection_policy.json',
+    );
 
     return DetectionPolicy.fromJsonString(source);
   } catch (_) {
@@ -38,7 +39,8 @@ Future<List<Override>> persistenceOverrides({
 }) async {
   try {
     final dbFactory = factory ?? databaseFactory;
-    final dbPath = path ?? p.join(await dbFactory.getDatabasesPath(), 'eyecon.db');
+    final dbPath =
+        path ?? p.join(await dbFactory.getDatabasesPath(), 'eyecon.db');
     final db = await AppDatabase.open(factory: dbFactory, path: dbPath);
 
     final eventLog = SqliteEventLogRepository(db);
@@ -52,10 +54,13 @@ Future<List<Override>> persistenceOverrides({
     } catch (_) {}
 
     return [
-      settingsRepositoryProvider.overrideWithValue(SqliteSettingsRepository(db)),
+      settingsRepositoryProvider.overrideWithValue(
+        SqliteSettingsRepository(db),
+      ),
       eventLogRepositoryProvider.overrideWithValue(eventLog),
-      recognitionRepositoryProvider
-          .overrideWithValue(SqliteRecognitionRepository(db)),
+      recognitionRepositoryProvider.overrideWithValue(
+        SqliteRecognitionRepository(db),
+      ),
       deviceRepositoryProvider.overrideWithValue(SqliteDeviceRepository(db)),
       // Gözlük parolası SQLite'a değil Keystore/Keychain'e yazılır.
       secretStoreProvider.overrideWithValue(SecureStorageSecretStore()),

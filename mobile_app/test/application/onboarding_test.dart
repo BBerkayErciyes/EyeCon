@@ -41,15 +41,15 @@ void main() {
   late _InstantTts tts;
 
   List<Override> overrides() => [
-        settingsRepositoryProvider.overrideWithValue(settings),
-        secretStoreProvider.overrideWithValue(secrets),
-        deviceRepositoryProvider.overrideWithValue(devices),
-        cameraPermissionProvider.overrideWithValue(camera),
-        batteryOptimizationProvider.overrideWithValue(battery),
-        notificationPermissionProvider.overrideWithValue(background),
-        ttsProvider.overrideWithValue(tts),
-        metricsLogProvider.overrideWithValue((_) {}),
-      ];
+    settingsRepositoryProvider.overrideWithValue(settings),
+    secretStoreProvider.overrideWithValue(secrets),
+    deviceRepositoryProvider.overrideWithValue(devices),
+    cameraPermissionProvider.overrideWithValue(camera),
+    batteryOptimizationProvider.overrideWithValue(battery),
+    notificationPermissionProvider.overrideWithValue(background),
+    ttsProvider.overrideWithValue(tts),
+    metricsLogProvider.overrideWithValue((_) {}),
+  ];
 
   setUp(() {
     settings = InMemorySettingsRepository();
@@ -99,18 +99,20 @@ void main() {
       expect(state().step, OnboardingStep.finish, reason: 'son adımda kalır');
     });
 
-    test('izinler: kamera ve bildirim istenir, sonuç söylenir, pil adımına geçilir',
-        () async {
-      controller().next();
-      await controller().grantPermissions();
-      await pumpEventQueue();
+    test(
+      'izinler: kamera ve bildirim istenir, sonuç söylenir, pil adımına geçilir',
+      () async {
+        controller().next();
+        await controller().grantPermissions();
+        await pumpEventQueue();
 
-      expect(camera.requests, 1);
-      expect(background.requestCount, 1);
-      expect(state().step, OnboardingStep.battery);
-      expect(tts.spoken.last, startsWith('İzinler tamam.'));
-      expect(tts.spoken.last, contains('İkinci adım: pil ayarı'));
-    });
+        expect(camera.requests, 1);
+        expect(background.requestCount, 1);
+        expect(state().step, OnboardingStep.battery);
+        expect(tts.spoken.last, startsWith('İzinler tamam.'));
+        expect(tts.spoken.last, contains('İkinci adım: pil ayarı'));
+      },
+    );
 
     test('kamera reddedilirse açıkça söylenir ama kurulum sürer', () async {
       camera.granted = false;
@@ -132,18 +134,21 @@ void main() {
       expect(background.requestCount, 0);
     });
 
-    test('pil: kısıtlıysa istek açılır, kaldırılınca "Pil ayarı tamam."', () async {
-      controller()
-        ..next()
-        ..next();
+    test(
+      'pil: kısıtlıysa istek açılır, kaldırılınca "Pil ayarı tamam."',
+      () async {
+        controller()
+          ..next()
+          ..next();
 
-      await controller().requestBatteryExemption();
-      await pumpEventQueue();
+        await controller().requestBatteryExemption();
+        await pumpEventQueue();
 
-      expect(battery.requests, 1);
-      expect(state().step, OnboardingStep.glasses);
-      expect(tts.spoken.last, startsWith('Pil ayarı tamam.'));
-    });
+        expect(battery.requests, 1);
+        expect(state().step, OnboardingStep.glasses);
+        expect(tts.spoken.last, startsWith('Pil ayarı tamam.'));
+      },
+    );
 
     test('pil: kullanıcı reddederse uyarılır', () async {
       battery.afterRequest = BatteryOptimization.restricted;
@@ -169,39 +174,46 @@ void main() {
       expect(state().message, 'Pil ayarı tamam.');
     });
 
-    test('gözlük: geçersiz bilgi hata verir, kaydedilmez, adım değişmez',
-        () async {
-      controller()
-        ..next()
-        ..next()
-        ..next();
-      expect(state().step, OnboardingStep.glasses);
+    test(
+      'gözlük: geçersiz bilgi hata verir, kaydedilmez, adım değişmez',
+      () async {
+        controller()
+          ..next()
+          ..next()
+          ..next();
+        expect(state().step, OnboardingStep.glasses);
 
-      final error = await controller().pairGlasses(ssid: '', passphrase: 'kısa');
+        final error = await controller().pairGlasses(
+          ssid: '',
+          passphrase: 'kısa',
+        );
 
-      expect(error, contains('ağ adını girin'));
-      expect(error, contains('Parola 8 ile 63'));
-      expect(state().step, OnboardingStep.glasses);
-      expect(await devices.active(), isNull);
-    });
+        expect(error, contains('ağ adını girin'));
+        expect(error, contains('Parola 8 ile 63'));
+        expect(state().step, OnboardingStep.glasses);
+        expect(await devices.active(), isNull);
+      },
+    );
 
-    test('gözlük: geçerli bilgi kaydedilir (parola güvenli depoda) ve ilerler',
-        () async {
-      controller()
-        ..next()
-        ..next()
-        ..next();
+    test(
+      'gözlük: geçerli bilgi kaydedilir (parola güvenli depoda) ve ilerler',
+      () async {
+        controller()
+          ..next()
+          ..next()
+          ..next();
 
-      final error = await controller().pairGlasses(
-        ssid: 'EyeCon-1234',
-        passphrase: 'gizli-parola',
-      );
+        final error = await controller().pairGlasses(
+          ssid: 'EyeCon-1234',
+          passphrase: 'gizli-parola',
+        );
 
-      expect(error, isNull);
-      expect(state().step, OnboardingStep.finish);
-      expect((await devices.active())?.ssid, 'EyeCon-1234');
-      expect(await secrets.read('device_psk:EyeCon-1234'), 'gizli-parola');
-    });
+        expect(error, isNull);
+        expect(state().step, OnboardingStep.finish);
+        expect((await devices.active())?.ssid, 'EyeCon-1234');
+        expect(await secrets.read('device_psk:EyeCon-1234'), 'gizli-parola');
+      },
+    );
 
     test('finish kurulumu kalıcı işaretler; bir kez', () async {
       expect(await container.read(onboardingDoneProvider.future), isFalse);
@@ -247,73 +259,80 @@ void main() {
       expect(tts.spoken.first, startsWith('EyeCon kurulumuna hoş geldiniz'));
     });
 
-    testWidgets('kurulum yapılmışsa doğrudan ana ekran açılır (bir kez çalışır)',
-        (tester) async {
-      await settings.save(const UserSettings(onboardingDone: true));
+    testWidgets(
+      'kurulum yapılmışsa doğrudan ana ekran açılır (bir kez çalışır)',
+      (tester) async {
+        await settings.save(const UserSettings(onboardingDone: true));
 
-      await pumpApp(tester);
+        await pumpApp(tester);
 
-      expect(find.byType(HomePage), findsOneWidget);
-      expect(find.byType(OnboardingPage), findsNothing);
-    });
+        expect(find.byType(HomePage), findsOneWidget);
+        expect(find.byType(OnboardingPage), findsNothing);
+      },
+    );
 
-    testWidgets('tüm adımlar: izin, pil, gözlük, bitir -> ana ekran ve kalıcı',
-        (tester) async {
-      await pumpApp(tester);
+    testWidgets(
+      'tüm adımlar: izin, pil, gözlük, bitir -> ana ekran ve kalıcı',
+      (tester) async {
+        await pumpApp(tester);
 
-      await tester.tap(find.text('Başla'));
-      await tester.pumpAndSettle();
-      expect(find.text('Kurulum · 2/5'), findsOneWidget);
-
-      await tester.tap(find.text('Devam'));
-      await tester.pumpAndSettle();
-      expect(find.text('Kurulum · 3/5'), findsOneWidget);
-      expect(camera.requests, 1);
-
-      await tester.tap(find.text('Devam'));
-      await tester.pumpAndSettle();
-      expect(find.text('Kurulum · 4/5'), findsOneWidget);
-      expect(battery.requests, 1);
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)'),
-        'EyeCon-1234',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Gözlük Wi-Fi parolası'),
-        'gizli-parola',
-      );
-      await tester.tap(find.text('Gözlüğü kaydet'));
-      await tester.pumpAndSettle();
-      expect(find.text('Kurulum · 5/5'), findsOneWidget);
-
-      await tester.tap(find.text('Bitir'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(HomePage), findsOneWidget);
-      expect((await settings.load()).onboardingDone, isTrue);
-    });
-
-    testWidgets('geçersiz gözlük bilgisi sayfada hata gösterir ve adımda kalır',
-        (tester) async {
-      await pumpApp(tester);
-
-      for (var i = 0; i < 3; i++) {
-        await tester.tap(find.text(i == 0 ? 'Başla' : 'Atla'));
+        await tester.tap(find.text('Başla'));
         await tester.pumpAndSettle();
-      }
+        expect(find.text('Kurulum · 2/5'), findsOneWidget);
 
-      expect(find.text('Kurulum · 4/5'), findsOneWidget);
+        await tester.tap(find.text('Devam'));
+        await tester.pumpAndSettle();
+        expect(find.text('Kurulum · 3/5'), findsOneWidget);
+        expect(camera.requests, 1);
 
-      await tester.tap(find.text('Gözlüğü kaydet'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Devam'));
+        await tester.pumpAndSettle();
+        expect(find.text('Kurulum · 4/5'), findsOneWidget);
+        expect(battery.requests, 1);
 
-      expect(find.text('Kurulum · 4/5'), findsOneWidget);
-      expect(find.textContaining('ağ adını girin'), findsWidgets);
-    });
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)'),
+          'EyeCon-1234',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Gözlük Wi-Fi parolası'),
+          'gizli-parola',
+        );
+        await tester.tap(find.text('Gözlüğü kaydet'));
+        await tester.pumpAndSettle();
+        expect(find.text('Kurulum · 5/5'), findsOneWidget);
 
-    testWidgets('"Kurulumu atla" ana ekrana geçer ve bir daha açılmaz',
-        (tester) async {
+        await tester.tap(find.text('Bitir'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HomePage), findsOneWidget);
+        expect((await settings.load()).onboardingDone, isTrue);
+      },
+    );
+
+    testWidgets(
+      'geçersiz gözlük bilgisi sayfada hata gösterir ve adımda kalır',
+      (tester) async {
+        await pumpApp(tester);
+
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(find.text(i == 0 ? 'Başla' : 'Atla'));
+          await tester.pumpAndSettle();
+        }
+
+        expect(find.text('Kurulum · 4/5'), findsOneWidget);
+
+        await tester.tap(find.text('Gözlüğü kaydet'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kurulum · 4/5'), findsOneWidget);
+        expect(find.textContaining('ağ adını girin'), findsWidgets);
+      },
+    );
+
+    testWidgets('"Kurulumu atla" ana ekrana geçer ve bir daha açılmaz', (
+      tester,
+    ) async {
       await pumpApp(tester);
 
       await tester.tap(find.text('Kurulumu atla'));
@@ -323,8 +342,9 @@ void main() {
       expect((await settings.load()).onboardingDone, isTrue);
     });
 
-    testWidgets('Ayarlar\'dan "Kurulumu yeniden çalıştır" kurulumu açar',
-        (tester) async {
+    testWidgets('Ayarlar\'dan "Kurulumu yeniden çalıştır" kurulumu açar', (
+      tester,
+    ) async {
       await settings.save(const UserSettings(onboardingDone: true));
       await pumpApp(tester);
 
@@ -357,7 +377,10 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
     void respond(Object? Function(String method) handler) {
-      messenger.setMockMethodCallHandler(channel, (call) async => handler(call.method));
+      messenger.setMockMethodCallHandler(
+        channel,
+        (call) async => handler(call.method),
+      );
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
 
@@ -369,7 +392,10 @@ void main() {
       }.entries) {
         respond((_) => entry.key);
 
-        expect(await AndroidBackgroundAdapter().optimizationStatus(), entry.value);
+        expect(
+          await AndroidBackgroundAdapter().optimizationStatus(),
+          entry.value,
+        );
       }
     });
 

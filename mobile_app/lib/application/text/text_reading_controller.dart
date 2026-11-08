@@ -182,15 +182,17 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   void _logEvent(BarcodeResult barcode) {
     try {
-      ref.read(eventLoggerProvider).log(
-        EventType.barcode,
-        payload: {
-          'format': barcode.format,
-          'value': barcode.value.length > 64
-              ? barcode.value.substring(0, 64)
-              : barcode.value,
-        },
-      );
+      ref
+          .read(eventLoggerProvider)
+          .log(
+            EventType.barcode,
+            payload: {
+              'format': barcode.format,
+              'value': barcode.value.length > 64
+                  ? barcode.value.substring(0, 64)
+                  : barcode.value,
+            },
+          );
     } catch (_) {
       // Günlük yazılamazsa okuma etkilenmemeli.
     }

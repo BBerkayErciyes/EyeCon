@@ -50,25 +50,25 @@ String describeEvent(EventLogEntry entry) {
 }
 
 String _mode(String name) => switch (name) {
-      'home' => 'ev',
-      'saver' => 'tasarruf',
-      'full' => 'tam',
-      _ => name,
-    };
+  'home' => 'ev',
+  'saver' => 'tasarruf',
+  'full' => 'tam',
+  _ => name,
+};
 
 String _direction(String name) => switch (name) {
-      'left' => 'solda',
-      'right' => 'sağda',
-      'center' => 'önde',
-      _ => '',
-    };
+  'left' => 'solda',
+  'right' => 'sağda',
+  'center' => 'önde',
+  _ => '',
+};
 
 /// "14:05" biçimi.
 String clockText(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
 String recognitionKindLabel(RecognitionKind kind) => switch (kind) {
-      RecognitionKind.object => 'Nesne',
-      RecognitionKind.text => 'Metin',
-      RecognitionKind.barcode => 'Barkod',
-    };
+  RecognitionKind.object => 'Nesne',
+  RecognitionKind.text => 'Metin',
+  RecognitionKind.barcode => 'Barkod',
+};

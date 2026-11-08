@@ -41,30 +41,32 @@ final mockDeviceEventsProvider = Provider<MockDeviceEvents>(
 /// bağlantısından, telefon modunda yok.
 final Provider<DeviceEventPort> deviceEventPortProvider =
     Provider<DeviceEventPort>((ref) {
-  switch (ref.watch(appEnvironmentProvider)) {
-    case AppEnvironment.mock:
-      return ref.watch(mockDeviceEventsProvider);
-    case AppEnvironment.device:
-      return WsDeviceEvents(ref.watch(webSocketClientLinkProvider));
-    case AppEnvironment.phone:
-      return const NoDeviceEvents();
-  }
-});
+      switch (ref.watch(appEnvironmentProvider)) {
+        case AppEnvironment.mock:
+          return ref.watch(mockDeviceEventsProvider);
+        case AppEnvironment.device:
+          return WsDeviceEvents(ref.watch(webSocketClientLinkProvider));
+        case AppEnvironment.phone:
+          return const NoDeviceEvents();
+      }
+    });
 
 final Provider<DeviceStatusPort> deviceStatusPortProvider =
     Provider<DeviceStatusPort>((ref) {
-  switch (ref.watch(appEnvironmentProvider)) {
-    case AppEnvironment.mock:
-      return MockDeviceStatus(ref.watch(scenarioEngineProvider));
-    case AppEnvironment.device:
-      return WsDeviceStatus(ref.watch(webSocketClientLinkProvider));
-    case AppEnvironment.phone:
-      return const NoDeviceStatus();
-  }
-});
+      switch (ref.watch(appEnvironmentProvider)) {
+        case AppEnvironment.mock:
+          return MockDeviceStatus(ref.watch(scenarioEngineProvider));
+        case AppEnvironment.device:
+          return WsDeviceStatus(ref.watch(webSocketClientLinkProvider));
+        case AppEnvironment.phone:
+          return const NoDeviceStatus();
+      }
+    });
 
 /// Yerel simülasyon (`phone`/`mock`); başlatma/durdurma `AssistantController`'ın işidir.
-final Provider<LocalModePort> localModePortProvider = Provider<LocalModePort>((ref) {
+final Provider<LocalModePort> localModePortProvider = Provider<LocalModePort>((
+  ref,
+) {
   final port = LocalModePort(
     ref.watch(modeControllerProvider),
     status: ref.watch(deviceStatusPortProvider),
@@ -99,7 +101,9 @@ final sosDryRunProvider = Provider<bool>((ref) {
   );
 
   if (enabled) {
-    debugPrint('UYARI: SOS deneme modu açık (EYECON_SOS_DRY_RUN), arama yapılmaz.');
+    debugPrint(
+      'UYARI: SOS deneme modu açık (EYECON_SOS_DRY_RUN), arama yapılmaz.',
+    );
   }
 
   return enabled;

@@ -24,19 +24,28 @@ void main() {
       ProviderScope(
         overrides: [
           modePortProvider.overrideWithValue(mode),
-          settingsRepositoryProvider.overrideWithValue(InMemorySettingsRepository()),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(),
+          ),
         ],
         child: MaterialApp(
           home: wholePage
               ? const SettingsPage()
-              : const Scaffold(body: Padding(padding: EdgeInsets.all(16), child: ModeSelector())),
+              : const Scaffold(
+                  body: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: ModeSelector(),
+                  ),
+                ),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Ayarlar sayfasında "Çalışma modu" bölümü vardır', (tester) async {
+  testWidgets('Ayarlar sayfasında "Çalışma modu" bölümü vardır', (
+    tester,
+  ) async {
     await pump(tester, wholePage: true);
 
     expect(find.text('Çalışma modu'), findsOneWidget);
@@ -44,7 +53,10 @@ void main() {
   });
 
   testWidgets('mevcut kullanıcı modu seçili gösterilir', (tester) async {
-    mode.state = const ModeState(userMode: OperatingMode.saver, power: PowerState.active);
+    mode.state = const ModeState(
+      userMode: OperatingMode.saver,
+      power: PowerState.active,
+    );
 
     await pump(tester);
 
@@ -65,8 +77,9 @@ void main() {
     expect(mode.setModes, [OperatingMode.full]);
   });
 
-  testWidgets('iyimser güncelleme yok: seçili mod portun bildirdiği moddur',
-      (tester) async {
+  testWidgets('iyimser güncelleme yok: seçili mod portun bildirdiği moddur', (
+    tester,
+  ) async {
     await pump(tester);
 
     await tester.tap(find.text('Tam'));
@@ -78,7 +91,13 @@ void main() {
 
     expect(button.selected, {OperatingMode.home}, reason: 'MODE_STATE gelmedi');
 
-    mode.emit(const ModeState(userMode: OperatingMode.full, power: PowerState.active, effective: OperatingMode.full));
+    mode.emit(
+      const ModeState(
+        userMode: OperatingMode.full,
+        power: PowerState.active,
+        effective: OperatingMode.full,
+      ),
+    );
     await tester.pumpAndSettle();
 
     button = tester.widget<SegmentedButton<OperatingMode>>(
@@ -99,8 +118,9 @@ void main() {
     expect(find.textContaining('Tam modu şu an seçilemiyor'), findsOneWidget);
   });
 
-  testWidgets('pil nedeniyle sınırlıysa geçerli mod ayrıca gösterilir',
-      (tester) async {
+  testWidgets('pil nedeniyle sınırlıysa geçerli mod ayrıca gösterilir', (
+    tester,
+  ) async {
     mode.state = const ModeState(
       userMode: OperatingMode.full,
       effective: OperatingMode.saver,

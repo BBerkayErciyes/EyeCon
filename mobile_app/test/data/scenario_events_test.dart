@@ -73,47 +73,47 @@ void main() {
       ticks((s * 1000 / engine.tickInterval.inMilliseconds).round());
 
   group('olaylar', () {
-    test('düğme, pil, SOS ve bağlantı olayları zamanı gelince yayınlanır',
-        () async {
-      await engine.play(
-        _scenario(
-          events: [
-            ScenarioEvent.button(
-              const Duration(seconds: 1),
-              ButtonGesture.triple,
-            ),
-            ScenarioEvent.battery(const Duration(seconds: 2), 14),
-            ScenarioEvent.sos(const Duration(seconds: 3)),
-            ScenarioEvent.connection(const Duration(seconds: 4), false),
-          ],
-        ),
-        autoTick: false,
-      );
+    test(
+      'düğme, pil, SOS ve bağlantı olayları zamanı gelince yayınlanır',
+      () async {
+        await engine.play(
+          _scenario(
+            events: [
+              ScenarioEvent.button(
+                const Duration(seconds: 1),
+                ButtonGesture.triple,
+              ),
+              ScenarioEvent.battery(const Duration(seconds: 2), 14),
+              ScenarioEvent.sos(const Duration(seconds: 3)),
+              ScenarioEvent.connection(const Duration(seconds: 4), false),
+            ],
+          ),
+          autoTick: false,
+        );
 
-      await seconds(0.9);
-      expect(buttons, isEmpty);
+        await seconds(0.9);
+        expect(buttons, isEmpty);
 
-      await seconds(0.2);
-      expect(buttons.single.gesture, ButtonGesture.triple);
+        await seconds(0.2);
+        expect(buttons.single.gesture, ButtonGesture.triple);
 
-      await seconds(1);
-      expect(statuses.single.batteryPercent, 14);
-      expect(sos, isEmpty);
+        await seconds(1);
+        expect(statuses.single.batteryPercent, 14);
+        expect(sos, isEmpty);
 
-      await seconds(1);
-      expect(sos, hasLength(1));
-      expect(connection, isEmpty);
+        await seconds(1);
+        expect(sos, hasLength(1));
+        expect(connection, isEmpty);
 
-      await seconds(1);
-      expect(connection, [false]);
-    });
+        await seconds(1);
+        expect(connection, [false]);
+      },
+    );
 
     test('her olay yalnızca bir kez yayınlanır', () async {
       await engine.play(
         _scenario(
-          events: [
-            ScenarioEvent.button(Duration.zero, ButtonGesture.single),
-          ],
+          events: [ScenarioEvent.button(Duration.zero, ButtonGesture.single)],
         ),
         autoTick: false,
       );
@@ -164,29 +164,33 @@ void main() {
       expect(frames, isEmpty);
     });
 
-    test('Saver: yakın engelde kare gelir; uzakta gelmez (mevcut davranış)',
-        () async {
-      await engine.play(_scenario(leftMm: 3500), autoTick: false);
-      await seconds(3);
-      expect(frames, isEmpty);
+    test(
+      'Saver: yakın engelde kare gelir; uzakta gelmez (mevcut davranış)',
+      () async {
+        await engine.play(_scenario(leftMm: 3500), autoTick: false);
+        await seconds(3);
+        expect(frames, isEmpty);
 
-      await engine.play(_scenario(leftMm: 800), autoTick: false);
-      await seconds(0.2);
-      expect(frames, hasLength(1));
-    });
+        await engine.play(_scenario(leftMm: 800), autoTick: false);
+        await seconds(0.2);
+        expect(frames, hasLength(1));
+      },
+    );
 
-    test('Saver: onay gelmeden ikinci kare gitmez (onaylı geri basınç)',
-        () async {
-      await engine.play(_scenario(leftMm: 800), autoTick: false);
-      await seconds(0.9);
+    test(
+      'Saver: onay gelmeden ikinci kare gitmez (onaylı geri basınç)',
+      () async {
+        await engine.play(_scenario(leftMm: 800), autoTick: false);
+        await seconds(0.9);
 
-      expect(frames, hasLength(1));
+        expect(frames, hasLength(1));
 
-      engine.acknowledge(frames.single.sequence);
-      await seconds(0.7);
+        engine.acknowledge(frames.single.sequence);
+        await seconds(0.7);
 
-      expect(frames, hasLength(2));
-    });
+        expect(frames, hasLength(2));
+      },
+    );
 
     test('Full: ToF uzak olsa da sürekli akar ve onay gerektirmez', () async {
       mode = OperatingMode.full;

@@ -24,7 +24,9 @@ class SearchModeController {
         ? 'Arama modu kapatıldı. Engel uyarıları açık.'
         : 'Arama modu: ${target.label} aranıyor. Diğer engel uyarıları kapalı.';
 
-    _ref.read(announcementQueueProvider).enqueue(
+    _ref
+        .read(announcementQueueProvider)
+        .enqueue(
           Announcement(
             key: 'search:mode:${target?.className}',
             text: text,

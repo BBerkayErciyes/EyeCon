@@ -62,51 +62,55 @@ void main() {
     await adapter.send(_command(HapticPattern.rapid, intensity: 255));
 
     expect(vibrator.calls.single.pattern, [0, 90, 60, 90, 60, 90, 60, 250]);
-    expect(
-      vibrator.calls.single.intensities,
-      [0, 255, 0, 255, 0, 255, 0, 255],
-    );
+    expect(vibrator.calls.single.intensities, [0, 255, 0, 255, 0, 255, 0, 255]);
   });
 
-  test('continuous tehlike desenine, pulse "aranan eşya" desenine eşlenir',
-      () async {
-    await adapter.send(_command(HapticPattern.continuous));
-    now = now.add(const Duration(seconds: 5));
-    await adapter.send(_command(HapticPattern.pulse, intensity: 255));
+  test(
+    'continuous tehlike desenine, pulse "aranan eşya" desenine eşlenir',
+    () async {
+      await adapter.send(_command(HapticPattern.continuous));
+      now = now.add(const Duration(seconds: 5));
+      await adapter.send(_command(HapticPattern.pulse, intensity: 255));
 
-    expect(vibrator.calls.first.pattern.length, 8);
-    expect(vibrator.calls.last.pattern, [0, 500]);
-    expect(vibrator.calls.last.intensities, [0, 255]);
-  });
+      expect(vibrator.calls.first.pattern.length, 8);
+      expect(vibrator.calls.last.pattern, [0, 500]);
+      expect(vibrator.calls.last.intensities, [0, 255]);
+    },
+  );
 
-  test('aranan eşya titreşimi uyarıyı keser, uyarı onu kesmez; tehlike ikisini keser',
-      () async {
-    await adapter.send(_command(HapticPattern.doublePulse));
+  test(
+    'aranan eşya titreşimi uyarıyı keser, uyarı onu kesmez; tehlike ikisini keser',
+    () async {
+      await adapter.send(_command(HapticPattern.doublePulse));
 
-    now = now.add(const Duration(milliseconds: 50));
-    await adapter.send(_command(HapticPattern.pulse));
-    expect(vibrator.calls, hasLength(2));
+      now = now.add(const Duration(milliseconds: 50));
+      await adapter.send(_command(HapticPattern.pulse));
+      expect(vibrator.calls, hasLength(2));
 
-    now = now.add(const Duration(milliseconds: 50));
-    await adapter.send(_command(HapticPattern.doublePulse));
-    expect(vibrator.calls, hasLength(2));
+      now = now.add(const Duration(milliseconds: 50));
+      await adapter.send(_command(HapticPattern.doublePulse));
+      expect(vibrator.calls, hasLength(2));
 
-    now = now.add(const Duration(milliseconds: 50));
-    await adapter.send(_command(HapticPattern.rapid, intensity: 255));
-    expect(vibrator.calls, hasLength(3));
-  });
+      now = now.add(const Duration(milliseconds: 50));
+      await adapter.send(_command(HapticPattern.rapid, intensity: 255));
+      expect(vibrator.calls, hasLength(3));
+    },
+  );
 
-  test('sol ve sağ aynı titreşimi üretir (telefonda taraf ayrımı yok)', () async {
-    await adapter.send(
-      _command(HapticPattern.doublePulse, side: HapticSide.left),
-    );
-    now = now.add(const Duration(seconds: 5));
-    await adapter.send(
-      _command(HapticPattern.doublePulse, side: HapticSide.right),
-    );
+  test(
+    'sol ve sağ aynı titreşimi üretir (telefonda taraf ayrımı yok)',
+    () async {
+      await adapter.send(
+        _command(HapticPattern.doublePulse, side: HapticSide.left),
+      );
+      now = now.add(const Duration(seconds: 5));
+      await adapter.send(
+        _command(HapticPattern.doublePulse, side: HapticSide.right),
+      );
 
-    expect(vibrator.calls.first.pattern, vibrator.calls.last.pattern);
-  });
+      expect(vibrator.calls.first.pattern, vibrator.calls.last.pattern);
+    },
+  );
 
   test('genlik kontrolü yoksa şiddet listesi boş gönderilir', () async {
     vibrator.amplitude = false;

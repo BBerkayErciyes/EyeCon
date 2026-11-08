@@ -11,17 +11,28 @@ import 'package:mobile_app/presentation/widgets/activity_cards.dart';
 
 import '../fakes/fakes.dart';
 
-EventLogEntry entry(EventType type, [Map<String, Object?> payload = const {}]) =>
+EventLogEntry entry(
+  EventType type, [
+  Map<String, Object?> payload = const {},
+]) =>
     EventLogEntry(at: DateTime(2026, 1, 1, 9, 5), type: type, payload: payload);
 
 void main() {
   group('describeEvent', () {
     test('Türkçe kısa metinler', () {
       expect(describeEvent(entry(EventType.connect)), 'Gözlük bağlandı');
-      expect(describeEvent(entry(EventType.disconnect)), 'Gözlük bağlantısı koptu');
-      expect(describeEvent(entry(EventType.handshakeFail)), 'Uyumsuz gözlük yazılımı');
       expect(
-        describeEvent(entry(EventType.modeChange, {'effective': 'saver', 'user': 'full'})),
+        describeEvent(entry(EventType.disconnect)),
+        'Gözlük bağlantısı koptu',
+      );
+      expect(
+        describeEvent(entry(EventType.handshakeFail)),
+        'Uyumsuz gözlük yazılımı',
+      );
+      expect(
+        describeEvent(
+          entry(EventType.modeChange, {'effective': 'saver', 'user': 'full'}),
+        ),
         'Mod: tasarruf',
       );
       expect(
@@ -37,18 +48,27 @@ void main() {
         'SOS: arama yapılamadı',
       );
       expect(
-        describeEvent(entry(EventType.battery, {'percent': 14, 'level': 'low'})),
+        describeEvent(
+          entry(EventType.battery, {'percent': 14, 'level': 'low'}),
+        ),
         'Pil düşük: %14',
       );
       expect(
-        describeEvent(entry(EventType.battery, {'percent': 4, 'level': 'critical'})),
+        describeEvent(
+          entry(EventType.battery, {'percent': 4, 'level': 'critical'}),
+        ),
         'Pil kritik: %4',
       );
       expect(
-        describeEvent(entry(EventType.obstacle, {'direction': 'left', 'class': 'sandalye'})),
+        describeEvent(
+          entry(EventType.obstacle, {'direction': 'left', 'class': 'sandalye'}),
+        ),
         'Engel: solda sandalye',
       );
-      expect(describeEvent(entry(EventType.obstacle, {'direction': 'center'})), 'Engel: önde');
+      expect(
+        describeEvent(entry(EventType.obstacle, {'direction': 'center'})),
+        'Engel: önde',
+      );
       expect(describeEvent(entry(EventType.barcode)), 'Barkod okundu');
     });
 
@@ -71,11 +91,11 @@ void main() {
     ActivityState state() => container.read(recentActivityControllerProvider);
 
     ProviderContainer make() => ProviderContainer(
-          overrides: [
-            eventLogRepositoryProvider.overrideWithValue(log),
-            recognitionRepositoryProvider.overrideWithValue(recognitions),
-          ],
-        );
+      overrides: [
+        eventLogRepositoryProvider.overrideWithValue(log),
+        recognitionRepositoryProvider.overrideWithValue(recognitions),
+      ],
+    );
 
     setUp(() {
       log = InMemoryEventLogRepository();
@@ -122,7 +142,9 @@ void main() {
       expect(state().events, hasLength(5));
       expect(state().events.first.payload['n'], 5, reason: 'en yeni önce');
 
-      await container.read(recognitionFeedProvider).add(
+      await container
+          .read(recognitionFeedProvider)
+          .add(
             RecognitionRecord(
               at: DateTime(2026, 1, 1, 10),
               kind: RecognitionKind.barcode,
@@ -135,52 +157,67 @@ void main() {
       expect(state().lastResult?.kind, RecognitionKind.barcode);
     });
 
-    testWidgets('kartlar: boşken "Henüz etkinlik yok", sonuç varken özet ve Tekrar oku',
-        (tester) async {
-      final tts = FakeTts();
+    testWidgets(
+      'kartlar: boşken "Henüz etkinlik yok", sonuç varken özet ve Tekrar oku',
+      (tester) async {
+        final tts = FakeTts();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            eventLogRepositoryProvider.overrideWithValue(InMemoryEventLogRepository()),
-            recognitionRepositoryProvider.overrideWithValue(InMemoryRecognitionRepository()),
-            ttsProvider.overrideWithValue(tts),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: Column(children: [LastResultCard(), RecentActivityCard()]),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              eventLogRepositoryProvider.overrideWithValue(
+                InMemoryEventLogRepository(),
+              ),
+              recognitionRepositoryProvider.overrideWithValue(
+                InMemoryRecognitionRepository(),
+              ),
+              ttsProvider.overrideWithValue(tts),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [LastResultCard(), RecentActivityCard()],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Henüz etkinlik yok.'), findsOneWidget);
-      expect(find.text('Tekrar oku'), findsNothing);
+        expect(find.text('Henüz etkinlik yok.'), findsOneWidget);
+        expect(find.text('Tekrar oku'), findsNothing);
 
-      final scope = ProviderScope.containerOf(tester.element(find.byType(LastResultCard)));
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(LastResultCard)),
+        );
 
-      scope.read(eventLoggerProvider).log(EventType.connect);
-      await scope.read(recognitionFeedProvider).add(
-            RecognitionRecord(
-              at: DateTime(2026, 1, 1, 14, 30),
-              kind: RecognitionKind.text,
-              trigger: RecognitionTrigger.ui,
-              summary: 'Çıkış',
-            ),
-          );
-      await tester.pumpAndSettle();
+        scope.read(eventLoggerProvider).log(EventType.connect);
+        await scope
+            .read(recognitionFeedProvider)
+            .add(
+              RecognitionRecord(
+                at: DateTime(2026, 1, 1, 14, 30),
+                kind: RecognitionKind.text,
+                trigger: RecognitionTrigger.ui,
+                summary: 'Çıkış',
+              ),
+            );
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('Son sonuç · Metin · 14:30'), findsOneWidget);
-      expect(find.text('Çıkış'), findsOneWidget);
-      expect(find.textContaining('Gözlük bağlandı'), findsOneWidget);
+        expect(
+          find.textContaining('Son sonuç · Metin · 14:30'),
+          findsOneWidget,
+        );
+        expect(find.text('Çıkış'), findsOneWidget);
+        expect(find.textContaining('Gözlük bağlandı'), findsOneWidget);
 
-      await tester.tap(find.text('Tekrar oku'));
-      await tester.pump();
+        await tester.tap(find.text('Tekrar oku'));
+        await tester.pump();
 
-      expect(tts.spoken, ['Çıkış']);
-    });
+        expect(tts.spoken, ['Çıkış']);
+      },
+    );
   });
 }

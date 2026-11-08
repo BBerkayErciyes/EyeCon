@@ -9,8 +9,9 @@ import '../../domain/ports/device_network_port.dart';
 /// kaybı ve geri dönüşü `eyecon/network_events` olay kanalından gelir.
 class AndroidNetworkAdapter implements DeviceNetworkPort {
   static const MethodChannel defaultChannel = MethodChannel('eyecon/network');
-  static const EventChannel defaultEvents =
-      EventChannel('eyecon/network_events');
+  static const EventChannel defaultEvents = EventChannel(
+    'eyecon/network_events',
+  );
 
   final MethodChannel _channel;
   final EventChannel _events;
@@ -22,8 +23,8 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
   StreamSubscription<dynamic>? _eventSubscription;
 
   AndroidNetworkAdapter({MethodChannel? channel, EventChannel? events})
-      : _channel = channel ?? defaultChannel,
-        _events = events ?? defaultEvents;
+    : _channel = channel ?? defaultChannel,
+      _events = events ?? defaultEvents;
 
   @override
   NetworkState get state => _state;
@@ -77,17 +78,16 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
   }
 
   void _listenForEvents() {
-    _eventSubscription ??= _events.receiveBroadcastStream().listen(
-      (Object? event) {
-        switch (event) {
-          case 'joined':
-            _setState(NetworkState.joined);
-          case 'lost':
-            _setState(NetworkState.lost);
-        }
-      },
-      onError: (Object _) {},
-    );
+    _eventSubscription ??= _events.receiveBroadcastStream().listen((
+      Object? event,
+    ) {
+      switch (event) {
+        case 'joined':
+          _setState(NetworkState.joined);
+        case 'lost':
+          _setState(NetworkState.lost);
+      }
+    }, onError: (Object _) {});
   }
 
   void _setState(NetworkState next) {

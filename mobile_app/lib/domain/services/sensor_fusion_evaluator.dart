@@ -36,7 +36,7 @@ class SensorFusionEvaluator {
   };
 
   SensorFusionEvaluator({FusionConfig config = const FusionConfig()})
-      : _config = config;
+    : _config = config;
 
   void reset() {
     for (final side in TofSide.values) {
@@ -59,10 +59,18 @@ class SensorFusionEvaluator {
         .toList();
 
     final leftState = _evaluateSide(
-      TofSide.left, left, _config.leftZone, candidates, now,
+      TofSide.left,
+      left,
+      _config.leftZone,
+      candidates,
+      now,
     );
     final rightState = _evaluateSide(
-      TofSide.right, right, _config.rightZone, candidates, now,
+      TofSide.right,
+      right,
+      _config.rightZone,
+      candidates,
+      now,
     );
 
     final obstacles = [
@@ -115,10 +123,10 @@ class SensorFusionEvaluator {
     final level = distanceMm <= _config.dangerMm
         ? ThreatLevel.danger
         : distanceMm <= _config.warningMm
-            ? ThreatLevel.warning
-            : distanceMm <= _config.infoMm
-                ? ThreatLevel.info
-                : ThreatLevel.none;
+        ? ThreatLevel.warning
+        : distanceMm <= _config.infoMm
+        ? ThreatLevel.info
+        : ThreatLevel.none;
 
     // Daha düşük banda ancak sınırın hysteresis kadar ötesinde geçilir.
     if (level.index < previous.index &&
@@ -167,8 +175,7 @@ class SensorFusionEvaluator {
 
       if (best == null ||
           overlap > bestOverlap ||
-          (overlap == bestOverlap &&
-              detection.confidence > best.confidence)) {
+          (overlap == bestOverlap && detection.confidence > best.confidence)) {
         best = detection;
         bestOverlap = overlap;
       }
@@ -228,8 +235,7 @@ class SensorFusionEvaluator {
       direction: direction,
       level: level,
       distanceMm: distanceMm,
-      source:
-          match == null ? ObstacleSource.tofOnly : ObstacleSource.fused,
+      source: match == null ? ObstacleSource.tofOnly : ObstacleSource.fused,
       className: _spokenName(match),
       confidence: match?.confidence,
       hedged: match?.nameMode == NameMode.hedged,
@@ -247,11 +253,9 @@ class SensorFusionEvaluator {
       if (detection.confidence < _config.visionOnlyMinConfidence) continue;
 
       final covered = [
-        if (_config.leftZone.overlap(detection.box) >=
-            _config.minZoneOverlap)
+        if (_config.leftZone.overlap(detection.box) >= _config.minZoneOverlap)
           left,
-        if (_config.rightZone.overlap(detection.box) >=
-            _config.minZoneOverlap)
+        if (_config.rightZone.overlap(detection.box) >= _config.minZoneOverlap)
           right,
       ];
 
@@ -272,8 +276,8 @@ class SensorFusionEvaluator {
   /// için null.
   String? _spokenName(Detection? detection) =>
       detection == null || detection.nameMode == NameMode.anonymous
-          ? null
-          : detection.className;
+      ? null
+      : detection.className;
 
   Direction _directionOf(BoundingBox box) {
     if (box.centerX < _config.centerBandStart) return Direction.left;
@@ -286,7 +290,8 @@ class SensorFusionEvaluator {
 
     if (byLevel != 0) return byLevel;
 
-    return (a.distanceMm ?? _unknownDistance)
-        .compareTo(b.distanceMm ?? _unknownDistance);
+    return (a.distanceMm ?? _unknownDistance).compareTo(
+      b.distanceMm ?? _unknownDistance,
+    );
   }
 }

@@ -172,7 +172,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           BigButton(
             label: 'Devam',
             icon: Icons.battery_charging_full,
-            semanticsLabel: 'Devam. Pil kısıtlamasını kaldırma penceresini açar.',
+            semanticsLabel:
+                'Devam. Pil kısıtlamasını kaldırma penceresini açar.',
             onPressed: busy ? null : _controller.requestBatteryExemption,
           ),
           const SizedBox(height: 12),
@@ -200,7 +201,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           BigButton(
             label: 'Atla',
             icon: Icons.skip_next,
-            semanticsLabel: 'Gözlük eşleştirmeyi atla; sonra Ayarlar bölümünden yapılır.',
+            semanticsLabel:
+                'Gözlük eşleştirmeyi atla; sonra Ayarlar bölümünden yapılır.',
             onPressed: busy ? null : _controller.skip,
           ),
         ];

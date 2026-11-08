@@ -51,27 +51,31 @@ void main() {
 
   List<String> methodNames() => calls.map((c) => c.method).toList();
 
-  test('tr-TR ve 1.3× hızla yapılandırılır, konuşma bitişte tamamlanır',
-      () async {
-    var finished = false;
-    final speaking = engine.speak('merhaba').then((_) => finished = true);
+  test(
+    'tr-TR ve 1.3× hızla yapılandırılır, konuşma bitişte tamamlanır',
+    () async {
+      var finished = false;
+      final speaking = engine.speak('merhaba').then((_) => finished = true);
 
-    await pumpEventQueue();
+      await pumpEventQueue();
 
-    final language = calls.firstWhere((c) => c.method == 'setLanguage');
-    final rate = calls.firstWhere((c) => c.method == 'setSpeechRate');
+      final language = calls.firstWhere((c) => c.method == 'setLanguage');
+      final rate = calls.firstWhere((c) => c.method == 'setSpeechRate');
 
-    expect(language.arguments, 'tr-TR');
-    expect(rate.arguments, 0.65);
-    expect(methodNames().indexOf('setLanguage'),
-        lessThan(methodNames().indexOf('speak')));
-    expect(finished, isFalse);
+      expect(language.arguments, 'tr-TR');
+      expect(rate.arguments, 0.65);
+      expect(
+        methodNames().indexOf('setLanguage'),
+        lessThan(methodNames().indexOf('speak')),
+      );
+      expect(finished, isFalse);
 
-    await nativeEvent('speak.onComplete');
-    await speaking;
+      await nativeEvent('speak.onComplete');
+      await speaking;
 
-    expect(finished, isTrue);
-  });
+      expect(finished, isTrue);
+    },
+  );
 
   test('stop() devam eden konuşmayı hemen tamamlar', () async {
     final speaking = engine.speak('uzun bir cümle');
@@ -95,37 +99,41 @@ void main() {
     await second;
   });
 
-  test('configure: ilk konuşmadan önce çağrılırsa başlangıçta uygulanır',
-      () async {
-    await engine.configure(rate: 0.9, volume: 0.4);
+  test(
+    'configure: ilk konuşmadan önce çağrılırsa başlangıçta uygulanır',
+    () async {
+      await engine.configure(rate: 0.9, volume: 0.4);
 
-    final speaking = engine.speak('merhaba');
-    await pumpEventQueue();
-    await nativeEvent('speak.onComplete');
-    await speaking;
+      final speaking = engine.speak('merhaba');
+      await pumpEventQueue();
+      await nativeEvent('speak.onComplete');
+      await speaking;
 
-    expect(
-      calls.firstWhere((c) => c.method == 'setSpeechRate').arguments,
-      0.9,
-    );
-    expect(calls.firstWhere((c) => c.method == 'setVolume').arguments, 0.4);
-  });
+      expect(
+        calls.firstWhere((c) => c.method == 'setSpeechRate').arguments,
+        0.9,
+      );
+      expect(calls.firstWhere((c) => c.method == 'setVolume').arguments, 0.4);
+    },
+  );
 
-  test('configure: başlatıldıktan sonra hız ve ses motora hemen iletilir',
-      () async {
-    final speaking = engine.speak('merhaba');
-    await pumpEventQueue();
-    await nativeEvent('speak.onComplete');
-    await speaking;
-    calls.clear();
+  test(
+    'configure: başlatıldıktan sonra hız ve ses motora hemen iletilir',
+    () async {
+      final speaking = engine.speak('merhaba');
+      await pumpEventQueue();
+      await nativeEvent('speak.onComplete');
+      await speaking;
+      calls.clear();
 
-    await engine.configure(rate: 0.5, volume: 0.7);
+      await engine.configure(rate: 0.5, volume: 0.7);
 
-    expect(
-      calls.map((c) => '${c.method}:${c.arguments}'),
-      ['setSpeechRate:0.5', 'setVolume:0.7'],
-    );
-  });
+      expect(calls.map((c) => '${c.method}:${c.arguments}'), [
+        'setSpeechRate:0.5',
+        'setVolume:0.7',
+      ]);
+    },
+  );
 
   test('yapılandırma yalnızca bir kez yapılır', () async {
     for (final text in ['bir', 'iki']) {
@@ -139,21 +147,23 @@ void main() {
     expect(methodNames().where((m) => m == 'speak'), hasLength(2));
   });
 
-  test('Türkçe ses yüklü değilse hata verir ve sonra yeniden denenebilir',
-      () async {
-    languageAvailable = false;
+  test(
+    'Türkçe ses yüklü değilse hata verir ve sonra yeniden denenebilir',
+    () async {
+      languageAvailable = false;
 
-    await expectLater(engine.speak('merhaba'), throwsStateError);
+      await expectLater(engine.speak('merhaba'), throwsStateError);
 
-    languageAvailable = true;
+      languageAvailable = true;
 
-    final speaking = engine.speak('merhaba');
-    await pumpEventQueue();
-    await nativeEvent('speak.onComplete');
-    await speaking;
+      final speaking = engine.speak('merhaba');
+      await pumpEventQueue();
+      await nativeEvent('speak.onComplete');
+      await speaking;
 
-    expect(methodNames(), contains('speak'));
-  });
+      expect(methodNames(), contains('speak'));
+    },
+  );
 
   group('checkStatus', () {
     test('motor ve Türkçe ses varsa ready', () async {

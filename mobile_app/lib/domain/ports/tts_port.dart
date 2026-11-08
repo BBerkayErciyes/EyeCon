@@ -23,5 +23,8 @@ abstract class TtsPort {
   /// Kullanıcı ayarları: `rate` motorun hız değeri (Android'de 0.5 normal),
   /// `volume` 0..1. Sonraki konuşmalara uygulanır. Desteklemeyen motorlarda
   /// etkisizdir.
-  Future<void> configure({required double rate, required double volume}) async {}
+  Future<void> configure({
+    required double rate,
+    required double volume,
+  }) async {}
 }

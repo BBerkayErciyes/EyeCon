@@ -41,7 +41,9 @@ JpegInfo? readJpegInfo(Uint8List bytes) {
       continue;
     }
 
-    if (marker == 0xD8 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0x01) {
+    if (marker == 0xD8 ||
+        (marker >= 0xD0 && marker <= 0xD7) ||
+        marker == 0x01) {
       i += 2;
       continue;
     }
@@ -56,7 +58,8 @@ JpegInfo? readJpegInfo(Uint8List bytes) {
 
     if (marker == 0xE1) exif ??= _exifOrientation(bytes, body, i + 2 + length);
 
-    final isSof = marker >= 0xC0 &&
+    final isSof =
+        marker >= 0xC0 &&
         marker <= 0xCF &&
         marker != 0xC4 &&
         marker != 0xC8 &&
@@ -93,8 +96,7 @@ int? _exifOrientation(Uint8List b, int start, int end) {
 
   if (!little && !(b[tiff] == 0x4D && b[tiff + 1] == 0x4D)) return null;
 
-  int u16(int o) =>
-      little ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1];
+  int u16(int o) => little ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1];
   int u32(int o) => little
       ? b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)
       : (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];

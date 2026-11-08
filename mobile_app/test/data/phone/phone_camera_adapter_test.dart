@@ -146,19 +146,22 @@ void main() {
     expect(driver.captureCount, 0);
   });
 
-  test('geri basınç: onay gelmeden yeni kare çekilmez, onayla çekilir', () async {
-    await adapter.start();
-    await tickAfter(Duration.zero);
+  test(
+    'geri basınç: onay gelmeden yeni kare çekilmez, onayla çekilir',
+    () async {
+      await adapter.start();
+      await tickAfter(Duration.zero);
 
-    await tickAfter(const Duration(milliseconds: 700));
-    expect(frames, hasLength(1));
+      await tickAfter(const Duration(milliseconds: 700));
+      expect(frames, hasLength(1));
 
-    await adapter.acknowledge(1);
-    await tickAfter(Duration.zero);
+      await adapter.acknowledge(1);
+      await tickAfter(Duration.zero);
 
-    expect(frames, hasLength(2));
-    expect(frames.last.sequence, 2);
-  });
+      expect(frames, hasLength(2));
+      expect(frames.last.sequence, 2);
+    },
+  );
 
   test('onay gelse bile kare aralığı dolmadan yeni kare çekilmez', () async {
     await adapter.start();
@@ -183,15 +186,18 @@ void main() {
     expect(frames, hasLength(2));
   });
 
-  test('yanlış sıra numarasının onayı uçuştaki kareyi serbest bırakmaz', () async {
-    await adapter.start();
-    await tickAfter(Duration.zero);
+  test(
+    'yanlış sıra numarasının onayı uçuştaki kareyi serbest bırakmaz',
+    () async {
+      await adapter.start();
+      await tickAfter(Duration.zero);
 
-    await adapter.acknowledge(99);
-    await tickAfter(const Duration(milliseconds: 700));
+      await adapter.acknowledge(99);
+      await tickAfter(const Duration(milliseconds: 700));
 
-    expect(frames, hasLength(1));
-  });
+      expect(frames, hasLength(1));
+    },
+  );
 
   test('requestCapture uçuşta kare olsa da anında kare üretir', () async {
     await adapter.start();
@@ -234,26 +240,28 @@ void main() {
     expect(adapter.isRunning, isFalse);
   });
 
-  test('stop kamerayı kapatır, finished tamamlanır, yeniden başlatılabilir',
-      () async {
-    await adapter.start();
-    await tickAfter(Duration.zero);
+  test(
+    'stop kamerayı kapatır, finished tamamlanır, yeniden başlatılabilir',
+    () async {
+      await adapter.start();
+      await tickAfter(Duration.zero);
 
-    await adapter.stop();
-    await adapter.finished;
+      await adapter.stop();
+      await adapter.finished;
 
-    expect(driver.closeCount, 1);
-    expect(adapter.isRunning, isFalse);
+      expect(driver.closeCount, 1);
+      expect(adapter.isRunning, isFalse);
 
-    await tickAfter(const Duration(seconds: 5));
-    expect(frames, hasLength(1));
+      await tickAfter(const Duration(seconds: 5));
+      expect(frames, hasLength(1));
 
-    await adapter.start();
-    await tickAfter(Duration.zero);
+      await adapter.start();
+      await tickAfter(Duration.zero);
 
-    expect(driver.openCount, 2);
-    expect(frames.last.sequence, 1);
-  });
+      expect(driver.openCount, 2);
+      expect(frames.last.sequence, 1);
+    },
+  );
 
   test('çekim sürerken durdurulursa kare yayınlanmaz', () async {
     await adapter.start();

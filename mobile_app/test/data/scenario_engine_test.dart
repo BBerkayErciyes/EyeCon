@@ -58,7 +58,11 @@ void main() {
     await engine.play(
       _scenario([
         const ScenarioKeyframe(Duration.zero, leftMm: 3000, rightMm: 3500),
-        const ScenarioKeyframe(Duration(seconds: 1), leftMm: 2000, rightMm: 3500),
+        const ScenarioKeyframe(
+          Duration(seconds: 1),
+          leftMm: 2000,
+          rightMm: 3500,
+        ),
       ]),
       autoTick: false,
     );
@@ -73,21 +77,23 @@ void main() {
     expect(left.first.timestamp, DateTime(2026, 1, 1, 12));
   });
 
-  test('null değer geçersiz okuma üretir; ucu null aralıkta önceki değer korunur',
-      () async {
-    await engine.play(Scenarios.sensorDropout, autoTick: false);
+  test(
+    'null değer geçersiz okuma üretir; ucu null aralıkta önceki değer korunur',
+    () async {
+      await engine.play(Scenarios.sensorDropout, autoTick: false);
 
-    await ticks(1);
-    expect(side(TofSide.left).last.distanceMm, 1500);
+      await ticks(1);
+      expect(side(TofSide.left).last.distanceMm, 1500);
 
-    await ticks(59); // 3 sn'ye kadar: 1500 korunur
-    expect(side(TofSide.left).last.distanceMm, 1500);
-    expect(side(TofSide.left).last.status, RangeStatus.valid);
+      await ticks(59); // 3 sn'ye kadar: 1500 korunur
+      expect(side(TofSide.left).last.distanceMm, 1500);
+      expect(side(TofSide.left).last.status, RangeStatus.valid);
 
-    await ticks(1); // tam 3 sn: sensör düştü
-    expect(side(TofSide.left).last.status, RangeStatus.invalid);
-    expect(side(TofSide.left).last.distanceMm, isNull);
-  });
+      await ticks(1); // tam 3 sn: sensör düştü
+      expect(side(TofSide.left).last.status, RangeStatus.invalid);
+      expect(side(TofSide.left).last.distanceMm, isNull);
+    },
+  );
 
   test('boş koridor: kare tetiklenmez, süre sonunda senaryo biter', () async {
     await engine.play(Scenarios.emptyCorridor, autoTick: false);
@@ -100,48 +106,60 @@ void main() {
     await engine.finished;
   });
 
-  test('2 m altında kare gönderilir; kare çekim anındaki ToF değerlerini taşır',
-      () async {
-    await engine.play(
-      _scenario([
-        const ScenarioKeyframe(Duration.zero, leftMm: 3000, rightMm: 3500),
-        const ScenarioKeyframe(Duration(seconds: 1), leftMm: 1000, rightMm: 3500),
-      ]),
-      autoTick: false,
-    );
+  test(
+    '2 m altında kare gönderilir; kare çekim anındaki ToF değerlerini taşır',
+    () async {
+      await engine.play(
+        _scenario([
+          const ScenarioKeyframe(Duration.zero, leftMm: 3000, rightMm: 3500),
+          const ScenarioKeyframe(
+            Duration(seconds: 1),
+            leftMm: 1000,
+            rightMm: 3500,
+          ),
+        ]),
+        autoTick: false,
+      );
 
-    await ticks(12);
+      await ticks(12);
 
-    expect(frames, isNotEmpty);
-    expect(frames.first.sequence, 1);
-    expect(frames.first.tofLeftMm, lessThan(2000));
-    expect(frames.first.tofRightMm, 3500);
-    expect(frames.first.jpegBytes, [1]);
-    expect(frames.first.width, 640);
-  });
+      expect(frames, isNotEmpty);
+      expect(frames.first.sequence, 1);
+      expect(frames.first.tofLeftMm, lessThan(2000));
+      expect(frames.first.tofRightMm, 3500);
+      expect(frames.first.jpegBytes, [1]);
+      expect(frames.first.width, 640);
+    },
+  );
 
-  test('geri basınç: onay gelmeden yeni kare gitmez, onayla aralık sonunda gider',
-      () async {
-    await engine.play(
-      _scenario([const ScenarioKeyframe(Duration.zero, leftMm: 1000, rightMm: 3500)]),
-      autoTick: false,
-    );
+  test(
+    'geri basınç: onay gelmeden yeni kare gitmez, onayla aralık sonunda gider',
+    () async {
+      await engine.play(
+        _scenario([
+          const ScenarioKeyframe(Duration.zero, leftMm: 1000, rightMm: 3500),
+        ]),
+        autoTick: false,
+      );
 
-    await ticks(1);
-    expect(frames, hasLength(1));
+      await ticks(1);
+      expect(frames, hasLength(1));
 
-    engine.acknowledge(1);
+      engine.acknowledge(1);
 
-    await ticks(11); // 50..550 ms: frameInterval (600 ms) dolmadı
-    expect(frames, hasLength(1));
+      await ticks(11); // 50..550 ms: frameInterval (600 ms) dolmadı
+      expect(frames, hasLength(1));
 
-    await ticks(1); // 600 ms
-    expect(frames, hasLength(2));
-  });
+      await ticks(1); // 600 ms
+      expect(frames, hasLength(2));
+    },
+  );
 
   test('onay hiç gelmezse zaman aşımından sonra kare gönderilir', () async {
     await engine.play(
-      _scenario([const ScenarioKeyframe(Duration.zero, leftMm: 1000, rightMm: 3500)]),
+      _scenario([
+        const ScenarioKeyframe(Duration.zero, leftMm: 1000, rightMm: 3500),
+      ]),
       autoTick: false,
     );
 
@@ -154,7 +172,9 @@ void main() {
 
   test('captureNow anlık kare üretir; stop sonrası akış durur', () async {
     await engine.play(
-      _scenario([const ScenarioKeyframe(Duration.zero, leftMm: 3000, rightMm: 3500)]),
+      _scenario([
+        const ScenarioKeyframe(Duration.zero, leftMm: 3000, rightMm: 3500),
+      ]),
       autoTick: false,
     );
 

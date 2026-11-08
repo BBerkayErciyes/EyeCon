@@ -34,15 +34,15 @@ class _Detector implements ObjectDetectorPort {
 
   @override
   Future<DetectionResult?> detect(Uint8List jpegBytes) async => DetectionResult(
-        detections: const [
-          Detection(
-            className: 'chair',
-            confidence: 0.7,
-            box: BoundingBox(left: 0, top: 0, right: 1, bottom: 1),
-          ),
-        ],
-        timings: const StageTimings(inference: Duration(milliseconds: 40)),
-      );
+    detections: const [
+      Detection(
+        className: 'chair',
+        confidence: 0.7,
+        box: BoundingBox(left: 0, top: 0, right: 1, bottom: 1),
+      ),
+    ],
+    timings: const StageTimings(inference: Duration(milliseconds: 40)),
+  );
 
   @override
   Future<void> dispose() async {}
@@ -65,8 +65,12 @@ class _Camera implements BenchCamera {
   Future<void> open() async => opened = true;
 
   @override
-  Future<BenchFrame> next() async =>
-      BenchFrame(Uint8List(64), capture: const Duration(milliseconds: 30), width: 640, height: 480);
+  Future<BenchFrame> next() async => BenchFrame(
+    Uint8List(64),
+    capture: const Duration(milliseconds: 30),
+    width: 640,
+    height: 480,
+  );
 
   @override
   Future<void> close() async => closed = true;
@@ -116,58 +120,92 @@ void main() {
     await tester.tap(find.text('Geliştirici: model ve ölçüm'));
     await tester.pumpAndSettle();
 
-    return ProviderScope.containerOf(tester.element(find.byType(DeveloperTools)));
+    return ProviderScope.containerOf(
+      tester.element(find.byType(DeveloperTools)),
+    );
   }
 
-  testWidgets('profil: varsayılan otomatik (balanced); otomatikken segmentler kapalı', (tester) async {
-    await pump(tester);
+  testWidgets(
+    'profil: varsayılan otomatik (balanced); otomatikken segmentler kapalı',
+    (tester) async {
+      await pump(tester);
+
+      expect(
+        find.textContaining(
+          'Etkin profil: balanced (otomatik) · Profil dosyası: assets/models/variants/yolo26n_w8a32.tflite',
+        ),
+        findsOneWidget,
+      );
+
+      final segments = tester.widget<SegmentedButton<ModelProfile>>(
+        find.byType(SegmentedButton<ModelProfile>),
+      );
+
+      expect(segments.onSelectionChanged, isNull);
+      expect(segments.selected, {ModelProfile.balanced});
+      expect(
+        find.textContaining('Saver ve düşük pil: Hızlı (yolo26n INT8)'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Home/Full: Dengeli (yolo26n w8a32)'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'otomatik kapatılınca elle seçim: accurate yalnızca buradan seçilir, kaydedilir',
+    (tester) async {
+      await pump(tester);
+
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'),
+      );
+      await tester.pumpAndSettle();
+
+      expect((await repo.load()).modelProfileAuto, isFalse);
+
+      await tester.tap(find.text('Doğru (yolo26s w8a32, elle)'));
+      await tester.pumpAndSettle();
+
+      final saved = await repo.load();
+
+      expect(saved.modelProfile, ModelProfile.accurate);
+      expect(saved.modelProfileAuto, isFalse);
+      expect(
+        find.textContaining(
+          'Etkin profil: accurate (elle) · Profil dosyası: assets/models/variants/yolo26s_w8a32.tflite',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Etkin profil: balanced (otomatik)'),
+        findsOneWidget,
+        reason: 'otomatiğe dönünce accurate bırakılır',
+      );
+    },
+  );
+
+  testWidgets('otomatik: kayıtlı Saver modu fast profilini gösterir', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      settings: const UserSettings(lastUserMode: OperatingMode.saver),
+    );
+    await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Etkin profil: balanced (otomatik) · Profil dosyası: assets/models/variants/yolo26n_w8a32.tflite'),
+      find.textContaining('Etkin profil: fast (otomatik)'),
       findsOneWidget,
     );
-
-    final segments = tester.widget<SegmentedButton<ModelProfile>>(
-      find.byType(SegmentedButton<ModelProfile>),
-    );
-
-    expect(segments.onSelectionChanged, isNull);
-    expect(segments.selected, {ModelProfile.balanced});
-    expect(find.textContaining('Saver ve düşük pil: Hızlı (yolo26n INT8)'), findsOneWidget);
-    expect(find.textContaining('Home/Full: Dengeli (yolo26n w8a32)'), findsOneWidget);
-  });
-
-  testWidgets('otomatik kapatılınca elle seçim: accurate yalnızca buradan seçilir, kaydedilir', (tester) async {
-    await pump(tester);
-
-    await tester.tap(find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'));
-    await tester.pumpAndSettle();
-
-    expect((await repo.load()).modelProfileAuto, isFalse);
-
-    await tester.tap(find.text('Doğru (yolo26s w8a32, elle)'));
-    await tester.pumpAndSettle();
-
-    final saved = await repo.load();
-
-    expect(saved.modelProfile, ModelProfile.accurate);
-    expect(saved.modelProfileAuto, isFalse);
-    expect(
-      find.textContaining('Etkin profil: accurate (elle) · Profil dosyası: assets/models/variants/yolo26s_w8a32.tflite'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Etkin profil: balanced (otomatik)'), findsOneWidget, reason: 'otomatiğe dönünce accurate bırakılır');
-  });
-
-  testWidgets('otomatik: kayıtlı Saver modu fast profilini gösterir', (tester) async {
-    await pump(tester, settings: const UserSettings(lastUserMode: OperatingMode.saver));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Etkin profil: fast (otomatik)'), findsOneWidget);
   });
 
   testWidgets('çözünürlük seçimi kaydedilir', (tester) async {
@@ -179,7 +217,9 @@ void main() {
     expect((await repo.load()).capturePreset, CapturePreset.high);
   });
 
-  testWidgets('model benchmark: [BENCH] çıktısı ekranda ve günlükte', (tester) async {
+  testWidgets('model benchmark: [BENCH] çıktısı ekranda ve günlükte', (
+    tester,
+  ) async {
     await pump(tester);
 
     await tester.tap(find.text('Benchmark: model (30 kare)'));
@@ -204,30 +244,33 @@ void main() {
     expect(find.text('Ölçüm için asistanı durdurun.'), findsOneWidget);
   });
 
-  testWidgets('"Tüm tespitleri göster": varsayılan kapalı, açılır, kalıcı değil',
-      (tester) async {
-    final container = await pump(tester);
+  testWidgets(
+    '"Tüm tespitleri göster": varsayılan kapalı, açılır, kalıcı değil',
+    (tester) async {
+      final container = await pump(tester);
 
-    expect(container.read(showAllDetectionsProvider), isFalse);
+      expect(container.read(showAllDetectionsProvider), isFalse);
 
-    final tile = find.widgetWithText(SwitchListTile, 'Tüm tespitleri göster');
+      final tile = find.widgetWithText(SwitchListTile, 'Tüm tespitleri göster');
 
-    expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
 
-    await tester.ensureVisible(tile);
-    await tester.tap(tile);
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
 
-    expect(container.read(showAllDetectionsProvider), isTrue);
-    expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+      expect(container.read(showAllDetectionsProvider), isTrue);
+      expect(tester.widget<SwitchListTile>(tile).value, isTrue);
 
-    // Ayarlara yazılmaz: depo değişmedi, yeni bir kapsayıcıda yine kapalıdır.
-    expect(await repo.load(), const UserSettings());
-    expect(ProviderContainer().read(showAllDetectionsProvider), isFalse);
-  });
+      // Ayarlara yazılmaz: depo değişmedi, yeni bir kapsayıcıda yine kapalıdır.
+      expect(await repo.load(), const UserSettings());
+      expect(ProviderContainer().read(showAllDetectionsProvider), isFalse);
+    },
+  );
 
-  testWidgets('asistan çalışırken de açılıp kapanabilir (yalnızca gösterim)',
-      (tester) async {
+  testWidgets('asistan çalışırken de açılıp kapanabilir (yalnızca gösterim)', (
+    tester,
+  ) async {
     final container = await pump(tester);
 
     (container.read(assistantControllerProvider.notifier) as _Assistant)
@@ -261,57 +304,86 @@ void main() {
   ];
 
   group('model varyantı seçici', () {
-    testWidgets('yalnızca pakette bulunan dosyalar ad + boyutla listelenir',
-        (tester) async {
+    testWidgets('yalnızca pakette bulunan dosyalar ad + boyutla listelenir', (
+      tester,
+    ) async {
       await pump(tester, variants: files);
 
       await tester.tap(find.byType(DropdownButton<String?>));
       await tester.pumpAndSettle();
 
-      expect(find.text('Profil varsayılanı (variants/yolo26n_w8a32)'), findsWidgets);
+      expect(
+        find.text('Profil varsayılanı (variants/yolo26n_w8a32)'),
+        findsWidgets,
+      );
       expect(find.text('yolo26n_int8 · 2.9 MB'), findsWidgets);
       expect(find.text('yolo26s_w8a32 · 10.1 MB'), findsWidgets);
-      expect(find.textContaining('yolo26s_int8'), findsNothing, reason: 'pakette yok');
       expect(
-        find.text('yolo26n_int8: 640 px · int8 · kalibrasyon calib.yaml · v8.4.183'),
+        find.textContaining('yolo26s_int8'),
+        findsNothing,
+        reason: 'pakette yok',
+      );
+      expect(
+        find.text(
+          'yolo26n_int8: 640 px · int8 · kalibrasyon calib.yaml · v8.4.183',
+        ),
         findsOneWidget,
       );
     });
 
     testWidgets(
-        'seçim kaydedilir, etkin model ve yol değişir; varsayılan model/profil değişmez',
-        (tester) async {
-      final container = await pump(tester, variants: files);
+      'seçim kaydedilir, etkin model ve yol değişir; varsayılan model/profil değişmez',
+      (tester) async {
+        final container = await pump(tester, variants: files);
 
-      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
-      expect(
-        container.read(activeModelPathProvider),
-        'assets/models/variants/yolo26n_w8a32.tflite',
-        reason: 'profil varsayılanı değişmedi',
-      );
+        expect(
+          container.read(activeModelNameProvider),
+          'variants/yolo26n_w8a32',
+        );
+        expect(
+          container.read(activeModelPathProvider),
+          'assets/models/variants/yolo26n_w8a32.tflite',
+          reason: 'profil varsayılanı değişmedi',
+        );
 
-      await tester.tap(find.byType(DropdownButton<String?>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('yolo26s_w8a32 · 10.1 MB').last);
-      await tester.pumpAndSettle();
+        await tester.tap(find.byType(DropdownButton<String?>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('yolo26s_w8a32 · 10.1 MB').last);
+        await tester.pumpAndSettle();
 
-      expect((await repo.load()).modelVariant, 'yolo26s_w8a32.tflite');
-      expect(container.read(activeModelNameProvider), 'variants/yolo26s_w8a32');
-      expect(
-        container.read(activeModelPathProvider),
-        'assets/models/variants/yolo26s_w8a32.tflite',
-      );
-      expect(container.read(modelProfileProvider), ModelProfile.balanced, reason: 'varyant profili değiştirmez');
-      expect(find.textContaining('Etkin model: variants/yolo26s_w8a32'), findsOneWidget);
+        expect((await repo.load()).modelVariant, 'yolo26s_w8a32.tflite');
+        expect(
+          container.read(activeModelNameProvider),
+          'variants/yolo26s_w8a32',
+        );
+        expect(
+          container.read(activeModelPathProvider),
+          'assets/models/variants/yolo26s_w8a32.tflite',
+        );
+        expect(
+          container.read(modelProfileProvider),
+          ModelProfile.balanced,
+          reason: 'varyant profili değiştirmez',
+        );
+        expect(
+          find.textContaining('Etkin model: variants/yolo26s_w8a32'),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byType(DropdownButton<String?>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Profil varsayılanı (variants/yolo26n_w8a32)').last);
-      await tester.pumpAndSettle();
+        await tester.tap(find.byType(DropdownButton<String?>));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text('Profil varsayılanı (variants/yolo26n_w8a32)').last,
+        );
+        await tester.pumpAndSettle();
 
-      expect((await repo.load()).modelVariant, isNull);
-      expect(container.read(activeModelNameProvider), 'variants/yolo26n_w8a32');
-    });
+        expect((await repo.load()).modelVariant, isNull);
+        expect(
+          container.read(activeModelNameProvider),
+          'variants/yolo26n_w8a32',
+        );
+      },
+    );
 
     testWidgets('kayıtlı varyant pakette yoksa uyarılır', (tester) async {
       await pump(
@@ -344,8 +416,9 @@ void main() {
       expect(dropdown.onChanged, isNull);
     });
 
-    testWidgets('benchmark seçili varyantın adını [BENCH] satırlarına yazar',
-        (tester) async {
+    testWidgets('benchmark seçili varyantın adını [BENCH] satırlarına yazar', (
+      tester,
+    ) async {
       await pump(
         tester,
         variants: files,
@@ -355,8 +428,18 @@ void main() {
       await tester.tap(find.text('Benchmark: model (30 kare)'));
       await tester.pumpAndSettle();
 
-      expect(logs.any((l) => l.startsWith('[BENCH] varyant=variants/yolo26s_w8a32 ')), isTrue);
-      expect(logs.any((l) => l.startsWith('[BENCH] özet: variants/yolo26s_w8a32 | ')), isTrue);
+      expect(
+        logs.any(
+          (l) => l.startsWith('[BENCH] varyant=variants/yolo26s_w8a32 '),
+        ),
+        isTrue,
+      );
+      expect(
+        logs.any(
+          (l) => l.startsWith('[BENCH] özet: variants/yolo26s_w8a32 | '),
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -369,23 +452,39 @@ void main() {
       ),
     ];
 
-    testWidgets('"Aynı kareyi tüm modellerle karşılaştır": kamera karesi, [COMPARE] tablosu, küçük resim',
-        (tester) async {
-      final container = await pump(tester, variants: files);
+    testWidgets(
+      '"Aynı kareyi tüm modellerle karşılaştır": kamera karesi, [COMPARE] tablosu, küçük resim',
+      (tester) async {
+        final container = await pump(tester, variants: files);
 
-      await tester.tap(find.text('Aynı kareyi tüm modellerle karşılaştır'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Aynı kareyi tüm modellerle karşılaştır'));
+        await tester.pumpAndSettle();
 
-      expect(camera.opened, isTrue);
-      expect(camera.closed, isTrue);
-      expect(logs.any((l) => l.startsWith('[COMPARE] kare=kamera medium 640x480')), isTrue);
-      expect(logs.where((l) => RegExp(r'\[COMPARE\] \d/3 ').hasMatch(l)), hasLength(3),
-          reason: 'fast + balanced varsayılanı + variants/yolo26n_int8');
-      expect(logs.any((l) => l.startsWith('[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70')), isTrue);
-      expect(find.byType(Image), findsOneWidget);
-      expect(container.read(benchmarkControllerProvider).compareFrame, isNotNull);
-      expect(find.textContaining('[COMPARE] tablo-başlık'), findsOneWidget);
-    });
+        expect(camera.opened, isTrue);
+        expect(camera.closed, isTrue);
+        expect(
+          logs.any((l) => l.startsWith('[COMPARE] kare=kamera medium 640x480')),
+          isTrue,
+        );
+        expect(
+          logs.where((l) => RegExp(r'\[COMPARE\] \d/3 ').hasMatch(l)),
+          hasLength(3),
+          reason: 'fast + balanced varsayılanı + variants/yolo26n_int8',
+        );
+        expect(
+          logs.any(
+            (l) => l.startsWith('[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70'),
+          ),
+          isTrue,
+        );
+        expect(find.byType(Image), findsOneWidget);
+        expect(
+          container.read(benchmarkControllerProvider).compareFrame,
+          isNotNull,
+        );
+        expect(find.textContaining('[COMPARE] tablo-başlık'), findsOneWidget);
+      },
+    );
 
     testWidgets('"Karşılaştır: sabit kare" kamerayı açmaz', (tester) async {
       await pump(tester, variants: files);
@@ -397,25 +496,34 @@ void main() {
       expect(logs.first, contains('kare=sabit'));
     });
 
-    testWidgets('"Ters sıra" anahtarı varsayılan kapalı; açıkken tüm modeller ters ölçülür',
-        (tester) async {
-      final container = await pump(tester, variants: files);
-      final tile = find.widgetWithText(SwitchListTile, 'Ters sıra');
+    testWidgets(
+      '"Ters sıra" anahtarı varsayılan kapalı; açıkken tüm modeller ters ölçülür',
+      (tester) async {
+        final container = await pump(tester, variants: files);
+        final tile = find.widgetWithText(SwitchListTile, 'Ters sıra');
 
-      expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+        expect(tester.widget<SwitchListTile>(tile).value, isFalse);
 
-      await tester.ensureVisible(tile);
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
 
-      expect(container.read(benchReversedProvider), isTrue);
+        expect(container.read(benchReversedProvider), isTrue);
 
-      await tester.tap(find.text('Benchmark: tüm modeller (model)'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Benchmark: tüm modeller (model)'));
+        await tester.pumpAndSettle();
 
-      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ters | 3 model: variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8')), isTrue);
-      expect(logs.any((l) => l.contains('sıra=ters 1/3')), isTrue);
-    });
+        expect(
+          logs.any(
+            (l) => l.startsWith(
+              '[BENCH] sıra: ters | 3 model: variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
+            ),
+          ),
+          isTrue,
+        );
+        expect(logs.any((l) => l.contains('sıra=ters 1/3')), isTrue);
+      },
+    );
 
     testWidgets('varsayılan: ileri sıra', (tester) async {
       await pump(tester, variants: files);
@@ -423,7 +531,14 @@ void main() {
       await tester.tap(find.text('Benchmark: tüm modeller (model)'));
       await tester.pumpAndSettle();
 
-      expect(logs.any((l) => l.startsWith('[BENCH] sıra: ileri | 3 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32')), isTrue);
+      expect(
+        logs.any(
+          (l) => l.startsWith(
+            '[BENCH] sıra: ileri | 3 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32',
+          ),
+        ),
+        isTrue,
+      );
     });
 
     testWidgets('asistan çalışırken yeni düğmeler kapalıdır', (tester) async {
@@ -444,35 +559,52 @@ void main() {
           matching: find.bySubtype<ButtonStyleButton>(),
         );
 
-        expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull, reason: label);
+        expect(
+          tester.widget<ButtonStyleButton>(button).onPressed,
+          isNull,
+          reason: label,
+        );
       }
 
       expect(
-        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Ters sıra')).onChanged,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Ters sıra'),
+            )
+            .onChanged,
         isNull,
       );
     });
   });
 
   group('güven ölçeği anahtarı', () {
-    testWidgets('varsayılan kapalı: ölçek 1.00; açılsa bile tüm varyantlar 1.00 (karar)',
-        (tester) async {
-      final container = await pump(tester, variants: files);
+    testWidgets(
+      'varsayılan kapalı: ölçek 1.00; açılsa bile tüm varyantlar 1.00 (karar)',
+      (tester) async {
+        final container = await pump(tester, variants: files);
 
-      expect(container.read(confidenceScaleEnabledProvider), isFalse);
-      expect(container.read(activeConfidenceScaleProvider), 1.0);
+        expect(container.read(confidenceScaleEnabledProvider), isFalse);
+        expect(container.read(activeConfidenceScaleProvider), 1.0);
 
-      final tile = find.widgetWithText(SwitchListTile, 'Güven ölçeğini uygula');
+        final tile = find.widgetWithText(
+          SwitchListTile,
+          'Güven ölçeğini uygula',
+        );
 
-      await tester.ensureVisible(tile);
-      await tester.tap(tile);
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
 
-      expect(container.read(confidenceScaleEnabledProvider), isTrue);
-      expect(container.read(activeConfidenceScaleProvider), 1.0, reason: 'JSON\'da her varyant 1.0');
-      expect(find.textContaining('güven ölçeği x1.00'), findsWidgets);
-      expect(await repo.load(), const UserSettings(), reason: 'kaydedilmez');
-    });
+        expect(container.read(confidenceScaleEnabledProvider), isTrue);
+        expect(
+          container.read(activeConfidenceScaleProvider),
+          1.0,
+          reason: 'JSON\'da her varyant 1.0',
+        );
+        expect(find.textContaining('güven ölçeği x1.00'), findsWidgets);
+        expect(await repo.load(), const UserSettings(), reason: 'kaydedilmez');
+      },
+    );
 
     testWidgets('w8a32 varyantında açık olsa bile ölçek 1.00', (tester) async {
       final container = await pump(
