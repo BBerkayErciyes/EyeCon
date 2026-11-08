@@ -103,11 +103,12 @@ mod seçici bu yüzden yönergeden "geçiyordu"; ayrı test eklendi.
 **Kapanan:** O6 (silme onayı: acil kişi ve gözlük, odak "Vazgeç"), D5 (kaydırıcı "yüzde 65" diye okunur;
 telefonda dinlenmeli), yüksek karşıtlık (Ayarlar > Görünüm, varsayılan kapalı, sistem bayrağını izler, kullanıcı
 seçimi ezer; WCAG AA renk çiftleri testli), güven yüzdesi yalnız ekranda, okunan metin kartı ekran okuyucuya
-yalnız kısa başlığı duyurur, acil kişi "Onaylandı".
+yalnız kısa başlığı duyurur, acil kişi "Onaylandı"; "Kaydet ve doğrula" düğmesi "Kaydet ve onayla" oldu (SOS'un sesli
+"doğrulanmış kişi yok" anonsu davranış olduğu için değişmedi).
 
-**TalkBack durak sayısı (360 dp, boşta):** Home device 13 → 11, Home phone 12 → 11, Ayarlar 29 → 25. Hedefler
-(10 / 10 / 14) tutmadı: Home'da canlı panel yer tutucusu O5 gereği okunur kalıyor; Ayarlar'da inmek için
-bölümleri daraltmak (görünüm değişikliği) gerekir.
+**TalkBack durak sayısı (360 dp, boşta):** Home device 13 → 11, Home phone 12 → 11, Ayarlar 29 → 20 (başlık/durum
+metinleri kendi denetimleriyle birleştirildi, mod açıklaması ipucuyla tekrarlandığı için çıkarıldı; görünüm
+değişmedi). Home hedefi (10) tutmadı: canlı panel yer tutucusu O5 gereği okunur kalıyor; 11 kabul edildi.
 
 **Kapsam dışı (veri/davranış gerektirir):** "Konuşuyor…" göstergesi (TTS kuyruğunda bitiş bildirimi yok),
 okuma ilerleme çubuğu (TTS ilerleme verisi yok), "Kurulumu yeniden çalıştır" onayı.
