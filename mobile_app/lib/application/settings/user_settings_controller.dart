@@ -72,6 +72,9 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setHighContrast(bool on) =>
       _update((s) => s.copyWith(highContrast: on));
 
+  Future<void> setDeveloperMode(bool on) =>
+      _update((s) => s.copyWith(developerMode: on));
+
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));
 

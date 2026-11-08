@@ -105,6 +105,9 @@ class WebSocketClientLink {
   /// Yok sayılan bilinmeyen mesaj sayısı.
   int unknownMessages = 0;
 
+  /// Gönderilen FRAME_DONE sayısı (salt gözlem: geliştirici ekranı).
+  int frameDoneSent = 0;
+
   WebSocketClientLink({
     required WsConnector connector,
     Uri? uri,
@@ -530,8 +533,13 @@ class WebSocketClientLink {
       _sendWhenConnected(DeviceProtocolV2.encodeHaptic(command));
 
   /// FRAME_DONE (Saver ve istek kareleri). Full modda gönderilmez (çağıran karar verir).
-  bool sendFrameDone(int sequence) =>
-      _sendWhenConnected(DeviceProtocolV2.encodeFrameDone(sequence));
+  bool sendFrameDone(int sequence) {
+    final sent = _sendWhenConnected(DeviceProtocolV2.encodeFrameDone(sequence));
+
+    if (sent) frameDoneSent++;
+
+    return sent;
+  }
 
   bool sendModeSet(OperatingMode mode) =>
       _sendWhenConnected(DeviceProtocolV2.encodeModeSet(mode));

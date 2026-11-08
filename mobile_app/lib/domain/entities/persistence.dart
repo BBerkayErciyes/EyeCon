@@ -42,6 +42,9 @@ class UserSettings {
   /// kullanıcı seçimi (sistem bayrağını ezer).
   final bool? highContrast;
 
+  /// Geliştirici modu (sürüm numarasına 7 dokunuşla açılır).
+  final bool developerMode;
+
   const UserSettings({
     this.ttsRate = 0.65,
     this.ttsVolume = 1.0,
@@ -56,6 +59,7 @@ class UserSettings {
     this.modelVariant,
     this.onboardingDone = false,
     this.highContrast,
+    this.developerMode = false,
   });
 
   bool get hasVerifiedContact =>
@@ -77,6 +81,7 @@ class UserSettings {
     bool clearModelVariant = false,
     bool? onboardingDone,
     bool? highContrast,
+    bool? developerMode,
   }) {
     return UserSettings(
       ttsRate: ttsRate ?? this.ttsRate,
@@ -96,6 +101,7 @@ class UserSettings {
           : (modelVariant ?? this.modelVariant),
       onboardingDone: onboardingDone ?? this.onboardingDone,
       highContrast: highContrast ?? this.highContrast,
+      developerMode: developerMode ?? this.developerMode,
     );
   }
 
@@ -114,7 +120,8 @@ class UserSettings {
       other.capturePreset == capturePreset &&
       other.modelVariant == modelVariant &&
       other.onboardingDone == onboardingDone &&
-      other.highContrast == highContrast;
+      other.highContrast == highContrast &&
+      other.developerMode == developerMode;
 
   @override
   int get hashCode => Object.hash(
@@ -131,6 +138,7 @@ class UserSettings {
     modelVariant,
     onboardingDone,
     highContrast,
+    developerMode,
   );
 }
 

@@ -3,6 +3,10 @@ import 'dart:async';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/ports/device_ports.dart';
 
+/// Salt gözlem kancası (geliştirici ekranı): her yakalamanın süresi ve zaman aşımı
+/// olup olmadığı. Davranışı etkilemez; null ise hiçbir şey yapılmaz.
+void Function(Duration elapsed, bool timedOut)? captureObserver;
+
 /// İstenen tek kareyi yakalar.
 ///
 /// Kaynak istek kimliği döndürüyorsa (gözlük, protokol v2) yalnızca o kimliği
@@ -20,6 +24,7 @@ Future<CameraFrame> captureFrame(
 }) async {
   final completer = Completer<CameraFrame>();
   final early = <CameraFrame>[];
+  final watch = Stopwatch()..start();
 
   int? wanted;
   var requested = false;
@@ -45,7 +50,14 @@ Future<CameraFrame> captureFrame(
       if (!completer.isCompleted && matches(frame)) completer.complete(frame);
     }
 
-    return await completer.future.timeout(timeout);
+    final result = await completer.future.timeout(timeout);
+
+    captureObserver?.call(watch.elapsed, false);
+
+    return result;
+  } on TimeoutException {
+    captureObserver?.call(watch.elapsed, true);
+    rethrow;
   } finally {
     unawaited(subscription.cancel());
   }
