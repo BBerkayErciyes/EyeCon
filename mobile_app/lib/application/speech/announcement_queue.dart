@@ -72,18 +72,27 @@ class AnnouncementQueue {
   /// Konuşurken başka bir mesaj tarafından kesilen mesajlar (günlük/teşhis için).
   Stream<Announcement> get interrupted => _interrupted.stream;
 
-  /// Announcements dropped as stale (waited longer than [maxAge]) without being
-  /// spoken. Lets a producer that tracks "already announced" forget them.
+  /// Announcements that were accepted by [enqueue]'s caller but will never be
+  /// spoken: suppressed by the [cooldown], dropped as stale (waited longer than
+  /// [maxAge]) or removed by [dropPending]. Lets a producer that tracks
+  /// "already announced" (the obstacle policy) forget them.
   Stream<Announcement> get dropped => _dropped.stream;
 
   /// Bekleyenlerden [test]'i sağlamayanları siler (konuşan mesaja dokunmaz).
   /// Okuma başlarken eski engel mesajlarının okumadan sonra bayat konuşulmasını önler.
   int dropPending(bool Function(Announcement announcement) keep) {
-    final before = _pending.length;
+    final removed = [
+      for (final p in _pending)
+        if (!keep(p.announcement)) p.announcement,
+    ];
 
     _pending.removeWhere((p) => !keep(p.announcement));
 
-    return before - _pending.length;
+    for (final announcement in removed) {
+      _discard(announcement);
+    }
+
+    return removed.length;
   }
 
   void resetCounters() {
@@ -103,6 +112,9 @@ class AnnouncementQueue {
         now.difference(last.at) < cooldown &&
         announcement.priority.index <= last.priority.index) {
       suppressedByCooldown++;
+
+      // The cooldown record belongs to the earlier, spoken item and stays.
+      if (!_dropped.isClosed) _dropped.add(announcement);
       return;
     }
 
@@ -186,11 +198,7 @@ class AnnouncementQueue {
       if (!candidate.announcement.exclusive &&
           now.difference(candidate.createdAt) > maxAge) {
         droppedStale++;
-
-        // Never spoken: it must not start a cooldown that mutes its retry.
-        _accepted.remove(candidate.announcement.key);
-
-        if (!_dropped.isClosed) _dropped.add(candidate.announcement);
+        _discard(candidate.announcement);
         continue;
       }
 
@@ -201,6 +209,13 @@ class AnnouncementQueue {
   }
 
   /// Bekleyenleri siler ve konuşmayı keser; kuyruk sonra yeniden kullanılabilir.
+  /// Never spoken: no cooldown record may mute its retry, and listeners are told.
+  void _discard(Announcement announcement) {
+    _accepted.remove(announcement.key);
+
+    if (!_dropped.isClosed) _dropped.add(announcement);
+  }
+
   Future<void> clear() async {
     _pending.clear();
     _accepted.clear();

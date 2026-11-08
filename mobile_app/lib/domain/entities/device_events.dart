@@ -28,16 +28,27 @@ class SosEvent {
 /// 2 başarısız / doğrulanmış kişi yok).
 enum SosOutcome { callPlaced, awaitingUser, failed }
 
+/// Battery level as the glasses report it in STATUS `flags` (decision D9): bit1
+/// lowBattery, bit2 critical. The thresholds and their hysteresis (15/18, 5/8) are the
+/// firmware's.
+enum BatteryFlag { normal, low, critical }
+
 /// STATUS: pil yüzdesi (`null` = bilinmiyor), şarj durumu ve Wi-Fi sinyal gücü
 /// (RSSI, dBm; `null` = bilinmiyor).
+///
+/// [batteryFlag] is the glasses' own battery level (`null` = the source has no flags,
+/// for example the in-app mock): then the app falls back to its own 15 % / 5 %
+/// thresholds on [batteryPercent].
 class DeviceStatus {
   final int? batteryPercent;
   final bool charging;
   final int? rssiDbm;
+  final BatteryFlag? batteryFlag;
 
   const DeviceStatus({
     this.batteryPercent,
     this.charging = false,
     this.rssiDbm,
+    this.batteryFlag,
   });
 }

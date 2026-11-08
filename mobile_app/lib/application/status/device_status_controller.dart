@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
 import '../../app/providers/device_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/entities/device_events.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
@@ -62,16 +64,27 @@ class DeviceStatusState {
 /// pil için sesli uyarı verir. Uyarılar histerezislidir (bkz.
 /// `BatteryWarningPolicy`); pil olayları olay günlüğüne yazılır.
 class DeviceStatusController extends Notifier<DeviceStatusState> {
+  /// Fallback when the source has no battery flags (in-app mock, phone): the app's own
+  /// 15 % / 5 % thresholds on the percent.
   final BatteryWarningPolicy _policy = BatteryWarningPolicy();
+
+  /// Decision D9: in device mode the warnings follow the glasses' flags (STATUS
+  /// lowBattery / critical, MODE_STATE override).
+  final BatteryFlagWarningPolicy _flagPolicy = BatteryFlagWarningPolicy();
+  BatteryFlag _statusFlag = BatteryFlag.normal;
+  BatteryFlag _overrideFlag = BatteryFlag.normal;
+  bool _flagsSeen = false;
 
   StreamSubscription<DeviceStatus>? _statusSubscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
+  StreamSubscription<ModeState>? _modeSubscription;
 
   @override
   DeviceStatusState build() {
     ref.onDispose(() {
       unawaited(_statusSubscription?.cancel());
       unawaited(_connectionSubscription?.cancel());
+      unawaited(_modeSubscription?.cancel());
     });
 
     return const DeviceStatusState();
@@ -81,7 +94,16 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     if (_statusSubscription != null) return;
 
     _policy.reset();
+    _flagPolicy.reset();
+    _statusFlag = BatteryFlag.normal;
+    _overrideFlag = BatteryFlag.normal;
+    _flagsSeen = false;
     state = DeviceStatusState(link: ref.read(deviceConnectionProvider).state);
+
+    if (ref.read(appEnvironmentProvider) == AppEnvironment.device) {
+      _modeSubscription = ref.read(modePortProvider).states.listen(_onModeState);
+    }
+
     _statusSubscription =
         ref.read(deviceStatusPortProvider).statuses.listen(_onStatus);
     _connectionSubscription =
@@ -91,13 +113,16 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
   Future<void> stop() async {
     final status = _statusSubscription;
     final connection = _connectionSubscription;
+    final mode = _modeSubscription;
 
     _statusSubscription = null;
     _connectionSubscription = null;
+    _modeSubscription = null;
 
     // İptalin tamamlanmasını beklemek gerekmez (kapatma yolunu yavaşlatır).
     unawaited(status?.cancel());
     unawaited(connection?.cancel());
+    unawaited(mode?.cancel());
   }
 
   void _onConnection(DeviceConnectionState link) {
@@ -110,6 +135,19 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
       charging: status.charging,
       rssiDbm: status.rssiDbm,
     );
+
+    final flag = status.batteryFlag;
+
+    if (flag != null) {
+      _statusFlag = flag;
+      _flagsSeen = true;
+      _warnFromFlags();
+      return;
+    }
+
+    // Flags drive the warnings once the glasses have sent any; the percent path is the
+    // fallback for sources without flags.
+    if (_flagsSeen) return;
 
     final percent = status.batteryPercent;
 
@@ -125,7 +163,33 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     }
   }
 
-  void _warn(int percent, {required bool critical}) {
+  /// MODE_STATE override: critical -> critical, lowBattery -> low (device mode only).
+  void _onModeState(ModeState mode) {
+    _overrideFlag = switch (mode.overrideKind) {
+      ModeOverride.critical => BatteryFlag.critical,
+      ModeOverride.lowBattery => BatteryFlag.low,
+      _ => BatteryFlag.normal,
+    };
+    _flagsSeen = true;
+    _warnFromFlags();
+  }
+
+  void _warnFromFlags() {
+    final level = _statusFlag.index >= _overrideFlag.index
+        ? _statusFlag
+        : _overrideFlag;
+
+    switch (_flagPolicy.update(level, charging: state.charging)) {
+      case BatteryWarning.none:
+        return;
+      case BatteryWarning.low:
+        _warn(state.batteryPercent, critical: false);
+      case BatteryWarning.critical:
+        _warn(state.batteryPercent, critical: true);
+    }
+  }
+
+  void _warn(int? percent, {required bool critical}) {
     ref.read(eventLoggerProvider).log(
       EventType.battery,
       severity: critical ? EventSeverity.critical : EventSeverity.warning,
@@ -135,7 +199,11 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     ref.read(announcementQueueProvider).enqueue(
           Announcement(
             key: AnnouncementKeyFactory.shared.next('battery'),
-            text: critical
+            text: percent == null
+                ? (critical
+                      ? 'Gözlük pili kritik. Hemen şarj edin.'
+                      : 'Gözlük pili düşük.')
+                : critical
                 ? 'Gözlük pili yüzde $percent, kritik. Hemen şarj edin.'
                 : 'Gözlük pili yüzde $percent, düşük.',
             priority:
