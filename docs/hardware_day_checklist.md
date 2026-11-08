@@ -59,6 +59,7 @@ Her adımın başındaki **S-numaraları**, o adıma geçmeden ürün yazılım�
 | 13 | **Tek istemci** | İkinci telefonla aynı gözlüğe bağlanmayı dene | Yeni bağlantı eskisinin yerine geçer | – | [ ] | |
 | 14 | **SOS** (`sos_no_ack`) | **GERÇEK ARAMA YAPMAYIN.** Bölüm 3'e bakın | Yalnızca acil kişi kayıtlı değilken ve ürün yazılımı sahibi izin verirse: SOS_EVENT, `SOS_ACK outcome=2`. Aynı olay (SOS_ACK'ten sonra 3 sn içinde gelen tekrarlar, kural D2) **ikinci arama başlatmaz** ve aynı `SOS_ACK` sonucunu yeniden alır; telefon tekrarı `attempt` numarasından anlamaz (S6). Kopma sonrası bekleyen SOS yeni HELLO_ACK'ten sonra `attempt=1`'den yeniden başlar (en çok 60 sn) (S6) | S6, S10, S12 | [ ] kısıtlı | |
 | 15 | **SOS kartı** (deneme modunda, bölüm 8) | `EYECON_SOS_DRY_RUN=true`, gözlükte 5 sn basılı tut; ayrıca acil kişi silinmişken bir kez | Ana ekranın en üstünde "SOS" kartı: "SOS alındı" → "Deneme modu: aranmıyor" → "Deneme modu: arama yapılmadı" (gerçek aramada "Aranıyor" → "Arandı" ve "Acil kişi: <ad> (onaylandı)", "Yaklaşık 0:SS" sayacı); kişi yokken "Başarısız: onaylanmış acil kişi yok"; kart sonuçtan 60 sn sonra kalkar (sayaç 1:00'da durur); tekrar gelen SOS_EVENT kartı değiştirmez; TalkBack kartı ilk öğe olarak tek parça okur, kendiliğinden okumaz. **Doğrulanmadı** | S6 | [ ] | Geri sayım/iptal yok (open_questions #31) |
+| 16 | **Geliştirici ekranı** (`docs/developer_screen.md`) | Ayarlar > Geliştirici seçenekleri; gözlüğe bağlanın, bir tek ve bir çift basış yapın | Geliştirici ekranında HELLO sürümü, MODE_STATE nedeni, ToF ve kare sayaçları beklenen gibi; yakalama süresi ve zaman aşımı sayısı not edilir (SRS 2 sn / uygulama 4 sn) | W12 | [ ] doğrulanmadı | |
 
 ## 3. Denenmemesi gerekenler
 
@@ -145,6 +146,7 @@ S5 (Kritik'te `effectiveMode`) ve S20 uygulamayı etkilemez ama günlükleri yor
 | 13 Tek istemci | | | |
 | 14 SOS (aramasız) | | | |
 | 15 SOS kartı | | | |
+| 16 Geliştirici ekranı | | | |
 
 ## 8. SOS deneme modu (eklendi 2026-11-08)
 

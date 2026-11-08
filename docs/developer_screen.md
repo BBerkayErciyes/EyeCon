@@ -1,0 +1,51 @@
+# Geliştirici ekranı (diagnostics)
+
+## Amaç
+Donanım gününde ve ölçümlerde (W12 dahil) gözlükle telefon arasındaki durumu telefonun kendisinde görmek:
+bağlantı, protokol sürümü, mod bildirimleri, sayaçlar ve olay günlüğü. **Yalnızca gözlem**: ekran hiçbir
+mesaj göndermez, hiçbir denetleyicinin davranışını değiştirmez. Tek eylem "Bağlantıyı yeniden dene"dir (mevcut
+`retry`, yalnız device ortamında).
+
+## Nasıl açılır
+- Debug ve profile derlemelerinde: Ayarlar'ın en altında **Geliştirici seçenekleri** satırı her zaman vardır.
+- Release derlemesinde varsayılan **gizli**: Ayarlar'ın en altındaki "Sürüm 1.0.0" satırına 7 ardışık dokunun
+  (son dokunuştan 2 sn sonra sayaç sıfırlanır). Mod kalıcıdır (`UserSettings.developerMode`, SQLite şema sürüm 6,
+  sütun `developer_mode`). Ekranın altındaki "Geliştirici modu" anahtarı ile kapatılır.
+- Gizliyken sürüm satırı ve giriş ekran okuyucuda durak eklemez.
+
+## Hangi veri, neden
+| Bölüm | Veri | Neden |
+|---|---|---|
+| Bağlantı | durum (listening, connected, incompatible, networkFailed), yalnız `host:port`, gözlük ağ adı, mod, pil, sinyal, SOS durumu | Bağlantı sorunlarını ve rejoin sonucunu görmek |
+| Protokol | HELLO sürümü (v, min), gözlük yazılımı, son MODE_STATE (kullanıcı, etkin, geçersiz kılma, neden) | Beklenen sürüm ve `cause` değerlerini doğrulamak |
+| Sayaçlar | alınan kare, gönderilen FRAME_DONE, ToF ve STATUS mesaj sayısı, bilinmeyen mesaj, son ToF sol/sağ, yakalama (tamam, zaman aşımı, son süre ms) | Akışın sürdüğünü ve Saver/FRAME_DONE oranını görmek |
+| Olay günlüğü | bağlantı geçişleri, MODE_STATE, SOS geçişleri, yakalama zaman aşımı, "yeniden dene" eylemi | Olayların sırası. En çok 300 giriş (halka tamponu), ekranda son 100 |
+| Model ve performans | model profili, son çıkarım süresi | Yalnız mevcut veri; yoksa "veri yok" |
+
+Kare ve ToF akışı (sıcak yol) günlüğe **satır yazmaz**; yalnızca sayaç artırılır.
+
+## Gizlilik kuralları
+- Parola, telefon numarası, kare görüntüsü ve kişisel veri ekrana veya günlüğe yazılmaz.
+- Her günlük satırı yazılırken ve dışa aktarırken `redactDiagnostics` uygulanır: telefon numarası örüntüsü
+  `[numara]`, "parola/password/psk/şifre: ..." örüntüsü `[gizli]` olur.
+- "Kopyala" yalnızca panoya yazar (dosya yok, paylaşma yok); kopyalanan metinde gözlük ağ adı `[ssid]` olarak maskelenir.
+  Ekranda ağ adı görünür (gözlük etiketindeki ad).
+
+## Donanım günü ve W12 ölçümünde kullanım
+- **Yakalama zaman aşımı (SRS 2 sn, uygulama 4 sn):** "Yakalama: N tamam, M zaman aşımı, son X ms" satırı.
+  `captureFrame` her isteğin süresini ve zaman aşımını gözlemler. Çift basış (metin) ve tek basış (nesne) sonrası
+  "son X ms" gerçek aktarım süresini verir; 2 sn'yi aşan ama 4 sn'de dönen yakalamalar M'ye girmez, X'ten görülür.
+  Zaman aşımı olursa günlükte "yakalama: zaman aşımı (… ms)" satırı çıkar. Birkaç ölçüm için X her yakalamada
+  üzerine yazılır; bu yüzden ölçümleri tek tek not alın.
+- **HELLO sürümü ve MODE_STATE nedeni:** Protokol bölümü ve günlükte `connected (HELLO v2, min 2, yazılım)` ile
+  `neden=boot/phone/button/override/sync`.
+- **ToF ve kare sayaçları:** Saver'da kare sayısı burst'lerle artar; FRAME_DONE sayısı kare sayısına yakın olmalı
+  (Full'de FRAME_DONE artmaz).
+
+## Sınırlamalar
+- Gecikme (uçtan uca) ölçüm hattı **yok**; yalnız yakalama süresi ve son çıkarım süresi (varsa) gösterilir.
+- TTS "bitti" olayı yok; konuşma süresi ölçülemez.
+- Rejoin/ağ katılma olayları ayrı satır olarak yazılmaz; yalnız bağlantı durumu geçişleri (listening,
+  networkFailed...) görünür.
+- Mock ortamında mevcut mock komutları bu ekrana taşınmadı (ana ekrandaki geliştirici paneli kullanılır).
+- Sayaçlar uygulama oturumu boyunca birikir; sıfırlama düğmesi yoktur.
