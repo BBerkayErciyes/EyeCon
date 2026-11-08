@@ -22,7 +22,13 @@ class MainActivity : FlutterActivity() {
     private var networkEvents: EventChannel.EventSink? = null
     private var networkJoiner: NetworkJoiner? = null
 
-    /** Uygulama bağlamıyla çalışır; Activity yeniden oluşsa da ağ isteği sürer. */
+    /**
+     * Joiner bu Activity'nin alanında tutulur (ağ isteği uygulama bağlamıyla yapılır). Activity
+     * yok edilirse (varsayılan FlutterActivity'de Flutter motoru ve Dart tarafı da onunla gider)
+     * [onDestroy] ağ isteğini kaldırır ve süreç bağlamasını çözer; böylece eski geri çağrı kaydı
+     * ve bekleyen sonuç kalmaz. Yapılandırma değişikliğinde (çoğu `configChanges` ile zaten
+     * yeniden oluşturmaz) bırakılmaz. Telefonda doğrulanmadı.
+     */
     private fun joiner(): NetworkJoiner =
         networkJoiner ?: NetworkJoiner(applicationContext) { event -> networkEvents?.success(event) }
             .also { networkJoiner = it }
@@ -106,6 +112,17 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onDestroy() {
+        // Dart tarafı bu Activity'nin motoruyla gider: ağ isteği ve süreç bağlaması kalmasın.
+        if (!isChangingConfigurations) {
+            networkJoiner?.leave()
+            networkJoiner = null
+        }
+        networkEvents = null
+
+        super.onDestroy()
     }
 
     /** "notRequired" (Android 12 ve altı), "granted" veya "denied". */

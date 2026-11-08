@@ -13,6 +13,11 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     'eyecon/network_events',
   );
 
+  static const NetworkJoinException _unsupported = NetworkJoinException(
+    'unsupported',
+    'Bu cihaz gözlük ağına katılmayı desteklemiyor.',
+  );
+
   final MethodChannel _channel;
   final EventChannel _events;
 
@@ -47,6 +52,11 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     } on PlatformException catch (error) {
       _setState(NetworkState.failed);
 
+      // API < 29 (`unsupported_api`) mevcut "desteklenmiyor" durumudur. Diğer
+      // kodlar olduğu gibi geçer (`cancelled`: istek `leave`/yeni `join` ile
+      // kaldırıldı). Kotlin mesajları sabittir; SSID/parola içermez.
+      if (error.code == 'unsupported_api') throw _unsupported;
+
       throw NetworkJoinException(
         error.code,
         error.message ?? 'Gözlük ağına katılınamadı.',
@@ -54,10 +64,7 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     } on MissingPluginException {
       _setState(NetworkState.failed);
 
-      throw const NetworkJoinException(
-        'unsupported',
-        'Bu cihaz gözlük ağına katılmayı desteklemiyor.',
-      );
+      throw _unsupported;
     }
   }
 

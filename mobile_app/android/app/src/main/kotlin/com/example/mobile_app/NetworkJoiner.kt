@@ -5,26 +5,36 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.net.wifi.WifiConfiguration
-import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.MethodChannel
 
 /**
  * Gözlüğün SoftAP ağına katılır ve süreci o ağa bağlar (seçenek A,
  * docs/architecture_plan.md §5).
  *
- * - Android 10+: `WifiNetworkSpecifier` + `requestNetwork`. İnternetsiz bir ağ
- *   istenir (`NET_CAPABILITY_INTERNET` kaldırılır), böylece sistem ağı "internet
- *   yok" diye bırakmaz; ağ geldiğinde `bindProcessToNetwork` ile tüm soketler
- *   o ağdan gider (`dart:io` soketleri dahil).
- * - Android 9 ve altı: eski `WifiManager.addNetwork` yolu; yine ağa bağlanılır.
+ * - Yalnızca Android 10+ (API 29): `WifiNetworkSpecifier` + `requestNetwork`. İnternetsiz bir ağ
+ *   istenir (`NET_CAPABILITY_INTERNET` kaldırılır), böylece sistem ağı "internet yok" diye
+ *   bırakmaz; ağ geldiğinde `bindProcessToNetwork` ile tüm soketler o ağdan gider (`dart:io`
+ *   soketleri dahil). API 29 altında `unsupported_api` döner (minSdk 24 kalır; eski
+ *   `WifiManager` yolu kaldırıldı: konum izni olmadan SSID'yi doğrulayamıyordu).
  *
  * `join` sonucu ilk "ağ hazır"da döner; sonraki kayıp/dönüşler olay kanalından
  * ("lost" / "joined") bildirilir. Tüm Flutter çağrıları ana iş parçacığındadır.
+ *
+ * Her `join` bir [Attempt]'tir ve `Result`'ı **tam olarak bir kez** yanıtlanır: yeni bir `join` ya da
+ * `leave()` bekleyen denemeyi `cancelled` ile kapatır (Dart tarafında sonsuza kadar bekleyen
+ * future kalmaz). Eski denemenin geç gelen geri çağrıları hiçbir şeye dokunmaz.
+ *
+ * Hata kodları: `unsupported_api`, `invalid`, `denied`, `unavailable`, `cancelled`. Android
+ * reddedilen pencereyi, bulunamayan SSID'yi, yanlış parolayı ve zaman aşımını ayırt etmez
+ * (hepsi `onUnavailable` → `unavailable`). Mesajlar sabittir: SSID ve parola hiçbir zaman hata
+ * mesajına ya da günlüğe girmez.
+ *
+ * Telefonda doğrulanmadı (2026-11-08).
  */
 class NetworkJoiner(
     context: Context,
@@ -34,94 +44,123 @@ class NetworkJoiner(
     private val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val main = Handler(Looper.getMainLooper())
 
-    private var callback: ConnectivityManager.NetworkCallback? = null
+    /** Bir `join` çağrısı: geri çağrısı ve bir kez yanıtlanacak sonucu. */
+    private inner class Attempt(val result: MethodChannel.Result) {
+        var callback: ConnectivityManager.NetworkCallback? = null
+        var answered = false
+
+        fun succeed() {
+            if (answered) return
+            answered = true
+            result.success("joined")
+        }
+
+        fun fail(code: String, message: String) {
+            if (answered) return
+            answered = true
+            result.error(code, message, null)
+        }
+    }
+
+    /** Geçerli deneme; yalnızca ana iş parçacığında okunur/yazılır. */
+    private var current: Attempt? = null
 
     fun join(ssid: String?, passphrase: String?, result: MethodChannel.Result) {
-        if (ssid.isNullOrBlank() || passphrase.isNullOrEmpty()) {
-            result.error("invalid", "SSID ve parola gerekli.", null)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            result.error("unsupported_api", "Gözlük ağına katılma Android 10 (API 29) gerektirir.", null)
             return
         }
 
+        // Dart doğrulamasıyla aynı kural (wifi_credentials.dart): WPA2 parolası 8..63 karakter.
+        if (ssid.isNullOrBlank() || passphrase == null || passphrase.length !in 8..63) {
+            result.error("invalid", "Ağ adı ve 8-63 karakterlik parola gerekli.", null)
+            return
+        }
+
+        // Önceki deneme (bekliyorsa `cancelled` ile yanıtlanır) bırakılır.
         leave()
 
-        var answered = false
+        val attempt = Attempt(result)
 
-        fun answer(block: () -> Unit) {
-            main.post {
-                if (!answered) {
-                    answered = true
-                    block()
-                }
-            }
-        }
+        current = attempt
 
         val networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                if (!isTargetNetwork(ssid)) return
-
-                connectivity.bindProcessToNetwork(network)
-
                 main.post {
-                    if (answered) {
-                        emit("joined")
-                    } else {
-                        answered = true
-                        result.success("joined")
-                    }
+                    if (current !== attempt) return@post
+
+                    connectivity.bindProcessToNetwork(network)
+
+                    if (attempt.answered) emit("joined") else attempt.succeed()
                 }
             }
 
             override fun onUnavailable() {
-                // Süre doldu ya da kullanıcı sistem penceresini reddetti.
-                answer { result.error("unavailable", "Gözlük ağına katılınamadı.", null) }
+                // Süre doldu, kullanıcı sistem penceresini reddetti, SSID yok ya da parola yanlış.
+                main.post {
+                    if (current === attempt) attempt.fail("unavailable", "Gözlük ağına katılınamadı.")
+                }
             }
 
             override fun onLost(network: Network) {
-                connectivity.bindProcessToNetwork(null)
-                main.post { if (answered) emit("lost") }
+                main.post {
+                    if (current !== attempt) return@post
+
+                    connectivity.bindProcessToNetwork(null)
+
+                    if (attempt.answered) {
+                        emit("lost")
+                    } else {
+                        // İlk yanıttan önce kayıp: başarısız deneme sayılır.
+                        attempt.fail("unavailable", "Gözlük ağı bağlanırken kayboldu.")
+                    }
+                }
             }
         }
 
-        callback = networkCallback
+        attempt.callback = networkCallback
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                requestWithSpecifier(ssid, passphrase, networkCallback)
-            } else {
-                requestLegacy(ssid, passphrase, networkCallback)
-            }
+            requestWithSpecifier(ssid, passphrase, networkCallback)
         } catch (e: SecurityException) {
-            callback = null
-            answer { result.error("denied", "Ağ izni verilmedi.", null) }
+            attempt.callback = null
+            current = null
+            attempt.fail("denied", "Ağ izni verilmedi.")
+        } catch (e: IllegalArgumentException) {
+            // Ör. SSID 32 bayttan uzun: WifiNetworkSpecifier reddeder.
+            attempt.callback = null
+            current = null
+            attempt.fail("invalid", "Ağ adı veya parola geçersiz.")
         } catch (e: Exception) {
-            callback = null
-            answer { result.error("unavailable", e.message ?: "Ağ isteği başarısız.", null) }
+            attempt.callback = null
+            current = null
+            attempt.fail("unavailable", "Ağ isteği başarısız.")
         }
     }
 
+    /**
+     * Ağ isteğini kaldırır ve süreç bağlamasını çözer. Bekleyen bir deneme varsa `cancelled` ile
+     * yanıtlanır. Her zaman güvenlidir.
+     */
     fun leave() {
-        callback?.let {
+        val attempt = current
+
+        current = null
+
+        attempt?.callback?.let {
             try {
                 connectivity.unregisterNetworkCallback(it)
             } catch (e: Exception) {
                 // Zaten kaldırılmış olabilir.
             }
         }
-        callback = null
+        attempt?.callback = null
+        attempt?.fail("cancelled", "Ağ isteği iptal edildi.")
 
         connectivity.bindProcessToNetwork(null)
     }
 
-    /** Eski API'de sistem herhangi bir Wi-Fi'yi verebilir; yalnızca hedef SSID kabul edilir. */
-    @Suppress("DEPRECATION")
-    private fun isTargetNetwork(ssid: String): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return true
-
-        val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
-
-        return wifi.connectionInfo?.ssid == "\"$ssid\""
-    }
-
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun requestWithSpecifier(
         ssid: String,
         passphrase: String,
@@ -136,34 +175,6 @@ class NetworkJoiner(
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(specifier)
-            .build()
-
-        connectivity.requestNetwork(request, callback, JOIN_TIMEOUT_MS)
-    }
-
-    @Suppress("DEPRECATION")
-    private fun requestLegacy(
-        ssid: String,
-        passphrase: String,
-        callback: ConnectivityManager.NetworkCallback,
-    ) {
-        val wifi = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
-
-        val configuration = WifiConfiguration().apply {
-            SSID = "\"$ssid\""
-            preSharedKey = "\"$passphrase\""
-        }
-
-        val id = wifi.addNetwork(configuration)
-
-        if (id == -1) throw IllegalStateException("Ağ yapılandırması eklenemedi.")
-
-        wifi.disconnect()
-        wifi.enableNetwork(id, true)
-        wifi.reconnect()
-
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
 
         connectivity.requestNetwork(request, callback, JOIN_TIMEOUT_MS)
