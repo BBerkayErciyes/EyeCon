@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/app/providers/diagnostics_providers.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
@@ -26,6 +27,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // Release gibi: geliştirici girişi ve sürüm satırı durak eklemez.
+          debugOrProfileBuildProvider.overrideWithValue(false),
           settingsRepositoryProvider.overrideWithValue(repository),
           ttsProvider.overrideWithValue(FakeTts()),
           emergencyCallPortProvider.overrideWithValue(FakeEmergencyCall()),

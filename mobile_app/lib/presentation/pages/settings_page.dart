@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import '../../app/app_version.dart';
+import '../../app/providers/diagnostics_providers.dart';
 import '../../application/onboarding/onboarding_controller.dart';
 import '../widgets/mode_selector.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +13,7 @@ import '../../domain/services/wifi_credentials.dart';
 import '../widgets/big_button.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/connection_test_button.dart';
+import 'diagnostics_page.dart';
 
 /// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
 /// Her denetim ekran okuyucu için etiketlidir; kaydırıcılar bırakıldığında
@@ -31,6 +36,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   double? _volume;
   double? _haptic;
 
+  /// Consecutive taps on the version line; reset 2 s after the last tap.
+  int _versionTaps = 0;
+  Timer? _versionTimer;
+
   String? _numberError;
   String? _ssidError;
   String? _passphraseError;
@@ -48,11 +57,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   void dispose() {
+    _versionTimer?.cancel();
     _name.dispose();
     _number.dispose();
     _ssid.dispose();
     _passphrase.dispose();
     super.dispose();
+  }
+
+  Future<void> _onVersionTap() async {
+    _versionTimer?.cancel();
+    _versionTimer = Timer(const Duration(seconds: 2), () => _versionTaps = 0);
+    _versionTaps++;
+
+    if (_versionTaps < 7) return;
+
+    _versionTaps = 0;
+    _versionTimer?.cancel();
+
+    final settings = ref.read(userSettingsControllerProvider);
+
+    if (!settings.developerMode) await _controller.setDeveloperMode(true);
   }
 
   DevicePairingController get _pairing =>
@@ -350,9 +375,49 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 label: const Text('Gözlüğü sil'),
               ),
             ],
+            const SizedBox(height: 24),
+            _versionAndDeveloperRows(context),
           ],
         ),
       ),
+    );
+  }
+
+  /// Version line (7 taps open developer mode) and, only when developer options
+  /// are available, the entry to the diagnostics screen. While hidden the version
+  /// line is not a screen-reader stop.
+  Widget _versionAndDeveloperRows(BuildContext context) {
+    final visible = ref.watch(developerOptionsVisibleProvider);
+    final version = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _onVersionTap,
+      child: SizedBox(
+        height: 48,
+        width: double.infinity,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Sürüm $appVersion',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        visible ? version : ExcludeSemantics(child: version),
+        if (visible)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Geliştirici seçenekleri'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const DiagnosticsPage()),
+            ),
+          ),
+      ],
     );
   }
 
