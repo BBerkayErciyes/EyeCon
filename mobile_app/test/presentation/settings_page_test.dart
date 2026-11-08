@@ -188,6 +188,8 @@ void main() {
 
       await tester.tap(find.text('Kişiyi sil'));
       await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sil'));
+      await tester.pumpAndSettle();
 
       expect(
         find.textContaining('Acil durum kişisi tanımlı değil'),
@@ -273,6 +275,8 @@ void main() {
       );
 
       await tester.tap(find.text('Gözlüğü sil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sil'));
       await tester.pumpAndSettle();
 
       expect(devices.records, isEmpty);
