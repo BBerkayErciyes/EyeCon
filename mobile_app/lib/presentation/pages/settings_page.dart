@@ -223,10 +223,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             const SizedBox(height: 12),
             BigButton(
-              label: 'Kaydet ve doğrula',
+              label: 'Kaydet ve onayla',
               icon: Icons.verified_user,
               semanticsLabel:
-                  'Acil durum kişisini kaydet ve doğrula. SOS bu numarayı arar.',
+                  'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
               onPressed: _saveContact,
             ),
             if (settings.emergencyNumber.isNotEmpty) ...[

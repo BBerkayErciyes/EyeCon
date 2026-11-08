@@ -80,7 +80,7 @@ void main() {
     expect(find.bySemanticsLabel('Kişi adı'), findsOneWidget);
     expect(find.bySemanticsLabel('Telefon numarası'), findsOneWidget);
     expect(
-      find.bySemanticsLabel(RegExp('^Acil durum kişisini kaydet ve doğrula')),
+      find.bySemanticsLabel(RegExp('^Acil durum kişisini kaydet ve onayla')),
       findsOneWidget,
     );
     expect(find.bySemanticsLabel('Ses ve titreşim'), findsOneWidget);
@@ -120,7 +120,7 @@ void main() {
         find.widgetWithText(TextField, 'Telefon numarası'),
         'abc',
       );
-      await tester.tap(find.text('Kaydet ve doğrula'));
+      await tester.tap(find.text('Kaydet ve onayla'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Evet, kaydet'));
       await tester.pumpAndSettle();
@@ -142,7 +142,7 @@ void main() {
         find.widgetWithText(TextField, 'Telefon numarası'),
         '+90 555 111 22 33',
       );
-      await tester.tap(find.text('Kaydet ve doğrula'));
+      await tester.tap(find.text('Kaydet ve onayla'));
       await tester.pumpAndSettle();
 
       expect(find.text('Kişi kaydedilsin mi?'), findsOneWidget);
@@ -165,7 +165,7 @@ void main() {
         find.widgetWithText(TextField, 'Telefon numarası'),
         '+905551112233',
       );
-      await tester.tap(find.text('Kaydet ve doğrula'));
+      await tester.tap(find.text('Kaydet ve onayla'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Vazgeç'));
       await tester.pumpAndSettle();
