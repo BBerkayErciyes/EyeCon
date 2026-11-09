@@ -150,7 +150,10 @@ class EyeconForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("EyeCon çalışıyor")
-            .setContentText("Gözlük bağlantısı ve SOS arka planda aktif.")
+            .setContentText(
+                if (glassesMode) "Gözlük bağlantısı ve SOS arka planda aktif."
+                else "EyeCon arka planda çalışıyor.",
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -166,7 +169,14 @@ class EyeconForegroundService : Service() {
         private const val WAKE_LOCK_TIMEOUT_MS = 30L * 60 * 1000
         private const val WAKE_LOCK_RENEW_MS = 25L * 60 * 1000
 
-        fun start(context: Context) {
+        // Set by the Dart side (single source: glassesEnvironmentProvider) right
+        // before the service starts; same process, START_NOT_STICKY, so no stale
+        // restart. Only the notification text depends on it.
+        @Volatile
+        private var glassesMode = false
+
+        fun start(context: Context, glasses: Boolean = false) {
+            glassesMode = glasses
             val intent = Intent(context, EyeconForegroundService::class.java)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

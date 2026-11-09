@@ -6,6 +6,7 @@ import '../../application/background/background_permission_coordinator.dart';
 import '../../data/phone/android_background_adapter.dart';
 import '../../data/phone/camera_permission_adapter.dart';
 import '../../domain/ports/background_ports.dart';
+import 'device_providers.dart';
 import 'mode_providers.dart';
 import 'persistence_providers.dart';
 import 'speech_providers.dart';
@@ -13,7 +14,9 @@ import 'speech_providers.dart';
 /// Yalnızca gerçek Android'de; masaüstü testlerinde ve iOS'ta servis yoktur.
 final backgroundAdapterProvider = Provider<Object>((ref) {
   return Platform.isAndroid
-      ? AndroidBackgroundAdapter()
+      ? AndroidBackgroundAdapter(
+          glasses: () => ref.read(glassesEnvironmentProvider),
+        )
       : const NoBackgroundSupport();
 });
 
