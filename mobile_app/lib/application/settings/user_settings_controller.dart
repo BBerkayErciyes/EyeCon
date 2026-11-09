@@ -10,6 +10,7 @@ import '../speech/announcement_keys.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
+import '../../domain/services/allergen_labels.dart';
 
 enum ContactSaveResult { saved, invalidNumber }
 
@@ -74,6 +75,15 @@ class UserSettingsController extends Notifier<UserSettings> {
 
   Future<void> setDeveloperMode(bool on) =>
       _update((s) => s.copyWith(developerMode: on));
+
+  /// Privacy: when on, scanned barcode numbers are sent to Open Food Facts.
+  Future<void> setProductLookupEnabled(bool on) =>
+      _update((s) => s.copyWith(productLookupEnabled: on));
+
+  /// Normalized allergen tags the user wants warnings for.
+  Future<void> setAllergenProfile(List<String> tags) => _update(
+    (s) => s.copyWith(allergenProfile: normalizeAllergenTags(tags)),
+  );
 
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));

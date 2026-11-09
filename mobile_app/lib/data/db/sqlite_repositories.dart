@@ -60,6 +60,11 @@ class SqliteSettingsRepository implements SettingsRepository {
       modelVariant: row['model_variant'] as String?,
       onboardingDone: (row['onboarding_done'] as int? ?? 0) != 0,
       developerMode: (row['developer_mode'] as int? ?? 0) != 0,
+      productLookupEnabled: (row['product_lookup'] as int? ?? 0) != 0,
+      allergenProfile: [
+        for (final t in ((row['allergen_profile'] as String?) ?? '').split(','))
+          if (t.isNotEmpty) t,
+      ],
       highContrast: switch (row['high_contrast'] as int?) {
         null => null,
         final v => v != 0,
@@ -85,6 +90,8 @@ class SqliteSettingsRepository implements SettingsRepository {
       'model_variant': settings.modelVariant,
       'onboarding_done': settings.onboardingDone ? 1 : 0,
       'developer_mode': settings.developerMode ? 1 : 0,
+      'product_lookup': settings.productLookupEnabled ? 1 : 0,
+      'allergen_profile': settings.allergenProfile.join(','),
       'high_contrast': switch (settings.highContrast) {
         null => null,
         final v => v ? 1 : 0,

@@ -45,6 +45,14 @@ class UserSettings {
   /// Geliştirici modu (sürüm numarasına 7 dokunuşla açılır).
   final bool developerMode;
 
+  /// "Ürün bilgisi sorgusu": the barcode number is sent to a third party
+  /// (Open Food Facts), so it is OFF by default.
+  final bool productLookupEnabled;
+
+  /// Allergens the user wants warnings for: normalized Open Food Facts tags
+  /// (`en:milk`). No screen yet.
+  final List<String> allergenProfile;
+
   const UserSettings({
     this.ttsRate = 0.65,
     this.ttsVolume = 1.0,
@@ -60,6 +68,8 @@ class UserSettings {
     this.onboardingDone = false,
     this.highContrast,
     this.developerMode = false,
+    this.productLookupEnabled = false,
+    this.allergenProfile = const [],
   });
 
   bool get hasVerifiedContact =>
@@ -82,6 +92,8 @@ class UserSettings {
     bool? onboardingDone,
     bool? highContrast,
     bool? developerMode,
+    bool? productLookupEnabled,
+    List<String>? allergenProfile,
   }) {
     return UserSettings(
       ttsRate: ttsRate ?? this.ttsRate,
@@ -102,6 +114,8 @@ class UserSettings {
       onboardingDone: onboardingDone ?? this.onboardingDone,
       highContrast: highContrast ?? this.highContrast,
       developerMode: developerMode ?? this.developerMode,
+      productLookupEnabled: productLookupEnabled ?? this.productLookupEnabled,
+      allergenProfile: allergenProfile ?? this.allergenProfile,
     );
   }
 
@@ -121,7 +135,9 @@ class UserSettings {
       other.modelVariant == modelVariant &&
       other.onboardingDone == onboardingDone &&
       other.highContrast == highContrast &&
-      other.developerMode == developerMode;
+      other.developerMode == developerMode &&
+      other.productLookupEnabled == productLookupEnabled &&
+      other.allergenProfile.join(',') == allergenProfile.join(',');
 
   @override
   int get hashCode => Object.hash(
@@ -139,6 +155,8 @@ class UserSettings {
     onboardingDone,
     highContrast,
     developerMode,
+    productLookupEnabled,
+    Object.hashAll(allergenProfile),
   );
 }
 

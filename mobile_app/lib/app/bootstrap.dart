@@ -9,6 +9,8 @@ import '../data/db/sqlite_repositories.dart';
 import '../data/secure/secure_storage_secret_store.dart';
 import '../domain/services/detection_policy.dart';
 import 'providers/persistence_providers.dart';
+import 'providers/product_providers.dart';
+import '../data/product/cached_product_info.dart';
 
 /// Eşik dosyası; okunamazsa ya da bozuksa derlenmiş varsayılanlar kullanılır.
 Future<DetectionPolicy> loadDetectionPolicy({
@@ -62,6 +64,7 @@ Future<List<Override>> persistenceOverrides({
         SqliteRecognitionRepository(db),
       ),
       deviceRepositoryProvider.overrideWithValue(SqliteDeviceRepository(db)),
+      productCacheProvider.overrideWithValue(SqliteProductCache(db)),
       // Gözlük parolası SQLite'a değil Keystore/Keychain'e yazılır.
       secretStoreProvider.overrideWithValue(SecureStorageSecretStore()),
     ];
