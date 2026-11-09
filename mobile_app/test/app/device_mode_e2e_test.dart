@@ -335,7 +335,7 @@ void main() {
       expect(record.kind, RecognitionKind.text);
       expect(record.trigger, RecognitionTrigger.buttonDouble);
       expect(record.payload['text'], 'Çıkış');
-      expect(rig.barcodes.calls, 0, reason: 'metin varsa barkoda bakılmaz');
+      expect(rig.barcodes.calls, 1, reason: 'barkod önce aranır, bulunmadı');
     });
 
     test(
@@ -353,7 +353,7 @@ void main() {
         await rig.answerCapture(1);
 
         expect(rig.tts.spoken, contains('Barkod: 8 6 9 0 5 0 4'));
-        expect(rig.barcodes.seen.single, rig.reader.seen.single);
+        expect(rig.reader.calls, 0, reason: 'barkod varsa OCR çalışmaz');
         expect(rig.recognitions.records.single.kind, RecognitionKind.barcode);
         expect(rig.log.entries.map((e) => e.type), contains(EventType.barcode));
       },
