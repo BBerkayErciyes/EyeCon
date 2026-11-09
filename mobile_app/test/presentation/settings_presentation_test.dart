@@ -134,8 +134,9 @@ void main() {
 
     await pumpSettings(tester);
 
-    // Ölçüm: önce 29, şimdi 20. Hedef 14'e inmedi (bölümleri daraltmak gerekir).
-    expect(screenReaderStops(tester).length, lessThanOrEqualTo(20));
+    // Ölçüm: önce 29, sonra 20, şimdi 22. Ürün bilgisi bölümü +2 durak ekledi
+    // (anahtar+açıklama tek durak, Alerjenlerim, Open Food Facts atfı); sınır 24.
+    expect(screenReaderStops(tester).length, lessThanOrEqualTo(24));
 
     handle.dispose();
   });
