@@ -105,3 +105,13 @@ SRS metni değiştirilmedi; aşağıdakiler uygulamanın wireframe'den bilerek a
 | UI-05 "Audio output" | Uygulanmıyor | Android ses yönlendirmesini sistem yönetiyor (kulaklık/Bluetooth takılınca otomatik) |
 | UI-05 "High contrast" | Henüz yok | Planlı (uygulama teması ya da sistem ayarı izlenecek; karar bekliyor) |
 | Wireframe dili İngilizce | Arayüz **Türkçe** | Hedef kullanıcı Türkçe; teknik terimler belgelerde İngilizce |
+
+## 9. Yeni gereksinim önerisi: ürün / alerjen bilgisi (öneri, SRS metni değiştirilmedi)
+
+- **SRS referansı:** UC-04 (metin / barkod okuma) için yeni alternatif akış önerisi.
+- **Sistem şimdi:** Barkod okunur ve numarası söylenir (barkod bulunursa OCR bastırılır). Ürün adı / alerjen sorgusu için altyapı vardır
+  (Open Food Facts, önbellek, alerjen profili verisi) ancak arayüz yoktur ve ayar varsayılan **kapalıdır** (`docs/product_lookup_design.md`).
+- **Önerilen SRS metni:** "Kullanıcı ürün bilgisi sorgusunu açtıysa ve internet varsa, sistem okunan barkodun ürün adını ve alerjen bilgisini
+  sesli söyler. Sistem ürünün alerjen içermediğini ya da güvenli olduğunu hiçbir koşulda söylemez; alerjen bilgisi yoksa bunu belirtir ve
+  etiketin kontrol edilmesini ister. Barkod numarası üçüncü tarafa gider; kullanıcı bunu açıkça kabul etmelidir."
+- **Açık noktalar:** gözlük bağlıyken internet (süreç gözlük ağına bağlı), veri kaynağının doğruluğu ve lisans atfı, Türkiye ürün kapsamı.
