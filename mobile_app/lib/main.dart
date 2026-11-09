@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/bootstrap.dart';
+import 'app/providers/resilience_providers.dart';
 import 'app/providers/vision_providers.dart';
 
 Future<void> main() async {
@@ -13,13 +14,19 @@ Future<void> main() async {
   // `PhoneCameraAdapter` içinde dik hale getirilir (bkz. jpeg_normalizer.dart).
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
+  final persistence = await bootstrapPersistence();
+  final container = ProviderContainer(
+    overrides: [
+      ...persistence.overrides,
+      persistenceDegradedProvider.overrideWithValue(persistence.degraded),
+      detectionPolicyProvider.overrideWithValue(await loadDetectionPolicy()),
+    ],
+  );
+
+  // One entry point for uncaught errors: generic announcement, rate-limited.
+  container.read(globalErrorHandlerProvider).install();
+
   runApp(
-    ProviderScope(
-      overrides: [
-        ...await persistenceOverrides(),
-        detectionPolicyProvider.overrideWithValue(await loadDetectionPolicy()),
-      ],
-      child: const EyeConApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const EyeConApp()),
   );
 }

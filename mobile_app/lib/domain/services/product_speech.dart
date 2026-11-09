@@ -29,8 +29,7 @@ String productSpeech(
           'Ürün veritabanı şu an yanıt vermiyor.',
         ProductLookupFailureReason.timeout =>
           'Ürün bilgisi zamanında alınamadı.',
-        ProductLookupFailureReason.badResponse =>
-          'Ürün bilgisi okunamadı.',
+        ProductLookupFailureReason.badResponse => 'Ürün bilgisi okunamadı.',
       };
     case ProductFound():
       return _found(result, normalizeAllergenTags(allergenProfile));
@@ -66,9 +65,7 @@ String _found(ProductFound product, List<String> profile) {
 
   if (product.hasAllergenInfo) {
     parts
-      ..add(
-        'Alerjen: ${product.allergenTags.map(allergenLabelTr).join(', ')}.',
-      )
+      ..add('Alerjen: ${product.allergenTags.map(allergenLabelTr).join(', ')}.')
       ..add(kProductDataDisclaimer);
 
     if (profile.isNotEmpty && allergenHits.isEmpty && traceHits.isEmpty) {

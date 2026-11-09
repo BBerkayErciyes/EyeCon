@@ -81,9 +81,8 @@ class UserSettingsController extends Notifier<UserSettings> {
       _update((s) => s.copyWith(productLookupEnabled: on));
 
   /// Normalized allergen tags the user wants warnings for.
-  Future<void> setAllergenProfile(List<String> tags) => _update(
-    (s) => s.copyWith(allergenProfile: normalizeAllergenTags(tags)),
-  );
+  Future<void> setAllergenProfile(List<String> tags) =>
+      _update((s) => s.copyWith(allergenProfile: normalizeAllergenTags(tags)));
 
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));

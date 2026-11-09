@@ -8,6 +8,8 @@ import '../../app/providers/device_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../app/providers/persistence_providers.dart';
+import '../../app/providers/resilience_providers.dart';
+import '../../domain/entities/failure.dart';
 import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../app/providers/speech_providers.dart';
@@ -29,6 +31,12 @@ import 'assistant_state.dart';
 /// `issues` olarak yüzeye çıkar; arayüz bunu kullanıcıya göstermelidir.
 class AssistantController extends Notifier<AssistantState> {
   StreamSubscription<ObstacleReport>? _reportSubscription;
+  StreamSubscription<PipelineFailure>? _failureSubscription;
+
+  /// Consecutive failed frames; a run of [_unavailableAfter] marks the detector
+  /// unavailable, the next good frame recovers it.
+  int _failedInARow = 0;
+  static const int _unavailableAfter = 3;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
   StreamSubscription<({Announcement announcement, DateTime at})>?
   _speechSubscription;
@@ -72,6 +80,14 @@ class AssistantController extends Notifier<AssistantState> {
 
       final status = await ref.read(ttsProvider).checkStatus();
       final issues = [..._issuesFor(status)];
+      final reporter = ref.read(failureReporterProvider);
+
+      _failedInARow = 0;
+
+      if (ref.read(persistenceDegradedProvider)) {
+        issues.add(AssistantIssue.persistenceUnavailable);
+        reporter.report(FailureComponent.database, FailureKind.fatalStartup);
+      }
       final connection = ref.read(deviceConnectionProvider);
       final pipeline = ref.read(obstaclePipelineProvider);
       final queue = ref.read(announcementQueueProvider);
@@ -112,6 +128,10 @@ class AssistantController extends Notifier<AssistantState> {
         );
       } catch (error) {
         issues.add(AssistantIssue.visionModelUnavailable);
+        reporter.report(
+          FailureComponent.detector,
+          FailureKind.componentUnavailable,
+        );
         log('[METRICS] model hazırlanamadı: $error');
       }
 
@@ -122,9 +142,20 @@ class AssistantController extends Notifier<AssistantState> {
         _metrics.addReport(report);
 
         if (report.kind == ReportKind.vision) {
+          _failedInARow = 0;
+          reporter.recovered(FailureComponent.detector);
           state = state.copyWith(lastReport: report);
           _logDetect(report);
         }
+      });
+      _failureSubscription = pipeline.failures.listen((_) {
+        _failedInARow++;
+        reporter.report(
+          FailureComponent.detector,
+          _failedInARow >= _unavailableAfter
+              ? FailureKind.componentUnavailable
+              : FailureKind.recoverable,
+        );
       });
       _speechSubscription = queue.started.listen(
         (event) => _metrics.addSpeech(event.announcement, event.at),
@@ -447,15 +478,18 @@ class AssistantController extends Notifier<AssistantState> {
 
   void _cancelSubscriptions() {
     final report = _reportSubscription;
+    final failure = _failureSubscription;
     final connection = _connectionSubscription;
     final speech = _speechSubscription;
 
     _reportSubscription = null;
+    _failureSubscription = null;
     _connectionSubscription = null;
     _speechSubscription = null;
 
     // İptalin tamamlanmasını beklemek gerekmez; sonuç kullanılmıyor.
     unawaited(report?.cancel());
+    unawaited(failure?.cancel());
     unawaited(connection?.cancel());
     unawaited(speech?.cancel());
   }

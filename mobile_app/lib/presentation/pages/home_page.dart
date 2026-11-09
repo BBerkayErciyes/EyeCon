@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/providers/diagnostics_providers.dart';
+import '../../app/providers/resilience_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../application/pipeline/obstacle_report.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
+import '../../application/resilience/failure_reporter.dart';
+import '../../domain/entities/failure.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../widgets/activity_cards.dart';
@@ -115,6 +118,17 @@ class HomePage extends ConsumerWidget {
         const DeviceModeIndicator(),
         const DeviceFramePreview(),
         for (final issue in state.issues) _IssueBanner(text: issue.message),
+        // Runtime loss of a component (e.g. detector failing on every frame);
+        // the startup case is already covered by the issue banners above.
+        if (ref
+                .watch(unavailableComponentsProvider)
+                .valueOrNull
+                ?.contains(FailureComponent.detector) ??
+            false)
+          if (!state.issues.contains(AssistantIssue.visionModelUnavailable))
+            _IssueBanner(
+              text: FailureReporter.unavailableText[FailureComponent.detector]!,
+            ),
         const SizedBox(height: 24),
         BigButton(
           label: 'Başlat',
