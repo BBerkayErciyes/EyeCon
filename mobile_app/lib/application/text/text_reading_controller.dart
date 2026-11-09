@@ -138,6 +138,7 @@ class TextReadingController extends Notifier<TextReadingState> {
           );
         } else {
           _speakThenRelease(spoken, release);
+          _logEvent(barcode, 'disabled');
         }
         _record(
           trigger,
@@ -147,7 +148,6 @@ class TextReadingController extends Notifier<TextReadingState> {
           summary: spoken,
           payload: {'value': barcode.value, 'format': barcode.format},
         );
-        _logEvent(barcode);
         return;
       }
 
@@ -217,17 +217,22 @@ class TextReadingController extends Notifier<TextReadingState> {
     return '${_barcodeLabel(barcode)}: ${isDigits ? value.split('').join(' ') : value}';
   }
 
-  void _logEvent(BarcodeResult barcode) {
+  /// EventLog entry for a read barcode. The barcode itself is NEVER written here
+  /// (not whole, not truncated, not hashed): only kind, format, length and the
+  /// product lookup outcome class (`disabled`, `found`, `notFound`,
+  /// `networkUnavailable`, `timeout`, `otherFailure`). The number stays only in
+  /// the RecognitionRecord ("Son sonuç / Tekrar oku").
+  void _logEvent(BarcodeResult barcode, String lookup) {
     try {
       ref
           .read(eventLoggerProvider)
           .log(
             EventType.barcode,
             payload: {
+              'kind': 'barcode',
               'format': barcode.format,
-              'value': barcode.value.length > 64
-                  ? barcode.value.substring(0, 64)
-                  : barcode.value,
+              'length': barcode.value.length,
+              'lookup': lookup,
             },
           );
     } catch (_) {
@@ -297,9 +302,16 @@ class TextReadingController extends Notifier<TextReadingState> {
           .resolve(barcode.value)
           .timeout(lookupTimeout);
 
-      if (outcome == null) return null;
+      if (outcome == null) {
+        _logEvent(barcode, 'disabled');
 
-      productLookupObserver?.call(_outcomeOf(outcome.result));
+        return null;
+      }
+
+      final kind = _outcomeOf(outcome.result);
+
+      productLookupObserver?.call(kind);
+      _logEvent(barcode, kind.name);
 
       // Only update the card if no newer reading replaced this one.
       if (identical(state, shown)) {
@@ -314,10 +326,12 @@ class TextReadingController extends Notifier<TextReadingState> {
       return outcome.speech;
     } on TimeoutException {
       productLookupObserver?.call(ProductLookupOutcome.timeout);
+      _logEvent(barcode, ProductLookupOutcome.timeout.name);
 
       return lookupTimeoutSpeech;
     } catch (_) {
       productLookupObserver?.call(ProductLookupOutcome.otherFailure);
+      _logEvent(barcode, ProductLookupOutcome.otherFailure.name);
 
       return lookupTimeoutSpeech;
     }
