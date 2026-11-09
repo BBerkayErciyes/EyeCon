@@ -165,6 +165,15 @@ void main() {
             isFalse,
             reason: 'forbidden claim in: $text',
           );
+
+          final card = productCardLines(result, allergenProfile: profile);
+
+          expect(card.last, kProductCardDisclaimer, reason: 'always shown');
+          expect(
+            _forbidden.hasMatch(card.join(' ')),
+            isFalse,
+            reason: 'forbidden claim on card: $card',
+          );
         }
       }
     });

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/assistant/assistant_controller.dart';
 import '../../app/providers/speech_providers.dart';
+import '../../application/settings/user_settings_controller.dart';
 import '../../application/text/text_reading_controller.dart';
+import '../../domain/services/product_speech.dart';
 import '../../domain/entities/persistence.dart';
 import 'big_button.dart';
 
@@ -87,6 +89,17 @@ class _ResultCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             SelectableText(body, style: Theme.of(context).textTheme.bodyLarge),
+            if (state.product != null)
+              _ProductBlock(
+                lines: productCardLines(
+                  state.product!,
+                  allergenProfile: ref.watch(
+                    userSettingsControllerProvider.select(
+                      (s) => s.allergenProfile,
+                    ),
+                  ),
+                ),
+              ),
             // Visual only: ratio of characters spoken (no durations). The
             // screen reader keeps just the existing start/end announcements.
             if (speaking && state.text.isNotEmpty)
@@ -108,6 +121,41 @@ class _ResultCard extends ConsumerWidget {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Product info under the barcode: ONE screen-reader stop whose label is all the
+/// lines; the visible lines are excluded so nothing is read twice.
+class _ProductBlock extends StatelessWidget {
+  final List<String> lines;
+
+  const _ProductBlock({required this.lines});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        container: true,
+        label: 'Ürün bilgisi. ${lines.join('. ')}',
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < lines.length; i++)
+                Text(
+                  lines[i],
+                  style: i == lines.length - 1
+                      ? theme.bodyMedium
+                      : theme.bodyLarge,
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -82,3 +82,64 @@ String _found(ProductFound product, List<String> profile) {
 
   return parts.join(' ');
 }
+
+/// Fixed warning shown on the product card, always.
+const String kProductCardDisclaimer =
+    'Veri topluluk kaynaklıdır; etiketi kontrol edin.';
+
+/// Lines of the product card (same safety rules as [productSpeech]); the last
+/// line is always [kProductCardDisclaimer].
+List<String> productCardLines(
+  ProductInfoResult result, {
+  List<String> allergenProfile = const [],
+}) {
+  if (result is! ProductFound) {
+    return [
+      productSpeech(result, allergenProfile: allergenProfile),
+      kProductCardDisclaimer,
+    ];
+  }
+
+  final profile = normalizeAllergenTags(allergenProfile);
+  final lines = <String>[];
+  final allergenHits = [
+    for (final tag in profile)
+      if (result.allergenTags.contains(tag)) tag,
+  ];
+  final traceHits = [
+    for (final tag in profile)
+      if (result.traceTags.contains(tag) && !allergenHits.contains(tag)) tag,
+  ];
+
+  if (allergenHits.isNotEmpty) {
+    lines.add('Dikkat: ${allergenHits.map(allergenLabelTr).join(', ')} var.');
+  }
+
+  if (traceHits.isNotEmpty) {
+    lines.add(
+      'Dikkat: ${traceHits.map(allergenLabelTr).join(', ')} izi olabilir.',
+    );
+  }
+
+  lines.add(
+    (result.name?.trim().isNotEmpty ?? false)
+        ? result.name!.trim()
+        : 'Ürün adı bilinmiyor',
+  );
+
+  if (result.brand != null) lines.add('Marka: ${result.brand}');
+
+  lines.add(
+    result.hasAllergenInfo
+        ? 'Alerjen: ${result.allergenTags.map(allergenLabelTr).join(', ')}'
+        : 'Alerjen bilgisi bulunamadı.',
+  );
+
+  if (result.traceTags.isNotEmpty) {
+    lines.add('İz: ${result.traceTags.map(allergenLabelTr).join(', ')}');
+  }
+
+  lines.add(kProductCardDisclaimer);
+
+  return lines;
+}

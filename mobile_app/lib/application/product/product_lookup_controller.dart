@@ -1,4 +1,5 @@
 import '../../domain/entities/persistence.dart';
+import '../../domain/entities/product_info.dart';
 import '../../domain/ports/product_info_port.dart';
 import '../../domain/services/product_speech.dart';
 
@@ -24,6 +25,24 @@ class ProductLookupController {
 
   /// On, configured and the user switched it on.
   bool get isActive => _configured() && _settings().productLookupEnabled;
+
+  /// Result and speech together (the card shows the result, the TTS the speech);
+  /// null when the feature is not active.
+  Future<({ProductInfoResult result, String speech})?> resolve(
+    String barcode,
+  ) async {
+    if (!isActive) return null;
+
+    final result = await _port.lookup(barcode);
+
+    return (
+      result: result,
+      speech: productSpeech(
+        result,
+        allergenProfile: _settings().allergenProfile,
+      ),
+    );
+  }
 
   Future<String?> speechFor(String barcode) async {
     final settings = _settings();
