@@ -1,6 +1,5 @@
 import '../capture/capture_frame.dart';
-export '../capture/capture_frame.dart'
-    show kAppCaptureTimeout, kSrsCaptureTarget;
+export '../capture/capture_frame.dart' show kAppCaptureTimeout, kSrsCaptureTarget;
 
 /// Immutable statistics over the last [capacity] integer samples (default 200).
 /// Memory is bounded: [add] returns a new value holding at most [capacity]

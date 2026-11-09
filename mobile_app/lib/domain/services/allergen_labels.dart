@@ -28,7 +28,7 @@ String allergenLabelTr(String tag) {
 }
 
 /// Sorted, de-duplicated normalized tags (empty strings dropped).
-List<String> normalizeAllergenTags(Iterable<String> raw) => ({
-  for (final t in raw.map(normalizeAllergenTag))
-    if (t.isNotEmpty) t,
-}).toList()..sort();
+List<String> normalizeAllergenTags(Iterable<String> raw) =>
+    ({for (final t in raw.map(normalizeAllergenTag)) if (t.isNotEmpty) t}
+      ).toList()
+      ..sort();
