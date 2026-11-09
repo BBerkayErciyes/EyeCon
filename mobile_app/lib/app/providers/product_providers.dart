@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/product/product_lookup_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../../data/mocks/mock_product_info_port.dart';
 import '../../data/product/cached_product_info.dart';
 import '../../data/product/open_food_facts_adapter.dart';
 import '../../domain/ports/product_info_port.dart';
@@ -36,15 +37,20 @@ final productLookupConfiguredProvider = Provider<bool>(
 );
 
 /// Network adapter wrapped by the cache. Tests override the HTTP client.
-final productInfoPortProvider = Provider<ProductInfoPort>(
-  (ref) => CachedProductInfo(
+final productInfoPortProvider = Provider<ProductInfoPort>((ref) {
+  // The mock environment never touches the network.
+  if (ref.watch(appEnvironmentProvider) == AppEnvironment.mock) {
+    return MockProductInfoPort();
+  }
+
+  return CachedProductInfo(
     source: OpenFoodFactsAdapter(
       http: ref.watch(productHttpClientProvider),
       userAgent: eyeconUserAgent(appVersion, ref.watch(productContactProvider)),
     ),
     cache: ref.watch(productCacheProvider),
-  ),
-);
+  );
+});
 
 final productLookupControllerProvider = Provider<ProductLookupController>(
   (ref) => ProductLookupController(
