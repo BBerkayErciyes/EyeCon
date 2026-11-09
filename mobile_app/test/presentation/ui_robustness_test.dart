@@ -1,0 +1,336 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/app/app_environment.dart';
+import 'package:mobile_app/app/app_theme.dart';
+import 'package:mobile_app/app/providers/device_providers.dart';
+import 'package:mobile_app/app/providers/metrics_providers.dart';
+import 'package:mobile_app/app/providers/mode_providers.dart';
+import 'package:mobile_app/app/providers/ocr_providers.dart';
+import 'package:mobile_app/app/providers/persistence_providers.dart';
+import 'package:mobile_app/app/providers/product_providers.dart';
+import 'package:mobile_app/app/providers/speech_providers.dart';
+import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/application/sos/sos_controller.dart';
+import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
+import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/entities/product_info.dart';
+import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
+import 'package:mobile_app/domain/ports/product_info_port.dart';
+import 'package:mobile_app/presentation/pages/allergen_profile_page.dart';
+import 'package:mobile_app/presentation/pages/diagnostics_page.dart';
+import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/widgets/sos_status_card.dart';
+
+import '../fakes/fakes.dart';
+
+/// Layout robustness matrix (docs/accessibility_audit.md): text scale 1.0 / 1.5 /
+/// 2.0 / 3.0 x screen 320x568 and 411x891 x light / dark / high contrast.
+/// Expected: no RenderFlex overflow, every key action reachable by scrolling, no
+/// text cut off by an ellipsis.
+const _scales = [1.0, 1.5, 2.0, 3.0];
+const _sizes = {'320x568': Size(320, 568), '411x891': Size(411, 891)};
+
+class _Port implements ProductInfoPort {
+  @override
+  Future<ProductInfoResult> lookup(String barcode) async => const ProductFound(
+    barcode: '8690000000011',
+    name: 'Çikolata',
+    brand: 'Marka',
+    allergenTags: ['en:milk', 'en:gluten'],
+    traceTags: ['en:nuts'],
+  );
+}
+
+/// Each provider is overridden once (a second override of the same provider in
+/// one scope is ignored), so the variable parts are parameters.
+List<Override> _overrides(
+  AppEnvironment environment, {
+  FakeTts? tts,
+  FakeFrameSource? frames,
+  FakeBarcodeReader? barcodes,
+  InMemorySettingsRepository? settings,
+}) => [
+  appEnvironmentProvider.overrideWithValue(environment),
+  ttsProvider.overrideWithValue(tts ?? FakeTts()),
+  hapticProvider.overrideWithValue(FakeHaptic()),
+  frameSourceProvider.overrideWithValue(frames ?? FakeFrameSource()),
+  distanceSensorProvider.overrideWithValue(FakeDistanceSensor()),
+  objectDetectorProvider.overrideWithValue(FakeDetector()),
+  deviceConnectionProvider.overrideWithValue(FakeConnection()),
+  signalSourceProvider.overrideWithValue(FakeSignalSource()),
+  textReaderProvider.overrideWithValue(FakeTextReader()),
+  barcodeReaderProvider.overrideWithValue(barcodes ?? FakeBarcodeReader()),
+  metricsLogProvider.overrideWithValue((_) {}),
+  settingsRepositoryProvider.overrideWithValue(
+    settings ?? InMemorySettingsRepository(),
+  ),
+  emergencyCallPortProvider.overrideWithValue(FakeEmergencyCall()),
+  deviceRepositoryProvider.overrideWithValue(InMemoryDeviceRepository()),
+  secretStoreProvider.overrideWithValue(InMemorySecretStore()),
+];
+
+Map<String, ThemeData> _themes() {
+  final themes = AppThemes.resolve(null);
+
+  return {
+    'light': themes.light,
+    'dark': themes.dark,
+    'high-contrast': themes.highContrastLight,
+  };
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget page, {
+  required Size size,
+  required double scale,
+  required ThemeData theme,
+  List<Override> overrides = const [],
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides,
+      child: MaterialApp(theme: theme, home: page),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls the first scrollable to its end in steps; nothing may throw.
+Future<void> _scrollThrough(WidgetTester tester) async {
+  final scrollables = find.byType(Scrollable);
+
+  if (scrollables.evaluate().isEmpty) return;
+
+  for (var i = 0; i < 60; i++) {
+    await tester.drag(scrollables.first, const Offset(0, -240));
+    await tester.pump();
+
+    if (tester.takeException() != null) fail('exception while scrolling');
+  }
+}
+
+/// No built Text may be cut by an ellipsis / max lines.
+///
+/// AppBar titles are skipped: Material makes them one line with an ellipsis by
+/// design, and the test font (Ahem, 1 em per glyph) is far wider than a real font,
+/// so they would always fail here. The known real case is listed in
+/// docs/accessibility_audit.md ("Geliştirici seçenekleri" on 320 dp at >= 1.3x).
+void _expectNoCutText(WidgetTester tester) {
+  final appBarTexts = find
+      .descendant(of: find.byType(AppBar), matching: find.byType(Text))
+      .evaluate()
+      .toSet();
+
+  for (final element in find.byType(Text).evaluate()) {
+    if (appBarTexts.contains(element)) continue;
+
+    final render = element.renderObject;
+
+    if (render is RenderParagraph && render.didExceedMaxLines) {
+      fail('text cut off: "${render.text.toPlainText()}"');
+    }
+  }
+}
+
+/// Every label can be scrolled into view (reachable).
+Future<void> _expectReachable(WidgetTester tester, List<String> labels) async {
+  final scrollable = find.byType(Scrollable);
+
+  for (final label in labels) {
+    final finder = find.text(label);
+
+    if (scrollable.evaluate().isNotEmpty) {
+      await tester.scrollUntilVisible(
+        finder,
+        200,
+        scrollable: scrollable.first,
+        maxScrolls: 200,
+      );
+    }
+
+    expect(finder, findsWidgets, reason: 'not reachable: $label');
+  }
+}
+
+void main() {
+  const sosFailed = SosStatus(
+    phase: SosPhase.failed,
+    episode: 1,
+    failure: SosFailure.noContact,
+  );
+
+  final screens = <String, ({Widget page, AppEnvironment env, List<String> keys})>{
+    'home (device)': (
+      page: const HomePage(),
+      env: AppEnvironment.device,
+      keys: ['Başlat', 'Metin Oku'],
+    ),
+    'settings': (
+      page: const SettingsPage(),
+      env: AppEnvironment.device,
+      keys: ['Kaydet ve onayla', 'Gözlüğü kaydet', 'Bağlantıyı dene'],
+    ),
+    'allergen page': (
+      page: const AllergenProfilePage(),
+      env: AppEnvironment.mock,
+      keys: ['süt', 'sülfit'],
+    ),
+    'developer screen': (
+      page: const DiagnosticsPage(),
+      env: AppEnvironment.mock,
+      keys: ['Kopyala', 'Sayaçları sıfırla', 'Geliştirici modu'],
+    ),
+  };
+
+  for (final MapEntry(key: name, value: s) in screens.entries) {
+    group(name, () {
+      for (final MapEntry(key: sizeName, value: size) in _sizes.entries) {
+        for (final MapEntry(key: themeName, value: theme) in _themes().entries) {
+          for (final scale in _scales) {
+            testWidgets('$sizeName $themeName x$scale', (tester) async {
+              await _pump(
+                tester,
+                s.page,
+                size: size,
+                scale: scale,
+                theme: theme,
+                overrides: _overrides(s.env),
+              );
+
+              expect(tester.takeException(), isNull, reason: 'at rest');
+              _expectNoCutText(tester);
+              await _expectReachable(tester, s.keys);
+              expect(tester.takeException(), isNull, reason: 'scrolled');
+            });
+          }
+        }
+      }
+    });
+  }
+
+  group('home (phone, mock): smallest screen, largest text', () {
+    for (final env in [AppEnvironment.phone, AppEnvironment.mock]) {
+      for (final MapEntry(key: themeName, value: theme) in _themes().entries) {
+        testWidgets('${env.name} 320x568 $themeName x3.0', (tester) async {
+          await _pump(
+            tester,
+            const HomePage(),
+            size: _sizes['320x568']!,
+            scale: 3.0,
+            theme: theme,
+            overrides: _overrides(env),
+          );
+
+          expect(tester.takeException(), isNull);
+          await _scrollThrough(tester);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  group('SOS status card: the status text is never cut', () {
+    for (final MapEntry(key: sizeName, value: size) in _sizes.entries) {
+      for (final scale in _scales) {
+        testWidgets('$sizeName x$scale', (tester) async {
+          await _pump(
+            tester,
+            const Scaffold(body: SingleChildScrollView(child: SosStatusCard())),
+            size: size,
+            scale: scale,
+            theme: _themes()['dark']!,
+            overrides: [
+              ..._overrides(AppEnvironment.device),
+              sosStatusProvider.overrideWith((ref) => Stream.value(sosFailed)),
+            ],
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('onaylanmış acil kişi yok'), findsOneWidget);
+          _expectNoCutText(tester);
+        });
+      }
+    }
+  });
+
+  group('barcode result with product card and allergen warning', () {
+    for (final MapEntry(key: sizeName, value: size) in _sizes.entries) {
+      for (final scale in [2.0, 3.0]) {
+        testWidgets('$sizeName x$scale: warning line is whole', (tester) async {
+          final tts = FakeTts();
+          final frames = FakeFrameSource();
+          final settings = InMemorySettingsRepository();
+
+          await settings.save(
+            const UserSettings(
+              productLookupEnabled: true,
+              allergenProfile: ['en:milk'],
+            ),
+          );
+          frames.onRequestCapture = () =>
+              frames.controller.add(frameAt(1, DateTime.now()));
+
+          await _pump(
+            tester,
+            const HomePage(),
+            size: size,
+            scale: scale,
+            theme: _themes()['light']!,
+            overrides: [
+              ..._overrides(
+                AppEnvironment.mock,
+                tts: tts,
+                frames: frames,
+                settings: settings,
+                barcodes: FakeBarcodeReader()
+                  ..result = const [
+                    BarcodeResult(value: '8690000000011', format: 'ean13'),
+                  ],
+              ),
+              productInfoPortProvider.overrideWithValue(_Port()),
+              productLookupConfiguredProvider.overrideWithValue(true),
+            ],
+          );
+          // Both buttons must be reachable by scrolling on the small screen.
+          await _expectReachable(tester, ['Başlat']);
+          await tester.tap(find.text('Başlat'));
+          await tester.pumpAndSettle();
+          await _expectReachable(tester, ['Metin Oku']);
+          await tester.tap(find.text('Metin Oku'));
+
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 50));
+            tts.finishCurrent();
+          }
+          await tester.pumpAndSettle();
+
+          final warning = find.text('Dikkat: süt var.');
+
+          if (find.byType(Scrollable).evaluate().isNotEmpty) {
+            await tester.scrollUntilVisible(
+              warning,
+              200,
+              scrollable: find.byType(Scrollable).first,
+              maxScrolls: 200,
+            );
+          }
+
+          expect(warning, findsOneWidget);
+          expect(tester.takeException(), isNull);
+          _expectNoCutText(tester);
+        });
+      }
+    }
+  });
+}
