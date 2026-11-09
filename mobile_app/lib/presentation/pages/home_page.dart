@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/providers/diagnostics_providers.dart';
+import '../../app/providers/speech_providers.dart';
 import '../../application/pipeline/obstacle_report.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
@@ -453,6 +454,7 @@ class _AnalysisCard extends ConsumerWidget {
     );
     final text = HomePage._analysisText(report);
     final rows = HomePage._analysisRows(report);
+    final speaking = ref.watch(isSpeakingProvider);
 
     return Semantics(
       container: true,
@@ -471,6 +473,22 @@ class _AnalysisCard extends ConsumerWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                // Visual only (the whole card is excluded from semantics): the
+                // screen reader already hears the spoken text itself.
+                if (speaking)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.volume_up, size: 20),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Konuşuyor…',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 if (rows.isEmpty)
                   Text(text, style: Theme.of(context).textTheme.bodyLarge)

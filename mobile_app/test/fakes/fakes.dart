@@ -188,6 +188,13 @@ class FakeTts implements TtsPort {
   /// `configure` çağrıları: (hız, ses).
   final List<(double, double)> configured = [];
 
+  /// Default: no events. Tests push into [eventsController].
+  final StreamController<TtsEvent> eventsController =
+      StreamController<TtsEvent>.broadcast();
+
+  @override
+  Stream<TtsEvent> get events => eventsController.stream;
+
   @override
   Future<void> configure({required double rate, required double volume}) async {
     configured.add((rate, volume));
