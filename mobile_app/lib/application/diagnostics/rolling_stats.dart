@@ -1,10 +1,5 @@
-/// App-side capture timeout (decision D8, `docs/device_protocol_v2.md` §7.8). The
-/// capture controllers use the same value as their default `frameTimeout`.
-const Duration kAppCaptureTimeout = Duration(seconds: 4);
-
-/// SRS transfer target for one on-demand capture
-/// (`docs/device_protocol_v2.md` D8, `docs/srs_v1_1_notes.md`).
-const Duration kSrsCaptureTarget = Duration(seconds: 2);
+import '../capture/capture_frame.dart';
+export '../capture/capture_frame.dart' show kAppCaptureTimeout, kSrsCaptureTarget;
 
 /// Immutable statistics over the last [capacity] integer samples (default 200).
 /// Memory is bounded: [add] returns a new value holding at most [capacity]

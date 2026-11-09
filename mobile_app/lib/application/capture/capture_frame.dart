@@ -3,6 +3,12 @@ import 'dart:async';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/ports/device_ports.dart';
 
+/// Uygulamanın yakalama zaman aşımı (karar D8, `docs/device_protocol_v2.md` §7.8).
+const Duration kAppCaptureTimeout = Duration(seconds: 4);
+
+/// SRS'in tek yakalama aktarımı hedefi (`docs/srs_v1_1_notes.md`).
+const Duration kSrsCaptureTarget = Duration(seconds: 2);
+
 /// Salt gözlem kancası (geliştirici ekranı): her yakalamanın süresi ve zaman aşımı
 /// olup olmadığı. Davranışı etkilemez; null ise hiçbir şey yapılmaz.
 void Function(Duration elapsed, bool timedOut)? captureObserver;

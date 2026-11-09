@@ -45,7 +45,7 @@ class RecognitionController {
         const ObstacleAnnouncementFormatter(),
     DateTime Function()? clock,
     AnnouncementKeyFactory? keys,
-    this.frameTimeout = const Duration(seconds: 4),
+    this.frameTimeout = kAppCaptureTimeout,
     DetectionPolicy policy = DetectionPolicy.defaults,
   }) : _policy = policy,
        _frames = frames,
