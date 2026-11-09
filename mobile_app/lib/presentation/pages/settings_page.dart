@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../app/app_version.dart';
 import '../../app/providers/diagnostics_providers.dart';
+import '../../app/providers/product_providers.dart';
 import '../../application/onboarding/onboarding_controller.dart';
 import '../widgets/mode_selector.dart';
 import 'package:flutter/material.dart';
@@ -9,10 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../../domain/entities/persistence.dart';
 import '../../domain/services/wifi_credentials.dart';
 import '../widgets/big_button.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/connection_test_button.dart';
+import 'allergen_profile_page.dart';
 import 'diagnostics_page.dart';
 
 /// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
@@ -200,6 +203,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               label: const Text('Örnek konuş'),
             ),
             const SizedBox(height: 24),
+            _productSection(context, settings),
+            const SizedBox(height: 24),
             MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,6 +386,97 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
     );
+  }
+
+  /// "Ürün bilgisi": switch + explanation (one stop), allergen list entry and the
+  /// Open Food Facts attribution (ODbL / CC BY-SA require it).
+  Widget _productSection(BuildContext context, UserSettings settings) {
+    final configured = ref.watch(productLookupConfiguredProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _sectionTitle(context, 'Ürün bilgisi'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ürün bilgisi sorgusu'),
+                subtitle: Text(
+                  configured
+                      ? 'Barkod okununca ürün adını ve alerjen bilgisini '
+                            'söyler. İnternet gerekir; barkod numarası Open '
+                            'Food Facts\'e gönderilir.'
+                      : 'İletişim adresi yapılandırılmadı. Bu özellik '
+                            'kullanılamıyor.',
+                ),
+                value: configured && settings.productLookupEnabled,
+                onChanged: configured ? _toggleProductLookup : null,
+              ),
+            ],
+          ),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          minVerticalPadding: 12,
+          title: const Text('Alerjenlerim'),
+          subtitle: Text(
+            settings.allergenProfile.isEmpty
+                ? 'Seçili alerjen yok'
+                : '${settings.allergenProfile.length} alerjen seçili',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const AllergenProfilePage(),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'Ürün verisi: Open Food Facts (openfoodfacts.org), ODbL '
+            'lisansı; içerik CC BY-SA. Veri topluluk kaynaklıdır.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Turning it on asks first (the barcode number goes to a third party);
+  /// "Vazgeç" has the initial focus. Turning it off needs no question.
+  Future<void> _toggleProductLookup(bool on) async {
+    if (!on) {
+      await _controller.setProductLookupEnabled(false);
+      return;
+    }
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ürün bilgisi sorgusu'),
+        content: const Text(
+          'Barkod numarası Open Food Facts\'e gönderilir. Kişisel veri '
+          'gönderilmez. İnternet gerekir. Veri topluluk kaynaklıdır.',
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Aç'),
+          ),
+        ],
+      ),
+    );
+
+    if (accepted ?? false) await _controller.setProductLookupEnabled(true);
   }
 
   /// Version line (7 taps open developer mode) and, only when developer options
