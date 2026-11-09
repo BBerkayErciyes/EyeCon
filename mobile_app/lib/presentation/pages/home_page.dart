@@ -18,10 +18,8 @@ import 'settings_page.dart';
 import '../widgets/developer_panel.dart';
 import '../widgets/device_status_card.dart';
 import '../widgets/device_extras.dart';
-import '../widgets/developer_tools.dart';
 import '../widgets/live_vision_panel.dart';
-import '../widgets/read_text_section.dart';
-import '../widgets/search_selector.dart';
+import '../widgets/manual_start_section.dart';
 import '../widgets/sos_status_card.dart';
 
 enum _HomeStatus {
@@ -105,10 +103,38 @@ class HomePage extends ConsumerWidget {
         state.phase == AssistantPhase.failed;
     final canStop = state.phase == AssistantPhase.running;
 
-    final controls = Column(
+    // Wireframe UI-01 order: status (with the session buttons) -> warnings ->
+    // recent activity -> last result -> manual start (phone/mock only) -> the
+    // rest (live view, last analysis, developer tools).
+    Widget controlsFor({required bool landscape}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _StatusCard(state: state),
+        _StatusCard(
+          state: state,
+          footer: Row(
+            children: [
+              Expanded(
+                child: BigButton(
+                  label: 'Başlat',
+                  icon: Icons.play_arrow,
+                  semanticsLabel:
+                      'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
+                  onPressed: canStart ? controller.start : null,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: BigButton(
+                  label: 'Durdur',
+                  icon: Icons.stop,
+                  semanticsLabel: 'Asistanı durdur. Tüm uyarıları kapatır.',
+                  onPressed: canStop ? controller.stop : null,
+                  destructive: true,
+                ),
+              ),
+            ],
+          ),
+        ),
         if (environment == AppEnvironment.device &&
             (_statusOf(state) == _HomeStatus.disconnected ||
                 _statusOf(state) == _HomeStatus.networkFailed ||
@@ -134,40 +160,14 @@ class HomePage extends ConsumerWidget {
                     state.connection == DeviceConnectionState.connected,
               ),
             ),
-        const SizedBox(height: 24),
-        BigButton(
-          label: 'Başlat',
-          icon: Icons.play_arrow,
-          semanticsLabel:
-              'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
-          onPressed: canStart ? controller.start : null,
-        ),
-        const SizedBox(height: 16),
-        BigButton(
-          label: 'Durdur',
-          icon: Icons.stop,
-          semanticsLabel: 'Asistanı durdur. Tüm uyarıları kapatır.',
-          onPressed: canStop ? controller.stop : null,
-          destructive: true,
-        ),
-        // Device environment: every action starts from the glasses (UI-01), so
-        // the manual read/search sections are hidden. Start/Stop stay: they
-        // open and close the session (Wi-Fi join) that the glasses then use.
-        if (environment != AppEnvironment.device) ...[
-          const SizedBox(height: 16),
-          const ReadTextSection(),
-          const SizedBox(height: 16),
-          const SearchSelector(),
-        ],
-        const SizedBox(height: 16),
-        const LastResultCard(),
-        // Two passive summaries read as one screen-reader stop.
+        // Recent activity (and, in the device environment, the glasses note) is
+        // one screen-reader stop.
         MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _AnalysisCard(),
               const RecentActivityCard(),
+              const _AnalysisCard(),
               if (environment == AppEnvironment.device)
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
@@ -176,9 +176,18 @@ class HomePage extends ConsumerWidget {
             ],
           ),
         ),
+        const LastResultCard(),
+        // Device environment: every action starts from the glasses (UI-01).
         if (environment != AppEnvironment.device) ...[
+          const SizedBox(height: 24),
+          const ManualStartSection(),
+        ],
+        const SizedBox(height: 16),
+        // Portrait: the live view sits below the summaries (landscape keeps it
+        // in the left column).
+        if (!landscape) ...[
           const SizedBox(height: 16),
-          const DeveloperTools(),
+          const SizedBox(height: 280, child: LiveVisionPanel()),
         ],
         if (isMock) ...[
           const SizedBox(height: 24),
@@ -231,7 +240,7 @@ class HomePage extends ConsumerWidget {
                           flex: 2,
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.all(16),
-                            child: controls,
+                            child: controlsFor(landscape: true),
                           ),
                         ),
                       ],
@@ -246,9 +255,7 @@ class HomePage extends ConsumerWidget {
               child: Column(
                 children: [
                   const SosStatusCard(),
-                  const SizedBox(height: 280, child: LiveVisionPanel()),
-                  const SizedBox(height: 16),
-                  controls,
+                  controlsFor(landscape: false),
                 ],
               ),
             );
@@ -290,7 +297,11 @@ class HomePage extends ConsumerWidget {
 class _StatusCard extends StatelessWidget {
   final AssistantState state;
 
-  const _StatusCard({required this.state});
+  /// Session buttons shown inside the card (kept outside the excluded
+  /// semantics so they stay reachable).
+  final Widget? footer;
+
+  const _StatusCard({required this.state, this.footer});
 
   @override
   Widget build(BuildContext context) {
@@ -299,44 +310,49 @@ class _StatusCard extends StatelessWidget {
     final look = _look(status, scheme);
     final subtitle = _subtitle(status);
 
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: '${look.title}. $subtitle',
-      child: ExcludeSemantics(
-        child: Card(
-          color: look.background,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Icon(look.icon, size: 48, color: look.foreground),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        look.title,
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: look.foreground,
-                              fontWeight: FontWeight.bold,
-                            ),
+    return Card(
+      color: look.background,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              container: true,
+              liveRegion: true,
+              label: '${look.title}. $subtitle',
+              child: ExcludeSemantics(
+                child: Row(
+                  children: [
+                    Icon(look.icon, size: 48, color: look.foreground),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            look.title,
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(
+                                  color: look.foreground,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: look.foreground),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge?.copyWith(color: look.foreground),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            if (footer != null) ...[const SizedBox(height: 16), footer!],
+          ],
         ),
       ),
     );

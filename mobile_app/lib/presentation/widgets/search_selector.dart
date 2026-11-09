@@ -25,11 +25,14 @@ class SearchSelector extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Eşya Bul',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            // The dropdown's own label already says "Eşya bul": visual only.
+            ExcludeSemantics(
+              child: Text(
+                'Eşya Bul',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(height: 8),
             Semantics(

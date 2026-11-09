@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
 import '../../app/providers/device_ui_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/diagnostics/diagnostics.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../widgets/developer_tools.dart';
+import '../widgets/screen_preview.dart';
 
 /// Developer diagnostics: read-only view of the connection, protocol, counters,
 /// event log and model timings. No frame images, phone numbers or passwords.
@@ -223,6 +226,14 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 if (!on && context.mounted) Navigator.of(context).pop();
               },
             ),
+            _header(context, 'Ekran önizleme'),
+            const ScreenPreviewSection(),
+            // Moved here from the home screen (prompt 53): model choice and
+            // benchmarks, phone/mock environments only.
+            if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) ...[
+              _header(context, 'Model ve ölçüm araçları'),
+              const DeveloperTools(),
+            ],
             ],
           ),
         ),
