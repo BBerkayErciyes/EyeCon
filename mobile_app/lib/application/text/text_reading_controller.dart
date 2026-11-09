@@ -49,7 +49,7 @@ class TextReadingState {
 /// yapılır, bu yüzden her iki okuyucu da dik kareyi görür.
 class TextReadingController extends Notifier<TextReadingState> {
   /// Yakalama isteğinden sonra kare için beklenecek en uzun süre (testlerde kısaltılır).
-  static Duration frameTimeout = const Duration(seconds: 4);
+  static Duration frameTimeout = kAppCaptureTimeout;
 
   /// Çok uzun metinler tehlike uyarılarını uzun süre bekletmesin diye sesli
   /// okuma bu kadar karakterle sınırlıdır; tam metin ekranda kalır.

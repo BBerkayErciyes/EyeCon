@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/application/capture/capture_frame.dart';
 import 'package:mobile_app/application/recognition/recognition_controller.dart';
 import 'package:mobile_app/application/speech/announcement_queue.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
@@ -41,6 +42,18 @@ void main() {
   });
 
   tearDown(() => queue.dispose());
+
+  test('varsayılan frameTimeout uygulama sabitine eşit', () {
+    final defaults = RecognitionController(
+      frames: frames,
+      detector: detector,
+      announcements: queue,
+      repository: repository,
+      mode: FakeModePort(),
+    );
+
+    expect(defaults.frameTimeout, kAppCaptureTimeout);
+  });
 
   test('nesneleri sayıp Türkçe özetler, sesli okur ve kaydeder', () async {
     detector.autoResult = [
