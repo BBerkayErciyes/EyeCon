@@ -367,7 +367,7 @@ class _StatusCard extends StatelessWidget {
       case _HomeStatus.networkFailed:
         return (
           title: 'Bağlantı hatası',
-          icon: Icons.bluetooth_disabled,
+          icon: Icons.wifi_off,
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
         );
