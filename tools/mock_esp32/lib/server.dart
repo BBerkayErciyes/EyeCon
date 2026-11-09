@@ -122,6 +122,10 @@ class MockServer {
   final Scenario scenario;
   final int port;
   final String path;
+
+  /// Address to bind. Default: all interfaces (as on the bench). Tests pass
+  /// [InternetAddress.loopbackIPv4] so nothing leaves the machine.
+  final InternetAddress? bindAddress;
   final LogSink _log;
   final DateTime Function() _clock;
   final GlassesState state;
@@ -170,6 +174,7 @@ class MockServer {
     required this.scenario,
     this.port = 8765,
     this.path = '/ws',
+    this.bindAddress,
     LogSink? log,
     DateTime Function()? clock,
   }) : _log = log ?? print,
@@ -178,11 +183,17 @@ class MockServer {
 
   int get boundPort => _http!.port;
 
+  /// WebSocket upgrades accepted so far (refused attempts are not counted).
+  int acceptedConnections = 0;
+
   /// Milliseconds since start (wraps like a u32).
   int get deviceMs => _uptime.elapsedMilliseconds & 0xffffffff;
 
   Future<void> start() async {
-    final http = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    final http = await HttpServer.bind(
+      bindAddress ?? InternetAddress.anyIPv4,
+      port,
+    );
     _http = http;
     http.listen(_onRequest, onError: (Object e) => _line('ERR  server: $e'));
   }
@@ -549,6 +560,7 @@ class MockServer {
     }
 
     final socket = await WebSocketTransformer.upgrade(request);
+    acceptedConnections++;
     final previous = _current;
     final session = _Session(
       this,
