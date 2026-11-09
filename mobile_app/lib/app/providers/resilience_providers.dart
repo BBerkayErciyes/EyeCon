@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/resilience/failure_reporter.dart';
+import '../../domain/ports/device_ports.dart';
+import '../app_environment.dart';
+import 'device_providers.dart';
 import '../../application/resilience/global_error_handler.dart';
 import '../../domain/entities/failure.dart';
 import '../../domain/entities/persistence.dart';
@@ -18,6 +21,11 @@ final Provider<FailureReporter> failureReporterProvider =
     Provider<FailureReporter>((ref) {
       final reporter = FailureReporter(
         clock: ref.watch(diagnosticsClockProvider),
+        // Glasses-only sentences are spoken only with real glasses connected.
+        glassesConnected: () =>
+            ref.read(appEnvironmentProvider) == AppEnvironment.device &&
+            ref.read(deviceConnectionProvider).state ==
+                DeviceConnectionState.connected,
         announce: (a) => ref.read(announcementQueueProvider).enqueue(a),
         record: (component, kind) {
           // Coarse labels only: never the error object or its text.

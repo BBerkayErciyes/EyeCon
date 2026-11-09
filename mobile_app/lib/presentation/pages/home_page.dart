@@ -127,7 +127,12 @@ class HomePage extends ConsumerWidget {
             false)
           if (!state.issues.contains(AssistantIssue.visionModelUnavailable))
             _IssueBanner(
-              text: FailureReporter.unavailableText[FailureComponent.detector]!,
+              text: FailureReporter.unavailableMessage(
+                FailureComponent.detector,
+                glasses:
+                    environment == AppEnvironment.device &&
+                    state.connection == DeviceConnectionState.connected,
+              ),
             ),
         const SizedBox(height: 24),
         BigButton(
@@ -347,7 +352,8 @@ class _StatusCard extends StatelessWidget {
             ? 'Senaryo tamamlandı.'
             : 'Asistan durduruldu.';
       case _HomeStatus.failed:
-        return state.errorMessage ?? 'Bilinmeyen hata.';
+        // Raw error text is for the developer screen only.
+        return 'Asistan başlatılamadı. Lütfen tekrar deneyin.';
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/device_ui_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
+import '../../application/assistant/assistant_controller.dart';
 import '../../application/diagnostics/diagnostics.dart';
 import '../../application/settings/user_settings_controller.dart';
 
@@ -86,6 +87,9 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
             _header(context, 'Bağlantı'),
+            if (ref.watch(assistantControllerProvider.select((s) => s.errorMessage))
+                case final raw?)
+              Text('Son başlatma hatası (ham): $raw', style: style),
             Text('Durum: ${snapshot.connection}', style: style),
             Text('Adres: ${v(snapshot.hostPort)}', style: style),
             Text('Gözlük ağı: ${v(snapshot.ssid)}', style: style),
