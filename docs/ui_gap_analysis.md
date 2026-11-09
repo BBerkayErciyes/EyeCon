@@ -208,3 +208,21 @@ eksik SOS'un ekranda hiç görünmemesi ve arama durumunun izlenmemesi.
 - Geliştirici ekranı: burst başına kare dağılımı eklendi (FRAME bayrakları `CameraFrame`'e salt-okunur taşındı).
 - UI-05: Kaydırıcılar "yüzde" okur; "Onaylandı"; yüksek karşıtlık anahtarı. Durak 29 → 25 (hedef 14 tutmadı).
 - UI-01 (2026-11-09): durum kartı, ana ekran bağlantı hatası bandı ve Ayarlar'daki "Gözlüğü kaydet" düğmesi Bluetooth yerine Wi-Fi ikonu kullanır; ikon satırı "var".
+
+
+## 5. Güncelleme 2026-11-09 (Prompt 51): 5 ekranlı yapı
+
+`NavigationCoordinator` (`lib/app/navigation/`) mevcut durumu dinleyip hangi ekranın görüneceğini üretir; `NavigationHost`
+bunu Navigator'a çevirir. Öncelik: SOS > metin/barkod > nesne > ana ekran. SOS ekranı geri tuşuyla kapanmaz.
+Gözlük "mod"u diye ayrı bir sinyal olmadığından tetikleyiciler: nesne tanıma çalışırken (`RecognitionController.busyChanges`,
+yeni, yalnız gözlem), metin/barkod okunurken (`TextReadingState.isBusy`), SOS durumu (`sosStatusProvider`).
+
+| Ekran | Durum | Veri kaynağı | Eksik / veri yok |
+|---|---|---|---|
+| UI-01 Ana ekran | kısmen | `DeviceStatusCard`, `RecentActivityCard`, `LastResultCard` (+ "2 dk önce") | "Pil %76 · Tasarruf" tek satır değil, iki kart; EventLog'da metin/nesne türü yok. Device ortamında Nesne/Metin/Eşya düğmeleri gizli, "Tüm işlemler gözlükten başlar" yazılı; **Başlat/Durdur kaldı** (oturumu açar; gizlemek gözlük akışını bozardı) |
+| UI-02 SOS | kısmen | `sosStatusProvider` | "Telefon görüşmesi sürüyor 0:12" ve "Hoparlör açık" **yok** (arama durumu/hoparlör erişimi yok; yaklaşık sayaç var). "SOS, görüşme bitince sona erer" yerine doğru metin: "Bu ekran bir dakika sonra kapanır…" (uygulama arama sonunu göremez). İptal düğmesi yok (firmware #31). Animasyon yok |
+| UI-03 Nesne tanıma | kısmen | son tanıma kaydı, `isSpeakingProvider`, `LiveVisionPanel`/`DeviceFramePreview` | Sonuç satırında **yön yok** (kayıtta yok; solda/sağda mesafe ToF'tan gösterilir). Gözlük ortamında kare görüntüsü yalnız önizleme açıksa |
+| UI-04 Metin ve barkod | kısmen | `TextReadingState`, `readingProgressProvider` | "0:04 / 0:09" **yok** (süre verisi yok); yalnız "Sesli okunuyor · %N" (görsel). Barkod numarası ekranda görünür, log'a yazılmaz |
+| UI-05 Ayarlar | kısmen | `SettingsPage` | Sıra wireframe'e getirildi, altbilgi eklendi. "Ses çıkışı" **yok** (veri/ayar alanı yok) |
+
+Telefonda doğrulanmadı: ekran geçişleri, TalkBack'te çift okuma, SOS ekranının geri tuşu davranışı.
