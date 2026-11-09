@@ -205,3 +205,19 @@ below; points where the system now differs from the SRS are listed for the SRS o
 | 12 | SOS window length | 30 s after last press/traffic (idle timer paused while an SOS is active), closes at the latest 60 s after the hold |
 | 15 | Radio budget: TOF 20 messages/s + Full 10 fps JPEG | not known |
 | 24 | Stream pause during a capture in Full | at most one frame period |
+
+### 7.10 Telefon tarafı canlılık (belge-kod farkı)
+
+Bu bölüm **kodun bugün yaptığını** anlatır; bir gereksinim değildir. §1 "Keep-alive" satırı ve Q9 yalnız **gözlük tarafının** 12 sn / 2 kaçırılan pong kuralını tanımlar;
+telefon tarafı için belgede yalnız "telefon her 5 sn'de ping atar" yazar. Aşağıdaki iki katman belgede **yoktur** (belge-kod farkı).
+
+| Katman | Ne yapar | Kaynak |
+|---|---|---|
+| 1. `dart:io` WebSocket ping | Telefon her **5 sn**'de bir WebSocket ping çerçevesi gönderir. Eşten pong gelmezse `dart:io` bağlantıyı kapatır ve mesaj akışı biter; `WebSocketClientLink` bunu bağlantı kaybı sayar. Ping ve pong çerçeveleri **uygulama mesajı olarak akışa verilmez** (kanal yalnız veri mesajlarını iletir) | `mobile_app/lib/data/device/ws_channel.dart:27` (`pingInterval = 5 s`), `:37-45` (yalnız `List<int>` veri iletilir) |
+| 2. `livenessTimeout` | El sıkışma tamamlanınca **12 sn** süreli bir zamanlayıcı kurulur; el sıkışmadan sonra gelen **her çözülebilen protokol mesajı** (STATUS, TOF, MODE_STATE, FRAME, ...) onu yeniden kurar. 12 sn boyunca hiç mesaj gelmezse bağlantı kayıp sayılır: kanal 1001 `connection lost` ile bırakılır, durum `listening` olur, geri çekilme ile yeniden bağlanılır | `mobile_app/lib/data/device/websocket_client_link.dart:43,118` (süre), `:413` ve `:444` (zamanlayıcıyı kuran çağrılar), `:449-454` (`_touchLiveness`), `:344-362` (`_loseConnection`) |
+
+Sonuçlar (koddan çıkarıldı, gerçek cihazda **doğrulanmadı**):
+- Gözlüğün telefona attığı WebSocket ping'i ve telefonun pong'u 2. katmanın zamanlayıcısını **sıfırlamaz**; yalnız protokol mesajları sıfırlar. Taşıma sağlam olsa bile uygulama mesajı gelmezse 12 sn sonra bağlantı düşer ve yeniden kurulur (karakterizasyon testi: `mobile_app/test/integration_sim/glasses_sim_liveness_characterization_test.dart`).
+- Bağlantının sağlıklı kalması için gözlüğün **12 sn'den kısa aralıklarla** en az bir protokol mesajı göndermesi gerekir. §2.1 / Q16 STATUS'u **her 5 sn'de** zorunlu kılar (aralık payı 12 / 5 = 2,4 mesaj). `embedded_esp32/src/main.cpp:294` (`kStatusIntervalMs = 5000`, yalnız bağlıyken) bunu v1 ürün yazılımı için gösterir.
+- **Belirsiz (firmware sahibine sorulacak, `docs/questions_for_firmware.md` #1):** v2 ürün yazılımının, ToF akışı kapalıyken (engel yok, Saver) ve Kritik SOS penceresinde STATUS'u **gerçekten** her 5 sn'de gönderdiği, ve herhangi bir sessiz dönemde iki mesaj arası **en uzun** boşluğun kaç sn olduğu belgede ve bu depoda doğrulanabilir değildir. STATUS gecikirse (ör. Wi-Fi yoğunluğu) 12 sn'lik kural sağlıklı bir bağlantıyı düşürebilir.
+- Gözlük tarafının kuralı (Q9: telefondan gelen **her** çerçeve, ping / pong dahil, 12 sn'lik sayacı sıfırlar) telefon kuralıyla **simetrik değildir**: telefon ping / pong'u saymaz.
