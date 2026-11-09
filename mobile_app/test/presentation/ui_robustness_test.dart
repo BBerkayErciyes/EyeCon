@@ -181,7 +181,10 @@ void main() {
     'settings': (
       page: const SettingsPage(),
       env: AppEnvironment.device,
-      keys: ['Kaydet ve onayla', 'Gözlüğü kaydet', 'Bağlantıyı dene'],
+      // UI-05 (prompt 51): the glasses section now comes before the emergency
+      // contact. The helper only scrolls downwards and the list is lazy, so the
+      // keys follow screen order and start with an already built header.
+      keys: ['Ses ve titreşim', 'Gözlüğü kaydet', 'Bağlantıyı dene', 'Kaydet ve onayla'],
     ),
     'allergen page': (
       page: const AllergenProfilePage(),
