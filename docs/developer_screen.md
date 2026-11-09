@@ -48,4 +48,35 @@ Kare ve ToF akışı (sıcak yol) günlüğe **satır yazmaz**; yalnızca sayaç
 - Rejoin/ağ katılma olayları ayrı satır olarak yazılmaz; yalnız bağlantı durumu geçişleri (listening,
   networkFailed...) görünür.
 - Mock ortamında mevcut mock komutları bu ekrana taşınmadı (ana ekrandaki geliştirici paneli kullanılır).
-- Sayaçlar uygulama oturumu boyunca birikir; sıfırlama düğmesi yoktur.
+- Sayaçlar ve istatistikler uygulama oturumu boyunca birikir; "Sayaçları sıfırla" ile sıfırlanır (aşağıda).
+- Burst başına kare sayısı **yok**: kare bayrakları (ilk kare, taraf) `CameraFrame`e taşınmadığından burst sınırı gözlenemez. Yerine FRAME_DONE/kare oranı gösterilir.
+- Çıkarım süresi yalnız asistanın her görüntü raporundaki mevcut `timings.inference` değerinden beslenir (yeni ölçüm hattı yok); rapor yoksa "veri yok".
+- Yakalama süresi istatistiği yalnız tamamlanan yakalamaları içerir; zaman aşımları ayrı sayılır (süreleri ~4 sn olup dağılımı bozardı).
+
+## İstatistikler (Sayaçlar ve Model ve performans bölümleri)
+Son 200 örnek üzerinde (`RollingStats`, sınırlı bellek) min, maks, ortalama, p50, p95 (en yakın sıra yöntemi).
+| Satır | Anlamı |
+|---|---|
+| Yakalama zaman aşımı oranı | zaman aşımı ÷ (tamam + zaman aşımı), yüzde |
+| Yakalama süresi (ms) | tamamlanan yakalamalar: n, min, maks, ort, p50, p95 |
+| Yakalama 2 sn üstü (SRS hedefi) | süre > `kSrsCaptureTarget` (2 sn) olan tamamlanan yakalamalar **artı** tüm zaman aşımları (kümülatif) |
+| Yakalama 4 sn ve üstü (uygulama sınırı) | zaman aşımları artı süresi `kAppCaptureTimeout` (4 sn) ve üstü olan tamamlananlar |
+| FRAME_DONE/kare oranı | gönderilen FRAME_DONE ÷ alınan kare. Saver ve istek kareleri onaylanır; Full akışı onaylanmaz |
+| Çıkarım süresi (ms) | görüntü raporlarının çıkarım süresi; yoksa "veri yok" |
+
+Eşik sabitleri `application/diagnostics/rolling_stats.dart` içindedir; değerler protokol belgesinden (D8: uygulama 4 sn, SRS 2 sn).
+
+**Sayaçları sıfırla:** yalnız geliştirici ekranında. Sayaçları ve istatistikleri sıfırlar (gözlükteki bağlantı sayaçlarına dokunmaz; ekran
+farkı gösterir). Olay günlüğü silinmez, "sayaçlar sıfırlandı" satırı eklenir. **Kopyala** çıktısı aynı redaksiyonla istatistik özetini içerir.
+
+### W12'de capture 2 sn / 4 sn ölçümü
+1. Ölçümden önce **Sayaçları sıfırla**; hep aynı çözünürlük/mod koşulunda (ör. Saver, Full ayrı turlar).
+2. Her koşul için **en az 30 tamamlanmış yakalama** toplayın (p95 için anlamlı alt sınır; 200'e kadar pencere tutulur). Tur başına
+   yakalama sayısı 200'ü aşarsa p50/p95 son 200'ü kapsar, eşik sayaçları tümünü.
+3. Rapora yazın: koşul (mod, çözünürlük, mesafe), n (tamam), zaman aşımı oranı, min/p50/p95/maks (ms), "2 sn üstü" ve "4 sn ve üstü" sayıları,
+   FRAME_DONE/kare oranı. **Kopyala** çıktısını olduğu gibi ekleyin.
+4. Yorum: p95 ≤ 2000 ms ve "2 sn üstü" = 0 ise SRS hedefi tutuyor; "2 sn üstü" > 0 ama zaman aşımı oranı 0 ise 4 sn sınırı yeterli, 2 sn hedefi
+   tutmuyor; zaman aşımı oranı > 0 ise 4 sn sınırı yetersiz (D8'in yeniden değerlendirilmesi gerekir). Bu eşikler bir öneridir, karar sahibinindir.
+
+Sınırlamalar: TTS "bitti" olayı yok, konuşma süresi ölçülemez; uçtan uca gecikme yok; çıkarım süresi yalnız asistan görüntü raporu üretiyorsa dolar.
+Bu istatistik düzeni **donanımda doğrulanmadı**.
