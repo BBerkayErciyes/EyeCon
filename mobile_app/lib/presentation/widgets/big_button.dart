@@ -8,6 +8,9 @@ class BigButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool destructive;
 
+  /// Smaller icon, text and height for side-by-side buttons (status card).
+  final bool compact;
+
   const BigButton({
     super.key,
     required this.label,
@@ -15,6 +18,7 @@ class BigButton extends StatelessWidget {
     required this.semanticsLabel,
     required this.onPressed,
     this.destructive = false,
+    this.compact = false,
   });
 
   @override
@@ -29,13 +33,15 @@ class BigButton extends StatelessWidget {
       onTap: onPressed,
       child: FilledButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 36),
+        icon: Icon(icon, size: compact ? 28 : 36),
         label: Text(label),
         style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(96),
-          textStyle: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          minimumSize: Size.fromHeight(compact ? 72 : 96),
+          textStyle:
+              (compact
+                      ? Theme.of(context).textTheme.titleLarge
+                      : Theme.of(context).textTheme.headlineSmall)
+                  ?.copyWith(fontWeight: FontWeight.bold),
           backgroundColor: destructive ? scheme.error : null,
           foregroundColor: destructive ? scheme.onError : null,
         ),
