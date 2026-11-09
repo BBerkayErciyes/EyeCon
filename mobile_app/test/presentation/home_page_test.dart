@@ -63,6 +63,7 @@ void main() {
           deviceConnectionProvider.overrideWithValue(connection),
           signalSourceProvider.overrideWithValue(source),
           textReaderProvider.overrideWithValue(reader),
+          barcodeReaderProvider.overrideWithValue(FakeBarcodeReader()),
           metricsLogProvider.overrideWithValue((_) {}),
         ],
         child: const MaterialApp(home: HomePage()),

@@ -61,6 +61,7 @@ class _Harness {
   final tts = _InstantTts();
   final call = FakeEmergencyCall();
   final reader = FakeTextReader();
+  final barcodes = FakeBarcodeReader();
   final settings = InMemorySettingsRepository(
     UserSettings(
       emergencyName: 'Ayşe',
@@ -108,6 +109,7 @@ class _Harness {
           FakeDetector()..autoResult = [detectionAt('person', 0.1, 0.4)],
         ),
         textReaderProvider.overrideWithValue(reader),
+        barcodeReaderProvider.overrideWithValue(barcodes),
         emergencyCallPortProvider.overrideWithValue(call),
         settingsRepositoryProvider.overrideWithValue(settings),
         eventLogRepositoryProvider.overrideWithValue(log),

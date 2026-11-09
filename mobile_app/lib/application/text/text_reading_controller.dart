@@ -42,9 +42,9 @@ class TextReadingState {
       phase == TextReadingPhase.recognizing;
 }
 
-/// "Metin Oku" / çift basış (SRS UC-04): o anki kamera karesini alır, önce OCR'dan
-/// geçirir ve metni sesli okutur; metin yoksa AYNI kare üzerinde barkod/QR
-/// aranır. Asistanın (kameranın) çalışıyor olması gerekir. Okuma boyunca engel
+/// "Metin Oku" / çift basış (SRS UC-04): o anki kamera karesini alır; önce barkod/QR
+/// aranır, varsa yalnız o okunur (çevresindeki yazı okunmaz). Barkod yoksa AYNI
+/// kare OCR'dan geçirilir ve metin sesli okutulur. Asistanın (kameranın) çalışıyor olması gerekir. Okuma boyunca engel
 /// anonsları bekletilir (Danger hariç); orientation düzeltmesi kare üretilirken
 /// yapılır, bu yüzden her iki okuyucu da dik kareyi görür.
 class TextReadingController extends Notifier<TextReadingState> {
@@ -95,6 +95,31 @@ class TextReadingController extends Notifier<TextReadingState> {
 
       state = const TextReadingState(phase: TextReadingPhase.recognizing);
 
+      // Barcode first: when the frame has a barcode/QR, only that is spoken and
+      // the OCR text around it (labels, small print) is not read.
+      final barcode = await _tryBarcode(frame);
+
+      if (barcode != null) {
+        final spoken = _barcodeSpeech(barcode);
+
+        state = TextReadingState(
+          phase: TextReadingPhase.done,
+          text: '${_barcodeLabel(barcode)}: ${barcode.value}',
+          kind: RecognitionKind.barcode,
+        );
+        _speakThenRelease(spoken, release);
+        _record(
+          trigger,
+          frame,
+          barcode.value,
+          kind: RecognitionKind.barcode,
+          summary: spoken,
+          payload: {'value': barcode.value, 'format': barcode.format},
+        );
+        _logEvent(barcode);
+        return;
+      }
+
       final raw = await ref.read(textReaderProvider).readText(frame.jpegBytes);
       final text = _clean(raw);
 
@@ -104,29 +129,6 @@ class TextReadingController extends Notifier<TextReadingState> {
       );
 
       if (text.isEmpty) {
-        final barcode = await _tryBarcode(frame);
-
-        if (barcode != null) {
-          final spoken = _barcodeSpeech(barcode);
-
-          state = TextReadingState(
-            phase: TextReadingPhase.done,
-            text: '${_barcodeLabel(barcode)}: ${barcode.value}',
-            kind: RecognitionKind.barcode,
-          );
-          _speakThenRelease(spoken, release);
-          _record(
-            trigger,
-            frame,
-            barcode.value,
-            kind: RecognitionKind.barcode,
-            summary: spoken,
-            payload: {'value': barcode.value, 'format': barcode.format},
-          );
-          _logEvent(barcode);
-          return;
-        }
-
         state = const TextReadingState(
           phase: TextReadingPhase.done,
           message: 'Metin bulunamadı.',
@@ -154,7 +156,7 @@ class TextReadingController extends Notifier<TextReadingState> {
     }
   }
 
-  /// Metin bulunamayınca aynı karede barkod arar; hata "bulunamadı" sayılır.
+  /// Karede barkod arar; hata "bulunamadı" sayılır (OCR'a düşülür).
   Future<BarcodeResult?> _tryBarcode(CameraFrame frame) async {
     try {
       final found = await ref.read(barcodeReaderProvider).read(frame.jpegBytes);

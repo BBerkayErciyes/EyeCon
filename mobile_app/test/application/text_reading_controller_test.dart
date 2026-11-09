@@ -310,19 +310,55 @@ void main() {
   group('barkod (metin yoksa, SRS UC-04)', () {
     bool held() => container.read(announcementHoldProvider).active;
 
-    test('metin varsa barkoda bakılmaz', () async {
+    test('barkod yoksa OCR metni okunur (barkod önce arandı)', () async {
       reader.result = 'Yazı';
-      barcodes.result = const [BarcodeResult(value: '123')];
+      barcodes.result = const [];
 
       await controller().readText(trigger: RecognitionTrigger.buttonDouble);
       await pumpEventQueue();
 
-      expect(barcodes.calls, 0);
+      expect(barcodes.calls, 1);
+      expect(reader.calls, 1);
+      expect(current().kind, RecognitionKind.text);
+      expect(tts.spoken.single, 'Yazı');
+    });
+
+    test('barkod ve yazı aynı karede: yalnız barkod okunur, OCR bastırılır', () async {
+      reader.result = 'Yan yazı süt ürünü';
+      barcodes.result = const [BarcodeResult(value: '123', format: 'ean13')];
+
+      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+      await pumpEventQueue();
+
+      expect(reader.calls, 0);
+      expect(current().kind, RecognitionKind.barcode);
+      expect(tts.spoken.single, 'Barkod: 1 2 3');
+      expect(tts.spoken.join(' '), isNot(contains('Yan yazı')));
+    });
+
+    test('barkod okuyucu hata verirse OCR ile devam edilir', () async {
+      reader.result = 'Yazı';
+      barcodes.failWith = StateError('mlkit');
+
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(reader.calls, 1);
       expect(current().kind, RecognitionKind.text);
     });
 
+    test('ne barkod ne metin: "Metin bulunamadı." tek anons', () async {
+      reader.result = '';
+      barcodes.result = const [];
+
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(tts.spoken, ['Metin bulunamadı.']);
+    });
+
     test(
-      'metin yoksa AYNI kare barkoda verilir ve rakamlar tek tek okunur',
+      'barkod bulununca rakamlar tek tek okunur ve OCR çalışmaz',
       () async {
         reader.result = '  ';
         barcodes.result = const [
@@ -332,7 +368,7 @@ void main() {
         await controller().readText(trigger: RecognitionTrigger.buttonDouble);
         await pumpEventQueue();
 
-        expect(barcodes.seen.single, reader.seen.single);
+        expect(reader.calls, 0, reason: 'barkod varsa OCR çalışmaz');
         expect(current().phase, TextReadingPhase.done);
         expect(current().kind, RecognitionKind.barcode);
         expect(current().text, 'Barkod: 8690504010');
