@@ -8,8 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 
@@ -24,6 +27,18 @@ import androidx.core.app.NotificationCompat
  */
 class EyeconForegroundService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    // The wake lock has a timeout so a leaked lock can never drain the battery;
+    // while the service is alive it is renewed before it expires.
+    private val renewWakeLock = object : Runnable {
+        override fun run() {
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wakeLock?.acquire(WAKE_LOCK_TIMEOUT_MS)
+            handler.postDelayed(this, WAKE_LOCK_RENEW_MS)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -34,30 +49,74 @@ class EyeconForegroundService : Service() {
 
         val notification = buildNotification()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        // startForeground can throw (e.g. Android 12+ background-start ban, missing
+        // FGS permission). Never crash: stop quietly; Dart sees the service stop.
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Exception) {
+            stopSelf()
+            return
         }
 
-        // Ekran kapalıyken CPU uyumasın: bağlantı kopuş algısı ve düğme/SOS gecikmesi.
-        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        // Screen off: keep the CPU awake (link-loss detection, button/SOS latency)
+        // and the Wi-Fi radio out of power save (glasses SoftAP link).
+        try {
+            val power = getSystemService(Context.POWER_SERVICE) as PowerManager
 
-        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
-            setReferenceCounted(false)
-            acquire()
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
+                setReferenceCounted(false)
+                acquire(WAKE_LOCK_TIMEOUT_MS)
+            }
+            handler.postDelayed(renewWakeLock, WAKE_LOCK_RENEW_MS)
+
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+
+            // FULL_LOW_LATENCY is the non-deprecated mode on API 29+, but the system
+            // only honours it with the screen on; below 29 HIGH_PERF works screen-off.
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                @Suppress("DEPRECATION")
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+
+            wifiLock = wifi.createWifiLock(mode, WAKE_LOCK_TAG).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (e: Exception) {
+            // Locks are best-effort; the foreground service itself still runs.
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
 
+    /** App swiped from recents: Dart is gone, so the service has no purpose. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
-        wakeLock?.let { if (it.isHeld) it.release() }
+        handler.removeCallbacks(renewWakeLock)
+
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wifiLock?.let { if (it.isHeld) it.release() }
+        } catch (e: Exception) {
+            // Releasing must never throw out of onDestroy.
+        }
+
         wakeLock = null
+        wifiLock = null
 
         super.onDestroy()
     }
@@ -104,6 +163,8 @@ class EyeconForegroundService : Service() {
         private const val CHANNEL_ID = "eyecon_link"
         private const val NOTIFICATION_ID = 4801
         private const val WAKE_LOCK_TAG = "eyecon:link"
+        private const val WAKE_LOCK_TIMEOUT_MS = 30L * 60 * 1000
+        private const val WAKE_LOCK_RENEW_MS = 25L * 60 * 1000
 
         fun start(context: Context) {
             val intent = Intent(context, EyeconForegroundService::class.java)

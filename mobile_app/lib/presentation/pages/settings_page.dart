@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../app/app_version.dart';
+import '../../app/providers/background_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/product_providers.dart';
 import '../../application/onboarding/onboarding_controller.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/ports/background_ports.dart';
 import '../../domain/services/wifi_credentials.dart';
 import '../widgets/big_button.dart';
 import '../widgets/confirm_delete_dialog.dart';
@@ -204,6 +206,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             const SizedBox(height: 24),
             _productSection(context, settings),
+            const SizedBox(height: 24),
+            const _BackgroundSection(),
             const SizedBox(height: 24),
             MergeSemantics(
               child: Column(
@@ -688,6 +692,77 @@ class _SliderTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Arka planda çalışma": pil kısıtlaması durumu ve sistem pil ayarına giden
+/// düğme. Muafiyet kendiliğinden istenmez; yalnızca kullanıcı düğmeye basınca
+/// sistem penceresi açılır.
+class _BackgroundSection extends ConsumerStatefulWidget {
+  const _BackgroundSection();
+
+  @override
+  ConsumerState<_BackgroundSection> createState() => _BackgroundSectionState();
+}
+
+class _BackgroundSectionState extends ConsumerState<_BackgroundSection> {
+  BatteryOptimization? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    final status = await ref
+        .read(batteryOptimizationProvider)
+        .optimizationStatus();
+
+    if (mounted) setState(() => _status = status);
+  }
+
+  Future<void> _open() async {
+    await ref.read(batteryOptimizationProvider).requestExemption();
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    final text = switch (status) {
+      BatteryOptimization.exempt =>
+        'Pil kısıtlaması kapalı. Ekran kapalıyken de çalışır.',
+      BatteryOptimization.notRequired => 'Bu telefonda ek pil ayarı gerekmez.',
+      BatteryOptimization.restricted =>
+        'Pil kısıtlaması açık. Ekran kapalıyken uygulama durabilir; '
+            'kısıtlamayı kaldırmanız önerilir.',
+      null => 'Pil durumu okunuyor.',
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              'Arka planda çalışma',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+        ),
+        Text(text),
+        const SizedBox(height: 8),
+        if (status == BatteryOptimization.restricted)
+          OutlinedButton.icon(
+            onPressed: _open,
+            icon: const Icon(Icons.battery_saver),
+            label: const Text('Pil ayarını aç'),
+          ),
+      ],
     );
   }
 }
