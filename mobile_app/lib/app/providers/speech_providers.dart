@@ -30,9 +30,30 @@ final isSpeakingProvider = Provider<bool>(
   (ref) => ref.watch(speechActivityProvider.select((a) => a.speaking)),
 );
 
-/// Character-based reading progress, 0..1 (no durations).
+/// True while the utterance being spoken is a text/barcode reading.
+final textReadingSpeechProvider =
+    StateNotifierProvider<TextReadingSpeechFlag, bool>(
+      (ref) => TextReadingSpeechFlag(
+        ref
+            .watch(announcementQueueProvider)
+            .started
+            .map((e) => e.announcement.key),
+        ref.watch(ttsProvider).events,
+      ),
+    );
+
+/// The text reading is being spoken right now (not any other announcement).
+final isReadingTextProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(textReadingSpeechProvider) && ref.watch(isSpeakingProvider),
+);
+
+/// Character-based progress (0..1) of the text reading only; 0 while another
+/// announcement is spoken. No durations.
 final readingProgressProvider = Provider<double>(
-  (ref) => ref.watch(speechActivityProvider.select((a) => a.progress)),
+  (ref) => ref.watch(isReadingTextProvider)
+      ? ref.watch(speechActivityProvider.select((a) => a.progress))
+      : 0.0,
 );
 
 final announcementQueueProvider = Provider<AnnouncementQueue>((ref) {

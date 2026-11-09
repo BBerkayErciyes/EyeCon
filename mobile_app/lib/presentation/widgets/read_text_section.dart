@@ -17,6 +17,9 @@ class ReadTextSection extends ConsumerWidget {
     final running = ref.watch(
       assistantControllerProvider.select((state) => state.isRunning),
     );
+    // Created with the section so no 'ocr:' announcement start is missed.
+    ref.watch(textReadingSpeechProvider);
+
     final reading = ref.watch(textReadingControllerProvider);
     final enabled = running && !reading.isBusy;
 
@@ -51,7 +54,7 @@ class _ResultCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final speaking = ref.watch(isSpeakingProvider);
+    final speaking = ref.watch(isReadingTextProvider);
     final progress = ref.watch(readingProgressProvider);
     final failed = state.phase == TextReadingPhase.failed;
     final body = state.text.isNotEmpty ? state.text : state.message ?? '';
