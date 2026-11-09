@@ -150,17 +150,30 @@ class HomePage extends ConsumerWidget {
           onPressed: canStop ? controller.stop : null,
           destructive: true,
         ),
-        const SizedBox(height: 16),
-        const ReadTextSection(),
-        const SizedBox(height: 16),
-        const SearchSelector(),
+        // Device environment: every action starts from the glasses (UI-01), so
+        // the manual read/search sections are hidden. Start/Stop stay: they
+        // open and close the session (Wi-Fi join) that the glasses then use.
+        if (environment != AppEnvironment.device) ...[
+          const SizedBox(height: 16),
+          const ReadTextSection(),
+          const SizedBox(height: 16),
+          const SearchSelector(),
+        ],
         const SizedBox(height: 16),
         const LastResultCard(),
         // Two passive summaries read as one screen-reader stop.
         MergeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: const [_AnalysisCard(), RecentActivityCard()],
+            children: [
+              const _AnalysisCard(),
+              const RecentActivityCard(),
+              if (environment == AppEnvironment.device)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Tüm işlemler gözlükten başlar'),
+                ),
+            ],
           ),
         ),
         if (environment != AppEnvironment.device) ...[

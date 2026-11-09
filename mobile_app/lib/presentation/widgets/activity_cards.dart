@@ -47,6 +47,10 @@ class LastResultCard extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
+                      Text(
+                        relativeTimeText(DateTime.now(), record.at),
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
                       if (source != null)
                         Text(
                           source,

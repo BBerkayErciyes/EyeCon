@@ -69,6 +69,17 @@ String _direction(String name) => switch (name) {
   _ => '',
 };
 
+/// "az önce" / "2 dk önce" / "1 sa önce" (display only; never read aloud).
+String relativeTimeText(DateTime now, DateTime at) {
+  final diff = now.difference(at);
+
+  if (diff.inSeconds < 60) return 'az önce';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
+  if (diff.inHours < 24) return '${diff.inHours} sa önce';
+
+  return '${diff.inDays} gün önce';
+}
+
 /// "14:05" biçimi.
 String clockText(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
