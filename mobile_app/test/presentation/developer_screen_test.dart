@@ -12,6 +12,7 @@ import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
+import 'package:mobile_app/application/capture/capture_frame.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
@@ -205,6 +206,94 @@ void main() {
       expect(clipboard, isNot(contains('555')));
       expect(clipboard, isNot(contains('abc12345')));
       expect(find.text('Kopyalandı'), findsOneWidget);
+    });
+
+    testWidgets('istatistikler görünür, sıfırla yalnız sayaçları temizler', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+
+      await pump(tester, const DiagnosticsPage(), scale: 2.0);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DiagnosticsPage)),
+      );
+      final log = container.read(diagnosticsLogProvider);
+      final collector = container.read(diagnosticsCollectorProvider);
+
+      log.add('x', 'eski olay');
+      captureObserver!(const Duration(milliseconds: 2500), false);
+      captureObserver!(const Duration(milliseconds: 4000), true);
+      collector.recordInference(100);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.scrollUntilVisible(
+        find.textContaining('Yakalama zaman aşımı oranı'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(
+        find.text('Yakalama zaman aşımı oranı: %50.0 (2 yakalama)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Yakalama 2 sn üstü (SRS hedefi): 2'),
+          findsOneWidget);
+      expect(find.textContaining('Yakalama 4 sn ve üstü'), findsOneWidget);
+      expect(find.textContaining('Burst başına kare: veri yok'),
+          findsOneWidget);
+      expect(find.textContaining('Çıkarım süresi (ms): n=1'), findsOneWidget);
+
+      // Her satır tek durak: birleştirilmiş etiket başına bir kez.
+      final stops = screenReaderStops(tester);
+
+      expect(
+        stops.where((l) => l.startsWith('Yakalama zaman aşımı oranı')),
+        hasLength(1),
+      );
+
+      await tester.tap(find.text('Sayaçları sıfırla'));
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(collector.captureStats.total, 0);
+      expect(collector.inferenceStats.isEmpty, isTrue);
+      expect(
+        find.text('Yakalama zaman aşımı oranı: veri yok (0 yakalama)'),
+        findsOneWidget,
+      );
+      expect(log.export(), contains('eski olay'));
+      expect(log.export(), contains('sayaçlar sıfırlandı'));
+      expect(tester.takeException(), isNull);
+
+      handle.dispose();
+    });
+
+    testWidgets('Kopyala çıktısında istatistik özeti var', (tester) async {
+      String? clipboard;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await pump(tester, const DiagnosticsPage());
+
+      captureObserver!(const Duration(milliseconds: 1200), false);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tap(find.text('Kopyala'));
+      await tester.pumpAndSettle();
+
+      expect(clipboard, contains('Yakalama istatistiği: 1 yakalama'));
+      expect(clipboard, contains('Yakalama süresi (ms): n=1 min=1200'));
+      expect(clipboard, contains('Çıkarım süresi (ms): veri yok'));
     });
 
     testWidgets('mock ortamında yeniden dene düğmesi yok', (tester) async {

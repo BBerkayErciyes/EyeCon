@@ -45,6 +45,13 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
     super.dispose();
   }
 
+  /// Clears counters and statistics only; writes one line to the event log.
+  void _reset() {
+    ref.read(diagnosticsCollectorProvider).resetStats();
+    ref.invalidate(diagnosticsSnapshotProvider);
+    setState(() {});
+  }
+
   Future<void> _copy(DiagnosticsSnapshot snapshot) async {
     final log = ref.read(diagnosticsLogProvider);
 
@@ -71,9 +78,13 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Geliştirici seçenekleri')),
       body: SafeArea(
-        child: ListView(
+        // Small, bounded page: build everything so all headers are in the
+        // semantics tree (a lazy list would drop the lower sections).
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             _header(context, 'Bağlantı'),
             Text('Durum: ${snapshot.connection}', style: style),
             Text('Adres: ${v(snapshot.hostPort)}', style: style),
@@ -124,6 +135,43 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               'son ${v(snapshot.lastCaptureMs)} ms',
               style: style,
             ),
+            Text(
+              'Yakalama zaman aşımı oranı: ${snapshot.captureStats.rateText()} '
+              '(${snapshot.captureStats.total} yakalama)',
+              style: style,
+            ),
+            Text(
+              'Yakalama süresi (ms): ${snapshot.captureStats.durations.summary()}',
+              style: style,
+            ),
+            Text(
+              'Yakalama 2 sn üstü (SRS hedefi): '
+              '${snapshot.captureStats.overSrsTarget}',
+              style: style,
+            ),
+            Text(
+              'Yakalama 4 sn ve üstü (uygulama sınırı): '
+              '${snapshot.captureStats.overAppTimeout}',
+              style: style,
+            ),
+            Text(
+              'FRAME_DONE/kare oranı: ${snapshot.frameDoneRatioText}',
+              style: style,
+            ),
+            Text(
+              'Burst başına kare: veri yok (kare bayrakları taşınmıyor)',
+              style: style,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: _reset,
+                child: const Text('Sayaçları sıfırla'),
+              ),
+            ),
             _header(context, 'Olay günlüğü'),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -145,6 +193,10 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               'Son çıkarım: ${snapshot.lastInferenceMs == null ? 'veri yok' : '${snapshot.lastInferenceMs} ms'}',
               style: style,
             ),
+            Text(
+              'Çıkarım süresi (ms): ${snapshot.inferenceStats.summary()}',
+              style: style,
+            ),
             const SizedBox(height: 16),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -158,7 +210,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 if (!on && context.mounted) Navigator.of(context).pop();
               },
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
