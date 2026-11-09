@@ -5,9 +5,37 @@ import 'dart:typed_data';
 import 'battery.dart';
 import 'codec.dart';
 import 'sample_jpeg.dart';
+import 'saver_trigger.dart';
 import 'scenario.dart';
+import 'tof_profile.dart';
 
 typedef LogSink = void Function(String line);
+
+/// One HAPTIC message the phone sent (the PC has no motors; tests read these).
+class HapticRecord {
+  final int side;
+  final int pattern;
+  final int intensity;
+  final int durationMs;
+
+  const HapticRecord(this.side, this.pattern, this.intensity, this.durationMs);
+
+  @override
+  String toString() =>
+      'HAPTIC side=$side pattern=$pattern intensity=$intensity ${durationMs}ms';
+}
+
+/// One Saver burst, for tests: when it started/ended (`deviceMs`), which sides triggered
+/// (mask: left 2, right 4) and how many frames went out.
+class BurstRecord {
+  final int startMs;
+  final int sides;
+  int frames = 0;
+  int? endMs;
+  bool aborted = false;
+
+  BurstRecord(this.startMs, this.sides);
+}
 
 /// Close code the app expects on a version mismatch (spec §3, `protocol_mismatch`).
 const int mismatchCloseCode = 4001;
@@ -41,6 +69,10 @@ Commands (type + Enter):
                                           STATUS goes out at once only when a flag changes
   burst [left|right|both]                 Saver burst (reason 0): frames paced by FRAME_DONE or the
                                           ack timeout, ends after burstFrames or burstDurationMs
+  silent [ms]                             half-open socket: stop reading and sending, no pongs, no
+                                          close frame, new connections hang; resumes after ms if given
+  resume                                  end the half-open state
+  profile <name|stop>                     run a scenario ToF profile (distance over time per side)
   status                                  print mode, battery, stream and SOS state
   help                                    this list
   quit                                    stop the mock''';
@@ -162,6 +194,29 @@ class MockServer {
   /// D4: Critical started while an SOS was active: the AP stays on until the SOS ends.
   bool _criticalOffDeferred = false;
 
+  /// Half-open socket ("real Wi-Fi loss"): see [goSilent].
+  bool _halfOpen = false;
+  Timer? _halfOpenTimer;
+  final List<HttpRequest> _heldRequests = [];
+
+  /// Messages the session wanted to send while half-open (dropped, never delivered).
+  int mutedMessages = 0;
+
+  /// HAPTIC messages received from the phone, in order.
+  final List<HapticRecord> haptics = [];
+
+  /// Saver bursts so far (console, script or ToF trigger).
+  final List<BurstRecord> bursts = [];
+
+  late final SaverTrigger saverTrigger = SaverTrigger(
+    triggerMm: scenario.saverTriggerMm,
+    rearmMm: scenario.saverRearmMm,
+    cooldownMs: scenario.saverCooldownMs,
+  );
+
+  TofProfile? _profile;
+  int _profileStartMs = 0;
+
   final StreamController<String> _events = StreamController<String>.broadcast();
 
   /// Coarse events for tests: handshake_ok, mismatch, ack_timeout, disconnected, idle_timeout,
@@ -198,7 +253,106 @@ class MockServer {
     http.listen(_onRequest, onError: (Object e) => _line('ERR  server: $e'));
   }
 
+  /// Real Wi-Fi loss, as the glasses side of a half-open socket: the TCP connection stays
+  /// open but nothing is read or sent. No close frame, no reply to the phone's pings (so no
+  /// pongs), no messages (TOF, STATUS, frames ...: dropped, counted in [mutedMessages]), and
+  /// new connection attempts hang unanswered (the AP is unreachable). The glasses' own 12 s /
+  /// 2-pong rule (spec Q9) is NOT applied while silent; the test decides how long it lasts.
+  ///
+  /// [duration] given: [resume] runs by itself after that long. Calling it again while
+  /// silent only re-arms the timer.
+  void goSilent({Duration? duration}) {
+    _halfOpenTimer?.cancel();
+    _halfOpenTimer = null;
+    if (!_halfOpen) {
+      _halfOpen = true;
+      _line(
+        'INFO half-open socket: silent (no reads, no sends, no close frame)',
+      );
+      _emit('half_open_start');
+      _current?.enterHalfOpen();
+    }
+    if (duration != null) {
+      _halfOpenTimer = Timer(duration, resume);
+    }
+  }
+
+  bool get isHalfOpen => _halfOpen;
+
+  /// Ends [goSilent]: the current session reads again (buffered phone messages are
+  /// processed, pings are answered), sending resumes, and connection attempts that were held
+  /// are served (those whose client already gave up are discarded).
+  void resume() {
+    _halfOpenTimer?.cancel();
+    _halfOpenTimer = null;
+    if (!_halfOpen) return;
+    _halfOpen = false;
+    _line('INFO half-open socket: back to normal');
+    _emit('half_open_end');
+    _current?.leaveHalfOpen();
+    final held = List<HttpRequest>.of(_heldRequests);
+    _heldRequests.clear();
+    unawaited(_serveHeld(held));
+  }
+
+  /// One after the other, oldest first: a newer connection replaces an older one (spec §1),
+  /// so the newest attempt must be served last.
+  Future<void> _serveHeld(List<HttpRequest> held) async {
+    for (final request in held) {
+      try {
+        await _onRequest(request);
+      } catch (e) {
+        _line('INFO held connection dropped (client gave up): $e');
+      }
+    }
+  }
+
+  /// Starts the scenario ToF profile [name] now; the sides follow it until [stopTofProfile].
+  String startTofProfile(String name) {
+    final profile = scenario.tofProfiles[name];
+    if (profile == null) {
+      final known = scenario.tofProfiles.keys.join(', ');
+      return 'unknown profile "$name"; known: ${known.isEmpty ? '(none)' : known}';
+    }
+    _profile = profile;
+    _profileStartMs = deviceMs;
+    _emit('profile_start:$name');
+    _line('INFO ToF profile "$name" started (${profile.durationMs} ms)');
+    return 'profile $name started';
+  }
+
+  void stopTofProfile() {
+    if (_profile == null) return;
+    _emit('profile_stop:${_profile!.name}');
+    _profile = null;
+  }
+
+  /// Puts the profile's current distances into the reported state (called before each TOF).
+  void _applyProfile() {
+    final profile = _profile;
+    if (profile == null) return;
+    final elapsed = deviceMs - _profileStartMs;
+    final l = profile.mmAt(true, elapsed);
+    final r = profile.mmAt(false, elapsed);
+    if (l != null) {
+      state.tofLeftMm = l;
+      state.tofLeftStatus = 0;
+    }
+    if (r != null) {
+      state.tofRightMm = r;
+      state.tofRightStatus = 0;
+    }
+  }
+
   Future<void> stop() async {
+    _halfOpenTimer?.cancel();
+    _halfOpen = false;
+    for (final request in _heldRequests) {
+      unawaited(
+        request.response.close().then<void>((_) {}, onError: (Object _) {}),
+      );
+    }
+    _heldRequests.clear();
     _windowTimer?.cancel();
     _sosCapTimer?.cancel();
     _current?.dispose();
@@ -291,6 +445,24 @@ class MockServer {
         return session.emitButton(button, gesture);
       case 'sos':
         return _startSos(session);
+      case 'silent':
+        final ms = parts.length > 1 ? int.tryParse(parts[1]) : null;
+        if (parts.length > 1 && (ms == null || ms <= 0)) {
+          return 'usage: silent [ms]';
+        }
+        goSilent(duration: ms == null ? null : Duration(milliseconds: ms));
+        return ms == null ? 'silent until resume' : 'silent for $ms ms';
+      case 'resume':
+        final was = _halfOpen;
+        resume();
+        return was ? 'resumed' : 'not silent';
+      case 'profile':
+        if (parts.length < 2) return 'usage: profile <name|stop>';
+        if (parts[1] == 'stop') {
+          stopTofProfile();
+          return 'profile stopped';
+        }
+        return startTofProfile(parts[1]);
       case 'battery':
         final pct = parts.length > 1 ? int.tryParse(parts[1]) : null;
         if (pct == null || pct < 0 || pct > 100) {
@@ -549,6 +721,14 @@ class MockServer {
       return;
     }
 
+    if (_halfOpen) {
+      // The AP is unreachable: the request is neither answered nor refused.
+      _line('INFO connection attempt held (half-open)');
+      _emit('half_open_held');
+      _heldRequests.add(request);
+      return;
+    }
+
     if (!_apOn || deviceMs < _refuseUntilMs) {
       _line(
         'INFO connection refused (${_apOn ? 'down after drop' : 'AP off'})',
@@ -626,6 +806,7 @@ class _Session {
   Timer? _burstNextTimer;
 
   bool get burstActive => _burstActive;
+  BurstRecord? _burstRecord;
 
   bool _publishedActive = false;
   int _publishedFps = 0;
@@ -672,14 +853,62 @@ class _Session {
     });
   }
 
+  /// Half-open (see [MockServer.goSilent]): reads are paused, so the phone's pings go
+  /// unanswered, and nothing is sent. The previous ping interval is restored on resume.
+  bool _muted = false;
+  Duration? _savedPingInterval;
+
+  void enterHalfOpen() {
+    if (_closed || _muted) return;
+    _muted = true;
+    _savedPingInterval = _socket.pingInterval;
+    _socket.pingInterval =
+        null; // a glasses-side ping timeout would close WITH a close frame
+    _sub?.pause();
+  }
+
+  void leaveHalfOpen() {
+    if (!_muted) return;
+    _muted = false;
+    if (_closed) return;
+    _socket.pingInterval = _savedPingInterval;
+    _sub?.resume();
+  }
+
   void _send(Message m) {
     if (_closed) return;
+    if (_muted) {
+      _server.mutedMessages++;
+      return;
+    }
     final bytes = encode(m);
     _server._out(m, bytes);
     _socket.add(bytes);
   }
 
   void _sendTof() {
+    _server._applyProfile();
+    _sendTofMessages();
+    _evaluateSaverTrigger();
+  }
+
+  /// Spec §4 Saver trigger on the values just reported (only when the scenario enables it).
+  void _evaluateSaverTrigger() {
+    if (!_s.saverTrigger || _g.effective != 1 || _g.overrideKind == 2) return;
+    final mask = _server.saverTrigger.evaluate(
+      nowMs: _server.deviceMs,
+      leftMm: _g.tofLeftMm,
+      leftStatus: _g.tofLeftStatus,
+      rightMm: _g.tofRightMm,
+      rightStatus: _g.tofRightStatus,
+      burstActive: _burstActive,
+    );
+    if (mask == 0) return;
+    _server._emit('saver_trigger:$mask');
+    _beginBurst(mask);
+  }
+
+  void _sendTofMessages() {
     _send(
       Tof(
         side: 0,
@@ -943,7 +1172,15 @@ class _Session {
       case SosAck():
         _onSosAck(m.outcome);
       case Haptic():
-        // Motors do not exist on the PC; the message is only logged.
+        // Motors do not exist on the PC; the message is recorded for tests and logged.
+        final record = HapticRecord(
+          m.side,
+          m.pattern,
+          m.intensity,
+          m.durationMs,
+        );
+        _server.haptics.add(record);
+        _server._emit('haptic:${m.side}:${m.pattern}:${m.intensity}');
         break;
       case HelloAck():
         _server._line('INFO duplicate HELLO_ACK ignored');
@@ -963,6 +1200,11 @@ class _Session {
       _ => -1,
     };
     if (mask < 0) return 'usage: burst [left|right|both]';
+    return _beginBurst(mask);
+  }
+
+  /// [mask]: sides that triggered (left 2, right 4), also the FRAME `flags` bits.
+  String _beginBurst(int mask) {
     if (_g.overrideKind == 2) return 'burst refused: Critical';
     if (_g.effective != 1) {
       return 'burst refused: effective mode is ${_g.effective}, not Saver';
@@ -972,6 +1214,8 @@ class _Session {
     _burstSent = 0;
     _burstSides = mask;
     _burstEndMs = _server.deviceMs + _s.burstDurationMs;
+    _burstRecord = BurstRecord(_server.deviceMs, mask);
+    _server.bursts.add(_burstRecord!);
     _server._emit('burst_start');
     _server._line(
       'INFO Saver burst start: <= ${_s.burstFrames} frames in ${_s.burstDurationMs} ms',
@@ -993,6 +1237,7 @@ class _Session {
       tofRightMm: _g.tofRightMm,
     );
     _burstSent++;
+    _burstRecord?.frames = _burstSent;
     _burstLastSendMs = _server.deviceMs;
     _burstInFlight = seq;
     _awaitingFrameDone.add(seq);
@@ -1031,6 +1276,11 @@ class _Session {
   void _endBurst(String why, {bool aborted = false}) {
     if (!_burstActive) return;
     _burstActive = false;
+    _burstRecord
+      ?..endMs = _server.deviceMs
+      ..aborted = aborted;
+    _burstRecord = null;
+    _server.saverTrigger.burstEnded(_server.deviceMs, _burstSides);
     _burstAckTimer?.cancel();
     _burstNextTimer?.cancel();
     _burstAckTimer = null;
@@ -1110,6 +1360,7 @@ class _Session {
   /// Sends one message that violates the spec and logs exactly what went out.
   /// The connection stays open on both sides.
   String sendMalformed(String kind, String? hexArg) {
+    if (_muted) return 'half-open: nothing is sent';
     final Object payload;
     switch (kind) {
       case 'short': // TOF needs 9 bytes
