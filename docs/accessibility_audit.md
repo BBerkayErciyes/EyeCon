@@ -110,8 +110,10 @@ yalnız kısa başlığı duyurur, acil kişi "Onaylandı"; "Kaydet ve doğrula"
 metinleri kendi denetimleriyle birleştirildi, mod açıklaması ipucuyla tekrarlandığı için çıkarıldı; görünüm
 değişmedi). Home hedefi (10) tutmadı: canlı panel yer tutucusu O5 gereği okunur kalıyor; 11 kabul edildi.
 
-**Kapsam dışı (veri/davranış gerektirir):** "Konuşuyor…" göstergesi (TTS kuyruğunda bitiş bildirimi yok),
-okuma ilerleme çubuğu (TTS ilerleme verisi yok), "Kurulumu yeniden çalıştır" onayı.
+**Kapanan (dev-next):** "Konuşuyor…" göstergesi ve okuma ilerleme çubuğu. `TtsPort.events` (başladı/ilerleme/bitti) ile beslenir;
+ikisi de yalnız görseldir (`ExcludeSemantics`, canlı bölge yok), durak sayısı artmadı, ekran okuyucu yalnız mevcut başlangıç/bitiş
+anonslarını duyar. İlerleme karakter oranıdır, süre yok. **Telefonda TalkBack + TTS ile doğrulanmadı.**
+**Kapsam dışı:** "Kurulumu yeniden çalıştır" onayı.
 
 **Telefonda gözle bakılacaklar:** (1) yüksek karşıtlık açıkken tüm ekranlar ve SOS kartı okunuyor mu; (2) "yüzde
 65" okunuşu; (3) silme penceresinde TalkBack odağı "Vazgeç"te mi; (4) okunan metin sonrası TalkBack yalnız

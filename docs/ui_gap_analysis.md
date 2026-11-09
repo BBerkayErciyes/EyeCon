@@ -139,8 +139,8 @@ yüksek karşıtlığı `MediaQuery.highContrast` ile okunabilir).
 |---|---|---|---|---|
 | UI-01 Home | 4 | 4 | 4 | SSID, tanıma olayları listede yok, "gözlükten başladı" notu |
 | UI-02 SOS | 1 | 1 | 5 | Ekranda SOS durumu yok; arama süresi/hoparlör yok |
-| UI-03 Object | 1 | 2 | 2 | Kaynak etiketi, "konuşuyor" göstergesi |
-| UI-04 Text | 1 | 2 | 2 | İlerleme, kaynak etiketi |
+| UI-03 Object | 2 | 2 | 1 | Kaynak etiketi ("konuşuyor" göstergesi kapandı) |
+| UI-04 Text | 2 | 2 | 1 | Kaynak etiketi (ilerleme kapandı) |
 | UI-05 Settings | 6 | 1 (not) | 2 | Audio output, High contrast |
 
 Genel: veri çoğunlukla **var ama gösterilmiyor** (tetikleyici, mesafe, SSID, TTS başladı olayı). En büyük gerçek
@@ -202,6 +202,8 @@ eksik SOS'un ekranda hiç görünmemesi ve arama durumunun izlenmemesi.
 - UI-01: Wi-Fi adı, kaynak etiketi ("Gözlükten/Telefondan başlatıldı"), engel satırında mesafe, başlıklar eklendi.
   Mod ayrı kartta kaldı. Durak sayısı device 13 → 11, phone 12 → 11.
 - UI-02: SOS kartı süresi 60 sn; sayaç 1:00'da durur.
-- UI-03: Güven yüzdesi yalnız ekranda. "Konuşuyor…" kapsam dışı (TTS bitiş bildirimi yok).
-- UI-04: "Barkod görünmüyor." metni eklendi; ilerleme çubuğu kapsam dışı (veri yok).
+- UI-03: Güven yüzdesi yalnız ekranda. **"Konuşuyor…" göstergesi eklendi** (metin + ikon, yalnız görsel, `TtsPort.events`). Kalan: kaynak etiketi.
+- UI-04: "Barkod görünmüyor." metni eklendi. **Okuma ilerleme çubuğu eklendi** (karakter oranı, yalnız görsel, süre yok). Kalan: kaynak etiketi.
+  Sınır: çubuk, konuşma sürerken (başka bir anons dahil) görünür; hangi anonsa ait olduğu ayrıştırılmaz.
+- Geliştirici ekranı: burst başına kare dağılımı eklendi (FRAME bayrakları `CameraFrame`'e salt-okunur taşındı).
 - UI-05: Kaydırıcılar "yüzde" okur; "Onaylandı"; yüksek karşıtlık anahtarı. Durak 29 → 25 (hedef 14 tutmadı).
