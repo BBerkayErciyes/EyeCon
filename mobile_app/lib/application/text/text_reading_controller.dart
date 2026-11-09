@@ -7,12 +7,15 @@ import '../../app/providers/metrics_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/ocr_providers.dart';
 import '../../app/providers/persistence_providers.dart';
+import '../../app/providers/product_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../capture/capture_frame.dart';
+import '../product/product_lookup_controller.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/entities/product_info.dart';
 import '../../domain/ports/barcode_reader_port.dart';
 import '../../domain/ports/device_ports.dart';
 
@@ -30,11 +33,15 @@ class TextReadingState {
   /// Sonucun türü: metin ya da barkod (çift basışta metin yoksa barkod denenir).
   final RecognitionKind? kind;
 
+  /// Product lookup outcome for a scanned barcode (null: lookup off or pending).
+  final ProductInfoResult? product;
+
   const TextReadingState({
     this.phase = TextReadingPhase.idle,
     this.text = '',
     this.message,
     this.kind,
+    this.product,
   });
 
   bool get isBusy =>
@@ -54,6 +61,14 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Çok uzun metinler tehlike uyarılarını uzun süre bekletmesin diye sesli
   /// okuma bu kadar karakterle sınırlıdır; tam metin ekranda kalır.
   static const int maxSpokenCharacters = 500;
+
+  /// Product lookup deadline; after it "Ürün bilgisi alınamadı." is spoken.
+  static Duration lookupTimeout = const Duration(seconds: 5);
+
+  static const String lookupPendingSpeech = 'Barkod okundu, ürün aranıyor.';
+  static const String lookupTimeoutSpeech = 'Ürün bilgisi alınamadı.';
+
+  static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
 
   /// Okuma bitmeden tutma sonsuza dek açık kalmasın diye üst sınır.
   static Duration maxReadingTime = const Duration(seconds: 120);
@@ -107,7 +122,22 @@ class TextReadingController extends Notifier<TextReadingState> {
           text: '${_barcodeLabel(barcode)}: ${barcode.value}',
           kind: RecognitionKind.barcode,
         );
-        _speakThenRelease(spoken, release);
+        final lookup = ref.read(productLookupControllerProvider);
+        final doLookup =
+            lookup.isActive &&
+            barcode.format != 'qrCode' &&
+            _productBarcode.hasMatch(barcode.value);
+
+        if (doLookup) {
+          // Quick acknowledgement now; the lookup result follows as ONE announcement.
+          _speakThenRelease(
+            lookupPendingSpeech,
+            release,
+            followUp: () => _lookupAndShow(lookup, barcode),
+          );
+        } else {
+          _speakThenRelease(spoken, release);
+        }
         _record(
           trigger,
           frame,
@@ -249,7 +279,44 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Metni `exclusive` olarak kuyruğa alır ve konuşma bitince engel anonslarını
   /// serbest bırakır. Konuşmanın başlayıp başlamadığı ve kesilip kesilmediği
   /// `[OCR]` satırlarına yazılır.
-  void _speakThenRelease(String text, void Function() release) {
+  /// Runs the lookup (5 s deadline), shows the result on the card and returns the
+  /// text to speak. Never throws.
+  Future<String?> _lookupAndShow(
+    ProductLookupController lookup,
+    BarcodeResult barcode,
+  ) async {
+    final shown = state;
+
+    try {
+      final outcome = await lookup
+          .resolve(barcode.value)
+          .timeout(lookupTimeout);
+
+      if (outcome == null) return null;
+
+      // Only update the card if no newer reading replaced this one.
+      if (identical(state, shown)) {
+        state = TextReadingState(
+          phase: TextReadingPhase.done,
+          text: shown.text,
+          kind: RecognitionKind.barcode,
+          product: outcome.result,
+        );
+      }
+
+      return outcome.speech;
+    } on TimeoutException {
+      return lookupTimeoutSpeech;
+    } catch (_) {
+      return lookupTimeoutSpeech;
+    }
+  }
+
+  void _speakThenRelease(
+    String text,
+    void Function() release, {
+    Future<String?> Function()? followUp,
+  }) {
     final queue = ref.read(announcementQueueProvider);
     final key = AnnouncementKeyFactory.shared.next('ocr');
     var spoken = false;
@@ -281,6 +348,21 @@ class TextReadingController extends Notifier<TextReadingState> {
 
     unawaited(() async {
       try {
+        if (followUp != null) {
+          final more = await followUp();
+
+          if (more != null) {
+            queue.enqueue(
+              Announcement(
+                key: AnnouncementKeyFactory.shared.next('ocr'),
+                text: more,
+                priority: AnnouncementPriority.critical,
+                exclusive: true,
+              ),
+            );
+          }
+        }
+
         await queue.whenIdle.timeout(maxReadingTime, onTimeout: () {});
       } finally {
         unawaited(started.cancel());
