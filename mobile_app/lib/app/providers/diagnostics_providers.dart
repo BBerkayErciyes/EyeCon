@@ -112,5 +112,6 @@ final AutoDisposeProvider<DiagnosticsSnapshot> diagnosticsSnapshotProvider =
         lastInferenceMs: inferenceMs,
         captureStats: collector.captureStats,
         inferenceStats: collector.inferenceStats,
+        burstStats: collector.burstStatsWithOpen,
       );
     });

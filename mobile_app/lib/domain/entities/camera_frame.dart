@@ -18,6 +18,16 @@ class CameraFrame {
   /// akıştaki kareden ayırmak için kullanılır.
   final int? requestId;
 
+  /// FRAME `flags` (protocol v2): bit0 first frame of a burst, bit1 left and
+  /// bit2 right side triggered. Read-only observation data; 0 when the source
+  /// has none (phone camera, mock).
+  final int flags;
+
+  /// True for a Saver burst frame (FRAME `reason` 0). Observation only.
+  final bool saverBurst;
+
+  bool get firstOfBurst => flags & 0x01 != 0;
+
   const CameraFrame({
     required this.sequence,
     required this.receivedAt,
@@ -27,5 +37,7 @@ class CameraFrame {
     this.tofLeftMm,
     this.tofRightMm,
     this.requestId,
+    this.flags = 0,
+    this.saverBurst = false,
   });
 }

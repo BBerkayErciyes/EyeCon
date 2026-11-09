@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../data/device/device_protocol_v2.dart';
 import '../../data/device/websocket_client_link.dart';
+import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/distance_reading.dart';
 import '../../domain/ports/device_ports.dart';
 import '../capture/capture_frame.dart';
@@ -107,6 +108,7 @@ class DiagnosticsSnapshot {
   final int? lastInferenceMs;
   final CaptureStats captureStats;
   final RollingStats inferenceStats;
+  final RollingStats burstStats;
 
   const DiagnosticsSnapshot({
     this.connection = 'bilinmiyor',
@@ -133,6 +135,7 @@ class DiagnosticsSnapshot {
     this.lastInferenceMs,
     this.captureStats = const CaptureStats(),
     this.inferenceStats = const RollingStats.empty(),
+    this.burstStats = const RollingStats.empty(),
   });
 
   /// FRAME_DONE sent per received frame (null before the first frame). Burst
@@ -166,6 +169,7 @@ class DiagnosticsSnapshot {
       'Yakalama süresi (ms): ${captureStats.durations.summary()}',
       'FRAME_DONE/kare: $frameDoneRatioText',
       'Çıkarım süresi (ms): ${inferenceStats.summary()}',
+      'Burst başına kare: ${burstStats.summary()}',
     ].join('\n'),
   );
 }
@@ -176,6 +180,10 @@ class DiagnosticsCollector {
   final DiagnosticsLog log;
   final DiagnosticsCounters counters = DiagnosticsCounters();
   CaptureStats captureStats = const CaptureStats();
+  RollingStats burstStats = const RollingStats.empty();
+
+  /// Frames of the burst in progress (0 = none). Observation only.
+  int openBurstFrames = 0;
   RollingStats inferenceStats = const RollingStats.empty();
 
   /// Link counters at the last reset; the link itself is never touched.
@@ -240,7 +248,12 @@ class DiagnosticsCollector {
             }
           }),
         )
-        ..add(l.frames.listen((_) => counters.framesReceived++))
+        ..add(
+          l.frames.listen((f) {
+            counters.framesReceived++;
+            _countBurst(f);
+          }),
+        )
         ..add(
           l.protocolErrors.listen(
             (e) => log.add('protokol', 'çözülemeyen mesaj'),
@@ -270,6 +283,23 @@ class DiagnosticsCollector {
     };
   }
 
+  /// Bit0 of a Saver frame starts a new burst; the following Saver frames add to
+  /// it. Frames of other reasons (stream, on-demand) are ignored.
+  void _countBurst(CameraFrame frame) {
+    if (!frame.saverBurst) return;
+
+    if (frame.firstOfBurst) {
+      if (openBurstFrames > 0) burstStats = burstStats.add(openBurstFrames);
+      openBurstFrames = 1;
+    } else if (openBurstFrames > 0) {
+      openBurstFrames++;
+    }
+  }
+
+  /// Closed bursts plus the one in progress.
+  RollingStats get burstStatsWithOpen =>
+      openBurstFrames > 0 ? burstStats.add(openBurstFrames) : burstStats;
+
   /// Feeds the inference statistics from an already measured stage timing.
   void recordInference(int ms) => inferenceStats = inferenceStats.add(ms);
 
@@ -287,6 +317,8 @@ class DiagnosticsCollector {
     c.lastTofRightMm = null;
     captureStats = const CaptureStats();
     inferenceStats = const RollingStats.empty();
+    burstStats = const RollingStats.empty();
+    openBurstFrames = 0;
     frameDoneBase = link?.frameDoneSent ?? 0;
     unknownBase = link?.unknownMessages ?? 0;
     log.add('eylem', 'sayaçlar sıfırlandı');

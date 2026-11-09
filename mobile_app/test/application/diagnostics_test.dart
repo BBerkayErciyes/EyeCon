@@ -232,4 +232,55 @@ void main() {
       expect(const DiagnosticsSnapshot().export(), contains('veri yok'));
     });
   });
+  group('burst başına kare', () {
+    test('FRAME bayrakları kareye taşınır, burst yalnız Saver karelerini sayar', () {
+      fakeAsync((async) {
+        final connector = FakeWsConnector();
+        final link = WebSocketClientLink(
+          connector: connector.call,
+          clock: () => t0.add(async.elapsed),
+        );
+        final collector = DiagnosticsCollector(
+          log: DiagnosticsLog(clock: () => t0),
+          link: link,
+        );
+        final seen = <(int, bool)>[];
+
+        link.frames.listen((f) => seen.add((f.flags, f.saverBurst)));
+        link.start();
+        async.flushMicrotasks();
+        connector.last.receive(helloBytes());
+        async.flushMicrotasks();
+
+        // Burst 1: 3 kare. Araya bir istek karesi (reason 2) girer, sayılmaz.
+        connector.last.receive(frameBytes(sequence: 1, reason: 0, flags: 0x03));
+        connector.last.receive(frameBytes(sequence: 2, reason: 0));
+        connector.last.receive(frameBytes(sequence: 3, reason: 2, requestId: 9));
+        connector.last.receive(frameBytes(sequence: 4, reason: 0));
+        // Burst 2: 2 kare. Akış kareleri (reason 1) sayılmaz.
+        connector.last.receive(frameBytes(sequence: 5, reason: 0, flags: 0x05));
+        connector.last.receive(frameBytes(sequence: 6, reason: 1));
+        connector.last.receive(frameBytes(sequence: 7, reason: 0));
+        async.flushMicrotasks();
+
+        expect(seen.first, (0x03, true));
+        expect(seen[2], (0, false));
+        expect(collector.burstStats.count, 1, reason: 'açık burst henüz kapanmadı');
+        expect(collector.burstStats.max, 3);
+        expect(collector.openBurstFrames, 2);
+
+        final stats = collector.burstStatsWithOpen;
+
+        expect(stats.count, 2);
+        expect([stats.min, stats.max], [2, 3]);
+
+        collector.resetStats();
+        expect(collector.burstStatsWithOpen.isEmpty, isTrue);
+
+        collector.dispose();
+        link.dispose();
+      });
+    });
+
+  });
 }

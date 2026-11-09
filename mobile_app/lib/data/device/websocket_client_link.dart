@@ -480,6 +480,8 @@ class WebSocketClientLink {
             tofLeftMm: message.tofLeftMm,
             tofRightMm: message.tofRightMm,
             requestId: message.requestId == 0 ? null : message.requestId,
+            flags: message.flags,
+            saverBurst: message.reason == FrameReason.saverBurst,
           ),
         );
       case V2Status():

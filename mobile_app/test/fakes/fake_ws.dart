@@ -117,6 +117,7 @@ Uint8List frameBytes({
   int sequence = 1,
   int reason = 1,
   int requestId = 0,
+  int flags = 0,
   int tofLeft = 800,
   int tofRight = 0xFFFF,
   List<int> jpeg = const [0xff, 0xd8],
@@ -130,7 +131,7 @@ Uint8List frameBytes({
     ..setUint16(13, 640, Endian.little)
     ..setUint16(15, 480, Endian.little)
     ..setUint8(17, reason)
-    ..setUint8(18, 0)
+    ..setUint8(18, flags)
     ..setUint16(19, requestId, Endian.little);
 
   return Uint8List.fromList([...b.buffer.asUint8List(), ...jpeg]);
