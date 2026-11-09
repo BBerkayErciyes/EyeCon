@@ -33,6 +33,7 @@ Select with `--scenario <name>` (files in `scenarios/`). An unknown name fails a
 | `drop_reconnect` | Closes the socket (1011) 4 s after the handshake, refuses connections for 3 s, then handshakes normally again |
 | `malformed` | Sends a too-short TOF, unknown type 0x7f, truncated FRAME, empty message and a text frame; connection stays open |
 | `silent` | Handshake, then nothing at all and no pongs: the app's 12 s silence detection should fire |
+| `tof_approach` | Boots in Saver with the documented per-side trigger (`saverTrigger`): `profile approach` 0.5 s after the first handshake drives the left ToF far > 1.9 m (burst) > 0.4 m > 2.2 m > 1.8 m (no burst, not re-armed) > 2.8 m (re-armed) > 1.5 m (second burst); right stays far. Real 3 s cooldown |
 | `capture_no_reply` | Normal, but CAPTURE_REQUEST never gets a FRAME: the app's capture timeout runs |
 | `critical_drop` | Battery 4 % at +1 s: STATUS and MODE_STATE(override=2) go out, AP off 300 ms later, refused until `wake`; SOS at +3 s after the next handshake |
 
@@ -51,6 +52,8 @@ Scenario fields (all optional except `name`; defaults in brackets):
 | `dropAfterMs`, `downMs` [0], `dropCount` [1], `dropCloseCode` [1011] | Scripted drop after the handshake and the refuse window |
 | `burstFrames` [5], `burstIntervalMs` [100], `burstDurationMs` [1000], `frameDoneDelayMs` [0], `burstAckTimeoutMs` [1000], `dropFrameDone` [false] | Saver burst: max frames, minimum gap between frames, window length, delay from FRAME_DONE to the next frame, the glasses' ack timeout (next frame without FRAME_DONE), and ignoring burst FRAME_DONE as if lost |
 | `silent`, `stopPongs`, `ignoreCapture` | Fault switches (see the table above) |
+| `saverTrigger` [false], `saverTriggerMm` [2000], `saverRearmMm` [2500], `saverCooldownMs` [3000] | Saver burst starts by itself from the reported ToF (spec §4: per side < 2.0 m, re-arm > 2.5 m, cooldown from the burst's end). Needs `tofIntervalMs` > 0 and effective Saver |
+| `tofProfiles` | `{"name": {"left": [[atMs, mm], ...], "right": [...]}}`: distance over time per side, linear between keys, last value held; started by `profile <name>` |
 | `streamFpsMax` [10], `streamQuality` [12], `caps`, `firmware`, `helloProtocolVersion`, `helloMinCompatible` | HELLO and stream defaults |
 
 A scenario may contain a `script` (`{"atMs": 2000, "cmd": "b triple"}`), run after every handshake with the same
@@ -66,6 +69,8 @@ syntax as the console. `"once": true` runs a step only after the first handshake
 | `battery <0-100>` | Set battery %; Low < 15 (exit >= 18), Critical < 5 (exit >= 8). STATUS at once only when a flag changes; a plain % change shows up in the next periodic STATUS |
 | `drop` | Close the socket now with `dropCloseCode`, refuse connections for `downMs` |
 | `tof <mm\|none\|invalid> [left\|right\|both]` | Set the distance. `none` = out of range (status 1, 0xFFFF), `invalid` = status 2, 0xFFFF |
+| `silent [ms]` / `resume` | Half-open socket ("real Wi-Fi loss"): the connection stays open, but nothing is read or sent: no close frame, no pongs, no messages (dropped), and new connection attempts hang unanswered. With `ms` it resumes by itself. Library API: `MockServer.goSilent({Duration? duration})`, `resume()`. What the phone sent meanwhile is processed on resume |
+| `profile <name\|stop>` | Run a scenario ToF profile (overrides `tof` while running); `stop` returns to the console values |
 | `malformed <short\|unknown\|badlen\|empty\|text\|hex HEX>` | Send one spec-violating message; the bytes are logged (`MAL`) |
 | `wake` | Button press in Critical: AP on and SOS window open, or restart the idle timer of an open window. `b ...` and `sos` do the same |
 | `status` | Print mode, boot mode, battery (% and mV), stream, SOS (idle / active / pending), AP and window, bad captures |
@@ -102,11 +107,12 @@ syntax as the console. `"once": true` runs a step only after the first handshake
 
 ## Mock gaps
 
-- Saver bursts are started by the `burst` command / script step only. Not modelled: the per-side ToF trigger (< 2.0 m,
-  re-arm > 2.5 m), the 3 s per-side cooldown, and the camera time between frames (use `frameDoneDelayMs`). CAPTURE_REQUEST
-  stays a single reason-2 frame (spec).
+- Saver bursts start from the `burst` command / script step, or (with `saverTrigger`) from the documented per-side
+  trigger. Details the document leaves open are NOT modelled and are listed in `docs/glasses_simulator.md` ("Unspecified
+  Saver details"). The camera time between frames is `frameDoneDelayMs`. CAPTURE_REQUEST stays a single reason-2 frame (spec).
 - A "drop" (scripted, `drop`, Critical AP off, window close) is a WebSocket close frame (1011). A real Wi-Fi loss or
-  AP off has no close frame (half-open socket); dart:io cannot send a TCP reset.
+  AP off has no close frame: use `silent` / `goSilent()` (half-open socket) for that. dart:io cannot send a TCP reset.
+  While silent the glasses' own idle rule (Q9) is not applied and a burst or an SOS keeps running into the void.
 - FRAME headers carry 0xFFFF for the two ToF distances, except burst frames (the current `tof` values).
 - Liveness (#9): dart:io only exposes `pingInterval`. It closes 1001 after **one** ping goes unanswered for one
   interval (5-10 s of silence), not after "2 missed pongs or 12 s without traffic". The mock cannot see incoming
@@ -118,7 +124,7 @@ syntax as the console. `"once": true` runs a step only after the first handshake
   case here (grace wait). "Failed haptic" is a log line only.
 - Critical + SOS (D4/D5): AP-off timing is measured from the end of the SOS; the 300 ms is a timer, not a radio shut
   down. A press during a deferred AP-on period is not modelled (no window is opened, because the AP never went off).
-- Haptics are logged only (no motors).
+- Haptics have no motors: HAPTIC messages are recorded (`MockServer.haptics`, event `haptic:SIDE:PATTERN:INTENSITY`).
 
 ## Run the app against it
 

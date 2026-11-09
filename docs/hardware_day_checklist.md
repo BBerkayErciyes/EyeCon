@@ -209,11 +209,13 @@ Gerçek WebSocket adaptörü, `tools/mock_esp32` simülatörüne karşı loopbac
 | 1 El sıkışma | HELLO verisi, boot modu, TOF akışı | Gerçek SoftAP, süreler, SSID/parola |
 | 2 Yavaş el sıkışma | 3 sn zaman aşımı ve geri çekilme (kısaltılmış sürelerle); varsayılanlar 0,5-10 sn | Gerçek gecikme |
 | 4 / 5 Yakalama | requestId eşleşmesi, yanıtsızlıkta "Kamera karesi alınamadı." | Gerçek aktarım süresi (2 sn / 4 sn), kamera hatası |
-| 9 Kopma ve yeniden bağlanma | Kopma sonrası yeniden bağlanma, son kullanıcı modunun geri gelmesi | Gerçek Wi-Fi kaybı (yarı açık soket, kapanış çerçevesi yok) |
+| 7 ToF | Simüle edilmiş yaklaşma profili (sol / sağ / iki yan) → `ObstaclePipeline` → telefondan gözlüğe giden HAPTIC'in yönü (sol / sağ / ikisi) ve gücü; tek karede bir kare; 2,0 → 2,5 m yeniden silahlanma (`tof_trigger_test`, `glasses_sim_liveness_tof_test`) | Gerçek sensör değerleri, refleks titreşimi (Wi-Fi'dan bağımsız), anonslar, 20 mesaj/sn radyo yükü (S15) |
+| 9 Kopma ve yeniden bağlanma | Kopma sonrası yeniden bağlanma, son kullanıcı modunun geri gelmesi; **yarı açık soket** (kapanış çerçevesi yok, pong yok, mesaj yok): kısaltılmış sınırın altında bağlantı korunur, üstünde "Gözlük bağlantısı koptu." ve sessizlik bitince yeniden bağlanma | **Gerçek Wi-Fi kaybı.** Simülatördeki sessizlik gerçek kopma değildir: TCP/radyo davranışı, gerçek sürelerle (12 sn) yeniden bağlanma ve eski yarı açık soketin yenisiyle değişmesi donanımda ölçülür |
+| 10 Sessiz eş | Uygulamanın kendi kuralı: sessizlikten sonra (testte 1 sn, üretimde 12 sn) kayıp | Gerçek 12 sn; dart:io'nun 5 sn'lik WebSocket ping'i; **gözlüğün** "2 kaçırılan pong ya da 12 sn" kuralı (simülatörde yok) |
 | 11 Sürüm uyuşmazlığı | close 4001, `incompatible`, döngü yok | Gözlükte sürüm enjeksiyonu mümkün mü |
 | 12 Bozuk mesajlar | Rastgele/kesik/bilinmeyen/büyük girdide çökme yok | Gerçek bozulma biçimleri |
 | 14 SOS | SOS_EVENT tekrarı, SOS_ACK ile durma, kopmada tek arama | Gerçek 5 sn basış, titreşim desenleri, gerçek arama |
-| 19 Burst | Bir kare uçuşta, bit0 ilk karede | Gerçek burst kare sayısı ve süre dağılımı |
-| 3, 6, 7, 8, 10, 13, 15-24 | **Simülatörle doğrulanmadı** (testlerde yok) | Donanımda / telefonda |
+| 19 Burst | Bir kare uçuşta, bit0 ilk karede; belgelenen yan başına tetik (< 2,0 m, > 2,5 m yeniden silahlanma, kurtarma süresi) simülatörün uyguladığı haliyle; burst sırasında düğme / capture araya girerse burst bozulmaz ve `DetectorArbiter` kullanıcı önceliği | Gerçek burst kare sayısı ve süre dağılımı; **ürün yazılımının** tetik / bekleme davranışı (simülatör belgeyi uygular, ürün yazılımını değil; belirsiz alanlar `glasses_simulator.md`'de) |
+| 3, 6, 8, 13, 15-18, 20-24 | **Simülatörle doğrulanmadı** (testlerde yok) | Donanımda / telefonda |
 
 Hepsi **donanımda doğrulanmadı** olarak kalır; tablo yalnız "önceden elendi" demektir.
