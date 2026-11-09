@@ -20,8 +20,8 @@ widget'lar olarak bulunuyor.
 | "Glasses connected" kartı | `DeviceStatusCard` (`device_status_card.dart:12`): "Bağlı · Pil %72 · Sinyal iyi" | kısmen | Gizli (gözlük yok) | Görünür | "Gözlük durumu. Bağlı. Pil yüzde 72. Sinyal iyi" (tek düğüm, canlı bölge değil) |
 | Pil %76 | Aynı kart, STATUS `batteryPercent` | var | – | Görünür; düşükse "(düşük)" | Kartla birlikte okunur |
 | "Saver mode" | `DeviceModeIndicator` (`device_extras.dart:31`): "Mod: Tasarruf" (ayrı kart) | var | Gizli | Görünür, MODE_STATE'ten | "Mod: Tasarruf" (canlı bölge) |
-| Wi-Fi: EyeCon-01A4 | Yok. SSID `PairedDeviceStore`'da var (`paired_device_store.dart:31`), kartta gösterilmiyor | yok | – | Gösterilmiyor | – |
-| Onay işareti | Bağlantı ikonu `Icons.bluetooth_connected` (`device_status_card.dart:93`) | kısmen | – | Bluetooth ikonu (bağlantı Wi-Fi) | İkon okunmaz (doğru) |
+| Wi-Fi: EyeCon-01A4 | Kartta "Wi-Fi: <SSID>" satırı ve anlam metninde "Gözlük ağı: <SSID>" (parola yok), 2026-11-09 | **var** | – | – | Tek durak |
+| Onay işareti | Bağlantı ikonu Wi-Fi / Wi-Fi kapalı (`Icons.wifi`, `Icons.wifi_off`; `device_status_card.dart:107-109`), 2026-11-09 | **var** | – | – | İkon okunmaz (doğru) |
 | "Recent activity" listesi | `RecentActivityCard` (`activity_cards.dart:82`), olay günlüğünün son 5 satırı | var | Görünür | Görünür | Tek düğüm: "Son etkinlikler. 14:05 Gözlük bağlandı. …" |
 | "Obstacle left 1.4 m" | `describeEvent` obstacle (`activity_text.dart:40`): "Engel: solda chair". Mesafe kayıtta var (`obstacle_reporter.dart:404` `distanceMm`) ama yazılmıyor; sınıf adı İngilizce | kısmen | Engel olayları da yazılır | Aynı | "Engel: solda chair" |
 | "Text read (label)" | Metin/nesne tanıma olay günlüğüne yazılmıyor (`EventType`, `persistence.dart:128`, metin/nesne türü yok) | yok | – | – | – |
@@ -207,3 +207,4 @@ eksik SOS'un ekranda hiç görünmemesi ve arama durumunun izlenmemesi.
   Çubuk yalnız metin/barkod okuması (`ocr:` anons anahtarı) konuşulurken görünür; başka anonslarda görünmez ve ilerlemez.
 - Geliştirici ekranı: burst başına kare dağılımı eklendi (FRAME bayrakları `CameraFrame`'e salt-okunur taşındı).
 - UI-05: Kaydırıcılar "yüzde" okur; "Onaylandı"; yüksek karşıtlık anahtarı. Durak 29 → 25 (hedef 14 tutmadı).
+- UI-01 (2026-11-09): durum kartı, ana ekran bağlantı hatası bandı ve Ayarlar'daki "Gözlüğü kaydet" düğmesi Bluetooth yerine Wi-Fi ikonu kullanır; ikon satırı "var".
