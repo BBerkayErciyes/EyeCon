@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/application/capture/capture_frame.dart';
 import 'package:mobile_app/application/diagnostics/diagnostics.dart';
+import 'package:mobile_app/application/diagnostics/rolling_stats.dart';
 import 'package:mobile_app/application/sos/sos_controller.dart';
 import 'package:mobile_app/data/device/websocket_client_link.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
@@ -163,6 +164,72 @@ void main() {
 
       await collector.dispose();
       expect(captureObserver, isNull);
+    });
+  });
+  group('istatistik ve sıfırlama', () {
+    test('yakalama gözlemi istatistiğe, çıkarım kaydı çıkarım istatistiğine gider',
+        () async {
+      final collector = DiagnosticsCollector(
+        log: DiagnosticsLog(clock: () => t0),
+      );
+
+      captureObserver!(const Duration(milliseconds: 1800), false);
+      captureObserver!(const Duration(milliseconds: 2600), false);
+      captureObserver!(const Duration(milliseconds: 4000), true);
+      collector.recordInference(80);
+      collector.recordInference(120);
+
+      expect(collector.captureStats.total, 3);
+      expect(collector.captureStats.overSrsTarget, 2);
+      expect(collector.captureStats.overAppTimeout, 1);
+      expect(collector.inferenceStats.count, 2);
+      expect(collector.inferenceStats.max, 120);
+
+      await collector.dispose();
+    });
+
+    test('sıfırla: sayaç ve istatistik temizlenir, günlük korunur ve satır yazılır',
+        () async {
+      final log = DiagnosticsLog(clock: () => t0);
+      final collector = DiagnosticsCollector(log: log);
+
+      log.add('x', 'eski olay');
+      captureObserver!(const Duration(milliseconds: 1000), false);
+      captureObserver!(const Duration(milliseconds: 4000), true);
+      collector.recordInference(50);
+      collector.counters.framesReceived = 7;
+
+      collector.resetStats();
+
+      expect(collector.counters.framesReceived, 0);
+      expect(collector.counters.captureOk, 0);
+      expect(collector.counters.captureTimeouts, 0);
+      expect(collector.counters.lastCaptureMs, isNull);
+      expect(collector.captureStats.total, 0);
+      expect(collector.inferenceStats.isEmpty, isTrue);
+      expect(log.export(), contains('eski olay'));
+      expect(log.export(), contains('sayaçlar sıfırlandı'));
+
+      await collector.dispose();
+    });
+
+    test('dışa aktarımda istatistik özeti var, kişisel veri yok', () {
+      final snapshot = DiagnosticsSnapshot(
+        framesReceived: 10,
+        frameDoneSent: 8,
+        captureStats: const CaptureStats().record(
+          const Duration(milliseconds: 2500),
+          timedOut: false,
+        ),
+        inferenceStats: const RollingStats.empty().add(90),
+      );
+      final text = snapshot.export();
+
+      expect(text, contains('Yakalama istatistiği: 1 yakalama'));
+      expect(text, contains('>2 sn 1'));
+      expect(text, contains('FRAME_DONE/kare: 0.80'));
+      expect(text, contains('Çıkarım süresi (ms): n=1 min=90'));
+      expect(const DiagnosticsSnapshot().export(), contains('veri yok'));
     });
   });
 }

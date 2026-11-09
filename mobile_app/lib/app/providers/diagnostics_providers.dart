@@ -43,6 +43,18 @@ final Provider<DiagnosticsCollector> diagnosticsCollectorProvider =
         sosStatuses: ref.watch(sosControllerProvider).statuses,
       );
 
+      // Observe the already measured inference time of each new vision report.
+      ref.listen(assistantControllerProvider.select((s) => s.lastReport), (
+        previous,
+        next,
+      ) {
+        final ms = next?.timings?.inference.inMilliseconds;
+
+        if (ms != null && !identical(previous, next)) {
+          collector.recordInference(ms);
+        }
+      });
+
       ref.onDispose(collector.dispose);
 
       return collector;
@@ -82,10 +94,12 @@ final AutoDisposeProvider<DiagnosticsSnapshot> diagnosticsSnapshotProvider =
                   'neden=${mode.cause.name}',
         sos: sos == null ? null : 'bölüm ${sos.episode}: ${sos.phase.name}',
         framesReceived: collector.counters.framesReceived,
-        frameDoneSent: link?.frameDoneSent ?? 0,
+        frameDoneSent:
+            (link?.frameDoneSent ?? 0) - collector.frameDoneBase,
         tofReceived: collector.counters.tofReceived,
         statusReceived: collector.counters.statusReceived,
-        unknownMessages: link?.unknownMessages ?? 0,
+        unknownMessages:
+            (link?.unknownMessages ?? 0) - collector.unknownBase,
         captureOk: collector.counters.captureOk,
         captureTimeouts: collector.counters.captureTimeouts,
         lastCaptureMs: collector.counters.lastCaptureMs,
@@ -96,5 +110,7 @@ final AutoDisposeProvider<DiagnosticsSnapshot> diagnosticsSnapshotProvider =
         mode: ref.watch(modePortProvider).state.effective.name,
         modelProfile: settings.modelProfile.name,
         lastInferenceMs: inferenceMs,
+        captureStats: collector.captureStats,
+        inferenceStats: collector.inferenceStats,
       );
     });

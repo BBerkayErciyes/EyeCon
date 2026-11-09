@@ -6,6 +6,7 @@ import '../../domain/entities/distance_reading.dart';
 import '../../domain/ports/device_ports.dart';
 import '../capture/capture_frame.dart';
 import '../sos/sos_controller.dart';
+import 'rolling_stats.dart';
 
 /// One line of the developer event log.
 class DiagnosticsEntry {
@@ -104,6 +105,8 @@ class DiagnosticsSnapshot {
   final String? mode;
   final String? modelProfile;
   final int? lastInferenceMs;
+  final CaptureStats captureStats;
+  final RollingStats inferenceStats;
 
   const DiagnosticsSnapshot({
     this.connection = 'bilinmiyor',
@@ -128,7 +131,17 @@ class DiagnosticsSnapshot {
     this.mode,
     this.modelProfile,
     this.lastInferenceMs,
+    this.captureStats = const CaptureStats(),
+    this.inferenceStats = const RollingStats.empty(),
   });
+
+  /// FRAME_DONE sent per received frame (null before the first frame). Burst
+  /// boundaries are not observable: frames do not carry the burst flags.
+  double? get frameDoneRatio =>
+      framesReceived == 0 ? null : frameDoneSent / framesReceived;
+
+  String get frameDoneRatioText =>
+      frameDoneRatio == null ? 'veri yok' : frameDoneRatio!.toStringAsFixed(2);
 
   /// Redacted text: the SSID is masked, no password/number/frame data exists here.
   String export() => redactDiagnostics(
@@ -146,6 +159,13 @@ class DiagnosticsSnapshot {
           'son ${lastCaptureMs ?? '-'} ms',
       'Son ToF: sol ${lastTofLeftMm ?? '-'} sağ ${lastTofRightMm ?? '-'} mm',
       'Son çıkarım: ${lastInferenceMs ?? 'veri yok'} ms',
+      'Yakalama istatistiği: ${captureStats.total} yakalama, '
+          'zaman aşımı oranı ${captureStats.rateText()}, '
+          '>2 sn ${captureStats.overSrsTarget}, '
+          '>=4 sn ${captureStats.overAppTimeout}',
+      'Yakalama süresi (ms): ${captureStats.durations.summary()}',
+      'FRAME_DONE/kare: $frameDoneRatioText',
+      'Çıkarım süresi (ms): ${inferenceStats.summary()}',
     ].join('\n'),
   );
 }
@@ -155,6 +175,12 @@ class DiagnosticsSnapshot {
 class DiagnosticsCollector {
   final DiagnosticsLog log;
   final DiagnosticsCounters counters = DiagnosticsCounters();
+  CaptureStats captureStats = const CaptureStats();
+  RollingStats inferenceStats = const RollingStats.empty();
+
+  /// Link counters at the last reset; the link itself is never touched.
+  int frameDoneBase = 0;
+  int unknownBase = 0;
   final WebSocketClientLink? link;
   final List<StreamSubscription<Object?>> _subs = [];
 
@@ -232,6 +258,8 @@ class DiagnosticsCollector {
     }
 
     captureObserver = (elapsed, timedOut) {
+      captureStats = captureStats.record(elapsed, timedOut: timedOut);
+
       if (timedOut) {
         counters.captureTimeouts++;
         log.add('yakalama', 'zaman aşımı (${elapsed.inMilliseconds} ms)');
@@ -240,6 +268,28 @@ class DiagnosticsCollector {
         counters.lastCaptureMs = elapsed.inMilliseconds;
       }
     };
+  }
+
+  /// Feeds the inference statistics from an already measured stage timing.
+  void recordInference(int ms) => inferenceStats = inferenceStats.add(ms);
+
+  /// Clears counters and statistics (not the event log, not the link).
+  void resetStats() {
+    final c = counters;
+
+    c.framesReceived = 0;
+    c.tofReceived = 0;
+    c.statusReceived = 0;
+    c.captureOk = 0;
+    c.captureTimeouts = 0;
+    c.lastCaptureMs = null;
+    c.lastTofLeftMm = null;
+    c.lastTofRightMm = null;
+    captureStats = const CaptureStats();
+    inferenceStats = const RollingStats.empty();
+    frameDoneBase = link?.frameDoneSent ?? 0;
+    unknownBase = link?.unknownMessages ?? 0;
+    log.add('eylem', 'sayaçlar sıfırlandı');
   }
 
   Future<void> dispose() async {
