@@ -113,3 +113,11 @@ Not (arka planda çalışma): oturum yaşam döngüsü `BackgroundServicePort` (
 `EyeconForegroundService.kt` içindedir. Servis `connectedDevice` türündedir (SoftAP gözlük bağlantısı; Android 14 bu tür için
 `FOREGROUND_SERVICE_CONNECTED_DEVICE` + ağ/Wi-Fi izinlerinden birini ister). Servis kısmi wake lock (30 dk sınır, 25 dk'da yenilenir)
 ve Wi-Fi kilidi tutar; `onDestroy` ve `onTaskRemoved` bırakır. Native mantık JVM testiyle sınanmaz (projede Android unit test yok).
+
+Not (hata dayanıklılığı): `domain/entities/failure.dart` yalnızca kaba bileşen/tür etiketlerini tanımlar. `FailureReporter`
+(`application/resilience/`) kullanıcıya duyuru kuralının tek yeridir: bileşen başına 30 sn'de en çok bir anons, kullanılamayan
+bileşen için tek anons ve kalıcı durum, kurtarılınca tek "tekrar çalışıyor" anonsu; yalnızca sabit Türkçe metinler, hata ayrıntısı
+(stack trace, yol, barkod, SSID/parola) anons edilmez ve EventLog'a (`EventType.error`, yalnız bileşen+tür) yazılmaz.
+`GlobalErrorHandler` `FlutterError.onError` ve `PlatformDispatcher.onError` için tek giriş noktasıdır (10 sn'de en çok 5 rapor).
+Veritabanı açılamazsa bellek içi depolarla devam edilir (`bootstrapPersistence().degraded`); dosya silinmez/sıfırlanmaz.
+Gözlükteki titreşim refleksi telefondan bağımsızdır; bu katman ona dokunmaz. Telefonda doğrulanmadı.
