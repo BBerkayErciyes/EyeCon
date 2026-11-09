@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'codec.dart';
+import 'tof_profile.dart';
 
 class ScenarioException implements Exception {
   final String message;
@@ -135,6 +136,17 @@ class Scenario {
   /// ... but while an SOS is active it stays open, at most this long after it opened (60 s).
   final int criticalWindowSosMaxMs;
 
+  /// Saver trigger (spec §4): in Saver a burst starts by itself when a side's ToF drops below
+  /// [saverTriggerMm], the side re-arms above [saverRearmMm] and has a [saverCooldownMs]
+  /// cooldown after its burst. Off by default: bursts then start only from the console.
+  final bool saverTrigger;
+  final int saverTriggerMm;
+  final int saverRearmMm;
+  final int saverCooldownMs;
+
+  /// Named distance-over-time curves, started with the `profile <name>` command.
+  final Map<String, TofProfile> tofProfiles;
+
   /// Console commands replayed after the handshake (same syntax as stdin).
   final List<ScriptStep> script;
 
@@ -176,6 +188,11 @@ class Scenario {
     this.criticalDropDelayMs = 300,
     this.criticalWindowMs = 30000,
     this.criticalWindowSosMaxMs = 60000,
+    this.saverTrigger = false,
+    this.saverTriggerMm = 2000,
+    this.saverRearmMm = 2500,
+    this.saverCooldownMs = 3000,
+    this.tofProfiles = const {},
     this.script = const [],
   });
 
@@ -253,6 +270,25 @@ class Scenario {
       );
     }
 
+    final rawProfiles = json['tofProfiles'];
+    final profiles = <String, TofProfile>{};
+    if (rawProfiles != null) {
+      if (rawProfiles is! Map<String, dynamic>) {
+        throw const ScenarioException(
+          'scenario field "tofProfiles" must be an object of named profiles',
+        );
+      }
+      for (final entry in rawProfiles.entries) {
+        final value = entry.value;
+        if (value is! Map<String, dynamic>) {
+          throw ScenarioException(
+            'tofProfiles.${entry.key} must be an object with "left" and/or "right"',
+          );
+        }
+        profiles[entry.key] = TofProfile.fromJson(entry.key, value);
+      }
+    }
+
     return Scenario(
       name: name,
       description: (json['description'] as String?) ?? '',
@@ -299,6 +335,11 @@ class Scenario {
       criticalDropDelayMs: intOf('criticalDropDelayMs', 300),
       criticalWindowMs: intOf('criticalWindowMs', 30000),
       criticalWindowSosMaxMs: intOf('criticalWindowSosMaxMs', 60000),
+      saverTrigger: boolOf('saverTrigger'),
+      saverTriggerMm: intOf('saverTriggerMm', 2000, max: 0xfffe),
+      saverRearmMm: intOf('saverRearmMm', 2500, max: 0xfffe),
+      saverCooldownMs: intOf('saverCooldownMs', 3000),
+      tofProfiles: profiles,
       script: steps,
     );
   }
@@ -341,6 +382,11 @@ class Scenario {
     criticalDropDelayMs: criticalDropDelayMs,
     criticalWindowMs: criticalWindowMs,
     criticalWindowSosMaxMs: criticalWindowSosMaxMs,
+    saverTrigger: saverTrigger,
+    saverTriggerMm: saverTriggerMm,
+    saverRearmMm: saverRearmMm,
+    saverCooldownMs: saverCooldownMs,
+    tofProfiles: tofProfiles,
     script: script,
   );
 }
