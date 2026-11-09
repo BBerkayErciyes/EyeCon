@@ -116,6 +116,7 @@ class HomePage extends ConsumerWidget {
               Expanded(
                 child: BigButton(
                   label: 'Başlat',
+                  compact: true,
                   icon: Icons.play_arrow,
                   semanticsLabel:
                       'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
@@ -126,6 +127,7 @@ class HomePage extends ConsumerWidget {
               Expanded(
                 child: BigButton(
                   label: 'Durdur',
+                  compact: true,
                   icon: Icons.stop,
                   semanticsLabel: 'Asistanı durdur. Tüm uyarıları kapatır.',
                   onPressed: canStop ? controller.stop : null,
