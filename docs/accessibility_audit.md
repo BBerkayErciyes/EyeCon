@@ -127,3 +127,51 @@ anonslarını duyar. İlerleme karakter oranıdır, süre yok. **Telefonda TalkB
 - **Alerjen onay kutuları:** Türkçe adlı `CheckboxListTile` (>= 48 dp); "süt, seçili" okunuşu **doğrulanmadı**.
 - **Ürün kartı:** tek durak; görünen satırlar semantics dışı; uyarı satırı her zaman var. 2.0x ölçekte taşma testi var; telefonda **doğrulanmadı**.
 - **Doğrulanacaklar:** bilgilendirme penceresi odağı, onay kutusu okunuşu, kart okunuşu ve TTS ile çakışma (hardware_day_checklist 21-24).
+
+## 8. Güncelleme: UI sağlamlaştırma (dev-next)
+
+### Eklenen testler
+| Dosya | Kapsam |
+|---|---|
+| `test/presentation/device_status_card_wifi_test.dart` | Durum kartı Wi-Fi / Wi-Fi kapalı ikonu (Bluetooth yok), SSID satırı, kart tek durak, parola yok |
+| `test/presentation/ui_robustness_test.dart` | Yerleşim matrisi (aşağıda): taşma yok, anahtar eylemlere kaydırarak ulaşılıyor, metin üç nokta ile kesilmiyor |
+| `test/presentation/ui_guidelines_test.dart` | `androidTapTargetGuideline` (48 dp), `labeledTapTargetGuideline`, `textContrastGuideline` (dört ekran x üç tema); diyalog sonrası odak; hareket azaltma; yatay yön |
+
+### Taranan kombinasyonlar
+- Yazı ölçeği 1.0 / 1.5 / 2.0 / 3.0; ekran 320x568 ve 411x891; tema açık / koyu / yüksek karşıtlık.
+- Tam matris: Home (device), Ayarlar, Alerjen sayfası, Geliştirici ekranı. SOS durum kartı (en uzun metin: "Başarısız: onaylanmış acil kişi yok") tüm ölçek ve boyutlarda; Home (phone, mock) 320x568 x3.0 üç temada; barkod ürün kartı ve "Dikkat" satırı 2.0 / 3.0 ölçekte iki boyutta.
+- Yatay yön 891x411 (ölçek 1.0 ve 2.0): dört ekran (Home SOS kartıyla birlikte) ve SOS kartı tek başına, koyu tema, 2.0x.
+- Sonuç: yerleşim değişikliği gerektiren taşma, erişilemeyen düğme ya da kılavuz ihlali **bulunmadı**; bu görevde yerleşim kodu değişmedi.
+
+### Bulgular
+- **AppBar başlığı kesilebilir:** "Geliştirici seçenekleri" tek satır AppBar başlığıdır; 320 dp genişlikte ve yazı ölçeği yaklaşık 1.3 ve üstünde üç nokta ile kesilmesi beklenir (yalnız geliştirici ekranı). Test fontu (Ahem) gerçek fonttan çok geniştir; bu yüzden testler AppBar başlıklarını dışarıda bırakır. Gerçek cihazda **doğrulanmadı**. Düzeltilmedi.
+- **Diyalog odak varsayılanı tutarsız (karar kullanıcıda):** "Vazgeç" varsayılan odakta olan diyaloglar: ürün bilgisi onayı (`settings_page.dart:467`, `autofocus: true`) ve silme onayı (`confirm_delete_dialog.dart:23`). **"Kişi kaydedilsin mi?" diyaloğunda** (`settings_page.dart:592-610`) "Vazgeç" varsayılan odakta değildir (`autofocus` yok). Dokunulmadı.
+- **Odak dönüşü:** üç diyalogda (ürün bilgisi onayı, silme onayı ve iki kapanış yolu, kişi kaydı) kapanınca odak diyaloğu açan öğeye dönüyor (Flutter varsayılanı; testle doğrulandı). SOS veya alarm diyaloğu yok. TalkBack erişilebilirlik odağının dönüşü **telefonda doğrulanmadı**.
+- **Hareket azaltma:** `MediaQuery.disableAnimations = true` iken okuma ilerleme çubuğu değerini hemen gösterir (belirli oranlı çubuk, geçiş animasyonu yok), bilgi kaybolmaz ve çalışan animasyon kalmaz (testle doğrulandı). Flutter'ın kendi sayfa geçişleri, anahtar / onay kutusu ve dokunma dalgası bu ayarı izlemez (çerçeve davranışı; test edilmedi). Uygulamanın kendi animasyonu yalnız geliştirici panelindeki belirsiz ilerleme çubukları (`developer_tools.dart:232,269`) ve açılış dönen göstergesidir (`app.dart:48`); ikisi de hareket azaltmayı izlemez. Gerçek cihaz ayarı **doğrulanmadı**.
+
+### Çift konuşma denetimi (yalnız denetim; davranış değiştirilmedi, düzeltme önerilmedi, karar kullanıcıda)
+Uygulama kendi TTS'iyle konuşur; TalkBack ise canlı bölgeleri (`liveRegion: true`) değişince okur. Aşağıdaki tabloda aynı bilginin iki yoldan da verildiği yerler "çift" işaretlidir. **Hepsi telefonda doğrulanmadı** (gerçek TalkBack + TTS çakışması duyulmadı; kodla çıkarıldı).
+
+| Ekran / olay | Canlı bölge (TalkBack) | Uygulama TTS'i | Çift okunuyor mu |
+|---|---|---|---|
+| Ana ekran, bağlantı durumu değişimi (bağlandı / koptu / uyumsuz) | `home_page.dart:272` durum kartı, etiket "<başlık>. <alt metin>" | `assistant_controller.dart:325-345` "Gözlük bağlandı." / "Gözlük bağlantısı koptu." / uyumsuz | **Evet** (aynı bilgi, farklı cümle) |
+| Mod değişimi, pil geçersiz kılması, SOS penceresi | `device_extras.dart:49` mod göstergesi, etiket `describeModeState` | `mode_observer.dart:145-175` ("Acil durum penceresi açık...", mod metni) | **Evet** |
+| Kurulum adımı açıklaması | `onboarding_page.dart:73` (etiket = adım açıklaması) | `onboarding_controller.dart:210-221` aynı açıklama metni | **Evet, birebir aynı metin** |
+| Kurulum mesajı (hata / bilgi) | `onboarding_page.dart:90` | ilgili TTS **doğrulanmadı** (tek tek izlenmedi) | Belirsiz |
+| Eşya arama hedefi seçimi | `search_selector.dart:66` (seçili hedef kutusu) | `search_mode_controller.dart:25-34` "Arama modu: ... aranıyor..." | **Evet** |
+| Ana ekran uyarı bandı (`Uyarı. ...`) | `home_page.dart:417` | Bazı uyarılar ayrıca söylenir (ör. `assistant_controller.dart:306-311` "Arka plan servisi başlatılamadı...") | **Kısmen** (yalnız TTS'i olan uyarılarda) |
+| Metin / barkod okuma sonucu | `read_text_section.dart:81` yalnız kısa başlık ("Okunan metin") | `text_reading_controller.dart:374-395` metnin kendisi | Hayır (tasarım gereği: başlık kısa, metin yalnız TTS'te; başlık + TTS art arda duyulur) |
+| Metin okuma hatası ("Kamera karesi alınamadı." vb.) | aynı başlık ("Metin okuma") | aynı hata metni TTS'te | Kısmen (genel başlık + hata metni) |
+| SOS durum kartı | **Canlı bölge değil** (`sos_status_card.dart`, `container` + etiket) | `sos_controller.dart:340` anonslar | Hayır |
+| Gözlük durum kartı (pil, sinyal) | **Canlı bölge değil** (kodda gerekçesi yazılı) | pil uyarıları `device_status_controller.dart:210` | Hayır |
+| Ayarlar: acil kişi durumu | `settings_page.dart:273` | kaydetmede TTS **yok** (`user_settings_controller.dart:131` yalnız hız örneği) | Hayır |
+| Ayarlar: gözlük kayıt durumu | `settings_page.dart:354` | TTS yok | Hayır |
+| Ayarlar: bağlantıyı dene sonucu | `connection_test_button.dart:121` | TTS yok (`connection_test_controller.dart` konuşmaz) | Hayır |
+
+### Bilinçli YOK listesi
+- **Arama süresi göstergesi:** arama durumunu izlemek `READ_PHONE_STATE` izni gerektirir ve yanıltıcı olabilir (karar 2026-11-08, `docs/srs_v1_1_notes.md`). Kartta yalnız uygulama sayacı ("Yaklaşık 0:12") vardır.
+- **Audio output seçimi:** Android ses yönlendirmesini sistem yönetir; platform kanalı gerekir ve telefonda doğrulanamadı.
+- **SOS iptali:** protokol kararı bekliyor (`docs/device_protocol_v2_open_questions.md` #31).
+
+### Telefonda doğrulanmadı
+Gerçek TalkBack ses deneyimi (yukarıdaki çift konuşmalar dahil), gerçek cihaz yazı ölçeği (azami değer cihaza göre değişir), Flutter geçişlerinin sistem "animasyonları kaldır" ayarına tepkisi, TalkBack odak dönüşü.
