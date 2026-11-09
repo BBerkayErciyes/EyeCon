@@ -47,3 +47,32 @@ class SpeechActivityNotifier extends StateNotifier<SpeechActivity> {
     super.dispose();
   }
 }
+
+/// Is the utterance now being spoken a text/barcode reading (announcement key
+/// prefix `ocr:`)? Set when the queue starts an announcement, cleared when the
+/// next one starts or the TTS finishes. Observation only.
+class TextReadingSpeechFlag extends StateNotifier<bool> {
+  static const String keyPrefix = 'ocr:';
+
+  TextReadingSpeechFlag(
+    Stream<String> startedKeys,
+    Stream<TtsEvent> ttsEvents,
+  ) : super(false) {
+    _subs = [
+      startedKeys.listen((key) => state = key.startsWith(keyPrefix)),
+      ttsEvents.listen((e) {
+        if (e.kind == TtsEventKind.finished) state = false;
+      }),
+    ];
+  }
+
+  late final List<StreamSubscription<Object?>> _subs;
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+}

@@ -204,6 +204,6 @@ eksik SOS'un ekranda hiç görünmemesi ve arama durumunun izlenmemesi.
 - UI-02: SOS kartı süresi 60 sn; sayaç 1:00'da durur.
 - UI-03: Güven yüzdesi yalnız ekranda. **"Konuşuyor…" göstergesi eklendi** (metin + ikon, yalnız görsel, `TtsPort.events`). Kalan: kaynak etiketi.
 - UI-04: "Barkod görünmüyor." metni eklendi. **Okuma ilerleme çubuğu eklendi** (karakter oranı, yalnız görsel, süre yok). Kalan: kaynak etiketi.
-  Sınır: çubuk, konuşma sürerken (başka bir anons dahil) görünür; hangi anonsa ait olduğu ayrıştırılmaz.
+  Çubuk yalnız metin/barkod okuması (`ocr:` anons anahtarı) konuşulurken görünür; başka anonslarda görünmez ve ilerlemez.
 - Geliştirici ekranı: burst başına kare dağılımı eklendi (FRAME bayrakları `CameraFrame`'e salt-okunur taşındı).
 - UI-05: Kaydırıcılar "yüzde" okur; "Onaylandı"; yüksek karşıtlık anahtarı. Durak 29 → 25 (hedef 14 tutmadı).

@@ -63,6 +63,7 @@ Her adımın başındaki **S-numaraları**, o adıma geçmeden ürün yazılım�
 | 17 | **Ölçüm istatistikleri** (`docs/developer_screen.md`, "İstatistikler") | Geliştirici ekranında **Sayaçları sıfırla**; en az 30 yakalama (tek/çift basış) yapın; "Kopyala" ile çıktıyı alın | İstatistik bölümü yakalama sayısı, zaman aşımı oranı, min/p50/p95/maks, "2 sn üstü" ve "4 sn ve üstü" sayılarını gösterir; sıfırla düğmesi sayaçları temizler, günlükte "sayaçlar sıfırlandı" kalır, günlük silinmez | W12 | [ ] doğrulanmadı | |
 | 18 | **Konuşuyor göstergesi ve ilerleme çubuğu** | Ana ekranda nesne anonsu sırasında ve "Metin Oku" ile uzun bir yazı okurken ekrana bakın; TalkBack açıkken de deneyin | Anons sürerken "Konuşuyor…" görünür, bitince kaybolur; okuma çubuğu metin ilerledikçe dolar ve biter; TalkBack ek anons yapmaz, TTS ile çakışmaz; çubuk/gösterge TTS ile uyumlu | W12 | [ ] doğrulanmadı | |
 | 19 | **Burst başına kare dağılımı** | Saver modunda gözlüğü bir engele 2 m içinde birkaç kez yaklaştırın; Geliştirici ekranı > "Burst başına kare" | n burst sayısını, min/p50/p95/maks kare sayısını gösterir (~1 sn burst, FRAME_DONE hızına bağlı); Full'de ve mock'ta "veri yok" | W12 | [ ] doğrulanmadı | |
+| 20 | **Taraf bayrakları (bit1/bit2) hangi karelerde** | Saver modunda önce yalnız sol, sonra yalnız sağ sensörü tetikleyin; mümkünse günlükte/ürün yazılımı çıktısında FRAME `flags` değerlerini yan yana okuyun | Bit1/bit2 yalnız burst'ün ilk karesinde mi yoksa her karesinde mi var not edilir (uygulamadaki burst sayacı yalnız bit0'a baktığı için etkilenmez) | W12 | [ ] doğrulanmadı | Protokol belgesi bunu açıkça söylemiyor |
 
 ## 3. Denenmemesi gerekenler
 
@@ -153,6 +154,7 @@ S5 (Kritik'te `effectiveMode`) ve S20 uygulamayı etkilemez ama günlükleri yor
 | 17 Ölçüm istatistikleri | | | |
 | 18 Konuşuyor göstergesi / ilerleme çubuğu | | | |
 | 19 Burst başına kare | | | |
+| 20 Taraf bayrakları (bit1/bit2) | | | |
 
 ## 8. SOS deneme modu (eklendi 2026-11-08)
 

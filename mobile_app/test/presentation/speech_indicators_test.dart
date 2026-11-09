@@ -7,6 +7,7 @@ import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/domain/entities/announcement.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 
@@ -126,6 +127,41 @@ void main() {
     await emit(tester, const TtsEvent(TtsEventKind.finished, 1));
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    handle.dispose();
+  });
+  testWidgets('başka anons konuşurken çubuk görünmez ve ilerlemez', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+
+    await pumpHome(tester, scale: 2.0);
+    await tester.tap(find.text('Metin Oku'));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HomePage)),
+    );
+
+    // Okuma bitti; sonra başka bir anons konuşur.
+    tts.finishCurrent();
+    await emit(tester, const TtsEvent(TtsEventKind.finished, 1));
+    container
+        .read(announcementQueueProvider)
+        .enqueue(const Announcement(key: 'left:chair', text: 'Solda sandalye.'));
+    await tester.pump();
+    await tester.pump();
+
+    final before = screenReaderStops(tester);
+
+    await emit(tester, const TtsEvent(TtsEventKind.started));
+    await emit(tester, const TtsEvent(TtsEventKind.progress, 0.6));
+
+    expect(container.read(isSpeakingProvider), isTrue);
+    expect(container.read(readingProgressProvider), 0.0);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(screenReaderStops(tester), before);
+    expect(tester.takeException(), isNull);
 
     handle.dispose();
   });
