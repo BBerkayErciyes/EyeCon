@@ -516,7 +516,7 @@ void main() {
       addTearDown(upgraded.close);
       final loaded = await SqliteSettingsRepository(upgraded).load();
 
-      expect(await upgraded.getVersion(), 6);
+      expect(await upgraded.getVersion(), 7);
       expect(loaded.modelProfile, ModelProfile.balanced);
       expect(
         loaded.modelProfileAuto,

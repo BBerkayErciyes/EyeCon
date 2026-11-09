@@ -9,7 +9,7 @@ class SchemaMigration {
 }
 
 /// docs/architecture_plan.md §6. Sürüm 1: UserSettings, Device, EventLog,
-/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Sürüm 5: yüksek karşıtlık. Sürüm 6: geliştirici modu. Eski sürümlerden yükseltme için yeni bir
+/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Sürüm 5: yüksek karşıtlık. Sürüm 6: geliştirici modu. Sürüm 7: ürün sorgusu, alerjen profili, ProductCache. Eski sürümlerden yükseltme için yeni bir
 /// `SchemaMigration` eklenir; var olanlar asla değiştirilmez.
 final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(1, _createV1),
@@ -18,7 +18,27 @@ final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(4, _addModelProfileAuto),
   SchemaMigration(5, _addHighContrast),
   SchemaMigration(6, _addDeveloperMode),
+  SchemaMigration(7, _addProductLookup),
 ];
+
+/// Sürüm 7: ürün bilgisi sorgusu ayarı (0 = kapalı), alerjen profili (virgülle ayrılmış
+/// normalize etiketler) ve `ProductCache` tablosu (barkod, JSON, kayıt zamanı).
+Future<void> _addProductLookup(DatabaseExecutor db) async {
+  await db.execute(
+    'ALTER TABLE UserSettings ADD COLUMN product_lookup INTEGER NOT NULL DEFAULT 0',
+  );
+  await db.execute(
+    "ALTER TABLE UserSettings ADD COLUMN allergen_profile TEXT NOT NULL DEFAULT ''",
+  );
+  await db.execute('''
+    CREATE TABLE ProductCache (
+      barcode TEXT PRIMARY KEY,
+      json TEXT NOT NULL DEFAULT '{}',
+      found INTEGER NOT NULL,
+      stored_at INTEGER NOT NULL
+    )
+  ''');
+}
 
 /// Sürüm 6: geliştirici modu (0 = kapalı).
 Future<void> _addDeveloperMode(DatabaseExecutor db) async {
