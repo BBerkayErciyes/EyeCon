@@ -397,8 +397,10 @@ void main() {
         (e) => e.type == EventType.barcode,
       );
 
-      expect(entry.payload['value'], '555');
+      // The number is no longer in the EventLog (only in the record below).
+      expect(entry.payload.containsKey('value'), isFalse);
       expect(entry.payload['format'], 'code128');
+      expect(entry.payload['length'], 3);
 
       final records = await recognitions.recent();
 
