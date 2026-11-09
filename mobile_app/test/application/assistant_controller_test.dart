@@ -288,9 +288,13 @@ void main() {
 
     await controller().stop();
 
+    // `[ASSISTANT]` lifecycle lines were added (prompt 47b); same developer log.
     expect(
       logLines.every(
-        (line) => line.startsWith('[METRICS]') || line.startsWith('[DETECT]'),
+        (line) =>
+            line.startsWith('[METRICS]') ||
+            line.startsWith('[DETECT]') ||
+            line.startsWith('[ASSISTANT]'),
       ),
       isTrue,
     );
