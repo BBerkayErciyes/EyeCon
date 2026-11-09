@@ -181,7 +181,9 @@ void main() {
     expect(find.text('Yeniden dene'), findsNothing);
   });
 
-  testWidgets('başlatma başarısız olursa hata nedeni gösterilir', (
+  // Updated (prompt 45): raw error text must never reach a normal user, so the
+  // card shows a generic sentence; the raw text lives on the developer screen.
+  testWidgets('başlatma başarısız olursa genel hata cümlesi gösterilir', (
     tester,
   ) async {
     source.failOnStart = StateError('port kullanımda');
@@ -191,7 +193,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Başlatılamadı'), findsOneWidget);
-    expect(find.textContaining('port kullanımda'), findsOneWidget);
+    expect(find.textContaining('port kullanımda'), findsNothing);
+    expect(find.textContaining('Asistan başlatılamadı'), findsWidgets);
     expect(buttonLabeled(tester, 'Başlat').onPressed, isNotNull);
   });
 
