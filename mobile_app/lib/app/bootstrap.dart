@@ -39,6 +39,21 @@ Future<List<Override>> persistenceOverrides({
   String? path,
   DateTime Function()? clock,
 }) async {
+  return (await bootstrapPersistence(
+    factory: factory,
+    path: path,
+    clock: clock,
+  )).overrides;
+}
+
+/// Same as [persistenceOverrides] but also reports whether the database could
+/// not be opened (`degraded`), so the app can tell the user once. The database
+/// file is never deleted or reset here: that decision belongs to the user.
+Future<({List<Override> overrides, bool degraded})> bootstrapPersistence({
+  DatabaseFactory? factory,
+  String? path,
+  DateTime Function()? clock,
+}) async {
   try {
     final dbFactory = factory ?? databaseFactory;
     final dbPath =
@@ -55,7 +70,7 @@ Future<List<Override>> persistenceOverrides({
       );
     } catch (_) {}
 
-    return [
+    final overrides = <Override>[
       settingsRepositoryProvider.overrideWithValue(
         SqliteSettingsRepository(db),
       ),
@@ -68,7 +83,9 @@ Future<List<Override>> persistenceOverrides({
       // Gözlük parolası SQLite'a değil Keystore/Keychain'e yazılır.
       secretStoreProvider.overrideWithValue(SecureStorageSecretStore()),
     ];
+
+    return (overrides: overrides, degraded: false);
   } catch (_) {
-    return const [];
+    return (overrides: const <Override>[], degraded: true);
   }
 }

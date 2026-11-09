@@ -27,7 +27,8 @@ enum AssistantIssue {
   ttsEngineMissing,
   ttsLanguageMissing,
   ttsUnavailable,
-  visionModelUnavailable;
+  visionModelUnavailable,
+  persistenceUnavailable;
 
   String get message {
     switch (this) {
@@ -44,6 +45,9 @@ enum AssistantIssue {
       case AssistantIssue.visionModelUnavailable:
         return 'Görüntü analiz modeli yüklenemedi. Mesafe sensörüne dayalı '
             'titreşim uyarıları çalışıyor; nesne adı söylenmeyecek.';
+      case AssistantIssue.persistenceUnavailable:
+        return 'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor; '
+            'geçmiş kaydedilmeyecek.';
     }
   }
 }

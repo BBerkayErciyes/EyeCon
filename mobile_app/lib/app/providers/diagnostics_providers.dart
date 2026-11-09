@@ -94,12 +94,10 @@ final AutoDisposeProvider<DiagnosticsSnapshot> diagnosticsSnapshotProvider =
                   'neden=${mode.cause.name}',
         sos: sos == null ? null : 'bölüm ${sos.episode}: ${sos.phase.name}',
         framesReceived: collector.counters.framesReceived,
-        frameDoneSent:
-            (link?.frameDoneSent ?? 0) - collector.frameDoneBase,
+        frameDoneSent: (link?.frameDoneSent ?? 0) - collector.frameDoneBase,
         tofReceived: collector.counters.tofReceived,
         statusReceived: collector.counters.statusReceived,
-        unknownMessages:
-            (link?.unknownMessages ?? 0) - collector.unknownBase,
+        unknownMessages: (link?.unknownMessages ?? 0) - collector.unknownBase,
         captureOk: collector.counters.captureOk,
         captureTimeouts: collector.counters.captureTimeouts,
         lastCaptureMs: collector.counters.lastCaptureMs,

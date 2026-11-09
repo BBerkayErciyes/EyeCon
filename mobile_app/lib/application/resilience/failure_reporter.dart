@@ -1,0 +1,121 @@
+import 'dart:async';
+
+import '../../domain/entities/announcement.dart';
+import '../../domain/entities/failure.dart';
+
+/// Single place that decides what the user hears about a failure.
+///
+/// Rules: at most one announcement per component per [window]; an unavailable
+/// component is announced once and then stays in [unavailable] (status card)
+/// until [recovered], which announces "working again" once. Announcement texts
+/// are fixed Turkish sentences: error details never reach TTS, the event log or
+/// diagnostics.
+class FailureReporter {
+  /// Minimum time between two announcements for the same component.
+  final Duration window;
+
+  final DateTime Function() _clock;
+  final void Function(Announcement) _announce;
+  final void Function(FailureComponent, FailureKind)? _record;
+
+  final Map<FailureComponent, DateTime> _lastAnnounced = {};
+  final Set<FailureComponent> _unavailable = {};
+  final Map<FailureComponent, int> counts = {};
+  final StreamController<Set<FailureComponent>> _changes =
+      StreamController<Set<FailureComponent>>.broadcast();
+
+  FailureReporter({
+    required void Function(Announcement) announce,
+    void Function(FailureComponent, FailureKind)? record,
+    DateTime Function()? clock,
+    this.window = const Duration(seconds: 30),
+  }) : _announce = announce,
+       _record = record,
+       _clock = clock ?? DateTime.now;
+
+  /// Components currently unusable (for the status card).
+  Set<FailureComponent> get unavailable => Set.unmodifiable(_unavailable);
+
+  Stream<Set<FailureComponent>> get changes => _changes.stream;
+
+  static const Map<FailureComponent, String> unavailableText = {
+    FailureComponent.detector:
+        'Nesne tanıma çalışmıyor. Mesafe sensörü uyarıları sürüyor.',
+    FailureComponent.ocr: 'Metin okuma çalışmıyor.',
+    FailureComponent.tts: 'Sesli uyarılar çalışmıyor. Titreşim sürüyor.',
+    FailureComponent.database:
+        'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor.',
+    FailureComponent.camera: 'Kamera görüntüsü alınamıyor.',
+    FailureComponent.unexpected: 'Beklenmeyen bir sorun oluştu.',
+  };
+
+  static const Map<FailureComponent, String> recoveredText = {
+    FailureComponent.detector: 'Nesne tanıma tekrar çalışıyor.',
+    FailureComponent.ocr: 'Metin okuma tekrar çalışıyor.',
+    FailureComponent.tts: 'Sesli uyarılar tekrar çalışıyor.',
+    FailureComponent.database: 'Kayıtlar tekrar çalışıyor.',
+    FailureComponent.camera: 'Kamera tekrar çalışıyor.',
+    FailureComponent.unexpected: 'Uygulama tekrar çalışıyor.',
+  };
+
+  void report(FailureComponent component, FailureKind kind) {
+    counts[component] = (counts[component] ?? 0) + 1;
+
+    final now = _clock();
+    final last = _lastAnnounced[component];
+    final fresh = last == null || now.difference(last) >= window;
+
+    if (kind == FailureKind.recoverable) {
+      // Counted only; a single failed request is not worth interrupting for.
+      return;
+    }
+
+    // Unexpected errors have no "recovered" moment: rate-limit only.
+    if (component != FailureComponent.unexpected) {
+      if (!_unavailable.add(component)) return; // already announced
+
+      _emit();
+    }
+
+    if (!fresh) return; // flapping component: stay within the window
+
+    _lastAnnounced[component] = now;
+    _safe(() => _record?.call(component, kind));
+    _announce(
+      Announcement(
+        key: 'failure:${component.name}',
+        text: unavailableText[component]!,
+        priority: AnnouncementPriority.high,
+        interruptible: true,
+      ),
+    );
+  }
+
+  /// The component works again. Announces only if it had been unavailable.
+  void recovered(FailureComponent component) {
+    if (!_unavailable.remove(component)) return;
+
+    _emit();
+    _announce(
+      Announcement(
+        key: 'recovered:${component.name}',
+        text: recoveredText[component]!,
+        interruptible: true,
+      ),
+    );
+  }
+
+  void dispose() => _changes.close();
+
+  void _emit() {
+    if (!_changes.isClosed) _changes.add(unavailable);
+  }
+
+  void _safe(void Function() action) {
+    try {
+      action();
+    } catch (_) {
+      // Recording must never break error handling.
+    }
+  }
+}
