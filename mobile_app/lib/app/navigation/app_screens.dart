@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../presentation/pages/object_recognition_page.dart';
 import '../../presentation/pages/sos_page.dart';
 import 'navigation_coordinator.dart';
 
@@ -9,7 +10,7 @@ Widget screenFor(AppScreen screen) {
     case AppScreen.sos:
       return const SosPage();
     case AppScreen.objects:
-      return const _PendingScreen('Nesne tanıma');
+      return const ObjectRecognitionPage();
     case AppScreen.text:
       return const _PendingScreen('Metin ve barkod');
     case AppScreen.home:
