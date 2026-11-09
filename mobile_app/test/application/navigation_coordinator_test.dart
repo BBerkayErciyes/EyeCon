@@ -1,0 +1,239 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/app/navigation/navigation_coordinator.dart';
+import 'package:mobile_app/app/navigation/navigation_host.dart';
+import 'package:mobile_app/app/providers/mode_providers.dart';
+import 'package:mobile_app/application/sos/sos_controller.dart';
+import 'package:mobile_app/application/text/text_reading_controller.dart';
+
+class _FakeText extends TextReadingController {
+  void setPhase(TextReadingPhase phase) =>
+      state = TextReadingState(phase: phase);
+}
+
+const _fast = NavigationTiming(
+  sosLinger: Duration(milliseconds: 60),
+  holdAfter: Duration(milliseconds: 40),
+);
+
+void main() {
+  late StreamController<SosStatus> sos;
+  late StreamController<bool> busy;
+  late ProviderContainer container;
+  late List<AppScreen> seen;
+
+  Future<void> settle([int ms = 0]) async {
+    await Future<void>.delayed(Duration(milliseconds: ms));
+    await pumpEventQueue();
+  }
+
+  AppScreen screen() => container.read(navigationCoordinatorProvider);
+
+  _FakeText text() =>
+      container.read(textReadingControllerProvider.notifier) as _FakeText;
+
+  setUp(() {
+    sos = StreamController<SosStatus>.broadcast();
+    busy = StreamController<bool>.broadcast();
+    seen = [];
+    container = ProviderContainer(
+      overrides: [
+        navigationTimingProvider.overrideWithValue(_fast),
+        sosStatusProvider.overrideWith((ref) => sos.stream),
+        recognitionBusyProvider.overrideWith((ref) => busy.stream),
+        textReadingControllerProvider.overrideWith(_FakeText.new),
+      ],
+    );
+    container.listen(
+      navigationCoordinatorProvider,
+      (_, next) => seen.add(next),
+      fireImmediately: false,
+    );
+    // Instantiate the coordinator (it starts listening in build).
+    container.read(navigationCoordinatorProvider);
+  });
+
+  tearDown(() {
+    container.dispose();
+    sos.close();
+    busy.close();
+  });
+
+  test('starts on home', () {
+    expect(screen(), AppScreen.home);
+  });
+
+  test(
+    'object recognition -> objects screen, then home after the hold',
+    () async {
+      busy.add(true);
+      await settle();
+
+      expect(screen(), AppScreen.objects);
+
+      busy.add(false);
+      await settle();
+
+      expect(
+        screen(),
+        AppScreen.objects,
+        reason: 'held while the result is read',
+      );
+
+      await settle(120);
+
+      expect(screen(), AppScreen.home);
+    },
+  );
+
+  test('text/barcode reading -> text screen, then home', () async {
+    text().setPhase(TextReadingPhase.capturing);
+    await settle();
+
+    expect(screen(), AppScreen.text);
+
+    text().setPhase(TextReadingPhase.done);
+    await settle(120);
+
+    expect(screen(), AppScreen.home);
+  });
+
+  test('SOS goes above everything and returns when it ended', () async {
+    busy.add(true);
+    text().setPhase(TextReadingPhase.recognizing);
+    await settle();
+
+    expect(screen(), AppScreen.text);
+
+    sos.add(const SosStatus(phase: SosPhase.calling, episode: 1));
+    await settle();
+
+    expect(screen(), AppScreen.sos);
+
+    // Other activity ending does not remove SOS.
+    busy.add(false);
+    text().setPhase(TextReadingPhase.done);
+    await settle(120);
+
+    expect(screen(), AppScreen.sos);
+
+    sos.add(const SosStatus(phase: SosPhase.placed, episode: 1));
+    await settle();
+
+    expect(screen(), AppScreen.sos, reason: 'stays during the linger');
+
+    await settle(150);
+
+    expect(screen(), AppScreen.home);
+  });
+
+  test('SOS shows again for a new episode', () async {
+    sos.add(const SosStatus(phase: SosPhase.failed, episode: 1));
+    await settle(150);
+
+    expect(screen(), AppScreen.home);
+
+    sos.add(const SosStatus(phase: SosPhase.calling, episode: 2));
+    await settle();
+
+    expect(screen(), AppScreen.sos);
+  });
+
+  test('dismiss closes object/text screens but never SOS', () async {
+    busy.add(true);
+    await settle();
+    container.read(navigationCoordinatorProvider.notifier).dismiss();
+
+    expect(screen(), AppScreen.home);
+
+    sos.add(const SosStatus(phase: SosPhase.calling, episode: 1));
+    await settle();
+    container.read(navigationCoordinatorProvider.notifier).dismiss();
+
+    expect(screen(), AppScreen.sos);
+  });
+
+  test('idle SOS status does not open the SOS screen', () async {
+    sos.add(const SosStatus());
+    await settle();
+
+    expect(screen(), AppScreen.home);
+  });
+
+  testWidgets('host: SOS route opens and the back key does not close it', (
+    tester,
+  ) async {
+    final key = GlobalKey<NavigatorState>();
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          navigatorKey: key,
+          builder: (context, child) =>
+              NavigationHost(navigatorKey: key, child: child!),
+          home: const Scaffold(body: Text('ana')),
+        ),
+      ),
+    );
+
+    sos.add(const SosStatus(phase: SosPhase.calling, episode: 1));
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('SOS etkin'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('SOS etkin'), findsOneWidget, reason: 'back is blocked');
+
+    // The SOS ends: the route is removed.
+    sos.add(const SosStatus(phase: SosPhase.placed, episode: 1));
+    await tester.pump();
+    // The coordinator's timer runs in the real zone (container built in setUp).
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('SOS etkin'), findsNothing);
+    expect(find.text('ana'), findsOneWidget);
+  });
+
+  testWidgets('host: text route closes with back and does not come back', (
+    tester,
+  ) async {
+    final key = GlobalKey<NavigatorState>();
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          navigatorKey: key,
+          builder: (context, child) =>
+              NavigationHost(navigatorKey: key, child: child!),
+          home: const Scaffold(body: Text('ana')),
+        ),
+      ),
+    );
+
+    text().setPhase(TextReadingPhase.capturing);
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Metin ve barkod'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Metin ve barkod'), findsNothing);
+    expect(screen(), AppScreen.home);
+  });
+}
