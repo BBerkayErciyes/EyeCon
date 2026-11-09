@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../application/onboarding/onboarding_controller.dart';
 import '../application/settings/user_settings_controller.dart';
 import '../presentation/pages/home_page.dart';
+import 'navigation/navigation_host.dart';
 import '../presentation/pages/onboarding_page.dart';
 import 'app_theme.dart';
 
@@ -15,17 +16,29 @@ import 'app_theme.dart';
 const Locale eyeconLocale = Locale('tr');
 const List<Locale> eyeconSupportedLocales = [Locale('tr'), Locale('en')];
 
-class EyeConApp extends ConsumerWidget {
+class EyeConApp extends ConsumerStatefulWidget {
   const EyeConApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EyeConApp> createState() => _EyeConAppState();
+}
+
+class _EyeConAppState extends ConsumerState<EyeConApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  Widget build(BuildContext context) {
     final themes = AppThemes.resolve(
       ref.watch(userSettingsControllerProvider.select((s) => s.highContrast)),
     );
 
     return MaterialApp(
       title: 'EyeCon',
+      navigatorKey: _navigatorKey,
+      builder: (context, child) => NavigationHost(
+        navigatorKey: _navigatorKey,
+        child: child ?? const SizedBox.shrink(),
+      ),
       locale: eyeconLocale,
       supportedLocales: eyeconSupportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

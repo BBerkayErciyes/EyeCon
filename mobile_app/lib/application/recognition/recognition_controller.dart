@@ -34,6 +34,8 @@ class RecognitionController {
   final DetectionPolicy _policy;
 
   bool _busy = false;
+  final StreamController<bool> _busyChanges =
+      StreamController<bool>.broadcast();
 
   RecognitionController({
     required FrameSourcePort frames,
@@ -59,12 +61,21 @@ class RecognitionController {
 
   bool get isBusy => _busy;
 
+  /// Emits true when a recognition starts and false when it ends (read-only
+  /// observation for the navigation coordinator).
+  Stream<bool> get busyChanges => _busyChanges.stream;
+
+  void _setBusy(bool value) {
+    _busy = value;
+    if (!_busyChanges.isClosed) _busyChanges.add(value);
+  }
+
   Future<void> recognise({
     RecognitionTrigger trigger = RecognitionTrigger.buttonSingle,
   }) async {
     if (_busy) return;
 
-    _busy = true;
+    _setBusy(true);
 
     final started = _clock();
     try {
@@ -98,7 +109,7 @@ class RecognitionController {
     } catch (_) {
       _say('Tanıma başarısız oldu.');
     } finally {
-      _busy = false;
+      _setBusy(false);
     }
   }
 
