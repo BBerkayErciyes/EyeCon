@@ -16,13 +16,20 @@ class AndroidBackgroundAdapter
 
   final MethodChannel _channel;
 
-  AndroidBackgroundAdapter({MethodChannel? channel})
-    : _channel = channel ?? defaultChannel;
+  /// Whether the run uses real glasses; only changes the notification text.
+  final bool Function() _glasses;
+
+  AndroidBackgroundAdapter({MethodChannel? channel, bool Function()? glasses})
+    : _channel = channel ?? defaultChannel,
+      _glasses = glasses ?? (() => false);
 
   @override
   Future<bool> start() async {
     try {
-      return await _channel.invokeMethod<bool>('start') ?? false;
+      return await _channel.invokeMethod<bool>('start', {
+            'glasses': _glasses(),
+          }) ??
+          false;
     } on PlatformException {
       return false;
     } on MissingPluginException {

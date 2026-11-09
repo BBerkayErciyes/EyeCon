@@ -81,6 +81,13 @@ final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
           : PassthroughNetwork();
     });
 
+/// Single source of truth for "real glasses are part of this run": true only in
+/// the `device` environment. Failure sentences and the foreground notification
+/// text both derive from this.
+final Provider<bool> glassesEnvironmentProvider = Provider<bool>(
+  (ref) => ref.watch(appEnvironmentProvider) == AppEnvironment.device,
+);
+
 AppEnvironment _environment(Ref ref) => ref.watch(appEnvironmentProvider);
 
 /// Ortama göre telefon kamerası, senaryo motoru ya da gözlük. Başlatma/durdurma

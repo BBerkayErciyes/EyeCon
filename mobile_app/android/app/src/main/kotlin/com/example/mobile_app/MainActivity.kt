@@ -84,7 +84,10 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "start" -> {
                     try {
-                        EyeconForegroundService.start(applicationContext)
+                        EyeconForegroundService.start(
+                            applicationContext,
+                            call.argument<Boolean>("glasses") ?: false,
+                        )
                         result.success(true)
                     } catch (e: Exception) {
                         // Ör. Android 12+ arka plandan başlatma yasağı.
