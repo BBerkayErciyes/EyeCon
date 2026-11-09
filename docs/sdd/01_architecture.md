@@ -107,3 +107,9 @@ flowchart TB
 
 Not: `EmergencyCaller.kt` Dart tarafında `emergency_call_adapters.dart` üzerinden çağrılır
 (`data/phone/emergency_call_adapters.dart`). Çoklu ok yoğunluğunu azaltmak için yalnızca ana bağımlılıklar çizilmiştir.
+
+Not (arka planda çalışma): oturum yaşam döngüsü `BackgroundServicePort` (domain) ile yönetilir; `AssistantController` Başlat'ta
+`start()`, Durdur'da `stop()` çağırır, servis bilgisi yalnızca `data/phone/android_background_adapter.dart` ve
+`EyeconForegroundService.kt` içindedir. Servis `connectedDevice` türündedir (SoftAP gözlük bağlantısı; Android 14 bu tür için
+`FOREGROUND_SERVICE_CONNECTED_DEVICE` + ağ/Wi-Fi izinlerinden birini ister). Servis kısmi wake lock (30 dk sınır, 25 dk'da yenilenir)
+ve Wi-Fi kilidi tutar; `onDestroy` ve `onTaskRemoved` bırakır. Native mantık JVM testiyle sınanmaz (projede Android unit test yok).
