@@ -86,7 +86,7 @@ void main() {
 
     expect(call.calls, isEmpty);
     expect(device.acks, [SosOutcome.failed]);
-    expect(tts.spoken.first, contains('doğrulanmış acil durum kişisi yok'));
+    expect(tts.spoken.first, contains('onaylanmış acil durum kişisi yok'));
   });
 
   test('numara var ama doğrulanmamışsa aranmaz', () async {

@@ -373,7 +373,7 @@ void main() {
       ]);
       expect(
         h.tts.spoken.any(
-          (t) => t.contains('doğrulanmış acil durum kişisi yok'),
+          (t) => t.contains('onaylanmış acil durum kişisi yok'),
         ),
         isTrue,
       );

@@ -104,7 +104,7 @@ sonradan "Son etkinlikler"de bir satır. Phone mode'da SOS **hiç tetiklenemez**
 onay penceresi açar (`settings_page.dart:336-361`), numara normalleştirilir, geçersizse reddedilir; kaydedilince
 `emergencyVerifiedAt = DateTime.now()` (`user_settings_controller.dart:81-99`). `hasVerifiedContact` = numara var ve
 zaman damgası var (`persistence.dart:56`). Deneme araması, SMS ya da kişinin onayı **yok**. Doğrulanmış kişi yoksa SOS
-aramaz ve "doğrulanmış acil durum kişisi yok" der (`sos_controller.dart:172-179`).
+aramaz ve "onaylanmış acil durum kişisi yok" der (`sos_controller.dart:172-179`).
 
 **d) Navigasyon.** Sekme yok: tek uzun ana ekran (`HomePage`), AppBar'daki ikonla açılan `SettingsPage`
 (`home_page.dart:157-161`) ve ilk açılışta kurulum (`app.dart:39-45`). Anlam ağacı ölçümü (360 dp, boşta; tooltip'li
