@@ -25,6 +25,8 @@ import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'glasses_sim_integration_test.dart' show Rig, waitUntil;
 
 void main() {
+  // Only tests that start a rig set it; the tear-down stops exactly that one.
+  Rig? started;
   late Rig rig;
 
   Future<void> begin(
@@ -32,6 +34,7 @@ void main() {
     Duration livenessTimeout = const Duration(milliseconds: 600),
   }) async {
     rig = await Rig.start(scenario, livenessTimeout: livenessTimeout);
+    started = rig;
     await waitUntil(
       () =>
           rig.link.connectionState == DeviceConnectionState.connected &&
@@ -40,7 +43,12 @@ void main() {
     );
   }
 
-  tearDown(() => rig.stop());
+  tearDown(() async {
+    final toStop = started;
+
+    started = null;
+    await toStop?.stop();
+  });
 
   test(
     'characterization: documents current behaviour, not a requirement - '
@@ -101,6 +109,8 @@ void main() {
       // Constant only, no waiting. The 5 s dart:io ping is set inside
       // connectDartIoWebSocket (ws_channel.dart) and cannot be read back here.
       final link = WebSocketClientLink(connector: connectDartIoWebSocket);
+
+      addTearDown(link.dispose);
 
       expect(link.livenessTimeout, const Duration(seconds: 12));
     },
