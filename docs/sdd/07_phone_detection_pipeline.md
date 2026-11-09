@@ -4,7 +4,7 @@ Phone modunda kare kaynağı telefon kamerasıdır (`PhoneCameraAdapter`,
 `mobile_app/lib/data/phone/phone_camera_adapter.dart`); ToF yerine `VisionDistanceEstimator`
 (`data/phone/vision_distance_estimator.dart`) mesafe tahmini verir. Device modunda aynı hat kareleri gözlükten
 (`WsFrameSource`) alır. Sürekli engel hattı `ObstaclePipeline` (`application/pipeline/obstacle_pipeline.dart`);
-kullanıcı isteğiyle tanıma/OCR/barkod hattı `RecognitionController` ve `TextReadingController`.
+kullanıcı isteğiyle tanıma/barkod/OCR hattı `RecognitionController` ve `TextReadingController` (önce barkod, sonra OCR; opsiyonel ürün sorgusu).
 
 ## Sürekli engel hattı
 
@@ -26,26 +26,37 @@ flowchart LR
 
 ## Kullanıcı isteğiyle tanıma, metin ve barkod
 
+Tek "Metin Oku" düğmesi (ya da çift basış) vardır; ayrı bir barkod/metin modu yoktur. Aynı kare **önce barkod**, barkod yoksa OCR için kullanılır:
+barkod bulunursa OCR hiç çalışmaz ve çevredeki yazı okunmaz (`text_reading_controller.dart:114-116`). Ürün bilgisi sorgusu **opsiyoneldir**:
+ayar açık, `EYECON_CONTACT` tanımlı ve değer yalnız rakam (6-14 hane, QR değil) ise çalışır (`text_reading_controller.dart:127-135`).
+
 ```mermaid
 flowchart TD
   BTN["BUTTON_EVENT (device) veya ekran düğmesi (phone)"] --> BAC["ButtonActionController<br/>buttons/button_action_controller.dart"]
   BAC -->|tek basış| REC["RecognitionController.recognise<br/>nesne tanıma"]
   BAC -->|çift basış / Metin Oku| TXT["TextReadingController.readText"]
-  REC --> CAP["captureFrame (CAPTURE_REQUEST / kamera)<br/>zaman aşımı 4 sn"]
+  REC --> CAP["captureFrame (CAPTURE_REQUEST / kamera)<br/>zaman aşımı kAppCaptureTimeout = 4 sn"]
   TXT --> CAP
   CAP --> ARB2["DetectorArbiter.user"]
   ARB2 --> OBJ["PolicyDetector -> 'Muhtemelen X' özeti"]
-  CAP --> OCR["MlKitTextReader (ocr/mlkit_text_reader.dart)"]
-  OCR -->|metin yok| BAR["MlKitBarcodeReader (ocr/mlkit_barcode_reader.dart)"]
-  OBJ --> Q2["AnnouncementQueue -> TTS"]
-  OCR -->|metin| Q2
-  BAR -->|barkod| Q2
+  CAP --> BAR["MlKitBarcodeReader (ocr/mlkit_barcode_reader.dart)<br/>ÖNCE barkod"]
+  BAR -->|barkod var| SAY["Barkod okunur (rakamlar tek tek); OCR ÇALIŞMAZ"]
+  BAR -->|barkod yok / okuyucu hatası| OCR["MlKitTextReader (ocr/mlkit_text_reader.dart)"]
+  SAY -->|ayar açık + yapılandırılmış + rakam| PL["ProductLookupController (opsiyonel)<br/>'Barkod okundu, ürün aranıyor.' -> tek ürün anonsu<br/>5 sn zaman aşımı: 'Ürün bilgisi alınamadı.'"]
+  PL --> OFF["CachedProductInfo -> OpenFoodFactsAdapter<br/>(mock ortamında MockProductInfoPort)"]
+  OBJ --> Q2["AnnouncementQueue -> TTS (ocr: anahtar öneki)"]
+  OCR -->|metin / 'Metin bulunamadı.'| Q2
+  SAY --> Q2
+  PL --> Q2
   OBJ --> FEED["RecognitionFeed -> RecognitionRepository (SQLite)<br/>logging/recognition_feed.dart"]
   OCR --> FEED
-  BAR --> FEED
+  SAY --> FEED
   FEED --> LR["HomePage 'Son sonuç' kartı + Tekrar oku"]
 ```
 
-Not: SRS'te çerçeve aktarım süresi 2 sn; uygulamada yakalama zaman aşımı 4 sn (`recognition_controller.dart`
-`frameTimeout`, `text_reading_controller.dart` `frameTimeout`). Güven eşikleri ve model profilleri
+Ürün kartı okunan metin kartının altındadır (ad, marka, alerjen, iz ve sabit uyarı; tek ekran okuyucu durağı). Sonuç metinleri hiçbir koşulda
+"alerjen içermiyor" ya da "güvenli" demez (`domain/services/product_speech.dart`). Ayrıntı: `docs/product_lookup_design.md`.
+
+Not: SRS'te çerçeve aktarım süresi 2 sn (`kSrsCaptureTarget`); uygulamada yakalama zaman aşımı 4 sn (`kAppCaptureTimeout`, `capture_frame.dart:7`;
+`recognition_controller.dart` ve `text_reading_controller.dart` `frameTimeout` varsayılanı). Güven eşikleri ve model profilleri
 `domain/services/detection_policy.dart` içindedir ve profile göre değişir; bu belgede tek sayı verilmemiştir.

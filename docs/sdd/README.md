@@ -11,7 +11,8 @@ SRS metni depoda olmadığından SRS bölüm numaraları bilinmiyorsa "belirtilm
 | 04 | `04_saver_burst_flow.md` | Saver burst | belirtilmedi (Saver modu) |
 | 05 | `05_sos_flow.md` | SOS akışı, SOS kartı | UC-02, 2a, 4a |
 | 06 | `06_mode_management.md` | Mod yönetimi | belirtilmedi (güç modları, kritik pil) |
-| 07 | `07_phone_detection_pipeline.md` | Phone algılama hattı | UC-03/UC-04 (nesne, metin) |
+| 07 | `07_phone_detection_pipeline.md` | Phone algılama hattı; barkod önce, sonra OCR; opsiyonel ürün sorgusu | UC-03/UC-04 (nesne, metin, barkod) |
+| 08 | `08_srs_vs_implementation.md` | SRS ile uygulama farkları (tablo) | `docs/srs_v1_1_notes.md` |
 
 ## Nasıl görüntülenir
 
@@ -32,7 +33,8 @@ edildi, **render doğrulanmadı**. PNG üretilmedi ve commit'e alınmadı.
 | 04 | `docs/device_protocol_v2.md` §4, `data/device/ws_device_ports.dart`, `application/pipeline/obstacle_pipeline.dart`, `tools/mock_esp32/lib/scenario.dart`, `embedded_esp32/src/config.h` |
 | 05 | `application/sos/sos_controller.dart`, `presentation/widgets/sos_status_card.dart`, `domain/ports/mode_ports.dart` |
 | 06 | `domain/services/mode_controller.dart`, `domain/entities/operating_mode.dart`, `data/device/ws_mode_port.dart`, `application/mode/mode_observer.dart` |
-| 07 | `application/pipeline/*`, `data/vision/policy_detector.dart`, `application/recognition/recognition_controller.dart`, `application/text/text_reading_controller.dart`, `data/ocr/*` |
+| 07 | `application/pipeline/*`, `data/vision/policy_detector.dart`, `application/recognition/recognition_controller.dart`, `application/text/text_reading_controller.dart`, `application/product/*`, `data/product/*`, `data/ocr/*` |
+| 08 | `application/capture/capture_frame.dart`, `embedded_esp32/src/config.h`, `docs/device_protocol_v2*.md`, `application/sos/sos_controller.dart`, `NetworkJoiner.kt` |
 
 ## SRS ile farklı çıkan sayılar (özet)
 
