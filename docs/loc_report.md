@@ -6,12 +6,12 @@ Bu dosya `scripts/count_loc.py` ile üretilir (`python scripts/count_loc.py --re
 
 | Kategori | Dosya | Toplam satır | Boş olmayan | SLOC | KDSI |
 |---|---:|---:|---:|---:|---:|
-| Dart lib (mobile_app/lib) | 177 | 21264 | 17850 | 16049 | 16.05 |
-| Dart test (mobile_app/test) | 111 | 26775 | 21996 | 21734 | 21.73 |
+| Dart lib (mobile_app/lib) | 177 | 21284 | 17868 | 16058 | 16.06 |
+| Dart test (mobile_app/test) | 119 | 29350 | 24213 | 23842 | 23.84 |
 | Kotlin (mobile_app/android) | 4 | 580 | 494 | 414 | 0.41 |
-| Dart mock_esp32 (tools/mock_esp32) | 12 | 5992 | 5235 | 5018 | 5.02 |
+| Dart mock_esp32 (tools/mock_esp32) | 19 | 7258 | 6345 | 6048 | 6.05 |
 | Python (tools/model_eval, scripts, ai_vision_models) | 13 | 3342 | 2682 | 2425 | 2.42 |
-| **Toplam** | 317 | 57953 | 48257 | 45640 | 45.64 |
+| **Toplam** | 332 | 61814 | 51602 | 48787 | 48.79 |
 
 ## SRS tahmini ile karşılaştırma
 
@@ -19,9 +19,9 @@ SRS'teki en olası tahmin: 10.63 KDSI.
 
 | Ölçüm | KDSI |
 |---|---:|
-| Test dahil toplam SLOC | 45.64 |
-| Test hariç (üretim ve araç kodu) SLOC | 23.91 |
-| Yalnız Dart lib + Kotlin (uygulama) | 16.46 |
+| Test dahil toplam SLOC | 48.79 |
+| Test hariç (üretim ve araç kodu) SLOC | 24.95 |
+| Yalnız Dart lib + Kotlin (uygulama) | 16.47 |
 | SRS en olası | 10.63 |
 
 ## Yöntem
@@ -37,4 +37,4 @@ SRS'teki en olası tahmin: 10.63 KDSI.
 
 ## Test sayısı
 
-`flutter test`: 1200 test (değer komut satırından verildi; script test saymaz).
+`flutter test`: 1377 test (değer komut satırından verildi; script test saymaz).
