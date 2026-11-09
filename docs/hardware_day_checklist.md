@@ -224,3 +224,18 @@ Hepsi **donanımda doğrulanmadı** olarak kalır; tablo yalnız "önceden elend
 
 Telefon tarafının tahmin etmediği noktalar tek belgede: [`docs/questions_for_firmware.md`](questions_for_firmware.md) (6 soru). Etkilenen adımlar: 4, 9, 10, 12, 14, 19, 20
 (satırlarında "Cevap bekliyor" notu var). Telefon tarafı canlılık kuralı: `docs/device_protocol_v2.md` §7.10.
+
+## 12. Arka planda çalışma (eklendi 2026-11-09, **telefonda doğrulanmadı**)
+
+`EyeconForegroundService.kt` değişti: Wi-Fi kilidi, 30 dk zaman sınırlı (25 dk'da yenilenen) kısmi wake lock, hata/görev kaldırılınca bırakma. Hiçbiri telefonda denenmedi.
+
+| # | Madde | Beklenen | Sonuç |
+|---|---|---|---|
+| 12.1 | Başlat, ekranı kapat, cebe koy, **10 dk** bekle | Bağlantı kopmaz; gözlük düğmesi/SOS ve engel uyarısı (ses + titreşim) çalışır | [ ] |
+| 12.2 | Ekran kapalı, telefonu 30+ dk hareketsiz bırak (Doze) | Koparsa mevcut yeniden bağlanma devreye girer ve "Gözlük bağlandı." söylenir; wake lock yenilemesi sonrası da sürer (`adb shell dumpsys power \| findstr eyecon:link`) | [ ] |
+| 12.3 | Android 13+: bildirim iznini **reddet**, Başlat | Çökme yok; TTS bir kez bilgi verir; servis yine başlamayı dener, asistan çalışır | [ ] |
+| 12.4 | Ayarlar > Arka planda çalışma: pil kısıtlaması **açıkken** 12.1'i tekrarla | Davranışı kaydedin (kopma süresi); düğme sistem pil penceresini açar, dönüşte durum yenilenir | [ ] |
+| 12.5 | Pil kısıtlaması **kapalıyken** 12.1 ve 12.2'yi tekrarla | 12.4 ile karşılaştırın | [ ] |
+| 12.6 | TalkBack açık, servis çalışırken | "EyeCon çalışıyor" bildirimi sesli gürültü yapmaz (sessiz kanal, bir kez okunur); dokununca uygulama açılır | [ ] |
+| 12.7 | Durdur, sonra uygulamayı son uygulamalardan kaydır | Bildirim kalkar; `dumpsys power` ve `dumpsys wifi` içinde `eyecon:link` kilidi kalmaz | [ ] |
+| 12.8 | Ekran kapalıyken Wi-Fi kilidinin etkisi | Android 10+ `FULL_LOW_LATENCY` modu ekran kapalıyken sistem tarafından yok sayılabilir; bu durumda 12.1 kopuyorsa kaydedin | [ ] |
