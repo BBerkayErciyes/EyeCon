@@ -176,6 +176,7 @@ class AssistantController extends Notifier<AssistantState> {
         issues: issues,
         connection: connection.state,
       );
+      _logLifecycle('basladi');
 
       _say(
         'system:ready',
@@ -185,6 +186,7 @@ class AssistantController extends Notifier<AssistantState> {
       );
     } catch (error) {
       await _shutdown();
+      _logLifecycle('durdu neden=error');
 
       state = AssistantState(
         phase: AssistantPhase.failed,
@@ -218,6 +220,11 @@ class AssistantController extends Notifier<AssistantState> {
 
     state = state.copyWith(phase: AssistantPhase.stopping);
 
+    // Stopping from `failed` means the run had already ended with an error.
+    _logLifecycle(
+      'durdu neden=${phase == AssistantPhase.failed ? 'error' : reason.name}',
+    );
+
     if (phase == AssistantPhase.running) _logMetrics();
 
     await _shutdown();
@@ -228,6 +235,11 @@ class AssistantController extends Notifier<AssistantState> {
       lastReport: state.lastReport,
     );
   }
+
+  /// One developer-log line per lifecycle change; fixed words only (no event
+  /// log, no speech, no user-visible text).
+  void _logLifecycle(String what) =>
+      ref.read(metricsLogProvider)('[ASSISTANT] $what');
 
   void _logMetrics() {
     final pipeline = ref.read(obstaclePipelineProvider);
