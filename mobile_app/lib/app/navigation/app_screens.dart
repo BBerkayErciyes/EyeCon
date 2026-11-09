@@ -1,0 +1,30 @@
+import 'package:flutter/material.dart';
+
+import 'navigation_coordinator.dart';
+
+/// Screen registry: the only place that maps an intent to a widget.
+Widget screenFor(AppScreen screen) {
+  switch (screen) {
+    case AppScreen.sos:
+      return const _PendingScreen('SOS etkin');
+    case AppScreen.objects:
+      return const _PendingScreen('Nesne tanıma');
+    case AppScreen.text:
+      return const _PendingScreen('Metin ve barkod');
+    case AppScreen.home:
+      return const SizedBox.shrink();
+  }
+}
+
+/// Placeholder until the real screen is registered (replaced in later steps).
+class _PendingScreen extends StatelessWidget {
+  final String title;
+
+  const _PendingScreen(this.title);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: const SizedBox(),
+  );
+}

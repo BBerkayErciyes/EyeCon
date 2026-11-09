@@ -1,0 +1,137 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/sos/sos_controller.dart';
+import '../../application/text/text_reading_controller.dart';
+import '../providers/mode_providers.dart';
+
+/// Which full screen the app should show. Screen widgets never decide this;
+/// only [NavigationCoordinator] does (SRS UI-01..UI-04).
+enum AppScreen { home, sos, objects, text }
+
+/// How long a screen stays after its trigger ended.
+class NavigationTiming {
+  /// SOS screen after the SOS reached a final phase. The app cannot see the
+  /// call end (no call-state access), so this reuses the SOS card's linger.
+  final Duration sosLinger;
+
+  /// Object / text screen after the recognition or reading finished.
+  final Duration holdAfter;
+
+  const NavigationTiming({
+    this.sosLinger = const Duration(seconds: 60),
+    this.holdAfter = const Duration(seconds: 6),
+  });
+}
+
+final Provider<NavigationTiming> navigationTimingProvider =
+    Provider<NavigationTiming>((ref) => const NavigationTiming());
+
+/// True while an object recognition is running (read-only).
+final StreamProvider<bool> recognitionBusyProvider = StreamProvider<bool>(
+  (ref) => ref.watch(recognitionControllerProvider).busyChanges,
+);
+
+/// Turns the existing session state (SOS, text/barcode reading, recognition)
+/// into one "which screen must be visible" intent. Priority: SOS > text >
+/// objects > home. It only listens; it changes no controller.
+class NavigationCoordinator extends Notifier<AppScreen> {
+  bool _sos = false;
+  bool _text = false;
+  bool _objects = false;
+  Timer? _sosTimer;
+  Timer? _textTimer;
+  Timer? _objectsTimer;
+
+  @override
+  AppScreen build() {
+    final timing = ref.read(navigationTimingProvider);
+
+    ref.listen<AsyncValue<SosStatus>>(sosStatusProvider, (_, next) {
+      final status = next.valueOrNull;
+
+      if (status == null || status.phase == SosPhase.idle) return;
+
+      _sosTimer?.cancel();
+      _sos = true;
+
+      if (status.isFinal) {
+        _sosTimer = Timer(timing.sosLinger, () {
+          _sos = false;
+          _recompute();
+        });
+      }
+
+      _recompute();
+    });
+
+    ref.listen<AsyncValue<bool>>(recognitionBusyProvider, (_, next) {
+      _objectsTimer?.cancel();
+
+      if (next.valueOrNull == true) {
+        _objects = true;
+      } else if (_objects) {
+        _objectsTimer = Timer(timing.holdAfter, () {
+          _objects = false;
+          _recompute();
+        });
+      }
+
+      _recompute();
+    });
+
+    ref.listen<bool>(textReadingControllerProvider.select((s) => s.isBusy), (
+      _,
+      busy,
+    ) {
+      _textTimer?.cancel();
+
+      if (busy) {
+        _text = true;
+      } else if (_text) {
+        _textTimer = Timer(timing.holdAfter, () {
+          _text = false;
+          _recompute();
+        });
+      }
+
+      _recompute();
+    });
+
+    ref.onDispose(() {
+      _sosTimer?.cancel();
+      _textTimer?.cancel();
+      _objectsTimer?.cancel();
+    });
+
+    return AppScreen.home;
+  }
+
+  /// The user closed a text/object screen by hand. SOS cannot be dismissed.
+  void dismiss() {
+    _objectsTimer?.cancel();
+    _textTimer?.cancel();
+    _objects = false;
+    _text = false;
+    _recompute();
+  }
+
+  void _recompute() {
+    final next = _sos
+        ? AppScreen.sos
+        : _text
+        ? AppScreen.text
+        : _objects
+        ? AppScreen.objects
+        : AppScreen.home;
+
+    if (next != state) state = next;
+  }
+}
+
+final NotifierProvider<NavigationCoordinator, AppScreen>
+navigationCoordinatorProvider =
+    NotifierProvider<NavigationCoordinator, AppScreen>(
+      NavigationCoordinator.new,
+    );
