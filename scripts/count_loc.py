@@ -182,8 +182,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Gerçek kod satırı ölçümü")
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--report", default=None, help="Markdown rapor yolu")
+    ap.add_argument("--tests", type=int, default=None,
+                    help="flutter test sayısı (el ile verilir; script saymaz)")
     args = ap.parse_args(argv)
     text = render(measure(Path(args.root)))
+    if args.tests is not None:
+        text += (f"\n\n## Test sayısı\n\n`flutter test`: {args.tests} test "
+                 "(değer komut satırından verildi; script test saymaz).")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print(text)
