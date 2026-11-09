@@ -105,7 +105,7 @@ bool isDeviceBatteryLow(DeviceStatusState status) =>
     text: text,
     spoken: text.replaceAll('%', 'yüzde ').replaceAll(' · ', '. '),
     icon: status.link == DeviceConnectionState.connected
-        ? Icons.bluetooth_connected
-        : Icons.bluetooth_disabled,
+        ? Icons.wifi
+        : Icons.wifi_off,
   );
 }

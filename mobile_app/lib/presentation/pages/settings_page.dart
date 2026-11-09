@@ -367,7 +367,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             const SizedBox(height: 12),
             BigButton(
               label: 'Gözlüğü kaydet',
-              icon: Icons.bluetooth_connected,
+              icon: Icons.wifi,
               semanticsLabel:
                   'Gözlüğün ağ adını ve parolasını kaydet. Başlat\'a basınca bu ağa bağlanılır.',
               onPressed: _savePairing,
