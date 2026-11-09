@@ -1,0 +1,19 @@
+# SDD-08 SRS ile gerçek uygulama arasındaki farklar
+
+SRS metni depoda **yok** (`docs/srs_v1_1_notes.md`); "SRS" sütunu karar kayıtlarında ve notlarda geçen değerlerdir. SRS madde numaraları bilinmiyorsa
+"belirtilmedi" yazılmıştır. Kaynak sütunu dosya:satır ya da sabit adıdır; doğrulayamadığım yer "doğrulanmadı" olarak işaretlidir, tahmin yazılmamıştır.
+
+| Madde | SRS | Uygulama | Gerekçe | Durum | Kaynak |
+|---|---|---|---|---|---|
+| Yakalama (capture) zaman aşımı | Aktarım hedefi 2 sn (`kSrsCaptureTarget`) | Uygulama zaman aşımı 4 sn (`kAppCaptureTimeout`); geliştirici ekranı 2 sn üstü ve 4 sn üstü sayar | D8: donanımda ölçülene kadar 4 sn; iki eşik W12'de ölçülecek | Açık, **donanımda ölçülmedi** | `mobile_app/lib/application/capture/capture_frame.dart:7,10`; `docs/device_protocol_v2.md:194` (D8) |
+| Saver eşikleri | Ürün yazılımı v1: tetik `kTriggerMm = 2000`, kare aralığı `kFrameMinIntervalMs = 600` | Protokol v2: yan başına tetik < 2.0 m, yeniden silahlanma > 2.5 m, ~1 sn burst, yan başına 3 sn bekleme | Protokol v2 kararı; mevcut ürün yazılımı henüz v2 Saver'ını uygulamıyor | Ürün yazılımı v2 Saver'ı **doğrulanmadı** | `embedded_esp32/src/config.h:47,51`; `docs/device_protocol_v2.md:92` |
+| SOS bitiş semantiği | "SOS ends when the call ends" (UI-02 wireframe) | SOS, arama **başlatılıp** SOS_ACK gönderilince biter; aramanın bitişi izlenmez | Arama durumunu izlemek `READ_PHONE_STATE` izni ister; istenmiyor (karar 2026-11-08) | Karar bekliyor | `docs/srs_v1_1_notes.md:101`; `mobile_app/lib/application/sos/sos_controller.dart` (`SosPhase.placed`) |
+| SOS iptal (cancel) yok | Wireframe iptal düğmesi istemiyor | İptal ve geri sayım yok; arama hemen başlar, yanlış SOS yalnız sistem arama ekranından durdurulur | Geri sayım ACK'yı geciktirir ve gözlüğün 10 yeniden gönderiminden 6-7'sini yer; iptal için SOS_ACK sonucu yok; ekranda iptal kör kullanıcı için pratik değil | Ertelendi (2026-11-08); öneri: gözlükte ikinci basışla iptal / `SOS_CANCEL` | `docs/device_protocol_v2_open_questions.md:85` (#31); `docs/ui_gap_analysis.md:47,96` |
+| Barkod-önce okuma | UC-04 metin okuma; barkod ayrı madde olarak **belirtilmedi** | Aynı karede önce barkod aranır; bulunursa OCR çalışmaz, yoksa OCR çalışır | Ürün ambalajında yan yazının barkodu bastırması önlenir | Uygulandı; telefonda gecikme ölçülmedi | `mobile_app/lib/application/text/text_reading_controller.dart:114-116` |
+| Opsiyonel Open Food Facts sorgusu | SRS'te yok | Ayar açıksa ve `EYECON_CONTACT` tanımlıysa barkodun ürün adı ve alerjeni söylenir; varsayılan KAPALI | Yeni gereksinim önerisi: `docs/srs_v1_1_notes.md` §9; barkod numarası üçüncü tarafa gider | Öneri; alan adları canlı API ile **doğrulanmadı** | `mobile_app/lib/domain/entities/persistence.dart:50`; `text_reading_controller.dart:127-135`; `docs/product_lookup_design.md` |
+| Gözlük SoftAP'tayken internet yok | SRS'te yok (internet gereksinimi **belirtilmedi**) | Süreç gözlüğün internetsiz SoftAP ağına bağlanır; ürün sorgusu "İnternet yok, ürün bilgisi alınamadı." der | `bindProcessToNetwork` tüm soketleri o ağa yönlendirir; mobil veriye zorlama yok | Bilinen sınırlama; çözüm önerisi (ağ seçmeli soket) **doğrulanmadı** | `mobile_app/android/app/src/main/kotlin/com/example/mobile_app/NetworkJoiner.kt:92,176` |
+| Full mod kare hızı | 20 fps | Protokol varsayılanı 10, üst sınır 15 | Protokolde `STREAM_CONTROL.fpsMax` 1-15 ile sınırlı, varsayılan 10; 20 fps protokolle gösterilemez | SRS önerisi bekliyor; gerçek fps **donanımda ölçülmedi** | `docs/srs_v1_1_notes.md:41-47` (SRS madde numarası **doğrulanmadı**) |
+
+## Nasıl okunur
+- "Durum" sütunundaki "doğrulanmadı", ilgili davranışın donanımda ya da canlı servisle denenmediği anlamına gelir.
+- Bu tablo davranışı değiştirmez; yeni fark bulunursa satır eklenir, eski satır silinmez (karar tarihi korunur).
