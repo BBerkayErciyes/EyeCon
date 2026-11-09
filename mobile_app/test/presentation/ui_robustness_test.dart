@@ -174,7 +174,9 @@ void main() {
     'home (device)': (
       page: const HomePage(),
       env: AppEnvironment.device,
-      keys: ['Başlat', 'Metin Oku'],
+      // UI-01 (prompt 51): in the device environment 'Metin Oku' is hidden;
+      // every action starts from the glasses.
+      keys: ['Başlat', 'Tüm işlemler gözlükten başlar'],
     ),
     'settings': (
       page: const SettingsPage(),
