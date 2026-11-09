@@ -55,6 +55,17 @@ görevde **yok**. Olası çözüm: ürün sorgusu için ağ seçmeli soket (`Net
 küçük bir Kotlin köprüsü, ya da sorgu sırasında bağı kısa süre bırakmak (SOS/akışı bozabileceği için önerilmez). Bu **doğrulanmadı**.
 Phone ve mock ortamında sorgu normal internetle çalışır.
 
+## İletişim yapılandırması ve derleme
+User-Agent iletişim değeri koda gömülmez; derlemede verilir:
+
+```
+flutter run --dart-define=EYECON_CONTACT=<proje iletişim adresi>
+flutter build apk --release --dart-define=EYECON_CONTACT=<proje iletişim adresi>
+```
+
+Verilmezse yer tutucu (`contact-placeholder@example.invalid`) kalır ve özellik **yapılandırılmamış** sayılır: Ayarlar'daki anahtar devre dışıdır
+("İletişim adresi yapılandırılmadı"), port hiç çağrılmaz. Mock ortamında (`EYECON_ENV=mock`) ağ kullanılmadığı için özellik her zaman yapılandırılmış sayılır.
+
 ## Kapsam dışı
 - Arayüz (ayar anahtarı, alerjen profili ekranı, atıf metni, sorgu sonucu kartı) ve `TextReadingController`'a bağlama.
 - İlaç barkodları, Türkiye'ye özel ürün kaynakları (Open Food Facts'te Türkiye kapsamı bilinmiyor, **doğrulanmadı**).
