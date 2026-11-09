@@ -123,30 +123,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Başlık ve tek denetimi tek durak (tek öğeli bölüm).
-            MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionTitle(context, 'Kurulum'),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.replay),
-                    label: const Text('Kurulumu yeniden çalıştır'),
-                    onPressed: () async {
-                      final navigator = Navigator.of(context);
-
-                      await _controller.setOnboardingDone(false);
-                      ref.invalidate(onboardingDoneProvider);
-                      navigator.popUntil((route) => route.isFirst);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _sectionTitle(context, 'Çalışma modu'),
-            const ModeSelector(),
-            const SizedBox(height: 16),
             // Başlık ilk kaydırıcıyla tek durak.
             MergeSemantics(
               child: Column(
@@ -205,10 +181,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               label: const Text('Örnek konuş'),
             ),
             const SizedBox(height: 24),
-            _productSection(context, settings),
-            const SizedBox(height: 24),
-            const _BackgroundSection(),
-            const SizedBox(height: 24),
             MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,79 +203,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
             const SizedBox(height: 24),
-            MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionTitle(context, 'Acil durum kişisi'),
-                  Text(
-                    'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
-                    'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _name,
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Kişi adı',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _number,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Telefon numarası',
-                hintText: '+90 555 111 22 33',
-                errorText: _numberError,
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) {
-                if (_numberError != null) setState(() => _numberError = null);
-              },
-            ),
-            const SizedBox(height: 12),
-            // Durum ve Kaydet düğmesi tek durak (durum değişince okunur).
-            MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      settings.hasVerifiedContact
-                          ? 'Onaylandı: '
-                                '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
-                                ', ${settings.emergencyNumber}'
-                          : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  BigButton(
-                    label: 'Kaydet ve onayla',
-                    icon: Icons.verified_user,
-                    semanticsLabel:
-                        'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
-                    onPressed: _saveContact,
-                  ),
-                ],
-              ),
-            ),
-            if (settings.emergencyNumber.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _deleteContact,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Kişiyi sil'),
-              ),
-            ],
-            const SizedBox(height: 24),
+            _sectionTitle(context, 'Çalışma modu'),
+            const ModeSelector(),
+            const SizedBox(height: 16),
             MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,6 +287,109 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
             const SizedBox(height: 24),
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Acil durum kişisi'),
+                  Text(
+                    'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
+                    'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _name,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Kişi adı',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _number,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: 'Telefon numarası',
+                hintText: '+90 555 111 22 33',
+                errorText: _numberError,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                if (_numberError != null) setState(() => _numberError = null);
+              },
+            ),
+            const SizedBox(height: 12),
+            // Durum ve Kaydet düğmesi tek durak (durum değişince okunur).
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      settings.hasVerifiedContact
+                          ? 'Onaylandı: '
+                                '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
+                                ', ${settings.emergencyNumber}'
+                          : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  BigButton(
+                    label: 'Kaydet ve onayla',
+                    icon: Icons.verified_user,
+                    semanticsLabel:
+                        'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
+                    onPressed: _saveContact,
+                  ),
+                ],
+              ),
+            ),
+            if (settings.emergencyNumber.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _deleteContact,
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Kişiyi sil'),
+              ),
+            ],
+            const SizedBox(height: 24),
+            // Wireframe UI-05 footer.
+            const Text(
+              'Bir kez ayarlanır; ekran okuyuculu kullanıcı ya da bir yardımcı tarafından.',
+            ),
+            const SizedBox(height: 24),
+            _productSection(context, settings),
+            const SizedBox(height: 24),
+            const _BackgroundSection(),
+            const SizedBox(height: 24),
+            // Başlık ve tek denetimi tek durak (tek öğeli bölüm).
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _sectionTitle(context, 'Kurulum'),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Kurulumu yeniden çalıştır'),
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+
+                      await _controller.setOnboardingDone(false);
+                      ref.invalidate(onboardingDoneProvider);
+                      navigator.popUntil((route) => route.isFirst);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             _versionAndDeveloperRows(context),
           ],
         ),
