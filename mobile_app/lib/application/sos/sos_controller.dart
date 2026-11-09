@@ -251,7 +251,7 @@ class SosController {
 
     if (!settings.hasVerifiedContact) {
       _say(
-        'SOS alındı ama doğrulanmış acil durum kişisi yok. '
+        'SOS alındı ama onaylanmış acil durum kişisi yok. '
         'Ayarlardan kişi ekleyin.',
       );
       _log(SosOutcome.failed, event, reason: 'no_verified_contact');
