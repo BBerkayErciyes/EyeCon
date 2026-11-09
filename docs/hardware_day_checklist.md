@@ -64,6 +64,10 @@ Her adımın başındaki **S-numaraları**, o adıma geçmeden ürün yazılım�
 | 18 | **Konuşuyor göstergesi ve ilerleme çubuğu** | Ana ekranda nesne anonsu sırasında ve "Metin Oku" ile uzun bir yazı okurken ekrana bakın; TalkBack açıkken de deneyin | Anons sürerken "Konuşuyor…" görünür, bitince kaybolur; okuma çubuğu metin ilerledikçe dolar ve biter; TalkBack ek anons yapmaz, TTS ile çakışmaz; çubuk/gösterge TTS ile uyumlu | W12 | [ ] doğrulanmadı | |
 | 19 | **Burst başına kare dağılımı** | Saver modunda gözlüğü bir engele 2 m içinde birkaç kez yaklaştırın; Geliştirici ekranı > "Burst başına kare" | n burst sayısını, min/p50/p95/maks kare sayısını gösterir (~1 sn burst, FRAME_DONE hızına bağlı); Full'de ve mock'ta "veri yok" | W12 | [ ] doğrulanmadı | |
 | 20 | **Taraf bayrakları (bit1/bit2) hangi karelerde** | Saver modunda önce yalnız sol, sonra yalnız sağ sensörü tetikleyin; mümkünse günlükte/ürün yazılımı çıktısında FRAME `flags` değerlerini yan yana okuyun | Bit1/bit2 yalnız burst'ün ilk karesinde mi yoksa her karesinde mi var not edilir (uygulamadaki burst sayacı yalnız bit0'a baktığı için etkilenmez) | W12 | [ ] doğrulanmadı | Protokol belgesi bunu açıkça söylemiyor |
+| 21 | **Bilgilendirme penceresi odağı** | Ayarlar > Ürün bilgisi > anahtarı açmayı deneyin (TalkBack açık) | Pencere "Barkod numarası Open Food Facts'e gönderilir..." metnini okur; ilk odak "Vazgeç" düğmesinde; "Aç"a basılmadan anahtar açılmaz | W12 | [ ] doğrulanmadı | |
+| 22 | **Alerjen onay kutuları TalkBack okuması** | Ayarlar > Alerjenlerim; birkaç alerjen seçin (TalkBack açık) | Her satır "süt, seçili" / "süt, seçili değil" gibi okunur; satırlar rahat dokunulur (>= 48 dp); seçim uygulama yeniden açılınca korunur | W12 | [ ] doğrulanmadı | |
+| 23 | **Ürün kartı okunuşu** | Bir ürün barkodunu "Metin Oku" ile tarayın (sorgu açık, `EYECON_CONTACT` tanımlı derleme veya mock) | Önce "Barkod okundu, ürün aranıyor.", sonra tek ürün anonsu; kart tek TalkBack durağı olarak adı, markayı, alerjenleri ve "Veri topluluk kaynaklıdır; etiketi kontrol edin." uyarısını okur; konuşmayla çakışmaz | W12 | [ ] doğrulanmadı | |
+| 24 | **Ürün sorgusu canlı test** | Gerçek bir gıda barkoduyla (phone ortamı, internet açık); sonra uçak modunda aynı barkod; sonra gözlüğe bağlıyken | Bulunursa ad ve alerjen söylenir; ikinci okumada önbellekten gelir (Geliştirici ekranı "önbellek isabeti" artar); uçak modunda "İnternet yok, ürün bilgisi alınamadı."; gözlüğe bağlıyken internet yok (bilinen sınırlama); alan adları gerçek yanıtla doğrulanır | W12 | [ ] doğrulanmadı | Open Food Facts alan adları canlı doğrulanmadı |
 
 ## 3. Denenmemesi gerekenler
 
@@ -155,6 +159,10 @@ S5 (Kritik'te `effectiveMode`) ve S20 uygulamayı etkilemez ama günlükleri yor
 | 18 Konuşuyor göstergesi / ilerleme çubuğu | | | |
 | 19 Burst başına kare | | | |
 | 20 Taraf bayrakları (bit1/bit2) | | | |
+| 21 Bilgilendirme penceresi odağı | | | |
+| 22 Alerjen onay kutuları | | | |
+| 23 Ürün kartı okunuşu | | | |
+| 24 Ürün sorgusu canlı test | | | |
 
 ## 8. SOS deneme modu (eklendi 2026-11-08)
 

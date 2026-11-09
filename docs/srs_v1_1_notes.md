@@ -115,3 +115,7 @@ SRS metni değiştirilmedi; aşağıdakiler uygulamanın wireframe'den bilerek a
   sesli söyler. Sistem ürünün alerjen içermediğini ya da güvenli olduğunu hiçbir koşulda söylemez; alerjen bilgisi yoksa bunu belirtir ve
   etiketin kontrol edilmesini ister. Barkod numarası üçüncü tarafa gider; kullanıcı bunu açıkça kabul etmelidir."
 - **Açık noktalar:** gözlük bağlıyken internet (süreç gözlük ağına bağlı), veri kaynağının doğruluğu ve lisans atfı, Türkiye ürün kapsamı.
+- **Güncelleme (dev-next):** Barkod okunduğunda ürün adı ve alerjen bilgisi, kullanıcı "Ürün bilgisi sorgusu"nu açtıysa söylenir (Ayarlar anahtarı,
+  bilgilendirme penceresi, alerjen profili, kart ve sabit uyarı metni). Özellik `EYECON_CONTACT` derleme değişkeni tanımlı değilse kullanılamaz.
+  Alerjen verisi yoksa "Alerjen bilgisi bulunamadı" denir; "alerjen içermiyor" ya da "güvenli" hiçbir koşulda söylenmez. Open Food Facts alan adları ve
+  gözlükteyken internet **doğrulanmadı**. Öneri SRS metni değişmedi.

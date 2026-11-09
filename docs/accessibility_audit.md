@@ -118,3 +118,12 @@ anonslarını duyar. İlerleme karakter oranıdır, süre yok. **Telefonda TalkB
 **Telefonda gözle bakılacaklar:** (1) yüksek karşıtlık açıkken tüm ekranlar ve SOS kartı okunuyor mu; (2) "yüzde
 65" okunuşu; (3) silme penceresinde TalkBack odağı "Vazgeç"te mi; (4) okunan metin sonrası TalkBack yalnız
 "Okunan metin" diyor mu, TTS ile çakışma var mı; (5) gözlük kartında Wi-Fi adı satırı sığıyor mu.
+
+## 7. Güncelleme: ürün bilgisi arayüzü (dev-next)
+
+- **Ayarlar > Ürün bilgisi:** başlık (header), "Ürün bilgisi sorgusu" anahtarı ve açıklaması tek durak, "Alerjenlerim" satırı ve Open Food Facts atfı.
+  Durak üst sınırı 20 → 24 (ölçülen 22): bölüm +2 durak ekledi; gerekçe: anahtar+açıklama gruplandı, atıf ayrı okunur.
+- **Bilgilendirme penceresi:** ilk odak "Vazgeç"; "Aç" yalnız onayla açar. **Telefonda TalkBack ile doğrulanmadı.**
+- **Alerjen onay kutuları:** Türkçe adlı `CheckboxListTile` (>= 48 dp); "süt, seçili" okunuşu **doğrulanmadı**.
+- **Ürün kartı:** tek durak; görünen satırlar semantics dışı; uyarı satırı her zaman var. 2.0x ölçekte taşma testi var; telefonda **doğrulanmadı**.
+- **Doğrulanacaklar:** bilgilendirme penceresi odağı, onay kutusu okunuşu, kart okunuşu ve TTS ile çakışma (hardware_day_checklist 21-24).

@@ -1,6 +1,6 @@
 # Ürün bilgisi sorgusu (Open Food Facts) — tasarım ve temel altyapı
 
-Durum: **altyapı var, arayüz yok, varsayılan KAPALI**. Gerçek bir yanıtla **doğrulanmadı**: alan adları kamuya açık belgeden alındı
+Durum: **altyapı, akış bağlantısı, mock ve Ayarlar arayüzü var; varsayılan KAPALI; canlı API ile doğrulanmadı**. Gerçek bir yanıtla **doğrulanmadı**: alan adları kamuya açık belgeden alındı
 (`product_name`, `brands`, `allergens_tags`, `traces_tags`, `ingredients_text`, `status`), testler elle yazılmış küçük örneklerle ve sahte HTTP
 istemcisiyle çalışır; hiçbir test ağa çıkmaz.
 
@@ -66,8 +66,24 @@ flutter build apk --release --dart-define=EYECON_CONTACT=<proje iletişim adresi
 Verilmezse yer tutucu (`contact-placeholder@example.invalid`) kalır ve özellik **yapılandırılmamış** sayılır: Ayarlar'daki anahtar devre dışıdır
 ("İletişim adresi yapılandırılmadı"), port hiç çağrılmaz. Mock ortamında (`EYECON_ENV=mock`) ağ kullanılmadığı için özellik her zaman yapılandırılmış sayılır.
 
+## Akışa bağlama, mock ve ayarlar (bu görevle birlikte)
+- **Bağlama:** `TextReadingController` barkodu okuyunca, "Ürün bilgisi sorgusu" **açık** ve özellik **yapılandırılmış** ise ve değer yalnız rakamsa
+  (6-14 hane, QR değil): önce "Barkod okundu, ürün aranıyor." söylenir, sorgu en çok 5 sn sürer, sonuç **tek anons** olarak söylenir. Zaman aşımında
+  "Ürün bilgisi alınamadı." Anonslar `ocr:` anahtar önekini ve `exclusive` kuralını korur. Ayar kapalı/yapılandırılmamışsa önceki barkod davranışı aynıdır
+  (rakamlar tek tek okunur) ve port hiç çağrılmaz. QR kodlar ve rakam olmayan değerler **hiçbir zaman** gönderilmez.
+- **Kart:** okunan metin kartının altında ürün adı, marka, alerjenler, iz ve **her zaman** "Veri topluluk kaynaklıdır; etiketi kontrol edin." satırı;
+  profil eşleşirse en üstte "Dikkat". Kart tek ekran okuyucu durağıdır (etiket tüm satırları taşır, görünen satırlar semantics dışıdır).
+- **Mock:** `EYECON_ENV=mock` gerçek HTTP yerine `MockProductInfoPort` kullanır: `8690000000011` alerjenli (süt, gluten; iz kuruyemiş), `8690000000028`
+  alerjen alanı boş, `8690000000035` bulunamaz, `8690000000042` ağ yok, diğerleri bulunamaz. Mock'ta özellik her zaman yapılandırılmış sayılır. Phone
+  ortamı gerçek adaptörü kullanır (yapılandırma gerekir).
+- **Ayarlar:** "Ürün bilgisi" bölümü: (1) "Ürün bilgisi sorgusu" anahtarı (varsayılan kapalı; açarken bilgilendirme penceresi, ilk odak "Vazgeç", "Aç"
+  yalnız onaylayınca açar; yapılandırılmamışsa anahtar devre dışı ve "İletişim adresi yapılandırılmadı" yazar), (2) "Alerjenlerim" (14 onay kutusu,
+  Türkçe ad), (3) Open Food Facts atfı (ODbL / CC BY-SA). Ayarlar ekran okuyucu durak sınırı 20 → 24 (ölçülen 22).
+- **Gözlem:** Geliştirici ekranında barkod tarama süresi (RollingStats) ve ürün sorgusu sayaçları (bulundu, bulunamadı, ağ yok, zaman aşımı, diğer hata,
+  önbellek isabeti). Barkod numarası kaydedilmez.
+
 ## Kapsam dışı
-- Arayüz (ayar anahtarı, alerjen profili ekranı, atıf metni, sorgu sonucu kartı) ve `TextReadingController`'a bağlama.
+- Sorgu sonucu için ayrı tam ekran, geçmiş listesi ve önbellek temizleme düğmesi.
 - İlaç barkodları, Türkiye'ye özel ürün kaynakları (Open Food Facts'te Türkiye kapsamı bilinmiyor, **doğrulanmadı**).
 - Mobil veriye zorlama (yukarıda).
 - Alan adlarının gerçek yanıtla doğrulanması ve iletişim adresinin belirlenmesi.
