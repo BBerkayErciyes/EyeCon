@@ -66,9 +66,12 @@ void main() {
 
       final labels = screenReaderStops(
         tester,
-      ).where((l) => l.startsWith('Son analiz'));
+      // Prompt 53: the analysis card shares one stop with "Son etkinlikler".
+      ).where((l) => l.contains('Son analiz'));
 
       expect(labels, hasLength(1));
+      // The merged stop starts with "Son etkinlikler", so the digits are checked on
+      // the analysis part only.
       expect(labels.single, isNot(contains('92')));
       expect(labels.single, isNot(contains('Güven')));
       expect(labels.single, contains('sandalye'));

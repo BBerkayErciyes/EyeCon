@@ -276,6 +276,9 @@ void main() {
     (tester) async {
       await pumpHome(tester);
 
+      // Prompt 53: "Elle başlat" moved down the home screen; scroll to it.
+      await tester.ensureVisible(find.text('Arama kapalı'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Arama kapalı'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('şişe').last);
