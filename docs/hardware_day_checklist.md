@@ -198,3 +198,22 @@ flutter run -d <telefon-id> --dart-define=EYECON_ENV=device --dart-define=EYECON
   Bağlantı kopup gelince gözlüğün `attempt=1` olayı da yinelenendir. Gerçek arama olmaması için SOS deneme modunu (bölüm 8) kullanın.
 - **Kritik pencere (D4-D7):** SOS etkinken Kritik başlarsa AP, SOS ACK'lanana/başarısız olana/60 sn dolana kadar açık kalır; pencerede yalnızca STATUS, MODE_STATE,
   TOF ve SOS_EVENT gelir (BUTTON_EVENT, STREAM_STATE, FRAME yok); pil ≥%8 olunca AP hemen açılır.
+
+## 10. Simülatörle önceden doğrulandı / donanımda doğrulanacak (eklendi, madde numaraları değişmedi)
+
+Gerçek WebSocket adaptörü, `tools/mock_esp32` simülatörüne karşı loopback'te sınandı (`docs/glasses_simulator.md`,
+`mobile_app/test/integration_sim/`). Bu, protokol mantığının uygulama tarafında çalıştığını gösterir; **donanım davranışını göstermez**.
+
+| Madde | Simülatörle önceden doğrulandı | Donanımda doğrulanacak |
+|---|---|---|
+| 1 El sıkışma | HELLO verisi, boot modu, TOF akışı | Gerçek SoftAP, süreler, SSID/parola |
+| 2 Yavaş el sıkışma | 3 sn zaman aşımı ve geri çekilme (kısaltılmış sürelerle); varsayılanlar 0,5-10 sn | Gerçek gecikme |
+| 4 / 5 Yakalama | requestId eşleşmesi, yanıtsızlıkta "Kamera karesi alınamadı." | Gerçek aktarım süresi (2 sn / 4 sn), kamera hatası |
+| 9 Kopma ve yeniden bağlanma | Kopma sonrası yeniden bağlanma, son kullanıcı modunun geri gelmesi | Gerçek Wi-Fi kaybı (yarı açık soket, kapanış çerçevesi yok) |
+| 11 Sürüm uyuşmazlığı | close 4001, `incompatible`, döngü yok | Gözlükte sürüm enjeksiyonu mümkün mü |
+| 12 Bozuk mesajlar | Rastgele/kesik/bilinmeyen/büyük girdide çökme yok | Gerçek bozulma biçimleri |
+| 14 SOS | SOS_EVENT tekrarı, SOS_ACK ile durma, kopmada tek arama | Gerçek 5 sn basış, titreşim desenleri, gerçek arama |
+| 19 Burst | Bir kare uçuşta, bit0 ilk karede | Gerçek burst kare sayısı ve süre dağılımı |
+| 3, 6, 7, 8, 10, 13, 15-24 | **Simülatörle doğrulanmadı** (testlerde yok) | Donanımda / telefonda |
+
+Hepsi **donanımda doğrulanmadı** olarak kalır; tablo yalnız "önceden elendi" demektir.
