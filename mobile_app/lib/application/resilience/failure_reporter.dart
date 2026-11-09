@@ -17,6 +17,7 @@ class FailureReporter {
   final DateTime Function() _clock;
   final void Function(Announcement) _announce;
   final void Function(FailureComponent, FailureKind)? _record;
+  final bool Function() _glassesConnected;
 
   final Map<FailureComponent, DateTime> _lastAnnounced = {};
   final Set<FailureComponent> _unavailable = {};
@@ -28,9 +29,11 @@ class FailureReporter {
     required void Function(Announcement) announce,
     void Function(FailureComponent, FailureKind)? record,
     DateTime Function()? clock,
+    bool Function()? glassesConnected,
     this.window = const Duration(seconds: 30),
   }) : _announce = announce,
        _record = record,
+       _glassesConnected = glassesConnected ?? (() => false),
        _clock = clock ?? DateTime.now;
 
   /// Components currently unusable (for the status card).
@@ -39,15 +42,29 @@ class FailureReporter {
   Stream<Set<FailureComponent>> get changes => _changes.stream;
 
   static const Map<FailureComponent, String> unavailableText = {
-    FailureComponent.detector:
-        'Nesne tanıma çalışmıyor. Mesafe sensörü uyarıları sürüyor.',
+    FailureComponent.detector: 'Nesne tanıma çalışmıyor.',
     FailureComponent.ocr: 'Metin okuma çalışmıyor.',
-    FailureComponent.tts: 'Sesli uyarılar çalışmıyor. Titreşim sürüyor.',
+    FailureComponent.tts: 'Sesli uyarılar çalışmıyor.',
     FailureComponent.database:
         'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor.',
     FailureComponent.camera: 'Kamera görüntüsü alınamıyor.',
     FailureComponent.unexpected: 'Beklenmeyen bir sorun oluştu.',
   };
+
+  /// Appended only while the glasses are really connected: the sentence is
+  /// true only if the glasses' sensors/vibration are available.
+  static const Map<FailureComponent, String> glassesSuffix = {
+    FailureComponent.detector: ' Mesafe sensörü uyarıları sürüyor.',
+    FailureComponent.tts: ' Titreşim sürüyor.',
+  };
+
+  /// Announcement text for [component]; [glasses] adds the glasses-only tail.
+  static String unavailableMessage(
+    FailureComponent component, {
+    required bool glasses,
+  }) =>
+      unavailableText[component]! +
+      (glasses ? glassesSuffix[component] ?? '' : '');
 
   static const Map<FailureComponent, String> recoveredText = {
     FailureComponent.detector: 'Nesne tanıma tekrar çalışıyor.',
@@ -84,7 +101,7 @@ class FailureReporter {
     _announce(
       Announcement(
         key: 'failure:${component.name}',
-        text: unavailableText[component]!,
+        text: unavailableMessage(component, glasses: _glassesConnected()),
         priority: AnnouncementPriority.high,
         interruptible: true,
       ),
