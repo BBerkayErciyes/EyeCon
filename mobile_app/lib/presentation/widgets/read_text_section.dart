@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/assistant/assistant_controller.dart';
+import '../../app/providers/speech_providers.dart';
 import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/persistence.dart';
 import 'big_button.dart';
@@ -43,13 +44,15 @@ class ReadTextSection extends ConsumerWidget {
 /// tried first and the barcode on the same frame, so this means both failed.
 const String _notFoundMessage = 'Metin bulunamadı.';
 
-class _ResultCard extends StatelessWidget {
+class _ResultCard extends ConsumerWidget {
   final TextReadingState state;
 
   const _ResultCard({required this.state});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final speaking = ref.watch(isSpeakingProvider);
+    final progress = ref.watch(readingProgressProvider);
     final failed = state.phase == TextReadingPhase.failed;
     final body = state.text.isNotEmpty ? state.text : state.message ?? '';
     final title = state.text.isEmpty
@@ -81,6 +84,18 @@ class _ResultCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             SelectableText(body, style: Theme.of(context).textTheme.bodyLarge),
+            // Visual only: ratio of characters spoken (no durations). The
+            // screen reader keeps just the existing start/end announcements.
+            if (speaking && state.text.isNotEmpty)
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                  ),
+                ),
+              ),
             if (state.text.isEmpty && state.message == _notFoundMessage)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

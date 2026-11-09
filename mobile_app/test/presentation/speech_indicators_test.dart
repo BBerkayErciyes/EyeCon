@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/app/app_environment.dart';
+import 'package:mobile_app/app/providers/device_providers.dart';
+import 'package:mobile_app/app/providers/metrics_providers.dart';
+import 'package:mobile_app/app/providers/ocr_providers.dart';
+import 'package:mobile_app/app/providers/speech_providers.dart';
+import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/domain/ports/tts_port.dart';
+import 'package:mobile_app/presentation/pages/home_page.dart';
+
+import '../fakes/fakes.dart';
+import '../support/semantics_stops.dart';
+
+void main() {
+  late FakeTts tts;
+  late FakeFrameSource frames;
+  late FakeTextReader reader;
+
+  setUp(() {
+    tts = FakeTts();
+    frames = FakeFrameSource();
+    reader = FakeTextReader()..result = 'Merhaba dünya';
+    frames.onRequestCapture = () =>
+        frames.controller.add(frameAt(1, DateTime.now()));
+  });
+
+  Future<void> pumpHome(WidgetTester tester, {double scale = 1.0}) async {
+    tester.view.physicalSize = const Size(900, 9000);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+          ttsProvider.overrideWithValue(tts),
+          hapticProvider.overrideWithValue(FakeHaptic()),
+          frameSourceProvider.overrideWithValue(frames),
+          distanceSensorProvider.overrideWithValue(FakeDistanceSensor()),
+          objectDetectorProvider.overrideWithValue(FakeDetector()),
+          deviceConnectionProvider.overrideWithValue(FakeConnection()),
+          signalSourceProvider.overrideWithValue(FakeSignalSource()),
+          textReaderProvider.overrideWithValue(reader),
+          barcodeReaderProvider.overrideWithValue(FakeBarcodeReader()),
+          metricsLogProvider.overrideWithValue((_) {}),
+        ],
+        child: const MaterialApp(home: HomePage()),
+      ),
+    );
+    await tester.tap(find.text('Başlat'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> emit(WidgetTester tester, TtsEvent e) async {
+    tts.eventsController.add(e);
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('Konuşuyor… göstergesi: konuşurken var, sonra yok; durak yok', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+
+    await pumpHome(tester, scale: 2.0);
+
+    expect(find.text('Konuşuyor…'), findsNothing);
+
+    final before = screenReaderStops(tester);
+
+    await emit(tester, const TtsEvent(TtsEventKind.started));
+
+    expect(find.text('Konuşuyor…'), findsOneWidget);
+    expect(find.byIcon(Icons.volume_up), findsOneWidget);
+    expect(screenReaderStops(tester), before, reason: 'durak sayısı artmadı');
+    expect(
+      find.semantics.byPredicate(
+        (n) =>
+            n.getSemanticsData().flagsCollection.isLiveRegion &&
+            n.getSemanticsData().label.contains('Konuşuyor'),
+      ),
+      findsNothing,
+    );
+    expect(
+      screenReaderStops(tester).where((l) => l.contains('Konuşuyor')),
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+
+    await emit(tester, const TtsEvent(TtsEventKind.finished, 1));
+
+    expect(find.text('Konuşuyor…'), findsNothing);
+
+    handle.dispose();
+  });
+
+  testWidgets('okuma ilerleme çubuğu: oran, semantics dışı, süre yok', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+
+    await pumpHome(tester, scale: 2.0);
+    await tester.tap(find.text('Metin Oku'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    final before = screenReaderStops(tester);
+
+    await emit(tester, const TtsEvent(TtsEventKind.started));
+    await emit(tester, const TtsEvent(TtsEventKind.progress, 0.45));
+
+    final bar = tester.widget<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+
+    expect(bar.value, 0.45);
+    expect(screenReaderStops(tester), before);
+    expect(find.textContaining(RegExp(r'\d:\d\d\s*/\s*\d:\d\d')), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await emit(tester, const TtsEvent(TtsEventKind.finished, 1));
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    handle.dispose();
+  });
+}

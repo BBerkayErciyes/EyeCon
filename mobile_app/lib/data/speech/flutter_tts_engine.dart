@@ -33,6 +33,20 @@ class FlutterTtsEngine implements TtsPort {
 
   Future<void>? _configuring;
   Completer<void>? _utterance;
+  final StreamController<TtsEvent> _events = StreamController.broadcast();
+
+  @override
+  Stream<TtsEvent> get events => _events.stream;
+
+  void _emit(TtsEvent event) {
+    if (!_events.isClosed) _events.add(event);
+  }
+
+  /// Native end of an utterance (complete, cancel or error).
+  void _nativeFinished() {
+    _emit(const TtsEvent(TtsEventKind.finished, 1));
+    _finishUtterance();
+  }
 
   FlutterTtsEngine({FlutterTts? tts, TtsConfig config = const TtsConfig()})
     : _tts = tts ?? FlutterTts(),
@@ -65,9 +79,17 @@ class FlutterTtsEngine implements TtsPort {
 
   Future<void> _configure() async {
     _tts
-      ..setCompletionHandler(_finishUtterance)
-      ..setCancelHandler(_finishUtterance)
-      ..setErrorHandler((Object? _) => _finishUtterance());
+      ..setStartHandler(() => _emit(const TtsEvent(TtsEventKind.started)))
+      ..setProgressHandler((String text, int start, int end, String word) {
+        if (text.isEmpty) return;
+
+        _emit(
+          TtsEvent(TtsEventKind.progress, (end / text.length).clamp(0.0, 1.0)),
+        );
+      })
+      ..setCompletionHandler(_nativeFinished)
+      ..setCancelHandler(_nativeFinished)
+      ..setErrorHandler((Object? _) => _nativeFinished());
 
     final available = await _tts.isLanguageAvailable(_config.language);
 

@@ -6,6 +6,7 @@ import '../../application/settings/scaled_haptic_port.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../application/speech/announcement_hold.dart';
 import '../../application/speech/announcement_queue.dart';
+import '../../application/speech/speech_activity.dart';
 import '../../domain/services/obstacle_announcement_policy.dart';
 import '../app_environment.dart';
 import '../../data/speech/flutter_tts_engine.dart';
@@ -17,6 +18,22 @@ import 'pipeline_providers.dart';
 import 'search_providers.dart';
 
 final ttsProvider = Provider<TtsPort>((ref) => FlutterTtsEngine());
+
+/// Read-only speaking / progress state fed by the TTS events.
+final speechActivityProvider =
+    StateNotifierProvider<SpeechActivityNotifier, SpeechActivity>(
+      (ref) => SpeechActivityNotifier(ref.watch(ttsProvider).events),
+    );
+
+/// Is the TTS speaking right now.
+final isSpeakingProvider = Provider<bool>(
+  (ref) => ref.watch(speechActivityProvider.select((a) => a.speaking)),
+);
+
+/// Character-based reading progress, 0..1 (no durations).
+final readingProgressProvider = Provider<double>(
+  (ref) => ref.watch(speechActivityProvider.select((a) => a.progress)),
+);
 
 final announcementQueueProvider = Provider<AnnouncementQueue>((ref) {
   final queue = AnnouncementQueue(tts: ref.watch(ttsProvider));

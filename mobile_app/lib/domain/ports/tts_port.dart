@@ -11,7 +11,25 @@ enum TtsStatus {
   unavailable,
 }
 
+/// Observation events of the running utterance. Additive: speak/stop semantics
+/// are unchanged.
+enum TtsEventKind { started, progress, finished }
+
+class TtsEvent {
+  final TtsEventKind kind;
+
+  /// Share of characters spoken so far, 0..1 (no total duration exists).
+  /// 0 for `started`, 1 for `finished`.
+  final double ratio;
+
+  const TtsEvent(this.kind, [this.ratio = 0]);
+}
+
 abstract class TtsPort {
+  /// Start/progress/finish events (finish also on cancel or error). Default:
+  /// never emits.
+  Stream<TtsEvent> get events => const Stream<TtsEvent>.empty();
+
   /// Konuşma bitince tamamlanır. `stop()` çağrılırsa hemen tamamlanır.
   Future<void> speak(String text);
 
