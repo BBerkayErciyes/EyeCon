@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/onboarding/onboarding_controller.dart';
@@ -6,6 +7,13 @@ import '../application/settings/user_settings_controller.dart';
 import '../presentation/pages/home_page.dart';
 import '../presentation/pages/onboarding_page.dart';
 import 'app_theme.dart';
+
+/// App language. The resolved locale is sent to the engine, and Android
+/// TalkBack reads every label with it (`LocaleSpan`). Without an explicit
+/// Turkish locale Flutter resolves to en_US and TalkBack reads Turkish UI text
+/// with an English voice.
+const Locale eyeconLocale = Locale('tr');
+const List<Locale> eyeconSupportedLocales = [Locale('tr'), Locale('en')];
 
 class EyeConApp extends ConsumerWidget {
   const EyeConApp({super.key});
@@ -18,6 +26,9 @@ class EyeConApp extends ConsumerWidget {
 
     return MaterialApp(
       title: 'EyeCon',
+      locale: eyeconLocale,
+      supportedLocales: eyeconSupportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: themes.light,
       darkTheme: themes.dark,
