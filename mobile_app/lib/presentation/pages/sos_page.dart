@@ -110,24 +110,32 @@ class _SosPageState extends ConsumerState<SosPage> {
                       shape: BoxShape.circle,
                       color: scheme.error,
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'SOS',
-                          style: theme.displayMedium?.copyWith(
-                            color: scheme.onError,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (headline.isNotEmpty)
-                          Text(
-                            headline,
-                            style: theme.titleMedium?.copyWith(
-                              color: scheme.onError,
+                    // Large text scales shrink inside the circle instead of
+                    // overflowing it.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'SOS',
+                              style: theme.displayMedium?.copyWith(
+                                color: scheme.onError,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                          ),
-                      ],
+                            if (headline.isNotEmpty)
+                              Text(
+                                headline,
+                                style: theme.titleMedium?.copyWith(
+                                  color: scheme.onError,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
