@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../presentation/pages/sos_page.dart';
 import 'navigation_coordinator.dart';
 
 /// Screen registry: the only place that maps an intent to a widget.
 Widget screenFor(AppScreen screen) {
   switch (screen) {
     case AppScreen.sos:
-      return const _PendingScreen('SOS etkin');
+      return const SosPage();
     case AppScreen.objects:
       return const _PendingScreen('Nesne tanıma');
     case AppScreen.text:
