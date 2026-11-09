@@ -1,0 +1,26 @@
+{
+  "name": "tof_approach",
+  "description": "Saver with the documented per-side trigger (< 2.0 m, re-arm > 2.5 m, 3 s cooldown) and a left-side approach profile: far, approach, close, retreat to 2.2 m (no re-arm: no burst), back to 1.8 m (still none), out to 2.8 m (re-armed), in again (second burst). Right side stays far.",
+  "saverTrigger": true,
+  "burstFrames": 5,
+  "burstDurationMs": 1000,
+  "tofProfiles": {
+    "approach": {
+      "left": [
+        [0, 4000],
+        [2000, 1900],
+        [4000, 400],
+        [6000, 400],
+        [8000, 2200],
+        [9000, 1800],
+        [11000, 2800],
+        [13000, 1500],
+        [16000, 1500]
+      ],
+      "right": [[0, 4000]]
+    }
+  },
+  "script": [
+    { "atMs": 500, "cmd": "profile approach", "once": true }
+  ]
+}
