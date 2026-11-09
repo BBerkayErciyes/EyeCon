@@ -589,13 +589,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        // Names the dialog route, so a screen reader announces the title when
+        // it opens (the default is a generic "Alert").
+        semanticLabel: 'Kişi kaydedilsin mi?',
         title: const Text('Kişi kaydedilsin mi?'),
         content: Text(
           '${name.isEmpty ? 'Bu numara' : name} ($number) acil durum kişisi '
           'olarak kaydedilecek. SOS gönderildiğinde aranacak.',
         ),
         actions: [
+          // Saving a person is persistent and privacy sensitive: the safe
+          // choice has the initial focus, so an accidental double tap cancels.
           TextButton(
+            autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Vazgeç'),
           ),
