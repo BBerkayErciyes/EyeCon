@@ -113,5 +113,9 @@ final AutoDisposeProvider<DiagnosticsSnapshot> diagnosticsSnapshotProvider =
         captureStats: collector.captureStats,
         inferenceStats: collector.inferenceStats,
         burstStats: collector.burstStatsWithOpen,
+        barcodeScanStats: collector.barcodeScanStats,
+        barcodeScansFound: collector.barcodeScansFound,
+        productOutcomes: Map.of(collector.productOutcomes),
+        productCacheHits: collector.productCacheHits,
       );
     });

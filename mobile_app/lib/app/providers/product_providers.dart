@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/diagnostics/scan_observers.dart';
 import '../../application/product/product_lookup_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../data/mocks/mock_product_info_port.dart';
@@ -49,6 +50,7 @@ final productInfoPortProvider = Provider<ProductInfoPort>((ref) {
       userAgent: eyeconUserAgent(appVersion, ref.watch(productContactProvider)),
     ),
     cache: ref.watch(productCacheProvider),
+    onHit: () => productCacheHitObserver?.call(),
   );
 });
 

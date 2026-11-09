@@ -8,6 +8,7 @@ import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/product_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
+import 'package:mobile_app/application/diagnostics/scan_observers.dart';
 import 'package:mobile_app/application/settings/user_settings_controller.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
@@ -272,6 +273,44 @@ void main() {
         ProductLookupFailureReason.rateLimited,
       );
     });
+  });
+
+  test('observers see the scan time and the lookup outcome', () async {
+    final scans = <bool>[];
+    final outcomes = <ProductLookupOutcome>[];
+
+    barcodeScanObserver = (elapsed, found) => scans.add(found);
+    productLookupObserver = outcomes.add;
+    addTearDown(() {
+      barcodeScanObserver = null;
+      productLookupObserver = null;
+    });
+
+    port.result = const ProductFound(barcode: '8690000000011', name: 'X');
+    await start();
+
+    await controller().readText();
+    await drain();
+
+    expect(scans, [true]);
+    expect(outcomes, [ProductLookupOutcome.found]);
+  });
+
+  test('timeout is observed as a timeout outcome', () async {
+    final outcomes = <ProductLookupOutcome>[];
+
+    productLookupObserver = outcomes.add;
+    addTearDown(() => productLookupObserver = null);
+    TextReadingController.lookupTimeout = const Duration(milliseconds: 30);
+    port.gate = Completer<ProductInfoResult>();
+    await start();
+
+    await controller().readText();
+    await drain();
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    await drain();
+
+    expect(outcomes, [ProductLookupOutcome.timeout]);
   });
 }
 

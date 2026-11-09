@@ -8,6 +8,7 @@ import '../../domain/ports/device_ports.dart';
 import '../capture/capture_frame.dart';
 import '../sos/sos_controller.dart';
 import 'rolling_stats.dart';
+import 'scan_observers.dart';
 
 /// One line of the developer event log.
 class DiagnosticsEntry {
@@ -109,6 +110,10 @@ class DiagnosticsSnapshot {
   final CaptureStats captureStats;
   final RollingStats inferenceStats;
   final RollingStats burstStats;
+  final RollingStats barcodeScanStats;
+  final int barcodeScansFound;
+  final Map<ProductLookupOutcome, int> productOutcomes;
+  final int productCacheHits;
 
   const DiagnosticsSnapshot({
     this.connection = 'bilinmiyor',
@@ -136,7 +141,22 @@ class DiagnosticsSnapshot {
     this.captureStats = const CaptureStats(),
     this.inferenceStats = const RollingStats.empty(),
     this.burstStats = const RollingStats.empty(),
+    this.barcodeScanStats = const RollingStats.empty(),
+    this.barcodeScansFound = 0,
+    this.productOutcomes = const {},
+    this.productCacheHits = 0,
   });
+
+  int productOutcome(ProductLookupOutcome o) => productOutcomes[o] ?? 0;
+
+  /// One line, counts only (no barcode numbers).
+  String get productCountersText =>
+      'bulundu ${productOutcome(ProductLookupOutcome.found)}, '
+      'bulunamadı ${productOutcome(ProductLookupOutcome.notFound)}, '
+      'ağ yok ${productOutcome(ProductLookupOutcome.networkUnavailable)}, '
+      'zaman aşımı ${productOutcome(ProductLookupOutcome.timeout)}, '
+      'diğer hata ${productOutcome(ProductLookupOutcome.otherFailure)}, '
+      'önbellek isabeti $productCacheHits';
 
   /// FRAME_DONE sent per received frame (null before the first frame). Burst
   /// boundaries are not observable: frames do not carry the burst flags.
@@ -170,6 +190,8 @@ class DiagnosticsSnapshot {
       'FRAME_DONE/kare: $frameDoneRatioText',
       'Çıkarım süresi (ms): ${inferenceStats.summary()}',
       'Burst başına kare: ${burstStats.summary()}',
+      'Barkod tarama (ms): ${barcodeScanStats.summary()}, bulunan $barcodeScansFound',
+      'Ürün sorgusu: $productCountersText',
     ].join('\n'),
   );
 }
@@ -181,6 +203,12 @@ class DiagnosticsCollector {
   final DiagnosticsCounters counters = DiagnosticsCounters();
   CaptureStats captureStats = const CaptureStats();
   RollingStats burstStats = const RollingStats.empty();
+  RollingStats barcodeScanStats = const RollingStats.empty();
+  int barcodeScansFound = 0;
+
+  /// Product lookup outcome counters (no barcode numbers).
+  final Map<ProductLookupOutcome, int> productOutcomes = {};
+  int productCacheHits = 0;
 
   /// Frames of the burst in progress (0 = none). Observation only.
   int openBurstFrames = 0;
@@ -270,6 +298,14 @@ class DiagnosticsCollector {
       );
     }
 
+    barcodeScanObserver = (elapsed, found) {
+      barcodeScanStats = barcodeScanStats.add(elapsed.inMilliseconds);
+      if (found) barcodeScansFound++;
+    };
+    productLookupObserver = (outcome) =>
+        productOutcomes.update(outcome, (n) => n + 1, ifAbsent: () => 1);
+    productCacheHitObserver = () => productCacheHits++;
+
     captureObserver = (elapsed, timedOut) {
       captureStats = captureStats.record(elapsed, timedOut: timedOut);
 
@@ -318,6 +354,10 @@ class DiagnosticsCollector {
     captureStats = const CaptureStats();
     inferenceStats = const RollingStats.empty();
     burstStats = const RollingStats.empty();
+    barcodeScanStats = const RollingStats.empty();
+    barcodeScansFound = 0;
+    productOutcomes.clear();
+    productCacheHits = 0;
     openBurstFrames = 0;
     frameDoneBase = link?.frameDoneSent ?? 0;
     unknownBase = link?.unknownMessages ?? 0;
@@ -326,6 +366,9 @@ class DiagnosticsCollector {
 
   Future<void> dispose() async {
     captureObserver = null;
+    barcodeScanObserver = null;
+    productLookupObserver = null;
+    productCacheHitObserver = null;
     for (final s in _subs) {
       await s.cancel();
     }

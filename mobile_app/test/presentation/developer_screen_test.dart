@@ -13,6 +13,7 @@ import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/capture/capture_frame.dart';
+import 'package:mobile_app/application/diagnostics/scan_observers.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
@@ -294,6 +295,34 @@ void main() {
       expect(clipboard, contains('Yakalama istatistiği: 1 yakalama'));
       expect(clipboard, contains('Yakalama süresi (ms): n=1 min=1200'));
       expect(clipboard, contains('Çıkarım süresi (ms): veri yok'));
+    });
+
+    testWidgets('barkod tarama süresi ve ürün sorgusu sayaçları görünür', (
+      tester,
+    ) async {
+      await pump(tester, const DiagnosticsPage(), scale: 2.0);
+
+      barcodeScanObserver!(const Duration(milliseconds: 90), true);
+      productLookupObserver!(ProductLookupOutcome.found);
+      productCacheHitObserver!();
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.scrollUntilVisible(
+        find.textContaining('Ürün sorgusu:'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(
+        find.textContaining('Barkod tarama (ms): n=1 min=90'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Ürün sorgusu: bulundu 1'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('önbellek isabeti 1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('mock ortamında yeniden dene düğmesi yok', (tester) async {
