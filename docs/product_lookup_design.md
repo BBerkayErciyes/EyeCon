@@ -82,6 +82,9 @@ Verilmezse yer tutucu (`contact-placeholder@example.invalid`) kalır ve özellik
 - **Gözlem:** Geliştirici ekranında barkod tarama süresi (RollingStats) ve ürün sorgusu sayaçları (bulundu, bulunamadı, ağ yok, zaman aşımı, diğer hata,
   önbellek isabeti). Barkod numarası kaydedilmez.
 
+## Barkod numarası nerede saklanır
+Barkod numarası **yalnız `RecognitionRecord`** içindedir ("Son sonuç / Tekrar oku" kullanır; `text_reading_controller.dart:149`). **EventLog'da yoktur**: tam, kısaltılmış ya da özet olarak yazılmaz; yalnız tür (`barcode`), biçim, uzunluk ve ürün sorgusu sonuç sınıfı (`disabled`, `found`, `notFound`, `networkUnavailable`, `timeout`, `otherFailure`) yazılır (`text_reading_controller.dart:225`; test: `test/application/event_log_barcode_test.dart`). Metrics günlüğünde, geliştirici ekranı günlüğünde ve dışa aktarımda da yoktur. Önbellekte (`ProductCache`) barkod, ürün kaydının anahtarı olarak telefonda tutulur ve dışarı aktarılmaz.
+
 ## Kapsam dışı
 - Sorgu sonucu için ayrı tam ekran, geçmiş listesi ve önbellek temizleme düğmesi.
 - İlaç barkodları, Türkiye'ye özel ürün kaynakları (Open Food Facts'te Türkiye kapsamı bilinmiyor, **doğrulanmadı**).
