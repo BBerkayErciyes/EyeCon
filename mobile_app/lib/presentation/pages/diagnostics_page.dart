@@ -159,7 +159,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               style: style,
             ),
             Text(
-              'Burst başına kare: veri yok (kare bayrakları taşınmıyor)',
+              'Burst başına kare: ${snapshot.burstStats.summary()}',
               style: style,
             ),
             Padding(
