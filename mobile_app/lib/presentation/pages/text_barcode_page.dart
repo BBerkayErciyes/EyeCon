@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers/speech_providers.dart';
+import '../../application/activity/recent_activity_controller.dart';
+import '../../application/text/text_reading_controller.dart';
+import '../../domain/entities/persistence.dart';
+import '../../domain/services/activity_text.dart';
+import '../widgets/read_text_section.dart';
+
+/// Pure: the status line under the title (null = nothing to say yet).
+String? textBarcodeStatus(TextReadingState state) {
+  if (state.isBusy) return 'Okunuyor…';
+
+  if (state.phase == TextReadingPhase.done && state.text.isNotEmpty) {
+    return state.kind == RecognitionKind.barcode
+        ? 'Barkod bulundu'
+        : 'Basılı metin bulundu';
+  }
+
+  return null;
+}
+
+/// UI-04 "Metin ve barkod": shown by the navigation coordinator while a text or
+/// barcode reading runs and for a short hold afterwards. The text, product
+/// result and "no barcode in view" line come from [ReadingResultCard] (the
+/// existing barcode-first flow). The barcode number is shown here because the
+/// user scanned it; it is never written to a log.
+///
+/// Reading progress is the share of characters spoken (no durations exist), so
+/// no "0:04 / 0:09" time is invented; it is visual only (no live region).
+class TextBarcodePage extends ConsumerWidget {
+  const TextBarcodePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reading = ref.watch(textReadingControllerProvider);
+    final last = ref.watch(
+      recentActivityControllerProvider.select((s) => s.lastResult),
+    );
+    final speaking = ref.watch(isReadingTextProvider);
+    final progress = ref.watch(readingProgressProvider);
+    final status = textBarcodeStatus(reading);
+    final theme = Theme.of(context).textTheme;
+    final source =
+        last != null &&
+            (last.kind == RecognitionKind.text ||
+                last.kind == RecognitionKind.barcode)
+        ? recognitionSourceLabel(last.trigger)
+        : null;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Metin ve barkod')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (source != null)
+              Semantics(
+                container: true,
+                label: source,
+                child: ExcludeSemantics(child: Chip(label: Text(source))),
+              ),
+            if (status != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: status,
+                  child: ExcludeSemantics(
+                    child: Text(status, style: theme.titleLarge),
+                  ),
+                ),
+              ),
+            if (reading.text.isNotEmpty || reading.message != null)
+              ReadingResultCard(state: reading)
+            else if (!reading.isBusy)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text('Henüz okuma yok.', style: theme.bodyLarge),
+              ),
+            if (speaking && reading.text.isNotEmpty)
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Sesli okunuyor · %${(progress * 100).round()}',
+                    style: theme.bodyLarge,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
