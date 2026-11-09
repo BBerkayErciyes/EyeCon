@@ -39,7 +39,7 @@ class ReadTextSection extends ConsumerWidget {
               : null,
         ),
         if (reading.text.isNotEmpty || reading.message != null)
-          _ResultCard(state: reading),
+          ReadingResultCard(state: reading),
       ],
     );
   }
@@ -49,10 +49,11 @@ class ReadTextSection extends ConsumerWidget {
 /// tried first and the barcode on the same frame, so this means both failed.
 const String _notFoundMessage = 'Metin bulunamadı.';
 
-class _ResultCard extends ConsumerWidget {
+/// Result card shared by the home reading section and the UI-04 screen.
+class ReadingResultCard extends ConsumerWidget {
   final TextReadingState state;
 
-  const _ResultCard({required this.state});
+  const ReadingResultCard({super.key, required this.state});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
