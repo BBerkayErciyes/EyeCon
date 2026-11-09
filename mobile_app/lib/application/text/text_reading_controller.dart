@@ -11,6 +11,7 @@ import '../../app/providers/product_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../capture/capture_frame.dart';
+import '../diagnostics/scan_observers.dart';
 import '../product/product_lookup_controller.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/camera_frame.dart';
@@ -188,14 +189,18 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   /// Karede barkod arar; hata "bulunamadı" sayılır (OCR'a düşülür).
   Future<BarcodeResult?> _tryBarcode(CameraFrame frame) async {
+    final watch = Stopwatch()..start();
+
     try {
       final found = await ref.read(barcodeReaderProvider).read(frame.jpegBytes);
 
       _log('barkod adayı=${found.length}');
+      barcodeScanObserver?.call(watch.elapsed, found.isNotEmpty);
 
       return found.isEmpty ? null : found.first;
     } catch (error) {
       _log('barkod HATA $error');
+      barcodeScanObserver?.call(watch.elapsed, false);
 
       return null;
     }
@@ -294,6 +299,8 @@ class TextReadingController extends Notifier<TextReadingState> {
 
       if (outcome == null) return null;
 
+      productLookupObserver?.call(_outcomeOf(outcome.result));
+
       // Only update the card if no newer reading replaced this one.
       if (identical(state, shown)) {
         state = TextReadingState(
@@ -306,11 +313,26 @@ class TextReadingController extends Notifier<TextReadingState> {
 
       return outcome.speech;
     } on TimeoutException {
+      productLookupObserver?.call(ProductLookupOutcome.timeout);
+
       return lookupTimeoutSpeech;
     } catch (_) {
+      productLookupObserver?.call(ProductLookupOutcome.otherFailure);
+
       return lookupTimeoutSpeech;
     }
   }
+
+  static ProductLookupOutcome _outcomeOf(ProductInfoResult result) =>
+      switch (result) {
+        ProductFound() => ProductLookupOutcome.found,
+        ProductNotFound() => ProductLookupOutcome.notFound,
+        ProductNetworkUnavailable() => ProductLookupOutcome.networkUnavailable,
+        ProductLookupFailure(:final reason) =>
+          reason == ProductLookupFailureReason.timeout
+              ? ProductLookupOutcome.timeout
+              : ProductLookupOutcome.otherFailure,
+      };
 
   void _speakThenRelease(
     String text,

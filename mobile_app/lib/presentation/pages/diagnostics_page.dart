@@ -162,6 +162,15 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
               'Burst başına kare: ${snapshot.burstStats.summary()}',
               style: style,
             ),
+            Text(
+              'Barkod tarama (ms): ${snapshot.barcodeScanStats.summary()}, '
+              'bulunan ${snapshot.barcodeScansFound}',
+              style: style,
+            ),
+            Text(
+              'Ürün sorgusu: ${snapshot.productCountersText}',
+              style: style,
+            ),
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: OutlinedButton(

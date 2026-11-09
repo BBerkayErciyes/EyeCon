@@ -16,12 +16,15 @@ class CachedProductInfo implements ProductInfoPort {
   final ProductInfoPort _source;
   final ProductCacheRepository _cache;
   final DateTime Function() _clock;
+  final void Function()? _onHit;
 
   CachedProductInfo({
     required ProductInfoPort source,
     required ProductCacheRepository cache,
     DateTime Function()? clock,
-  }) : _source = source,
+    void Function()? onHit,
+  }) : _onHit = onHit,
+       _source = source,
        _cache = cache,
        _clock = clock ?? DateTime.now;
 
@@ -36,7 +39,11 @@ class CachedProductInfo implements ProductInfoPort {
       if (hit != null) {
         final ttl = hit.result is ProductFound ? foundTtl : notFoundTtl;
 
-        if (now.difference(hit.storedAt) < ttl) return hit.result;
+        if (now.difference(hit.storedAt) < ttl) {
+          _onHit?.call();
+
+          return hit.result;
+        }
       }
     } catch (_) {
       // A broken cache must not block the lookup.
