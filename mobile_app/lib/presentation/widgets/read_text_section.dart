@@ -106,7 +106,10 @@ class _ResultCard extends ConsumerWidget {
               ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: LinearProgressIndicator(value: progress, minHeight: 6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                  ),
                 ),
               ),
             if (state.text.isEmpty && state.message == _notFoundMessage)
