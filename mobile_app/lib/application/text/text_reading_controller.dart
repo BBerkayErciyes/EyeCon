@@ -20,6 +20,29 @@ import '../../domain/entities/product_info.dart';
 import '../../domain/ports/barcode_reader_port.dart';
 import '../../domain/ports/device_ports.dart';
 
+/// Barcode scan attempts of ONE reading: the first frame, then (only while no
+/// barcode was found) up to [maxFrames] frames in total within [budget]. One
+/// frame is in flight at a time; [spacing] lets the camera refocus between
+/// frames. All numbers live here (tests shorten them).
+class BarcodeScanPolicy {
+  final int maxFrames;
+  final Duration spacing;
+  final Duration budget;
+
+  const BarcodeScanPolicy({
+    this.maxFrames = 3,
+    this.spacing = const Duration(milliseconds: 450),
+    this.budget = const Duration(milliseconds: 1500),
+  });
+
+  /// The old behaviour: a single frame, no retry.
+  static const BarcodeScanPolicy single = BarcodeScanPolicy(
+    maxFrames: 1,
+    spacing: Duration.zero,
+    budget: Duration.zero,
+  );
+}
+
 enum TextReadingPhase { idle, capturing, recognizing, done, failed }
 
 class TextReadingState {
@@ -71,6 +94,9 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
 
+  /// Barcode retry policy (see [BarcodeScanPolicy]).
+  static BarcodeScanPolicy barcodePolicy = const BarcodeScanPolicy();
+
   /// Okuma bitmeden tutma sonsuza dek açık kalmasın diye üst sınır.
   static Duration maxReadingTime = const Duration(seconds: 120);
 
@@ -103,7 +129,7 @@ class TextReadingController extends Notifier<TextReadingState> {
 
     try {
       // İstek kimliğiyle eşleşen kare beklenir; akıştaki kare yanlışlıkla okunmaz.
-      final frame = await captureFrame(
+      var frame = await captureFrame(
         ref.read(frameSourceProvider),
         CaptureResolution.svga,
         timeout: frameTimeout,
@@ -112,8 +138,42 @@ class TextReadingController extends Notifier<TextReadingState> {
       state = const TextReadingState(phase: TextReadingPhase.recognizing);
 
       // Barcode first: when the frame has a barcode/QR, only that is spoken and
-      // the OCR text around it (labels, small print) is not read.
-      final barcode = await _tryBarcode(frame);
+      // the OCR text around it (labels, small print) is not read. No barcode on
+      // the first frame: a few more frames (one in flight at a time, within the
+      // policy's time budget); then the usual OCR runs on the last frame.
+      final policy = barcodePolicy;
+      final started = Stopwatch()..start();
+      BarcodeResult? hit = await _tryBarcode(frame);
+      var scanned = 1;
+
+      while (hit == null && scanned < policy.maxFrames) {
+        final left = policy.budget - started.elapsed - policy.spacing;
+
+        if (left <= Duration.zero) break;
+
+        await Future<void>.delayed(policy.spacing);
+
+        try {
+          frame = await captureFrame(
+            ref.read(frameSourceProvider),
+            CaptureResolution.svga,
+            timeout: left < frameTimeout ? left : frameTimeout,
+          );
+        } on TimeoutException {
+          break;
+        }
+
+        scanned++;
+        hit = await _tryBarcode(frame);
+      }
+
+      if (scanned > 1) {
+        _log(
+          'barkod kare=$scanned bulundu=${hit != null} ${started.elapsedMilliseconds}ms',
+        );
+      }
+
+      final barcode = hit;
 
       if (barcode != null) {
         final spoken = _barcodeSpeech(barcode);

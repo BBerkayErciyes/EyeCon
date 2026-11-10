@@ -41,7 +41,16 @@ abstract class PhoneCameraDriver {
   CameraController? get previewController;
 }
 
-class CameraPackageDriver implements PhoneCameraDriver {
+/// Optional driver capability: put the camera in auto focus / auto exposure and
+/// give it a moment to settle before a still that must be sharp (text/barcode).
+abstract class FocusSettling {
+  Future<void> settleFocus();
+}
+
+/// How long the camera gets to refocus before a text/barcode still.
+const Duration kFocusSettleTime = Duration(milliseconds: 300);
+
+class CameraPackageDriver implements PhoneCameraDriver, FocusSettling {
   final ResolutionPreset preset;
 
   CameraController? _controller;
@@ -90,6 +99,7 @@ class CameraPackageDriver implements PhoneCameraDriver {
       // değil ekranla aynı (dikey) yönde sabitlenir. Böylece EXIF/piksel yönü
       // her zaman öngörülebilir olur.
       await controller.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      await _autoFocusAndExposure(controller);
     } on CameraException catch (error) {
       await controller.dispose();
 
@@ -104,6 +114,28 @@ class CameraPackageDriver implements PhoneCameraDriver {
 
     _sensorOrientation = back.sensorOrientation;
     _controller = controller;
+  }
+
+  /// Auto focus + auto exposure, set explicitly. A device that does not support
+  /// a mode keeps its default (the call is skipped, nothing fails).
+  static Future<void> _autoFocusAndExposure(CameraController controller) async {
+    try {
+      await controller.setFocusMode(FocusMode.auto);
+    } catch (_) {}
+
+    try {
+      await controller.setExposureMode(ExposureMode.auto);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> settleFocus() async {
+    final controller = _controller;
+
+    if (controller == null) return;
+
+    await _autoFocusAndExposure(controller);
+    await Future<void>.delayed(kFocusSettleTime);
   }
 
   @override
@@ -256,6 +288,16 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
   @override
   Future<int?> requestCapture(CaptureResolution resolution) async {
     if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
+
+    // Text/barcode stills (svga request) get a short refocus first; object
+    // recognition (vga) does not wait.
+    final driver = _driver;
+
+    if (resolution == CaptureResolution.svga && driver is FocusSettling) {
+      await (driver as FocusSettling).settleFocus();
+
+      if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
+    }
 
     if (!_capturing) await _captureAndEmit();
 
