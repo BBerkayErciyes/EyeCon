@@ -105,26 +105,29 @@ void main() {
     container.dispose();
   });
 
-  test('found with allergens: quick ack, then ONE product announcement', () async {
-    port.result = const ProductFound(
-      barcode: '8690000000011',
-      name: 'Çikolata',
-      allergenTags: ['en:milk', 'en:gluten'],
-    );
-    await start();
+  test(
+    'found with allergens: quick ack, then ONE product announcement',
+    () async {
+      port.result = const ProductFound(
+        barcode: '8690000000011',
+        name: 'Çikolata',
+        allergenTags: ['en:milk', 'en:gluten'],
+      );
+      await start();
 
-    await controller().readText();
-    await drain();
+      await controller().readText();
+      await drain();
 
-    expect(port.asked, ['8690000000011']);
-    expect(tts.spoken, [
-      'Barkod okundu, ürün aranıyor.',
-      'Çikolata. Alerjen: süt, gluten. '
-          'Veri topluluk kaynaklıdır, etiketi kontrol edin.',
-    ]);
-    expect((current().product as ProductFound).name, 'Çikolata');
-    expect(current().kind, RecognitionKind.barcode);
-  });
+      expect(port.asked, ['8690000000011']);
+      expect(tts.spoken, [
+        'Barkod okundu, ürün aranıyor.',
+        'Çikolata. Alerjen: süt, gluten. '
+            'Veri topluluk kaynaklıdır, etiketi kontrol edin.',
+      ]);
+      expect((current().product as ProductFound).name, 'Çikolata');
+      expect(current().kind, RecognitionKind.barcode);
+    },
+  );
 
   test('profile match is spoken first ("Dikkat")', () async {
     port.result = const ProductFound(
@@ -198,16 +201,19 @@ void main() {
     expect(current().product, isNull);
   });
 
-  test('not configured: current barcode behaviour, port never called', () async {
-    configured = false;
-    await start();
+  test(
+    'not configured: current barcode behaviour, port never called',
+    () async {
+      configured = false;
+      await start();
 
-    await controller().readText();
-    await drain();
+      await controller().readText();
+      await drain();
 
-    expect(port.asked, isEmpty);
-    expect(tts.spoken, ['Barkod: 8 6 9 0 0 0 0 0 0 0 0 1 1']);
-  });
+      expect(port.asked, isEmpty);
+      expect(tts.spoken, ['Barkod: 8 6 9 0 0 0 0 0 0 0 0 1 1']);
+    },
+  );
 
   test('QR code and non-numeric values are never sent', () async {
     barcodes.result = const [
@@ -241,18 +247,24 @@ void main() {
   });
 
   group('rate limit and cache through the real port stack', () {
-    test('cache hit: the HTTP client is asked once for the same barcode', () async {
-      final http = _CountingHttp();
-      final cached = CachedProductInfo(
-        source: OpenFoodFactsAdapter(http: http, userAgent: 'EyeCon/test (x)'),
-        cache: InMemoryProductCache(),
-      );
+    test(
+      'cache hit: the HTTP client is asked once for the same barcode',
+      () async {
+        final http = _CountingHttp();
+        final cached = CachedProductInfo(
+          source: OpenFoodFactsAdapter(
+            http: http,
+            userAgent: 'EyeCon/test (x)',
+          ),
+          cache: InMemoryProductCache(),
+        );
 
-      await cached.lookup('8690000000011');
-      await cached.lookup('8690000000011');
+        await cached.lookup('8690000000011');
+        await cached.lookup('8690000000011');
 
-      expect(http.calls, 1);
-    });
+        expect(http.calls, 1);
+      },
+    );
 
     test('11th distinct query in a minute is refused locally', () async {
       final http = _CountingHttp();
@@ -311,6 +323,59 @@ void main() {
     await drain();
 
     expect(outcomes, [ProductLookupOutcome.timeout]);
+  });
+
+  test(
+    'lookup off + allergens chosen: says the lookup is off, never "safe"',
+    () async {
+      await start(lookupOn: false, profile: ['en:milk']);
+
+      await controller().readText();
+      await drain();
+
+      expect(port.asked, isEmpty);
+      expect(tts.spoken, [
+        'Barkod: 8 6 9 0 0 0 0 0 0 0 0 1 1 '
+            'Ürün bilgisi sorgusu kapalı; alerjenleri etiketten kontrol edin.',
+      ]);
+      expect(
+        tts.spoken.join(' '),
+        isNot(matches(RegExp('içermiyor|güvenli|güvende|alerjensiz'))),
+      );
+    },
+  );
+
+  test('lookup not configured + allergens chosen: same note', () async {
+    configured = false;
+    await start(profile: ['en:gluten']);
+
+    await controller().readText();
+    await drain();
+
+    expect(port.asked, isEmpty);
+    expect(tts.spoken.single, endsWith('etiketten kontrol edin.'));
+  });
+
+  test('lookup off, no allergens chosen: unchanged (no note)', () async {
+    await start(lookupOn: false);
+
+    await controller().readText();
+    await drain();
+
+    expect(tts.spoken, ['Barkod: 8 6 9 0 0 0 0 0 0 0 0 1 1']);
+  });
+
+  test('lookup off + allergens chosen, QR code: no product note', () async {
+    barcodes.result = const [BarcodeResult(value: '1234567', format: 'qrCode')];
+    await start(lookupOn: false, profile: ['en:milk']);
+
+    await controller().readText();
+    await drain();
+
+    expect(
+      tts.spoken.join(' '),
+      isNot(contains('Ürün bilgisi sorgusu kapalı')),
+    );
   });
 }
 
