@@ -7,6 +7,7 @@ import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
+import 'package:mobile_app/application/diagnostics/diagnostics.dart';
 import 'package:mobile_app/application/diagnostics/scan_observers.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
@@ -41,6 +42,7 @@ void main() {
   late ProviderContainer container;
   late int requests;
   late bool answerRequests;
+  late List<String> logs;
 
   Future<void> read() async {
     await container.read(textReadingControllerProvider.notifier).readText();
@@ -50,7 +52,7 @@ void main() {
   void make(_SeqBarcodes barcodes) {
     container = ProviderContainer(
       overrides: [
-        metricsLogProvider.overrideWithValue((_) {}),
+        metricsLogProvider.overrideWithValue(logs.add),
         barcodeReaderProvider.overrideWithValue(barcodes),
         eventLogRepositoryProvider.overrideWithValue(eventLog),
         recognitionRepositoryProvider.overrideWithValue(
@@ -65,6 +67,7 @@ void main() {
 
   setUp(() {
     requests = 0;
+    logs = [];
     answerRequests = true;
     frames = FakeFrameSource();
     // Every request answers with a frame whose bytes are its request number.
@@ -88,6 +91,7 @@ void main() {
     TextReadingController.barcodePolicy = BarcodeScanPolicy.single;
     TextReadingController.frameTimeout = const Duration(seconds: 4);
     barcodeScanObserver = null;
+    barcodeSessionObserver = null;
     container.dispose();
   });
 
@@ -231,5 +235,91 @@ void main() {
     });
     expect(payloads.single.values.join(), isNot(contains('12345')));
     expect(tts.spoken.join(' '), isNot(contains('alerjen')));
+  });
+
+  test(
+    '[BARCODE] log: one line per attempt and a session line, no values',
+    () async {
+      BarcodeSession? seen;
+
+      barcodeSessionObserver = (s) => seen = s;
+
+      make(
+        _SeqBarcodes([
+          const [],
+          const [BarcodeResult(value: '8690000000001', format: 'ean13')],
+        ]),
+      );
+      await read();
+
+      final lines = logs.where((l) => l.startsWith('[BARCODE]')).toList();
+
+      expect(lines.length, 3, reason: '2 attempts + session summary');
+      expect(
+        lines[0],
+        matches(
+          RegExp(
+            r'^\[BARCODE\] oturum=\d+ deneme=1/3 kare=640x480 yakalama_ms=\d+ '
+            r'tarama_ms=\d+ sonuc=yok$',
+          ),
+        ),
+      );
+      expect(lines[1], contains('deneme=2/3'));
+      expect(lines[1], endsWith('sonuc=bulundu'));
+      expect(
+        lines[2],
+        matches(
+          RegExp(
+            r'^\[BARCODE\] oturum=\d+ sonuc=bulundu deneme_sayisi=2 toplam_ms=\d+$',
+          ),
+        ),
+      );
+      // Privacy: no value, no URL, no path.
+      final all = lines.join(' | ');
+
+      expect(all, isNot(contains('8690000000001')));
+      expect(all, isNot(contains('http')));
+      expect(all, isNot(contains(RegExp(r'/[A-Za-z_.]'))), reason: 'no path');
+      expect(all, isNot(contains(String.fromCharCode(92))));
+      expect(seen!.attempts, 2);
+      expect(seen!.found, isTrue);
+      expect('${seen!.width}x${seen!.height}', '640x480');
+      expect(
+        (await eventLog.recent()).every(
+          (e) => !e.toString().contains('BARCODE'),
+        ),
+        isTrue,
+        reason: 'nothing goes to the EventLog',
+      );
+    },
+  );
+
+  test('[BARCODE] log marks a scan error and a miss', () async {
+    final barcodes = _SeqBarcodes(const [])..failWith = StateError('x');
+
+    make(barcodes);
+    await read();
+
+    final lines = logs.where((l) => l.startsWith('[BARCODE]')).toList();
+
+    expect(lines.first, endsWith('sonuc=hata'));
+    expect(lines.last, contains('sonuc=yok deneme_sayisi=3'));
+  });
+
+  test('snapshot shows the last capture size and the last session', () {
+    const snapshot = DiagnosticsSnapshot(
+      lastBarcodeSession: BarcodeSession(
+        attempts: 2,
+        found: true,
+        totalMs: 900,
+        width: 1280,
+        height: 720,
+      ),
+    );
+
+    expect(snapshot.lastCaptureSizeText, '1280x720');
+    expect(snapshot.lastSessionText, '2 deneme, bulundu, 900 ms');
+    expect(snapshot.export(), contains('Son yakalama çözünürlüğü: 1280x720'));
+    expect(const DiagnosticsSnapshot().lastSessionText, 'veri yok');
   });
 }
