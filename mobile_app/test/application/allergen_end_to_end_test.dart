@@ -71,7 +71,7 @@ void main() {
     expect(text, noSafeClaim());
   });
 
-  test('matching trace: "izi olabilir"', () async {
+  test('matching trace: "izi içerebilir"', () async {
     http.response = ProductHttpResponse(
       200,
       _json('["en:gluten"]', '["en:nuts"]'),
@@ -79,7 +79,12 @@ void main() {
 
     final text = await speak(on: true, profile: ['en:nuts']);
 
-    expect(text, startsWith('Dikkat: kuruyemiş izi olabilir.'));
+    expect(
+      text,
+      startsWith(
+        'Dikkat: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...) izi içerebilir.',
+      ),
+    );
     expect(text, noSafeClaim());
   });
 

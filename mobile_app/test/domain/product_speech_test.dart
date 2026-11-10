@@ -41,17 +41,23 @@ void main() {
       expect(allergenLabelTr('en:milk'), 'süt');
       expect(allergenLabelTr('en:gluten'), 'gluten');
       expect(allergenLabelTr('en:eggs'), 'yumurta');
-      expect(allergenLabelTr('en:peanuts'), 'fıstık');
-      expect(allergenLabelTr('en:nuts'), 'kuruyemiş');
+      expect(allergenLabelTr('en:peanuts'), 'yer fıstığı');
+      expect(
+        allergenLabelTr('en:nuts'),
+        'sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...)',
+      );
       expect(allergenLabelTr('en:soybeans'), 'soya');
       expect(allergenLabelTr('en:fish'), 'balık');
-      expect(allergenLabelTr('en:crustaceans'), 'kabuklu deniz ürünü');
+      expect(allergenLabelTr('en:crustaceans'), 'kabuklu deniz ürünleri');
       expect(allergenLabelTr('en:sesame-seeds'), 'susam');
       expect(allergenLabelTr('en:mustard'), 'hardal');
       expect(allergenLabelTr('en:celery'), 'kereviz');
       expect(allergenLabelTr('en:lupin'), 'acı bakla');
-      expect(allergenLabelTr('en:molluscs'), 'yumuşakça');
-      expect(allergenLabelTr('en:sulphur-dioxide-and-sulphites'), 'sülfit');
+      expect(allergenLabelTr('en:molluscs'), 'yumuşakçalar');
+      expect(
+        allergenLabelTr('en:sulphur-dioxide-and-sulphites'),
+        'sülfit (kükürt dioksit)',
+      );
     });
 
     test('unknown tag is read as "diğer: <ham>"', () {
@@ -76,13 +82,15 @@ void main() {
       );
     });
 
-    test('2) found + empty allergens: "bilgisi bulunamadı", never "içermiyor"',
-        () {
-      expect(
-        productSpeech(noAllergenData),
-        'Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
-      );
-    });
+    test(
+      '2) found + empty allergens: "bilgisi bulunamadı", never "içermiyor"',
+      () {
+        expect(
+          productSpeech(noAllergenData),
+          'Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
+        );
+      },
+    );
 
     test('3) not found', () {
       expect(productSpeech(const ProductNotFound()), 'Ürün veritabanında yok.');
@@ -105,15 +113,14 @@ void main() {
     test('5a) trace match is worded as a trace', () {
       expect(
         productSpeech(withAllergens, allergenProfile: ['en:nuts']),
-        startsWith('Dikkat: kuruyemiş izi olabilir. Çikolata.'),
+        startsWith(
+          'Dikkat: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...) izi içerebilir. Çikolata.',
+        ),
       );
     });
 
     test('5b) no match: guarantee disclaimer', () {
-      final text = productSpeech(
-        withAllergens,
-        allergenProfile: ['en:eggs'],
-      );
+      final text = productSpeech(withAllergens, allergenProfile: ['en:eggs']);
 
       expect(
         text,
