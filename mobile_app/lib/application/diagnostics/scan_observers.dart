@@ -15,6 +15,27 @@ enum ProductLookupOutcome {
 /// was found.
 void Function(Duration elapsed, bool found)? barcodeScanObserver;
 
+/// One barcode/text reading session (all attempts of one button press).
+class BarcodeSession {
+  final int attempts;
+  final bool found;
+  final int totalMs;
+
+  /// Size of the last captured frame.
+  final int width;
+  final int height;
+
+  const BarcodeSession({
+    required this.attempts,
+    required this.found,
+    required this.totalMs,
+    required this.width,
+    required this.height,
+  });
+}
+
+void Function(BarcodeSession session)? barcodeSessionObserver;
+
 /// One finished product lookup.
 void Function(ProductLookupOutcome outcome)? productLookupObserver;
 

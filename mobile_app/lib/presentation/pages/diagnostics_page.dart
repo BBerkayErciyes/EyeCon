@@ -191,6 +191,11 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 style: style,
               ),
               Text(
+                'Son yakalama çözünürlüğü: ${snapshot.lastCaptureSizeText}',
+                style: style,
+              ),
+              Text('Son oturum: ${snapshot.lastSessionText}', style: style),
+              Text(
                 'Ürün sorgusu: ${snapshot.productCountersText}',
                 style: style,
               ),

@@ -114,6 +114,7 @@ class DiagnosticsSnapshot {
   final int barcodeScansFound;
   final Map<ProductLookupOutcome, int> productOutcomes;
   final int productCacheHits;
+  final BarcodeSession? lastBarcodeSession;
 
   const DiagnosticsSnapshot({
     this.connection = 'bilinmiyor',
@@ -145,11 +146,27 @@ class DiagnosticsSnapshot {
     this.barcodeScansFound = 0,
     this.productOutcomes = const {},
     this.productCacheHits = 0,
+    this.lastBarcodeSession,
   });
 
   /// Frames given to the barcode scanner since the last reset (the stats window
   /// only keeps the latest samples). No barcode data.
   int get barcodeFramesScanned => barcodeScanStats.totalAdded;
+
+  String get lastCaptureSizeText {
+    final s = lastBarcodeSession;
+
+    return s == null ? 'veri yok' : '${s.width}x${s.height}';
+  }
+
+  String get lastSessionText {
+    final s = lastBarcodeSession;
+
+    return s == null
+        ? 'veri yok'
+        : '${s.attempts} deneme, ${s.found ? 'bulundu' : 'bulunamadı'}, '
+              '${s.totalMs} ms';
+  }
 
   int productOutcome(ProductLookupOutcome o) => productOutcomes[o] ?? 0;
 
@@ -196,6 +213,8 @@ class DiagnosticsSnapshot {
       'Burst başına kare: ${burstStats.summary()}',
       'Barkod tarama (ms): ${barcodeScanStats.summary()}, bulunan $barcodeScansFound',
       'Taranan kare: $barcodeFramesScanned, barkod bulunan kare: $barcodeScansFound',
+      'Son yakalama çözünürlüğü: $lastCaptureSizeText',
+      'Son oturum: $lastSessionText',
       'Ürün sorgusu: $productCountersText',
     ].join('\n'),
   );
@@ -214,6 +233,7 @@ class DiagnosticsCollector {
   /// Product lookup outcome counters (no barcode numbers).
   final Map<ProductLookupOutcome, int> productOutcomes = {};
   int productCacheHits = 0;
+  BarcodeSession? lastBarcodeSession;
 
   /// Frames of the burst in progress (0 = none). Observation only.
   int openBurstFrames = 0;
@@ -310,6 +330,7 @@ class DiagnosticsCollector {
     productLookupObserver = (outcome) =>
         productOutcomes.update(outcome, (n) => n + 1, ifAbsent: () => 1);
     productCacheHitObserver = () => productCacheHits++;
+    barcodeSessionObserver = (session) => lastBarcodeSession = session;
 
     captureObserver = (elapsed, timedOut) {
       captureStats = captureStats.record(elapsed, timedOut: timedOut);
@@ -363,6 +384,7 @@ class DiagnosticsCollector {
     barcodeScansFound = 0;
     productOutcomes.clear();
     productCacheHits = 0;
+    lastBarcodeSession = null;
     openBurstFrames = 0;
     frameDoneBase = link?.frameDoneSent ?? 0;
     unknownBase = link?.unknownMessages ?? 0;
@@ -372,6 +394,7 @@ class DiagnosticsCollector {
   Future<void> dispose() async {
     captureObserver = null;
     barcodeScanObserver = null;
+    barcodeSessionObserver = null;
     productLookupObserver = null;
     productCacheHitObserver = null;
     for (final s in _subs) {

@@ -97,6 +97,9 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Barcode retry policy (see [BarcodeScanPolicy]).
   static BarcodeScanPolicy barcodePolicy = const BarcodeScanPolicy();
 
+  /// Reading sessions since app start (log correlation only).
+  static int _session = 0;
+
   /// Okuma bitmeden tutma sonsuza dek açık kalmasın diye üst sınır.
   static Duration maxReadingTime = const Duration(seconds: 120);
 
@@ -129,11 +132,16 @@ class TextReadingController extends Notifier<TextReadingState> {
 
     try {
       // İstek kimliğiyle eşleşen kare beklenir; akıştaki kare yanlışlıkla okunmaz.
+      final session = ++_session;
+      final policy = barcodePolicy;
+      final started = Stopwatch()..start();
+      var captureWatch = Stopwatch()..start();
       var frame = await captureFrame(
         ref.read(frameSourceProvider),
         CaptureResolution.svga,
         timeout: frameTimeout,
       );
+      var captureMs = captureWatch.elapsedMilliseconds;
 
       state = const TextReadingState(phase: TextReadingPhase.recognizing);
 
@@ -141,12 +149,12 @@ class TextReadingController extends Notifier<TextReadingState> {
       // the OCR text around it (labels, small print) is not read. No barcode on
       // the first frame: a few more frames (one in flight at a time, within the
       // policy's time budget); then the usual OCR runs on the last frame.
-      final policy = barcodePolicy;
-      final started = Stopwatch()..start();
-      BarcodeResult? hit = await _tryBarcode(frame);
       var scanned = 1;
+      var scan = await _tryBarcode(frame);
 
-      while (hit == null && scanned < policy.maxFrames) {
+      _logAttempt(session, scanned, policy, frame, captureMs, scan);
+
+      while (scan.hit == null && scanned < policy.maxFrames) {
         final left = policy.budget - started.elapsed - policy.spacing;
 
         if (left <= Duration.zero) break;
@@ -154,24 +162,34 @@ class TextReadingController extends Notifier<TextReadingState> {
         await Future<void>.delayed(policy.spacing);
 
         try {
+          captureWatch = Stopwatch()..start();
           frame = await captureFrame(
             ref.read(frameSourceProvider),
             CaptureResolution.svga,
             timeout: left < frameTimeout ? left : frameTimeout,
           );
+          captureMs = captureWatch.elapsedMilliseconds;
         } on TimeoutException {
           break;
         }
 
         scanned++;
-        hit = await _tryBarcode(frame);
+        scan = await _tryBarcode(frame);
+        _logAttempt(session, scanned, policy, frame, captureMs, scan);
       }
 
-      if (scanned > 1) {
-        _log(
-          'barkod kare=$scanned bulundu=${hit != null} ${started.elapsedMilliseconds}ms',
-        );
-      }
+      final hit = scan.hit;
+
+      _logSession(session, scanned, hit != null, started.elapsedMilliseconds);
+      barcodeSessionObserver?.call(
+        BarcodeSession(
+          attempts: scanned,
+          found: hit != null,
+          totalMs: started.elapsedMilliseconds,
+          width: frame.width,
+          height: frame.height,
+        ),
+      );
 
       final barcode = hit;
 
@@ -248,7 +266,9 @@ class TextReadingController extends Notifier<TextReadingState> {
   }
 
   /// Karede barkod arar; hata "bulunamadı" sayılır (OCR'a düşülür).
-  Future<BarcodeResult?> _tryBarcode(CameraFrame frame) async {
+  Future<({BarcodeResult? hit, int ms, bool error})> _tryBarcode(
+    CameraFrame frame,
+  ) async {
     final watch = Stopwatch()..start();
 
     try {
@@ -257,12 +277,53 @@ class TextReadingController extends Notifier<TextReadingState> {
       _log('barkod adayı=${found.length}');
       barcodeScanObserver?.call(watch.elapsed, found.isNotEmpty);
 
-      return found.isEmpty ? null : found.first;
+      return (
+        hit: found.isEmpty ? null : found.first,
+        ms: watch.elapsedMilliseconds,
+        error: false,
+      );
     } catch (error) {
       _log('barkod HATA $error');
       barcodeScanObserver?.call(watch.elapsed, false);
 
-      return null;
+      return (hit: null, ms: watch.elapsedMilliseconds, error: true);
+    }
+  }
+
+  /// Developer log, one line per attempt. Never the barcode value, a URL or a
+  /// file path; not written to the EventLog.
+  void _logAttempt(
+    int session,
+    int attempt,
+    BarcodeScanPolicy policy,
+    CameraFrame frame,
+    int captureMs,
+    ({BarcodeResult? hit, int ms, bool error}) scan,
+  ) {
+    final result = scan.error
+        ? 'hata'
+        : scan.hit != null
+        ? 'bulundu'
+        : 'yok';
+
+    _devLog(
+      '[BARCODE] oturum=$session deneme=$attempt/${policy.maxFrames} '
+      'kare=${frame.width}x${frame.height} yakalama_ms=$captureMs '
+      'tarama_ms=${scan.ms} sonuc=$result',
+    );
+  }
+
+  void _logSession(int session, int attempts, bool found, int totalMs) =>
+      _devLog(
+        '[BARCODE] oturum=$session sonuc=${found ? 'bulundu' : 'yok'} '
+        'deneme_sayisi=$attempts toplam_ms=$totalMs',
+      );
+
+  void _devLog(String line) {
+    try {
+      ref.read(metricsLogProvider)(line);
+    } catch (_) {
+      // Okuma biterken kapsayıcı kapanmış olabilir; günlük zorunlu değildir.
     }
   }
 
