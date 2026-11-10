@@ -85,6 +85,15 @@ Verilmezse yer tutucu (`contact-placeholder@example.invalid`) kalır ve özellik
 ## Barkod numarası nerede saklanır
 Barkod numarası **yalnız `RecognitionRecord`** içindedir ("Son sonuç / Tekrar oku" kullanır; `text_reading_controller.dart:149`). **EventLog'da yoktur**: tam, kısaltılmış ya da özet olarak yazılmaz; yalnız tür (`barcode`), biçim, uzunluk ve ürün sorgusu sonuç sınıfı (`disabled`, `found`, `notFound`, `networkUnavailable`, `timeout`, `otherFailure`) yazılır (`text_reading_controller.dart:225`; test: `test/application/event_log_barcode_test.dart`). Metrics günlüğünde, geliştirici ekranı günlüğünde ve dışa aktarımda da yoktur. Önbellekte (`ProductCache`) barkod, ürün kaydının anahtarı olarak telefonda tutulur ve dışarı aktarılmaz.
 
+## Yönlendirmeli barkod taraması (eklendi 2026-11-10)
+Barkod hâlâ OCR'dan önce aranır; fark, aramanın tek kare yerine **15 sn bütçeli bir oturum** olmasıdır (`BarcodeScanPolicy.guidedScan`, uygulama varsayılanı; testlerde `flutter_test_config` `single` kullanır, eski `maxFrames/budget` ilkesi değişmedi). Parçalar:
+- `domain/services/frame_quality.dart` — `analyzeLuma`: Laplacian varyansı (küçültülmüş luma), ortalama parlaklık, doygun piksel oranı → `ok/blurry/dark/glare`. Eşikler adlı sabit, **başlangıç değeri, telefonda kalibre edilecek**. JPEG çözme ve ölçüm `data/vision/isolate_frame_quality.dart` içinde arka plan izolatında yapılır, süre ölçülür.
+- `domain/services/scan_guidance.dart` — `ScanGuidance`: saf durum makinesi; son iki kare aynı sorunu gösterirse ipucu (karanlık > bulanık > parlama), 6. sn "Ürünü yavaşça çevirin.", 10. sn "Barkod genelde alt veya arka yüzdedir."; aynı ipucu 6 sn, herhangi iki ipucu 4 sn içinde tekrarlanmaz. Metinler aynı dosyada (projede ayrı strings dosyası yok).
+- `application/text/scan_session.dart` — `ScanSession`: bir anda tek kare, kare başına barkod + kalite birlikte, ilk barkodda durur, süre dolunca ya da `cancel()` ile biter (tek zamanlayıcısı kareler arası bekleme, iptalde kapanır). Karanlıkta `TorchPort` varsa meşale açılır, oturum sonunda kapanır; hata sessizce yutulur (gözlük kaynağı `TorchPort` değildir).
+- `TextReadingController` — ipuçları `AnnouncementQueue`'ya normal öncelik ve kesilebilir olarak girer (sonucu kesmez, sonuç bulununca bekleyenler atılır, ekranda canlı bölge yoktur, TalkBack çift okumaz). Süre dolarsa "Barkod bulunamadı." söylenir ve mevcut OCR akışı son kareyle çalışır. Ekrandan çıkınca (`ScanLeaveGuard`) ya da `cancelScan()` ile oturum sessizce biter.
+- Günlük: `[SCAN]` satırları yalnız sayısal kalite, ms, sonuç sınıfı ve ipucu kodu içerir; barkod değeri, görüntü, OCR metni yoktur. `[BARCODE]` kuralları değişmedi. Geliştirici ekranında son oturumun kare tablosu vardır.
+Telefonda ve gözlükte denenmedi: bkz. `docs/hardware_day_checklist.md` bölüm 14.
+
 ## Kapsam dışı
 - Sorgu sonucu için ayrı tam ekran, geçmiş listesi ve önbellek temizleme düğmesi.
 - İlaç barkodları, Türkiye'ye özel ürün kaynakları (Open Food Facts'te Türkiye kapsamı bilinmiyor, **doğrulanmadı**).

@@ -196,6 +196,8 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 style: style,
               ),
               Text('Son oturum: ${snapshot.lastSessionText}', style: style),
+              for (final line in snapshot.lastScanFrameLines)
+                Text(line, style: style),
               Text(
                 'Ürün sorgusu: ${snapshot.productCountersText}',
                 style: style,
