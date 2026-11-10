@@ -100,7 +100,7 @@ class _State extends ConsumerState<BarcodeFixtureSection> {
           for (final row in report.rows)
             Text(
               '${row.name} | ${row.solved ? 'çözüldü' : 'çözülmedi'}'
-              '${row.error == null ? '' : ' (hata)'} | ${row.ms} ms',
+              '${row.error == null ? '' : ' (${row.error})'} | ${row.ms} ms',
               style: style,
             ),
         ],

@@ -36,6 +36,19 @@ class BarcodeFixtureRow {
   });
 }
 
+/// "stage:Type: short message" — the exception type and the first ~80 characters
+/// of its message, with anything path-like (and digit runs, which could be a
+/// value) masked. No file path or user data reaches the table or the log.
+String describeFixtureError(String stage, Object error) {
+  final raw = error.toString().replaceAll(RegExp(r'\s+'), ' ');
+  final safe = raw
+      .replaceAll(RegExp(r'(?:[A-Za-z]:)?[/\\][^\s]*'), '[yol]')
+      .replaceAll(RegExp(r'\d{6,}'), '[sayı]');
+  final cut = safe.length > 80 ? '${safe.substring(0, 80)}…' : safe;
+
+  return '$stage:${error.runtimeType}: $cut';
+}
+
 class BarcodeFixtureReport {
   final List<BarcodeFixtureRow> rows;
 
@@ -113,8 +126,19 @@ class BarcodeFixtureRunner {
       final expected = item['value'] as String;
       final watch = Stopwatch()..start();
 
+      // The failing step is named: dosya (read the file), png (PNG → JPEG) or
+      // tarama (the barcode reader).
+      var stage = 'dosya';
+
       try {
-        final jpeg = toJpeg(await source.image(name));
+        final png = await source.image(name);
+
+        stage = 'png';
+
+        final jpeg = toJpeg(png);
+
+        stage = 'tarama';
+
         final found = await reader.read(jpeg);
 
         watch.stop();
@@ -134,7 +158,7 @@ class BarcodeFixtureRunner {
             solved: false,
             anyFound: false,
             ms: watch.elapsedMilliseconds,
-            error: error.runtimeType.toString(),
+            error: describeFixtureError(stage, error),
           ),
         );
       }
