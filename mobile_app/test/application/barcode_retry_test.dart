@@ -15,6 +15,7 @@ import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 
 import '../fakes/fakes.dart';
+import '../support/test_container.dart';
 
 /// Answers per call: `results[n]` for the n-th scan (empty after the list).
 class _SeqBarcodes extends FakeBarcodeReader {
@@ -40,8 +41,6 @@ void main() {
   late InMemoryEventLogRepository eventLog;
   late FakeTts tts;
   late ProviderContainer container;
-  // Some tests never call make(); a late container must not be touched then.
-  var containerMade = false;
   late int requests;
   late bool answerRequests;
   late List<String> logs;
@@ -52,8 +51,7 @@ void main() {
   }
 
   void make(_SeqBarcodes barcodes) {
-    containerMade = true;
-    container = ProviderContainer(
+    container = makeContainer(
       overrides: [
         metricsLogProvider.overrideWithValue(logs.add),
         barcodeReaderProvider.overrideWithValue(barcodes),
@@ -72,7 +70,6 @@ void main() {
     requests = 0;
     logs = [];
     answerRequests = true;
-    containerMade = false;
     frames = FakeFrameSource();
     // Every request answers with a frame whose bytes are its request number.
     frames.onRequestCapture = () {
@@ -96,7 +93,6 @@ void main() {
     TextReadingController.frameTimeout = const Duration(seconds: 4);
     barcodeScanObserver = null;
     barcodeSessionObserver = null;
-    if (containerMade) container.dispose();
   });
 
   test('found on the 2nd frame: stops there, OCR never runs', () async {
