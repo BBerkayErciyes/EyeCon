@@ -24,6 +24,36 @@ String? textBarcodeStatus(TextReadingState state) {
   return null;
 }
 
+/// Invisible: when the screen is left, a guided barcode scan still running
+/// stops (no camera work, no speech after the user is gone). A finished reading
+/// is not affected.
+class ScanLeaveGuard extends ConsumerStatefulWidget {
+  const ScanLeaveGuard({super.key});
+
+  @override
+  ConsumerState<ScanLeaveGuard> createState() => _ScanLeaveGuardState();
+}
+
+class _ScanLeaveGuardState extends ConsumerState<ScanLeaveGuard> {
+  late final TextReadingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // Taken now: `ref` cannot be used once the widget is disposed.
+    _controller = ref.read(textReadingControllerProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    _controller.cancelScan();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 /// UI-04 "Metin ve barkod": shown by the navigation coordinator while a text or
 /// barcode reading runs and for a short hold afterwards. The text, product
 /// result and "no barcode in view" line come from [ReadingResultCard] (the
@@ -69,6 +99,7 @@ class TextBarcodePage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const ScanLeaveGuard(),
               // Phone/mock: start the reading here. On the device environment it
               // starts from the glasses.
               if (!isDevice) ...[

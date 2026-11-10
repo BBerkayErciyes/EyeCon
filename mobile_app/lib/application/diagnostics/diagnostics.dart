@@ -84,6 +84,17 @@ class DiagnosticsCounters {
 }
 
 /// Read-only copy shown on the developer screen.
+/// Developer table row of one scan frame.
+String scanFrameLine(ScanFrameRecord f) {
+  String num(double? v, int digits) =>
+      v == null ? '-' : v.toStringAsFixed(digits);
+
+  return 'kare ${f.index}: bulanıklık ${num(f.blur, 0)}, '
+      'parlaklık ${num(f.brightness, 0)}, parlama ${num(f.glare, 2)}, '
+      'sınıf ${f.kind}, yakalama ${f.captureMs} ms, tarama ${f.scanMs} ms, '
+      'analiz ${f.analysisMs} ms, sonuç ${f.result}';
+}
+
 class DiagnosticsSnapshot {
   final String connection;
   final String? hostPort;
@@ -168,6 +179,13 @@ class DiagnosticsSnapshot {
               '${s.totalMs} ms';
   }
 
+  /// The last guided scan, one line per frame: numbers, timings and the result
+  /// class only (no image, no barcode value). Empty without a guided session.
+  List<String> get lastScanFrameLines => [
+    for (final f in lastBarcodeSession?.frames ?? const <ScanFrameRecord>[])
+      scanFrameLine(f),
+  ];
+
   int productOutcome(ProductLookupOutcome o) => productOutcomes[o] ?? 0;
 
   /// One line, counts only (no barcode numbers).
@@ -215,6 +233,7 @@ class DiagnosticsSnapshot {
       'Taranan kare: $barcodeFramesScanned, barkod bulunan kare: $barcodeScansFound',
       'Son yakalama çözünürlüğü: $lastCaptureSizeText',
       'Son oturum: $lastSessionText',
+      ...lastScanFrameLines,
       'Ürün sorgusu: $productCountersText',
     ].join('\n'),
   );

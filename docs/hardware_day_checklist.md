@@ -247,3 +247,14 @@ Gözlüğün SoftAP'ına bağlıyken süreç o ağa bağlıdır ve ağda interne
 - [ ] (a) SIM'li telefonla, gözlüğün SoftAP'ındayken Geliştirici seçenekleri → "Ürün sorgusu testi" **bulundu** dönmeli (HTTP durumu 200, kullanılan ağ "mobil", ürün adı ve ham `allergens_tags` / `traces_tags` görünmeli).
 - [ ] (b) Mobil veri kapalıyken aynı test ve gerçek barkod sorgusu **ağ yok** demeli (hemen, 5 sn beklemeden) ve metin okumasında alerjen OCR taraması çalışmaya devam etmeli.
 - [ ] (c) Sorgu sırasında gözlük bağlantısı kopmamalı: STATUS / liveness sürekliliği sorgu öncesi, sırası ve sonrasında kesintisiz olmalı; "Ağ durumu" satırlarında süreç gözlük ağına bağlı kalmalı.
+
+## 14. Yönlendirmeli barkod taraması (eklendi 2026-11-10, **telefonda ve gözlükte hiç denenmedi**)
+
+Metin Oku artık 15 sn bütçeli, sesle yönlendirmeli bir tarama yapar (`ScanSession`, `ScanGuidance`, `FrameQualityAnalyzer`). Aşağıdaki sayılar BAŞLANGIÇ değerleridir; yalnız `test/fixtures/barcodes` ve onların sentetik bulanık/karanlık/parlak türevleriyle denendi. Dosya: `lib/domain/services/frame_quality.dart`.
+
+- [ ] (a) **Eşik kalibrasyonu.** Geliştirici ekranı → Barkod bölümündeki kare tablosundan (kare no, bulanıklık, parlaklık, parlama, sınıf) gerçek karelerle `kBlurScoreMin` (250), `kDarkMeanMax` (60), `kGlareRatioMax` (0.35) değerlerini ayarlayın: keskin ve okunan karelerin hepsi `ok`, kasıtlı bulanık/karanlık/yansımalı karelerin hepsi ilgili sınıfta çıkmalı. Normal ışıkta, parlak etikette ve dokulu arka planda ayrı ayrı bakın (düz beyaz fixture'lara göre skorlar farklı çıkar).
+- [ ] (b) **İzolat süresi.** Kare tablosundaki "analiz ms" sütunu: arka plan izolatında ölçüm, kare başına barkod taramasından (tarama ms) belirgin biçimde kısa olmalı ve arayüzü takmamalı. Kayıt: ______ ms (telefon modeli: ______).
+- [ ] (c) **İpucu tonu ve zamanlaması.** Metinler (karanlık / biraz uzaklaştırın / ışık yansıyor / çevirin / alt veya arka yüz) kulağa yönlendirici mi, rahatsız edici mi? 4 sn aralık ve aynı ipucunun 6 sn tekrar engeli (`ScanGuidance`) yeterli mi? TalkBack açıkken ipuçları çift okunmamalı. Sonuç konuşması ipucuyla kesilmemeli.
+- [ ] (d) **Meşale.** Karanlık odada iki kare sonra meşale yanmalı, oturum bitince (bulununca, süre dolunca, ekrandan çıkınca) sönmeli. Meşalesiz telefonda sessizce devam etmeli. Gözlük ortamında hiç denenmemeli.
+- [ ] (e) **Gözlük kamerası.** Odak mesafesi (en yakın keskin mesafe, cm) ve çözünürlük: kare tablosunda aynı barkodu 10, 20, 30 cm'den deneyin; hangi mesafede `ok` ve hangisinde okunuyor? Gözlükte meşale yok; "karanlık" ipucu yeterli mi?
+- [ ] (f) **Süre bütçesi.** 15 sn gerçek kullanımda çok uzun mu kısa mı (`kScanBudget`, `scan_session.dart`)? Barkodsuz bir yüzeyde "Barkod bulunamadı." sonrası OCR beklenen gibi devam etmeli.
