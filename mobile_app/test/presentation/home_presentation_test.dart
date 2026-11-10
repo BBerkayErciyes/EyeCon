@@ -13,6 +13,7 @@ import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/services/activity_text.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/object_recognition_page.dart';
 
 import '../fakes/fakes.dart';
 import '../support/semantics_stops.dart';
@@ -30,6 +31,7 @@ void main() {
     AppEnvironment env, {
     String? ssid,
     RecognitionRecord? last,
+    Widget home = const HomePage(),
   }) async {
     tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1.0;
@@ -55,7 +57,7 @@ void main() {
           pairedSsidProvider.overrideWith((ref) async => ssid),
           recognitionRepositoryProvider.overrideWithValue(recognitions),
         ],
-        child: const MaterialApp(home: HomePage()),
+        child: MaterialApp(home: home),
       ),
     );
     await tester.pump();
@@ -151,7 +153,26 @@ void main() {
       expect(find.text('Telefondan başlatıldı'), findsOneWidget);
     });
 
-    testWidgets('Tekrar oku >= 56 dp; bölümler başlık', (tester) async {
+    testWidgets('Tekrar oku >= 56 dp (moved to the Nesne tanıma screen)', (
+      tester,
+    ) async {
+      await pumpHome(
+        tester,
+        AppEnvironment.device,
+        last: _record(RecognitionTrigger.buttonSingle),
+        home: const ObjectRecognitionPage(),
+      );
+
+      final button = find.ancestor(
+        of: find.text('SON SONUCU TEKRARLA'),
+        matching: find.byType(FilledButton),
+      );
+
+      expect(button, findsOneWidget);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(56));
+    });
+
+    testWidgets('bölümler başlık', (tester) async {
       final handle = tester.ensureSemantics();
 
       await pumpHome(
@@ -159,14 +180,6 @@ void main() {
         AppEnvironment.device,
         last: _record(RecognitionTrigger.buttonSingle),
       );
-
-      final button = find.ancestor(
-        of: find.text('Tekrar oku'),
-        matching: find.byType(FilledButton),
-      );
-
-      expect(button, findsOneWidget);
-      expect(tester.getSize(button).height, greaterThanOrEqualTo(56));
 
       final labels = find.semantics
           .byPredicate((n) => n.getSemanticsData().flagsCollection.isHeader)
@@ -186,7 +199,7 @@ void main() {
 
         await pumpHome(tester, env);
 
-        // Ölçüm (başlık ve Ayarlar düğmesi dahil): önce 13 / 12.
+        // Ölçüm (başlık ve, device'ta, Ayarlar düğmesi dahil): önce 13 / 12.
         expect(screenReaderStops(tester).length, lessThanOrEqualTo(11));
 
         handle.dispose();

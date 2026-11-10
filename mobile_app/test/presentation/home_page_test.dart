@@ -14,7 +14,11 @@ import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/application/pipeline/obstacle_report.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
+import 'package:mobile_app/data/memory/in_memory_repositories.dart';
+import 'package:mobile_app/app/providers/persistence_providers.dart';
 
 import '../fakes/fakes.dart';
 
@@ -44,6 +48,8 @@ void main() {
     WidgetTester tester, {
     AppEnvironment environment = AppEnvironment.mock,
     List<Override> extra = const [],
+    // Prompt 55: moved actions live on the shell's tabs (phone/mock).
+    Widget home = const HomePage(),
   }) async {
     // Yatay (görüntü solda, denetimler sağda) yerleşim ve tüm düğmeler görünsün.
     tester.view.physicalSize = const Size(1400, 1000);
@@ -65,10 +71,24 @@ void main() {
           textReaderProvider.overrideWithValue(reader),
           barcodeReaderProvider.overrideWithValue(FakeBarcodeReader()),
           metricsLogProvider.overrideWithValue((_) {}),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(),
+          ),
+          deviceRepositoryProvider.overrideWithValue(
+            InMemoryDeviceRepository(),
+          ),
+          secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: HomePage()),
+        child: MaterialApp(home: home),
       ),
     );
+  }
+
+  Future<void> openTab(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(of: find.byType(ShellBar), matching: find.text(label)),
+    );
+    await tester.pumpAndSettle();
   }
 
   FilledButton buttonLabeled(WidgetTester tester, String label) {
@@ -78,7 +98,9 @@ void main() {
   }
 
   ProviderContainer containerOf(WidgetTester tester) =>
-      ProviderScope.containerOf(tester.element(find.byType(HomePage)));
+      ProviderScope.containerOf(
+        tester.element(find.byType(HomePage, skipOffstage: false)),
+      );
 
   testWidgets('açılışta Beklemede; Başlat açık, Durdur kapalı', (tester) async {
     await pumpHome(tester);
@@ -218,12 +240,15 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
 
-    await pumpHome(tester);
+    await pumpHome(tester, home: const AppShell());
 
     expect(find.bySemanticsLabel(RegExp('^Asistanı başlat')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Asistanı durdur')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Metin oku')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Beklemede\\.')), findsOneWidget);
+
+    // "Metin oku" moved to the Metin ve barkod tab.
+    await openTab(tester, 'Metin ve barkod');
+    expect(find.bySemanticsLabel(RegExp('^Metin oku')), findsOneWidget);
 
     handle.dispose();
   });
@@ -231,7 +256,8 @@ void main() {
   testWidgets(
     'canlı görüntü paneli, önizleme olmayan ortamda yer tutucu gösterir',
     (tester) async {
-      await pumpHome(tester);
+      await pumpHome(tester, home: const AppShell());
+      await openTab(tester, 'Nesne tanıma');
 
       expect(find.textContaining('yalnızca telefon modunda'), findsOneWidget);
     },
@@ -240,12 +266,15 @@ void main() {
   testWidgets('Metin Oku asistan çalışmıyorken kapalı, çalışırken açıktır', (
     tester,
   ) async {
-    await pumpHome(tester);
+    await pumpHome(tester, home: const AppShell());
+    await openTab(tester, 'Metin ve barkod');
 
     expect(buttonLabeled(tester, 'Metin Oku').onPressed, isNull);
 
+    await openTab(tester, 'Ana ekran');
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
+    await openTab(tester, 'Metin ve barkod');
 
     expect(buttonLabeled(tester, 'Metin Oku').onPressed, isNotNull);
   });
@@ -257,19 +286,20 @@ void main() {
     frames.onRequestCapture = () =>
         frames.controller.add(frameAt(1, DateTime.now()));
 
-    await pumpHome(tester);
+    await pumpHome(tester, home: const AppShell());
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
 
-    // "Ekranlar" now sits above "Elle başlat"; scroll to the button.
-    await tester.ensureVisible(find.text('Metin Oku'));
-    await tester.pumpAndSettle();
+    await openTab(tester, 'Metin ve barkod');
     await tester.tap(find.text('Metin Oku'));
     await tester.pumpAndSettle();
 
     expect(find.text('Okunan metin'), findsOneWidget);
-    // Okuma kartı ve ana ekrandaki "Son sonuç" kartı aynı metni gösterir.
-    expect(find.text('Merhaba dünya'), findsNWidgets(2));
+    // Okuma kartı Metin ve barkod sekmesinde, "Son sonuç" kartı Ana ekranda
+    // aynı metni gösterir (önceden ikisi aynı sayfadaydı).
+    expect(find.text('Merhaba dünya'), findsOneWidget);
+    await openTab(tester, 'Ana ekran');
+    expect(find.text('Merhaba dünya'), findsOneWidget);
     expect(find.textContaining('Son sonuç · Metin'), findsOneWidget);
     expect(tts.spoken.last, 'Merhaba dünya');
   });
@@ -277,9 +307,10 @@ void main() {
   testWidgets(
     'Eşya Bul: seçim arama modunu açar, banner gösterir ve sesli bildirir',
     (tester) async {
-      await pumpHome(tester);
+      await pumpHome(tester, home: const AppShell());
+      await openTab(tester, 'Nesne tanıma');
 
-      // Prompt 53: "Elle başlat" moved down the home screen; scroll to it.
+      // Prompt 55: "Eşya Bul" lives on the Nesne tanıma tab.
       await tester.ensureVisible(find.text('Arama kapalı'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Arama kapalı'));
@@ -311,10 +342,19 @@ void main() {
           appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
           assistantControllerProvider.overrideWith(_PushAssistant.new),
           metricsLogProvider.overrideWithValue((_) {}),
+          settingsRepositoryProvider.overrideWithValue(
+            InMemorySettingsRepository(),
+          ),
+          deviceRepositoryProvider.overrideWithValue(
+            InMemoryDeviceRepository(),
+          ),
+          secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: HomePage()),
+        child: const MaterialApp(home: AppShell()),
       ),
     );
+    // "Son analiz" moved to the Metin ve barkod tab (Home stays the one under test).
+    await openTab(tester, 'Metin ve barkod');
 
     var pageRebuilds = 0;
 
@@ -325,7 +365,7 @@ void main() {
 
     final assistant =
         ProviderScope.containerOf(
-              tester.element(find.byType(HomePage)),
+              tester.element(find.byType(HomePage, skipOffstage: false)),
             ).read(assistantControllerProvider.notifier)
             as _PushAssistant;
 

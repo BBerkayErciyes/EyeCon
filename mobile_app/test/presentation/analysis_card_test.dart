@@ -8,7 +8,7 @@ import 'package:mobile_app/application/pipeline/obstacle_report.dart';
 import 'package:mobile_app/domain/entities/direction.dart';
 import 'package:mobile_app/domain/entities/fused_obstacle.dart';
 import 'package:mobile_app/domain/entities/threat_level.dart';
-import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/text_barcode_page.dart';
 
 import '../support/semantics_stops.dart';
 
@@ -34,13 +34,13 @@ void main() {
             assistantControllerProvider.overrideWith(_PushAssistant.new),
             metricsLogProvider.overrideWithValue((_) {}),
           ],
-          child: const MaterialApp(home: HomePage()),
+          child: const MaterialApp(home: TextBarcodePage()),
         ),
       );
 
       final assistant =
           ProviderScope.containerOf(
-                tester.element(find.byType(HomePage)),
+                tester.element(find.byType(TextBarcodePage)),
               ).read(assistantControllerProvider.notifier)
               as _PushAssistant;
 
@@ -66,12 +66,10 @@ void main() {
 
       final labels = screenReaderStops(
         tester,
-      // Prompt 53: the analysis card shares one stop with "Son etkinlikler".
+        // Prompt 55: the analysis card lives on the Metin ve barkod screen.
       ).where((l) => l.contains('Son analiz'));
 
       expect(labels, hasLength(1));
-      // The merged stop starts with "Son etkinlikler", so the digits are checked on
-      // the analysis part only.
       expect(labels.single, isNot(contains('92')));
       expect(labels.single, isNot(contains('Güven')));
       expect(labels.single, contains('sandalye'));

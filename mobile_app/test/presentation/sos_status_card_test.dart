@@ -12,7 +12,6 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/application/sos/sos_controller.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
-import 'package:mobile_app/presentation/widgets/live_vision_panel.dart';
 import 'package:mobile_app/presentation/widgets/sos_status_card.dart';
 
 import '../fakes/fakes.dart';
@@ -322,9 +321,7 @@ void main() {
       expect(find.text('SOS'), findsNothing);
     });
 
-    testWidgets('SOS varken en üstte, kamera panelinin üstünde', (
-      tester,
-    ) async {
+    testWidgets('SOS varken en üstte, durum kartının üstünde', (tester) async {
       await pumpHome(tester);
       statuses.add(_calling);
       await tester.pump();
@@ -333,7 +330,7 @@ void main() {
       expect(find.text('SOS'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('SOS')).dy,
-        lessThan(tester.getTopLeft(find.byType(LiveVisionPanel)).dy),
+        lessThan(tester.getTopLeft(find.text('Beklemede')).dy),
       );
     });
 
@@ -345,7 +342,7 @@ void main() {
 
       expect(
         tester.getTopLeft(find.text('SOS')).dy,
-        lessThan(tester.getTopLeft(find.byType(LiveVisionPanel)).dy),
+        lessThan(tester.getTopLeft(find.text('Beklemede')).dy),
       );
       expect(tester.takeException(), isNull);
     });

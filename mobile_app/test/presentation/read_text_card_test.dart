@@ -8,9 +8,10 @@ import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
-import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 
 import '../fakes/fakes.dart';
+import '../support/shell_nav.dart';
 
 void main() {
   late FakeTts tts;
@@ -47,11 +48,12 @@ void main() {
           barcodeReaderProvider.overrideWithValue(barcodes),
           metricsLogProvider.overrideWithValue((_) {}),
         ],
-        child: const MaterialApp(home: HomePage()),
+        child: const MaterialApp(home: AppShell()),
       ),
     );
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
+    await openTab(tester, 'Metin ve barkod');
     await tester.tap(find.text('Metin Oku'));
     await tester.pumpAndSettle();
   }

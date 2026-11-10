@@ -9,9 +9,11 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/domain/entities/announcement.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 
 import '../fakes/fakes.dart';
+import '../support/shell_nav.dart';
 import '../support/semantics_stops.dart';
 
 void main() {
@@ -27,7 +29,11 @@ void main() {
         frames.controller.add(frameAt(1, DateTime.now()));
   });
 
-  Future<void> pumpHome(WidgetTester tester, {double scale = 1.0}) async {
+  Future<void> pumpHome(
+    WidgetTester tester, {
+    double scale = 1.0,
+    String tab = 'Metin ve barkod',
+  }) async {
     tester.view.physicalSize = const Size(900, 9000);
     tester.view.devicePixelRatio = 1.0;
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -49,11 +55,14 @@ void main() {
           barcodeReaderProvider.overrideWithValue(FakeBarcodeReader()),
           metricsLogProvider.overrideWithValue((_) {}),
         ],
-        child: const MaterialApp(home: HomePage()),
+        child: const MaterialApp(home: AppShell()),
       ),
     );
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
+    // Prompt 55: the speaking indicator (Son analiz) and the reading
+    // controls are on Metin ve barkod.
+    await openTab(tester, tab);
   }
 
   Future<void> emit(WidgetTester tester, TtsEvent e) async {
@@ -67,7 +76,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
 
-    await pumpHome(tester, scale: 2.0);
+    await pumpHome(tester, scale: 2.0, tab: 'Metin ve barkod');
 
     expect(find.text('Konuşuyor…'), findsNothing);
 
@@ -140,7 +149,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(HomePage)),
+      tester.element(find.byType(HomePage, skipOffstage: false)),
     );
 
     // Okuma bitti; sonra başka bir anons konuşur.
@@ -148,7 +157,9 @@ void main() {
     await emit(tester, const TtsEvent(TtsEventKind.finished, 1));
     container
         .read(announcementQueueProvider)
-        .enqueue(const Announcement(key: 'left:chair', text: 'Solda sandalye.'));
+        .enqueue(
+          const Announcement(key: 'left:chair', text: 'Solda sandalye.'),
+        );
     await tester.pump();
     await tester.pump();
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/activity/recent_activity_controller.dart';
@@ -50,6 +51,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // The screen as the glasses open it (Prompt 55: phone/mock add the
+          // start controls, covered in tab_screens_test.dart).
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
           ttsProvider.overrideWithValue(FakeTts()),
           metricsLogProvider.overrideWithValue((_) {}),
           textReadingControllerProvider.overrideWith(() => _Reading(state)),
