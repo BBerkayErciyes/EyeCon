@@ -20,6 +20,7 @@ import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/domain/ports/product_info_port.dart';
 
 import '../fakes/fakes.dart';
+import '../support/test_container.dart';
 
 class _ScriptedPort implements ProductInfoPort {
   final List<String> asked = [];
@@ -40,8 +41,6 @@ void main() {
   late _ScriptedPort port;
   late InMemorySettingsRepository settings;
   late ProviderContainer container;
-  // Some tests never call start(); a late container must not be touched then.
-  var containerMade = false;
   var configured = true;
 
   TextReadingController controller() =>
@@ -71,8 +70,7 @@ void main() {
     frames.onRequestCapture = () =>
         frames.controller.add(frameAt(1, DateTime.now()));
 
-    containerMade = true;
-    container = ProviderContainer(
+    container = makeContainer(
       overrides: [
         metricsLogProvider.overrideWithValue((_) {}),
         barcodeReaderProvider.overrideWithValue(barcodes),
@@ -96,7 +94,6 @@ void main() {
   }
 
   setUp(() {
-    containerMade = false;
     tts = FakeTts();
     barcodes = FakeBarcodeReader()
       ..result = const [BarcodeResult(value: '8690000000011', format: 'ean13')];
@@ -106,7 +103,6 @@ void main() {
 
   tearDown(() {
     TextReadingController.lookupTimeout = const Duration(seconds: 5);
-    if (containerMade) container.dispose();
   });
 
   test(

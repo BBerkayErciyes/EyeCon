@@ -10,6 +10,7 @@ import 'package:mobile_app/domain/services/activity_text.dart';
 import 'package:mobile_app/presentation/widgets/activity_cards.dart';
 
 import '../fakes/fakes.dart';
+import '../support/test_container.dart';
 
 EventLogEntry entry(
   EventType type, [
@@ -87,30 +88,19 @@ void main() {
     late InMemoryEventLogRepository log;
     late InMemoryRecognitionRepository recognitions;
     late ProviderContainer container;
-    var containerMade = false;
 
     ActivityState state() => container.read(recentActivityControllerProvider);
 
-    ProviderContainer make() {
-      containerMade = true;
-      return ProviderContainer(
-        overrides: [
-          eventLogRepositoryProvider.overrideWithValue(log),
-          recognitionRepositoryProvider.overrideWithValue(recognitions),
-        ],
-      );
-    }
+    ProviderContainer make() => makeContainer(
+      overrides: [
+        eventLogRepositoryProvider.overrideWithValue(log),
+        recognitionRepositoryProvider.overrideWithValue(recognitions),
+      ],
+    );
 
     setUp(() {
       log = InMemoryEventLogRepository();
       recognitions = InMemoryRecognitionRepository();
-      containerMade = false;
-    });
-
-    // The widget test below never builds `container`; a late variable that was
-    // not assigned in this test must not be touched (order-dependent failure).
-    tearDown(() {
-      if (containerMade) container.dispose();
     });
 
     test('açılışta depodaki son 5 olayı ve son sonucu yükler', () async {
