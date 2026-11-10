@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app_environment.dart';
 import 'app_screens.dart';
 import 'navigation_coordinator.dart';
 
 /// Turns the coordinator's intent into Navigator routes. It owns at most one
 /// coordinator route (SOS, objects or text); manual routes such as Settings
-/// stay under it. Screen widgets do not navigate by themselves.
+/// stay under it. In phone/mock it only selects a shell tab for object/text. Screen widgets do not navigate by themselves.
 class NavigationHost extends ConsumerStatefulWidget {
   final GlobalKey<NavigatorState> navigatorKey;
   final Widget child;
@@ -48,6 +49,18 @@ class _NavigationHostState extends ConsumerState<NavigationHost> {
 
     if (old != null && old.isActive) navigator.removeRoute(old);
     if (screen == AppScreen.home) return;
+
+    // Phone/mock: object and text events select their tab (no second page on
+    // top of it, and no automatic return when the work ends). SOS is always a
+    // full-screen route above every tab.
+    if (screen != AppScreen.sos &&
+        ref.read(appEnvironmentProvider) != AppEnvironment.device) {
+      ref.read(shellTabProvider.notifier).state = screen == AppScreen.text
+          ? ShellTab.text
+          : ShellTab.objects;
+
+      return;
+    }
 
     final route = MaterialPageRoute<void>(
       settings: RouteSettings(name: screen.name),

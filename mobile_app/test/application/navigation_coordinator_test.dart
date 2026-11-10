@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/navigation/navigation_coordinator.dart';
 import 'package:mobile_app/app/navigation/navigation_host.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
@@ -41,6 +42,8 @@ void main() {
     seen = [];
     container = ProviderContainer(
       overrides: [
+        // Pushed routes are the device-environment behaviour.
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
         navigationTimingProvider.overrideWithValue(_fast),
         sosStatusProvider.overrideWith((ref) => sos.stream),
         recognitionBusyProvider.overrideWith((ref) => busy.stream),

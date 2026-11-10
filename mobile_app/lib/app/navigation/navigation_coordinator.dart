@@ -10,6 +10,16 @@ import '../providers/mode_providers.dart';
 /// only [NavigationCoordinator] does (SRS UI-01..UI-04).
 enum AppScreen { home, sos, objects, text }
 
+/// Tabs of the phone/mock shell (bottom bar order). The device environment has
+/// no bar; there the screens open as pushed routes instead.
+enum ShellTab { home, objects, text, sos, settings }
+
+/// Selected shell tab (phone/mock). The navigation host sets it when a
+/// recognition or reading starts; the bar sets it on tap.
+final StateProvider<ShellTab> shellTabProvider = StateProvider<ShellTab>(
+  (ref) => ShellTab.home,
+);
+
 /// How long a screen stays after its trigger ended.
 class NavigationTiming {
   /// SOS screen after the SOS reached a final phase. The app cannot see the
