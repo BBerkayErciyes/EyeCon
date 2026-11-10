@@ -29,8 +29,7 @@ String productSpeech(
           'Ürün veritabanı şu an yanıt vermiyor.',
         ProductLookupFailureReason.timeout =>
           'Ürün bilgisi zamanında alınamadı.',
-        ProductLookupFailureReason.badResponse =>
-          'Ürün bilgisi okunamadı.',
+        ProductLookupFailureReason.badResponse => 'Ürün bilgisi okunamadı.',
       };
     case ProductFound():
       return _found(result, normalizeAllergenTags(allergenProfile));
@@ -58,7 +57,7 @@ String _found(ProductFound product, List<String> profile) {
 
   if (traceHits.isNotEmpty) {
     parts.add(
-      'Dikkat: ${traceHits.map(allergenLabelTr).join(', ')} izi olabilir.',
+      'Dikkat: ${traceHits.map(allergenLabelTr).join(', ')} izi içerebilir.',
     );
   }
 
@@ -66,9 +65,7 @@ String _found(ProductFound product, List<String> profile) {
 
   if (product.hasAllergenInfo) {
     parts
-      ..add(
-        'Alerjen: ${product.allergenTags.map(allergenLabelTr).join(', ')}.',
-      )
+      ..add('Alerjen: ${product.allergenTags.map(allergenLabelTr).join(', ')}.')
       ..add(kProductDataDisclaimer);
 
     if (profile.isNotEmpty && allergenHits.isEmpty && traceHits.isEmpty) {
@@ -117,7 +114,7 @@ List<String> productCardLines(
 
   if (traceHits.isNotEmpty) {
     lines.add(
-      'Dikkat: ${traceHits.map(allergenLabelTr).join(', ')} izi olabilir.',
+      'Dikkat: ${traceHits.map(allergenLabelTr).join(', ')} izi içerebilir.',
     );
   }
 

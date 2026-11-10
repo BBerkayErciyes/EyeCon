@@ -97,7 +97,12 @@ void main() {
     expect(find.text('Çikolata'), findsOneWidget);
     expect(find.text('Marka: Marka'), findsOneWidget);
     expect(find.text('Alerjen: süt, gluten'), findsOneWidget);
-    expect(find.text('İz: kuruyemiş'), findsOneWidget);
+    expect(
+      find.text(
+        'İz: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...)',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.text('Veri topluluk kaynaklıdır; etiketi kontrol edin.'),
       findsOneWidget,

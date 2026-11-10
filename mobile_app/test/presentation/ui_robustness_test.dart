@@ -198,7 +198,7 @@ void main() {
     'allergen page': (
       page: const AllergenProfilePage(),
       env: AppEnvironment.mock,
-      keys: ['süt', 'sülfit'],
+      keys: ['süt', 'sülfit (kükürt dioksit)'],
     ),
     'developer screen': (
       page: const DiagnosticsPage(),
