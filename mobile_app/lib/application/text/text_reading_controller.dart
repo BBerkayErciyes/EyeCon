@@ -20,22 +20,39 @@ import '../../domain/entities/persistence.dart';
 import '../../domain/entities/product_info.dart';
 import '../../domain/ports/barcode_reader_port.dart';
 import '../../domain/ports/device_ports.dart';
+import '../../domain/ports/torch_port.dart';
+import '../../domain/services/scan_guidance.dart';
+import 'scan_session.dart';
 import '../../domain/services/allergen_text_scan.dart';
 
 /// Barcode scan attempts of ONE reading: the first frame, then (only while no
 /// barcode was found) up to [maxFrames] frames in total within [budget]. One
 /// frame is in flight at a time; [spacing] lets the camera refocus between
 /// frames. All numbers live here (tests shorten them).
+///
+/// [guided] switches to the voice-guided [ScanSession] (quality hints, torch,
+/// [budget] seconds of scanning); then [maxFrames] is not used and [spacing] /
+/// [budget] are the session's pause and time budget.
 class BarcodeScanPolicy {
   final int maxFrames;
   final Duration spacing;
   final Duration budget;
+  final bool guided;
 
   const BarcodeScanPolicy({
     this.maxFrames = 3,
     this.spacing = const Duration(milliseconds: 450),
     this.budget = const Duration(milliseconds: 1500),
+    this.guided = false,
   });
+
+  /// The app default: guided scanning for up to [kScanBudget].
+  static const BarcodeScanPolicy guidedScan = BarcodeScanPolicy(
+    maxFrames: 0,
+    spacing: kScanSpacing,
+    budget: kScanBudget,
+    guided: true,
+  );
 
   /// The old behaviour: a single frame, no retry.
   static const BarcodeScanPolicy single = BarcodeScanPolicy(
@@ -99,7 +116,7 @@ class TextReadingController extends Notifier<TextReadingState> {
   static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
 
   /// Barcode retry policy (see [BarcodeScanPolicy]).
-  static BarcodeScanPolicy barcodePolicy = const BarcodeScanPolicy();
+  static BarcodeScanPolicy barcodePolicy = BarcodeScanPolicy.guidedScan;
 
   /// Reading sessions since app start (log correlation only).
   static int _session = 0;
@@ -107,8 +124,19 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Okuma bitmeden tutma sonsuza dek açık kalmasın diye üst sınır.
   static Duration maxReadingTime = const Duration(seconds: 120);
 
+  ScanSession? _activeScan;
+
   @override
-  TextReadingState build() => const TextReadingState();
+  TextReadingState build() {
+    // Leaving for good (container closed): a running scan stops cleanly.
+    ref.onDispose(() => _activeScan?.cancel());
+
+    return const TextReadingState();
+  }
+
+  /// Stops a running guided scan (the user left the screen or gave up). The
+  /// reading ends quietly: nothing is spoken and the hold is released.
+  void cancelScan() => _activeScan?.cancel();
 
   void _log(String message) {
     try {
@@ -139,50 +167,88 @@ class TextReadingController extends Notifier<TextReadingState> {
       final session = ++_session;
       final policy = barcodePolicy;
       final started = Stopwatch()..start();
-      var captureWatch = Stopwatch()..start();
-      var frame = await captureFrame(
-        ref.read(frameSourceProvider),
-        CaptureResolution.svga,
-        timeout: frameTimeout,
-      );
-      var captureMs = captureWatch.elapsedMilliseconds;
+      final CameraFrame frame;
+      final BarcodeResult? hit;
+      final int scanned;
+      List<ScanFrameRecord> frameTable = const [];
 
-      state = const TextReadingState(phase: TextReadingPhase.recognizing);
+      if (policy.guided) {
+        final outcome = await _guidedScan(session, policy);
 
-      // Barcode first: when the frame has a barcode/QR, only that is spoken and
-      // the OCR text around it (labels, small print) is not read. No barcode on
-      // the first frame: a few more frames (one in flight at a time, within the
-      // policy's time budget); then the usual OCR runs on the last frame.
-      var scanned = 1;
-      var scan = await _tryBarcode(frame);
+        if (outcome.cancelled) {
+          _devLog('[BARCODE] oturum=$session sonuc=iptal');
+          state = const TextReadingState();
+          release();
 
-      _logAttempt(session, scanned, policy, frame, captureMs, scan);
-
-      while (scan.hit == null && scanned < policy.maxFrames) {
-        final left = policy.budget - started.elapsed - policy.spacing;
-
-        if (left <= Duration.zero) break;
-
-        await Future<void>.delayed(policy.spacing);
-
-        try {
-          captureWatch = Stopwatch()..start();
-          frame = await captureFrame(
-            ref.read(frameSourceProvider),
-            CaptureResolution.svga,
-            timeout: left < frameTimeout ? left : frameTimeout,
-          );
-          captureMs = captureWatch.elapsedMilliseconds;
-        } on TimeoutException {
-          break;
+          return;
         }
 
-        scanned++;
-        scan = await _tryBarcode(frame);
-        _logAttempt(session, scanned, policy, frame, captureMs, scan);
-      }
+        final last = outcome.lastFrame;
 
-      final hit = scan.hit;
+        if (last == null) throw TimeoutException('no frame');
+
+        frame = last;
+        hit = outcome.hit;
+        scanned = outcome.frames.length;
+        frameTable = outcome.frames;
+        state = const TextReadingState(phase: TextReadingPhase.recognizing);
+
+        if (hit != null) {
+          // The result is about to be read: hints still waiting are dropped.
+          ref
+              .read(announcementQueueProvider)
+              .dropPending((a) => !a.key.startsWith(_hintKeyPrefix));
+        } else {
+          _enqueueNotFound();
+        }
+      } else {
+        var captureWatch = Stopwatch()..start();
+        var current = await captureFrame(
+          ref.read(frameSourceProvider),
+          CaptureResolution.svga,
+          timeout: frameTimeout,
+        );
+        var captureMs = captureWatch.elapsedMilliseconds;
+
+        state = const TextReadingState(phase: TextReadingPhase.recognizing);
+
+        // Barcode first: when the frame has a barcode/QR, only that is spoken and
+        // the OCR text around it (labels, small print) is not read. No barcode on
+        // the first frame: a few more frames (one in flight at a time, within the
+        // policy's time budget); then the usual OCR runs on the last frame.
+        var scannedCount = 1;
+        var scan = await _tryBarcode(current);
+
+        _logAttempt(session, scannedCount, policy, current, captureMs, scan);
+
+        while (scan.hit == null && scannedCount < policy.maxFrames) {
+          final left = policy.budget - started.elapsed - policy.spacing;
+
+          if (left <= Duration.zero) break;
+
+          await Future<void>.delayed(policy.spacing);
+
+          try {
+            captureWatch = Stopwatch()..start();
+            current = await captureFrame(
+              ref.read(frameSourceProvider),
+              CaptureResolution.svga,
+              timeout: left < frameTimeout ? left : frameTimeout,
+            );
+            captureMs = captureWatch.elapsedMilliseconds;
+          } on TimeoutException {
+            break;
+          }
+
+          scannedCount++;
+          scan = await _tryBarcode(current);
+          _logAttempt(session, scannedCount, policy, current, captureMs, scan);
+        }
+
+        frame = current;
+        hit = scan.hit;
+        scanned = scannedCount;
+      }
 
       _logSession(session, scanned, hit != null, started.elapsedMilliseconds);
       barcodeSessionObserver?.call(
@@ -192,6 +258,7 @@ class TextReadingController extends Notifier<TextReadingState> {
           totalMs: started.elapsedMilliseconds,
           width: frame.width,
           height: frame.height,
+          frames: frameTable,
         ),
       );
 
@@ -297,6 +364,73 @@ class TextReadingController extends Notifier<TextReadingState> {
       );
       _speakThenRelease(message, release);
     }
+  }
+
+  static const String _hintKeyPrefix = 'scan:hint:';
+
+  /// Runs the guided scan (see [ScanSession]) and keeps it cancellable. Hints
+  /// are only SPOKEN (through the queue, normal priority, interruptible): they
+  /// never cut a result, and they are not put into any live region, so a screen
+  /// reader does not read them a second time.
+  Future<ScanOutcome> _guidedScan(int id, BarcodeScanPolicy policy) async {
+    final queue = ref.read(announcementQueueProvider);
+    final source = ref.read(frameSourceProvider);
+    final reader = ref.read(barcodeReaderProvider);
+    final session = ScanSession(
+      capture: (timeout) =>
+          captureFrame(source, CaptureResolution.svga, timeout: timeout),
+      scan: (jpeg) async {
+        final watch = Stopwatch()..start();
+
+        try {
+          final found = await reader.read(jpeg);
+
+          barcodeScanObserver?.call(watch.elapsed, found.isNotEmpty);
+
+          return found;
+        } catch (_) {
+          barcodeScanObserver?.call(watch.elapsed, false);
+          rethrow;
+        }
+      },
+      quality: ref.read(frameQualityProvider),
+      onHint: (hint) => queue.enqueue(
+        Announcement(
+          key: '$_hintKeyPrefix${scanHintCode(hint)}',
+          text: kScanHintTexts[hint]!,
+          priority: AnnouncementPriority.normal,
+          interruptible: true,
+        ),
+      ),
+      torch: source is TorchPort ? source as TorchPort : null,
+      budget: policy.budget,
+      spacing: policy.spacing,
+      frameTimeout: frameTimeout,
+      log: _devLog,
+      id: id,
+    );
+
+    _activeScan = session;
+
+    try {
+      return await session.run();
+    } finally {
+      if (identical(_activeScan, session)) _activeScan = null;
+    }
+  }
+
+  /// "Barkod bulunamadı." before the OCR reading takes over. Critical so the
+  /// OCR result (also critical) waits for it instead of cutting it.
+  void _enqueueNotFound() {
+    ref
+        .read(announcementQueueProvider)
+        .enqueue(
+          Announcement(
+            key: AnnouncementKeyFactory.shared.next('scan-notfound'),
+            text: kScanNotFoundSpeech,
+            priority: AnnouncementPriority.critical,
+          ),
+        );
   }
 
   /// Karede barkod arar; hata "bulunamadı" sayılır (OCR'a düşülür).
