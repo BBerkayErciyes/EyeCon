@@ -10,6 +10,7 @@ import '../../app/providers/diagnostics_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/diagnostics/diagnostics.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../widgets/barcode_fixture_section.dart';
 import '../widgets/developer_tools.dart';
 import '../widgets/developer_panel.dart';
 import '../widgets/screen_preview.dart';
@@ -255,6 +256,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                   ].contains(ref.watch(assistantControllerProvider).phase),
                 ),
               ],
+              const BarcodeFixtureSection(),
               _header(context, 'Ekran önizleme'),
               const ScreenPreviewSection(),
               // Moved here from the home screen (prompt 53): model choice and
