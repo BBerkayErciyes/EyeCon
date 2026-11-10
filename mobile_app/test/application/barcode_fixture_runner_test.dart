@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -51,6 +52,8 @@ const _manifest =
 Uint8List _same(Uint8List png) => png;
 
 void main() {
+  errorDetailTests();
+
   test('solved, wrong value, nothing found and error are told apart', () async {
     final lines = <String>[];
     final runner = BarcodeFixtureRunner(
@@ -74,7 +77,7 @@ void main() {
     );
     expect(report.rows[1].anyFound, isTrue, reason: 'found, but not the value');
     expect(report.rows[2].anyFound, isFalse);
-    expect(report.rows[3].error, 'StateError');
+    expect(report.rows[3].error, startsWith('tarama:StateError'));
     expect(report.solved, 1);
     expect(report.total, 4);
     expect(report.rate, 0.25);
@@ -162,5 +165,74 @@ void main() {
     expect(find.textContaining('a | çözüldü | '), findsOneWidget);
     expect(find.textContaining('b | çözülmedi | '), findsOneWidget);
     expect(find.textContaining('111'), findsNothing, reason: 'no values shown');
+  });
+}
+
+class _FailingSource implements BarcodeFixtureSource {
+  final Object error;
+
+  _FailingSource(this.error);
+
+  @override
+  Future<String?> manifest() async => '[{"name":"a","value":"111"}]';
+
+  @override
+  Future<Uint8List> image(String name) async => throw error;
+}
+
+void errorDetailTests() {
+  test(
+    'error names the failing step, the type and a short safe message',
+    () async {
+      final lines = <String>[];
+      final path =
+          '/storage/emulated/0/Android/data/x/files/barcode_fixtures/a.png';
+
+      final fileFail = (await BarcodeFixtureRunner(
+        reader: _Reader({}),
+        source: _FailingSource(
+          PathAccessException(path, const OSError('Permission denied', 13)),
+        ),
+        log: lines.add,
+      ).run())!;
+
+      expect(
+        fileFail.rows.single.error,
+        startsWith('dosya:PathAccessException: '),
+      );
+      expect(fileFail.rows.single.error, isNot(contains('/storage')));
+      expect(fileFail.rows.single.error, contains('[yol]'));
+      expect(lines.first, contains('hata=dosya:PathAccessException'));
+
+      final pngFail = (await BarcodeFixtureRunner(
+        reader: _Reader({}),
+        source: _Source('[{"name":"a","value":"111"}]'),
+        toJpeg: (png) => throw const FormatException('bad png'),
+      ).run())!;
+
+      expect(pngFail.rows.single.error, startsWith('png:FormatException: '));
+
+      final scanFail = (await BarcodeFixtureRunner(
+        reader: _Reader({}, failing: {'a'}),
+        source: _Source('[{"name":"a","value":"111"}]'),
+        toJpeg: _same,
+      ).run())!;
+
+      expect(scanFail.rows.single.error, startsWith('tarama:StateError: '));
+    },
+  );
+
+  test('long messages are cut at ~80 characters, digit runs are masked', () {
+    final text = describeFixtureError('tarama', StateError('x' * 300));
+
+    expect(text.length, lessThan(140));
+    expect(
+      describeFixtureError('png', StateError('kod 8690000000001 hata')),
+      contains('[sayı]'),
+    );
+    expect(
+      describeFixtureError('png', StateError('kod 8690000000001')),
+      isNot(contains('8690')),
+    );
   });
 }
