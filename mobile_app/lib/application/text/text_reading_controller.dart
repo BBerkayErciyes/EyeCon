@@ -12,6 +12,7 @@ import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../capture/capture_frame.dart';
 import '../diagnostics/scan_observers.dart';
+import '../settings/user_settings_controller.dart';
 import '../product/product_lookup_controller.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/camera_frame.dart';
@@ -91,6 +92,8 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   static const String lookupPendingSpeech = 'Barkod okundu, ürün aranıyor.';
   static const String lookupTimeoutSpeech = 'Ürün bilgisi alınamadı.';
+  static const String lookupOffSpeech =
+      'Ürün bilgisi sorgusu kapalı; alerjenleri etiketten kontrol edin.';
 
   static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
 
@@ -215,7 +218,21 @@ class TextReadingController extends Notifier<TextReadingState> {
             followUp: () => _lookupAndShow(lookup, barcode),
           );
         } else {
-          _speakThenRelease(spoken, release);
+          // A user who chose allergens must not be left thinking the product was
+          // checked: say the lookup is off (product barcodes only; QR and other
+          // values are not products).
+          final profile = ref
+              .read(userSettingsControllerProvider)
+              .allergenProfile;
+          final offNote =
+              !lookup.isActive &&
+                  profile.isNotEmpty &&
+                  barcode.format != 'qrCode' &&
+                  _productBarcode.hasMatch(barcode.value)
+              ? ' $lookupOffSpeech'
+              : '';
+
+          _speakThenRelease('$spoken$offNote', release);
           _logEvent(barcode, 'disabled');
         }
         _record(
