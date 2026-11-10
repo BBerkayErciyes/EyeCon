@@ -13,6 +13,8 @@ python tools/coverage_summary.py --out docs/coverage_tables.md --lowest 15
 ```
 Betik katmanı `lib/` altındaki ilk dizinden alır: `presentation`, `app`, `application`, `domain`, `data`.
 
+Tam paket rastgele sırayla da yeşil olmalıdır (`flutter test --test-randomize-ordering-seed random`). Yeni testler `ProviderContainer` yerine `mobile_app/test/support/test_container.dart` içindeki `makeContainer()` kullanır (`ProviderScope` testleri `...fakeTtsOverrides()` ekler): container `addTearDown` ile kapanır ve `ttsProvider` varsayılan olarak `FakeTts` olur. `test/flutter_test_config.dart` gerçek `flutter_tts` kanalına dokunan testi açık bir iletiyle düşürür; gerçek motor gerçekten gerekiyorsa test `allowRealTts()` çağırır.
+
 ## Katman bazında satır kapsamı
 | Katman | Dosya | Çalıştırılabilir satır | Kapsanan | Kapsam % |
 |---|---:|---:|---:|---:|
