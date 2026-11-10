@@ -7,8 +7,11 @@ import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/navigation/navigation_coordinator.dart';
 import 'package:mobile_app/app/navigation/navigation_host.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
+import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/sos/sos_controller.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
+
+import '../fakes/fakes.dart';
 
 class _FakeText extends TextReadingController {
   void setPhase(TextReadingPhase phase) =>
@@ -48,6 +51,9 @@ void main() {
         sosStatusProvider.overrideWith((ref) => sos.stream),
         recognitionBusyProvider.overrideWith((ref) => busy.stream),
         textReadingControllerProvider.overrideWith(_FakeText.new),
+        // The text route builds the announcement queue; without a fake the
+        // real flutter_tts engine hits a missing platform channel on dispose.
+        ttsProvider.overrideWithValue(FakeTts()),
       ],
     );
     container.listen(
