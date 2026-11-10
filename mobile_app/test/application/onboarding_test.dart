@@ -16,6 +16,7 @@ import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/data/phone/android_background_adapter.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/ports/background_ports.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 import 'package:mobile_app/presentation/pages/onboarding_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
@@ -348,7 +349,13 @@ void main() {
       await settings.save(const UserSettings(onboardingDone: true));
       await pumpApp(tester);
 
-      await tester.tap(find.byTooltip('Ayarlar'));
+      // Prompt 55: Settings is a bottom-bar tab in phone/mock.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ShellBar),
+          matching: find.text('Ayarlar'),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Kurulumu yeniden çalıştır'));
       await tester.pumpAndSettle();

@@ -22,6 +22,7 @@ import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/presentation/widgets/device_status_card.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/object_recognition_page.dart';
 import 'package:mobile_app/presentation/pages/onboarding_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 
@@ -364,13 +365,20 @@ void main() {
       ) async {
         final handle = tester.ensureSemantics();
 
-        await pump(tester, const HomePage(), environment: environment);
+        // Prompt 55: the live panel moved from Home to the Nesne tanıma screen;
+        // the device environment shows the glasses frame preview there instead,
+        // so the phone-only placeholder exists in mock only.
+        await pump(
+          tester,
+          const ObjectRecognitionPage(),
+          environment: environment,
+        );
 
         expect(
           find.bySemanticsLabel(
             'Canlı görüntü yalnızca telefon modunda kullanılabilir.',
           ),
-          findsOneWidget,
+          environment == AppEnvironment.mock ? findsOneWidget : findsNothing,
         );
         expect(find.bySemanticsLabel('Canlı kamera görüntüsü.'), findsNothing);
 

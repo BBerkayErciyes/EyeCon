@@ -21,12 +21,14 @@ import 'package:mobile_app/domain/ports/product_info_port.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
 import 'package:mobile_app/presentation/pages/allergen_profile_page.dart';
 import 'package:mobile_app/presentation/pages/diagnostics_page.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 import 'package:mobile_app/presentation/widgets/confirm_delete_dialog.dart';
 import 'package:mobile_app/presentation/widgets/sos_status_card.dart';
 
 import '../fakes/fakes.dart';
+import '../support/shell_nav.dart';
 
 /// Accessibility guidelines beyond accessibility_test.dart: tap targets, labels and
 /// text contrast on the newer screens in three themes; focus returning to the
@@ -177,7 +179,10 @@ void main() {
         overrides: _overrides(AppEnvironment.mock),
       );
 
-      final opener = find.widgetWithText(SwitchListTile, 'Ürün bilgisi sorgusu');
+      final opener = find.widgetWithText(
+        SwitchListTile,
+        'Ürün bilgisi sorgusu',
+      );
 
       await tester.scrollUntilVisible(
         opener,
@@ -235,7 +240,9 @@ void main() {
       await tester.tap(find.text('Sil...'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Vazgeç')).autofocus,
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Vazgeç'))
+            .autofocus,
         isTrue,
         reason: 'the safe choice has the initial focus',
       );
@@ -334,7 +341,7 @@ void main() {
 
       await _pump(
         tester,
-        const HomePage(),
+        const AppShell(),
         size: const Size(411, 3000),
         disableAnimations: true,
         overrides: [
@@ -353,6 +360,7 @@ void main() {
       );
       await tester.tap(find.text('Başlat'));
       await tester.pumpAndSettle();
+      await openTab(tester, 'Metin ve barkod'); // Prompt 55: moved tab
       await tester.tap(find.text('Metin Oku'));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -368,7 +376,9 @@ void main() {
       await tester.pump();
 
       expect(
-        MediaQuery.of(tester.element(find.byType(HomePage))).disableAnimations,
+        MediaQuery.of(
+          tester.element(find.byType(HomePage, skipOffstage: false)),
+        ).disableAnimations,
         isTrue,
       );
       expect(find.text('Çikolata'), findsOneWidget, reason: 'info not lost');

@@ -8,7 +8,7 @@ import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/device_record.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
-import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 
 import '../fakes/fakes.dart';
@@ -302,10 +302,16 @@ void main() {
     });
   });
 
-  testWidgets('ana ekranın Ayarlar düğmesi sayfayı açar', (tester) async {
-    await pumpSettings(tester, home: const HomePage());
+  testWidgets('alt çubuğun Ayarlar sekmesi sayfayı açar', (tester) async {
+    // Prompt 55: in phone/mock Settings is a bottom-bar tab (no app bar icon).
+    await pumpSettings(tester, home: const AppShell());
 
-    await tester.tap(find.byTooltip('Ayarlar'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ShellBar),
+        matching: find.text('Ayarlar'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsPage), findsOneWidget);

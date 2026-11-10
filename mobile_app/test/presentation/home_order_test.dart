@@ -15,7 +15,7 @@ import 'package:mobile_app/presentation/pages/home_page.dart';
 import '../fakes/fakes.dart';
 
 /// UI-01 order: title -> status (with Başlat/Durdur) -> Son etkinlikler ->
-/// Son sonuç -> Elle başlat (phone/mock only).
+/// Son sonuç. Prompt 55: the manual start section is gone from Home.
 void main() {
   Future<void> pumpHome(
     WidgetTester tester,
@@ -85,9 +85,7 @@ void main() {
     }
   });
 
-  testWidgets('order: status < activity < last result < manual start', (
-    tester,
-  ) async {
+  testWidgets('order: status < activity < last result', (tester) async {
     await pumpHome(tester, AppEnvironment.phone, withResult: true);
 
     double top(String text) => tester.getTopLeft(find.textContaining(text)).dy;
@@ -95,11 +93,9 @@ void main() {
     final status = top('Beklemede');
     final activity = top('Son etkinlikler');
     final result = top('Son sonuç');
-    final manual = top('Elle başlat');
 
     expect(status, lessThan(activity));
     expect(activity, lessThan(result));
-    expect(result, lessThan(manual));
   });
 
   testWidgets('Başlat and Durdur sit inside the status card', (tester) async {
@@ -119,15 +115,14 @@ void main() {
     );
   });
 
-  testWidgets('phone: manual start section with its three actions', (
+  testWidgets('phone: Home has no manual start section (moved to the tabs)', (
     tester,
   ) async {
     await pumpHome(tester, AppEnvironment.phone);
 
-    expect(find.text('Elle başlat'), findsOneWidget);
-    expect(find.text('Nesne tanı'), findsOneWidget);
-    expect(find.text('Metin Oku'), findsOneWidget);
-    expect(find.text('Eşya Bul'), findsOneWidget);
+    for (final text in ['Elle başlat', 'Nesne tanı', 'Metin Oku', 'Eşya Bul']) {
+      expect(find.text(text), findsNothing, reason: text);
+    }
     expect(find.text('Tüm işlemler gözlükten başlar'), findsNothing);
   });
 

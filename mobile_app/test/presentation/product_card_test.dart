@@ -14,9 +14,10 @@ import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/entities/product_info.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/domain/ports/product_info_port.dart';
-import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/app_shell.dart';
 
 import '../fakes/fakes.dart';
+import '../support/shell_nav.dart';
 import '../support/semantics_stops.dart';
 
 class _Port implements ProductInfoPort {
@@ -77,12 +78,13 @@ void main() {
           productLookupConfiguredProvider.overrideWithValue(true),
           metricsLogProvider.overrideWithValue((_) {}),
         ],
-        child: const MaterialApp(home: HomePage()),
+        child: const MaterialApp(home: AppShell()),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
+    await openTab(tester, 'Metin ve barkod');
     await tester.tap(find.text('Metin Oku'));
 
     for (var i = 0; i < 6; i++) {
