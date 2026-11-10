@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/diagnostics/barcode_fixture_runner.dart';
+import '../../data/ocr/external_fixture_source.dart';
 import '../../data/ocr/mlkit_barcode_reader.dart';
 import '../../data/ocr/mlkit_text_reader.dart';
 import '../../domain/ports/barcode_reader_port.dart';
@@ -21,3 +23,8 @@ final barcodeReaderProvider = Provider<BarcodeReaderPort>((ref) {
 
   return reader;
 });
+
+/// Fixture folder for the developer "Barkod fixture ölçümü" (overridable).
+final barcodeFixtureSourceProvider = Provider<BarcodeFixtureSource>(
+  (ref) => ExternalBarcodeFixtureSource(),
+);
