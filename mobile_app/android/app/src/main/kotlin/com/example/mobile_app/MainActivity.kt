@@ -33,6 +33,11 @@ class MainActivity : FlutterActivity() {
         networkJoiner ?: NetworkJoiner(applicationContext) { event -> networkEvents?.success(event) }
             .also { networkJoiner = it }
 
+    private var productHttpInstance: ProductHttp? = null
+
+    private fun productHttp(): ProductHttp =
+        productHttpInstance ?: ProductHttp(applicationContext).also { productHttpInstance = it }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -80,6 +85,23 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(messenger, PRODUCT_HTTP_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "get" -> productHttp().get(
+                    call.argument<String>("url"),
+                    call.argument<Map<String, String>>("headers") ?: emptyMap(),
+                    call.argument<Int>("timeoutMs") ?: 5000,
+                    result,
+                )
+                "cancel" -> {
+                    productHttp().cancel()
+                    result.success(null)
+                }
+                "networkStatus" -> result.success(productHttp().networkStatus())
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, BACKGROUND_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {
@@ -123,6 +145,7 @@ class MainActivity : FlutterActivity() {
             networkJoiner?.leave()
             networkJoiner = null
         }
+        productHttpInstance?.cancel()
         networkEvents = null
 
         super.onDestroy()
@@ -201,6 +224,7 @@ class MainActivity : FlutterActivity() {
         private const val EMERGENCY_CALL_CHANNEL = "eyecon/emergency_call"
         private const val BACKGROUND_CHANNEL = "eyecon/background"
         private const val NETWORK_CHANNEL = "eyecon/network"
+        private const val PRODUCT_HTTP_CHANNEL = "eyecon/product_lookup_http"
         private const val NETWORK_EVENTS_CHANNEL = "eyecon/network_events"
         private const val CALL_PERMISSION_REQUEST = 4711
         private const val NOTIFICATION_PERMISSION_REQUEST = 4712

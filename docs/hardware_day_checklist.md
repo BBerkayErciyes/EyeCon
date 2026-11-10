@@ -239,3 +239,11 @@ Telefon tarafının tahmin etmediği noktalar tek belgede: [`docs/questions_for_
 | 12.6 | TalkBack açık, servis çalışırken | "EyeCon çalışıyor" bildirimi sesli gürültü yapmaz (sessiz kanal, bir kez okunur); dokununca uygulama açılır | [ ] |
 | 12.7 | Durdur, sonra uygulamayı son uygulamalardan kaydır | Bildirim kalkar; `dumpsys power` ve `dumpsys wifi` içinde `eyecon:link` kilidi kalmaz | [ ] |
 | 12.8 | Ekran kapalıyken Wi-Fi kilidinin etkisi | Android 10+ `FULL_LOW_LATENCY` modu ekran kapalıyken sistem tarafından yok sayılabilir; bu durumda 12.1 kopuyorsa kaydedin | [ ] |
+
+## 13. Ürün sorgusu mobil veriyle (eklendi 2026-11-10, **telefonda ve SIM'li cihazda doğrulanmadı**)
+
+Gözlüğün SoftAP'ına bağlıyken süreç o ağa bağlıdır ve ağda internet yoktur; ürün sorgusu bu yüzden Android'de mobil veri ağından (`ProductHttp.kt`, `requestNetwork`) çıkar. Test telefonunda SIM olmadığı için bu yol hiç ölçülmedi.
+
+- [ ] (a) SIM'li telefonla, gözlüğün SoftAP'ındayken Geliştirici seçenekleri → "Ürün sorgusu testi" **bulundu** dönmeli (HTTP durumu 200, kullanılan ağ "mobil", ürün adı ve ham `allergens_tags` / `traces_tags` görünmeli).
+- [ ] (b) Mobil veri kapalıyken aynı test ve gerçek barkod sorgusu **ağ yok** demeli (hemen, 5 sn beklemeden) ve metin okumasında alerjen OCR taraması çalışmaya devam etmeli.
+- [ ] (c) Sorgu sırasında gözlük bağlantısı kopmamalı: STATUS / liveness sürekliliği sorgu öncesi, sırası ve sonrasında kesintisiz olmalı; "Ağ durumu" satırlarında süreç gözlük ağına bağlı kalmalı.

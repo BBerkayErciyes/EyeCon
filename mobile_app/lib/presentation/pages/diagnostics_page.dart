@@ -13,6 +13,7 @@ import '../../application/settings/user_settings_controller.dart';
 import '../widgets/barcode_fixture_section.dart';
 import '../widgets/developer_tools.dart';
 import '../widgets/developer_panel.dart';
+import '../widgets/product_lookup_test_section.dart';
 import '../widgets/screen_preview.dart';
 import '../../application/assistant/assistant_state.dart';
 
@@ -262,6 +263,7 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 ),
               ],
               const BarcodeFixtureSection(),
+              const ProductLookupTestSection(),
               _header(context, 'Ekran önizleme'),
               const ScreenPreviewSection(),
               // Moved here from the home screen (prompt 53): model choice and
