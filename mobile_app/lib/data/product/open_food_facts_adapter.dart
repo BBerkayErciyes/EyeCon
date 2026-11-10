@@ -96,8 +96,10 @@ class QueryRateLimiter {
 }
 
 /// Open Food Facts API v2, key-less, read only. Field names (`product_name`,
-/// `brands`, `allergens_tags`, `traces_tags`, `ingredients_text`, `status`) come
-/// from the public documentation and were NOT verified against a live response.
+/// `brands`, `allergens_tags`, `traces_tags`, `ingredients_text`, `status`) were
+/// checked against six live responses (see `test/fixtures/off/`): all present,
+/// tags look like `en:milk`, an unknown barcode answers HTTP 404 with
+/// `status: 0`, and a product without allergens has `allergens_tags: []`.
 class OpenFoodFactsAdapter implements ProductInfoPort {
   static const String host = 'world.openfoodfacts.org';
   static const String fields =
