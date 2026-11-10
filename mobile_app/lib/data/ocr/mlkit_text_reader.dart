@@ -65,8 +65,7 @@ class MlKitTextReader implements TextReaderPort {
         'sıralıUzunluk=${text.length} süre=${watch.elapsedMilliseconds}ms',
       );
       _log?.call(
-        '[OCR] mlkit sırası: ${_preview(lines.map((l) => l.text))} | '
-        'sıralı: ${_preview(_sorter.sort(lines).map((l) => l.text))}',
+        '[OCR] sıralama değişti=${_orderChanged(lines, _sorter.sort(lines))}',
       );
 
       return text;
@@ -79,10 +78,15 @@ class MlKitTextReader implements TextReaderPort {
     }
   }
 
-  String _preview(Iterable<String> lines) {
-    final joined = lines.take(4).join(' / ');
+  /// Only whether the sorter moved lines; never the text itself.
+  bool _orderChanged(List<TextLineBox> a, List<TextLineBox> b) {
+    if (a.length != b.length) return true;
 
-    return joined.length > 80 ? '${joined.substring(0, 80)}…' : joined;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return true;
+    }
+
+    return false;
   }
 
   @override

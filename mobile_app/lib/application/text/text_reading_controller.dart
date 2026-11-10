@@ -217,6 +217,7 @@ class TextReadingController extends Notifier<TextReadingState> {
             lookupPendingSpeech,
             release,
             followUp: () => _lookupAndShow(lookup, barcode),
+            followUpSource: 'urun',
           );
         } else {
           // A user who chose allergens must not be left thinking the product was
@@ -233,7 +234,7 @@ class TextReadingController extends Notifier<TextReadingState> {
               ? ' $lookupOffSpeech'
               : '';
 
-          _speakThenRelease('$spoken$offNote', release);
+          _speakThenRelease('$spoken$offNote', release, source: 'barkod');
           _logEvent(barcode, 'disabled');
         }
         _record(
@@ -281,7 +282,9 @@ class TextReadingController extends Notifier<TextReadingState> {
       _speakThenRelease(
         _forSpeech(text),
         release,
+        source: 'ocr',
         followUp: note == null ? null : () async => note,
+        followUpSource: 'alerjen',
       );
       _record(trigger, frame, text);
     } catch (error) {
@@ -504,6 +507,8 @@ class TextReadingController extends Notifier<TextReadingState> {
     String text,
     void Function() release, {
     Future<String?> Function()? followUp,
+    String? source,
+    String? followUpSource,
   }) {
     final queue = ref.read(announcementQueueProvider);
     final key = AnnouncementKeyFactory.shared.next('ocr');
@@ -530,6 +535,7 @@ class TextReadingController extends Notifier<TextReadingState> {
         text: text,
         priority: AnnouncementPriority.critical,
         exclusive: true,
+        source: source,
       ),
     );
     _log('kuyruğa alındı (${text.length} karakter)');
@@ -546,6 +552,7 @@ class TextReadingController extends Notifier<TextReadingState> {
                 text: more,
                 priority: AnnouncementPriority.critical,
                 exclusive: true,
+                source: followUpSource,
               ),
             );
           }
