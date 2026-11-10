@@ -97,18 +97,21 @@ class ObjectRecognitionPage extends ConsumerWidget {
               // Phone/mock: start the recognition and search here. On the device
               // environment it starts from the glasses.
               if (!isDevice) ...[
+                const StartAssistantButton(),
                 BigButton(
                   label: 'Nesne tanı',
                   icon: Icons.center_focus_strong,
-                  semanticsLabel:
-                      'Nesne tanı. Kameradaki nesneleri bulur ve sesli söyler.',
+                  semanticsLabel: !running
+                      ? 'Nesne tanı. Önce asistanı başlatın.'
+                      : analysing
+                      ? 'Nesne tanı. Analiz sürüyor, lütfen bekleyin.'
+                      : 'Nesne tanı. Kameradaki nesneleri bulur ve sesli söyler.',
                   onPressed: running && !analysing
                       ? () => ref
                             .read(recognitionControllerProvider)
                             .recognise(trigger: RecognitionTrigger.ui)
                       : null,
                 ),
-                const StartHint(),
                 const SizedBox(height: 12),
               ],
               if (source != null)

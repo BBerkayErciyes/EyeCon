@@ -72,8 +72,8 @@ class TextBarcodePage extends ConsumerWidget {
               // Phone/mock: start the reading here. On the device environment it
               // starts from the glasses.
               if (!isDevice) ...[
+                const StartAssistantButton(),
                 const ReadTextSection(showResult: false),
-                const StartHint(),
                 const SizedBox(height: 12),
               ],
               if (source != null)
@@ -100,6 +100,14 @@ class TextBarcodePage extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text('Henüz okuma yok.', style: theme.bodyLarge),
+                ),
+              if (!isDevice &&
+                  reading.text.isEmpty &&
+                  reading.message == null &&
+                  !reading.isBusy)
+                Text(
+                  "Asistanı başlatıp Metin oku'ya basın.",
+                  style: theme.bodyLarge,
                 ),
               if (speaking && reading.text.isNotEmpty)
                 ExcludeSemantics(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../application/activity/recent_activity_controller.dart';
 import '../../application/assistant/assistant_controller.dart';
+import '../../application/assistant/assistant_state.dart';
 import '../../application/speech/announcement_keys.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/services/activity_text.dart';
@@ -156,7 +157,9 @@ class ReplayButton extends ConsumerWidget {
     return BigButton(
       label: 'Tekrar oku',
       icon: Icons.replay,
-      semanticsLabel: 'Son sonucu tekrar sesli oku.',
+      semanticsLabel: spoken == null
+          ? 'Tekrar oku. Henüz okuma yok.'
+          : 'Son sonucu tekrar sesli oku.',
       onPressed: spoken == null
           ? null
           : () => ref
@@ -172,24 +175,37 @@ class ReplayButton extends ConsumerWidget {
   }
 }
 
-/// Why a start button is disabled (the assistant, hence the camera, is off).
-/// Plain text: it is read like any other line.
-class StartHint extends ConsumerWidget {
-  const StartHint({super.key});
+/// Primary "Asistanı başlat" button for the Nesne tanıma and Metin ve barkod
+/// screens (phone/mock): the SAME call as Home's Başlat (`assistantController
+/// .start`, same states). Shown only while the assistant is not running.
+class StartAssistantButton extends ConsumerWidget {
+  const StartAssistantButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final phase = ref.watch(assistantControllerProvider.select((s) => s.phase));
     final running = ref.watch(
       assistantControllerProvider.select((s) => s.isRunning),
     );
 
     if (running) return const SizedBox.shrink();
 
+    final canStart =
+        phase == AssistantPhase.idle ||
+        phase == AssistantPhase.stopped ||
+        phase == AssistantPhase.failed;
+
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Text(
-        "Önce Ana ekrandan Başlat'a basın.",
-        style: Theme.of(context).textTheme.bodyLarge,
+      padding: const EdgeInsets.only(bottom: 12),
+      child: BigButton(
+        label: canStart ? 'Asistanı başlat' : 'Başlatılıyor…',
+        icon: Icons.play_arrow,
+        semanticsLabel: canStart
+            ? 'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.'
+            : 'Asistan başlatılıyor, lütfen bekleyin.',
+        onPressed: canStart
+            ? ref.read(assistantControllerProvider.notifier).start
+            : null,
       ),
     );
   }

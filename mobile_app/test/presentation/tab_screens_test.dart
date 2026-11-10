@@ -11,6 +11,7 @@ import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
@@ -198,7 +199,7 @@ void main() {
 
     // Disabled with a visible reason until the assistant runs.
     expect(filled(tester, 'Nesne tanı').onPressed, isNull);
-    expect(find.text("Önce Ana ekrandan Başlat'a basın."), findsOneWidget);
+    expect(find.text('Asistanı başlat'), findsOneWidget);
   });
 
   testWidgets('text tab: last analysis card and Tekrar oku', (tester) async {
@@ -224,7 +225,7 @@ void main() {
     await goTo(tester, 'Nesne tanıma');
 
     expect(filled(tester, 'Nesne tanı').onPressed, isNotNull);
-    expect(find.text("Önce Ana ekrandan Başlat'a basın."), findsNothing);
+    expect(find.text('Asistanı başlat'), findsNothing);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Nesne tanı'));
     await tester.pump();
@@ -303,7 +304,7 @@ void main() {
     await goTo(tester, 'Metin ve barkod');
 
     expect(filled(tester, 'Metin Oku').onPressed, isNull);
-    expect(find.text("Önce Ana ekrandan Başlat'a basın."), findsOneWidget);
+    expect(find.text('Asistanı başlat'), findsOneWidget);
   });
 
   // ---- real controllers drive the coordinator (what a glasses action does) ----
@@ -384,7 +385,7 @@ void main() {
 
     expect(find.text('Nesne tanı'), findsNothing);
     expect(find.text('Eşya Bul'), findsNothing);
-    expect(find.text("Önce Ana ekrandan Başlat'a basın."), findsNothing);
+    expect(find.text('Asistanı başlat'), findsNothing);
 
     await pump(tester, AppEnvironment.device, home: const TextBarcodePage());
 
@@ -456,4 +457,95 @@ void main() {
       handle.dispose();
     });
   }
+
+  // ---- Prompt 58: one primary "Asistanı başlat" on the action screens ----
+  for (final tab in ['Nesne tanıma', 'Metin ve barkod']) {
+    testWidgets('$tab: top start button runs the same start as Home and hides '
+        'once running', (tester) async {
+      final container = await pump(tester, AppEnvironment.phone);
+
+      await goTo(tester, tab);
+
+      expect(find.text('Asistanı başlat'), findsOneWidget);
+      // On top of the page: above every action button.
+      final startY = tester.getTopLeft(find.text('Asistanı başlat')).dy;
+      final actionY = tester
+          .getTopLeft(
+            find.text(tab == 'Nesne tanıma' ? 'Nesne tanı' : 'Metin Oku'),
+          )
+          .dy;
+
+      expect(startY, lessThan(actionY));
+      expect(find.text("Önce Ana ekrandan Başlat'a basın."), findsNothing);
+
+      await tester.tap(find.text('Asistanı başlat'));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(assistantControllerProvider).isRunning,
+        isTrue,
+        reason: 'same controller start as Home',
+      );
+      expect(find.text('Asistanı başlat'), findsNothing);
+    });
+  }
+
+  testWidgets('action buttons stay full size when disabled, the reason is in '
+      'the semantics label', (tester) async {
+    final handle = tester.ensureSemantics();
+
+    await pump(tester, AppEnvironment.phone);
+    await goTo(tester, 'Nesne tanıma');
+
+    final size = tester.getSize(
+      find.widgetWithText(FilledButton, 'Nesne tanı'),
+    );
+
+    expect(size.height, greaterThanOrEqualTo(96));
+    expect(
+      find.bySemanticsLabel('Nesne tanı. Önce asistanı başlatın.'),
+      findsOneWidget,
+    );
+
+    await goTo(tester, 'Metin ve barkod');
+
+    expect(
+      tester.getSize(find.widgetWithText(FilledButton, 'Metin Oku')).height,
+      greaterThanOrEqualTo(96),
+    );
+    expect(
+      find.bySemanticsLabel('Metin oku. Önce asistanı başlatın.'),
+      findsOneWidget,
+    );
+
+    handle.dispose();
+  });
+
+  testWidgets('text tab: empty state guidance; Tekrar oku off without a '
+      'reading, on with one', (tester) async {
+    await pump(tester, AppEnvironment.phone);
+    await goTo(tester, 'Metin ve barkod');
+
+    expect(find.text("Asistanı başlatıp Metin oku'ya basın."), findsOneWidget);
+    expect(filled(tester, 'Tekrar oku').onPressed, isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await pump(
+      tester,
+      AppEnvironment.phone,
+      last: record(RecognitionKind.text, 'Merhaba dünya'),
+    );
+    await goTo(tester, 'Metin ve barkod');
+
+    expect(filled(tester, 'Tekrar oku').onPressed, isNotNull);
+  });
+
+  testWidgets('device: no start button and no phone guidance on the screens', (
+    tester,
+  ) async {
+    await pump(tester, AppEnvironment.device, home: const TextBarcodePage());
+
+    expect(find.text('Asistanı başlat'), findsNothing);
+    expect(find.text("Asistanı başlatıp Metin oku'ya basın."), findsNothing);
+  });
 }
