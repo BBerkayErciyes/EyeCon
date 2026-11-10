@@ -11,7 +11,9 @@ import '../../application/assistant/assistant_controller.dart';
 import '../../application/diagnostics/diagnostics.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../widgets/developer_tools.dart';
+import '../widgets/developer_panel.dart';
 import '../widgets/screen_preview.dart';
+import '../../application/assistant/assistant_state.dart';
 
 /// Developer diagnostics: read-only view of the connection, protocol, counters,
 /// event log and model timings. No frame images, phone numbers or passwords.
@@ -89,151 +91,174 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-            _header(context, 'Bağlantı'),
-            if (ref.watch(assistantControllerProvider.select((s) => s.errorMessage))
-                case final raw?)
-              Text('Son başlatma hatası (ham): $raw', style: style),
-            Text('Durum: ${snapshot.connection}', style: style),
-            Text('Adres: ${v(snapshot.hostPort)}', style: style),
-            Text('Gözlük ağı: ${v(snapshot.ssid)}', style: style),
-            Text('Mod: ${v(snapshot.mode)}', style: style),
-            Text(
-              'Pil: ${v(snapshot.batteryPercent)}  Sinyal: ${v(snapshot.signal)}',
-              style: style,
-            ),
-            Text('SOS: ${v(snapshot.sos)}', style: style),
-            if (retry != null)
+              _header(context, 'Bağlantı'),
+              if (ref.watch(
+                    assistantControllerProvider.select((s) => s.errorMessage),
+                  )
+                  case final raw?)
+                Text('Son başlatma hatası (ham): $raw', style: style),
+              Text('Durum: ${snapshot.connection}', style: style),
+              Text('Adres: ${v(snapshot.hostPort)}', style: style),
+              Text('Gözlük ağı: ${v(snapshot.ssid)}', style: style),
+              Text('Mod: ${v(snapshot.mode)}', style: style),
+              Text(
+                'Pil: ${v(snapshot.batteryPercent)}  Sinyal: ${v(snapshot.signal)}',
+                style: style,
+              ),
+              Text('SOS: ${v(snapshot.sos)}', style: style),
+              if (retry != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () {
+                      ref
+                          .read(diagnosticsLogProvider)
+                          .add('eylem', 'Bağlantıyı yeniden dene');
+                      retry();
+                    },
+                    child: const Text('Bağlantıyı yeniden dene'),
+                  ),
+                ),
+              _header(context, 'Protokol'),
+              Text('Sürüm: ${v(snapshot.protocolVersion)}', style: style),
+              Text('Gözlük yazılımı: ${v(snapshot.firmware)}', style: style),
+              Text(
+                'Son MODE_STATE: ${v(snapshot.lastModeState)}',
+                style: style,
+              ),
+              _header(context, 'Sayaçlar'),
+              Text('Alınan kare: ${snapshot.framesReceived}', style: style),
+              Text(
+                'Gönderilen FRAME_DONE: ${snapshot.frameDoneSent}',
+                style: style,
+              ),
+              Text('ToF mesajı: ${snapshot.tofReceived}', style: style),
+              Text('STATUS: ${snapshot.statusReceived}', style: style),
+              Text(
+                'Bilinmeyen mesaj: ${snapshot.unknownMessages}',
+                style: style,
+              ),
+              Text(
+                'Son ToF: sol ${v(snapshot.lastTofLeftMm)} mm, '
+                'sağ ${v(snapshot.lastTofRightMm)} mm',
+                style: style,
+              ),
+              Text(
+                'Yakalama: ${snapshot.captureOk} tamam, '
+                '${snapshot.captureTimeouts} zaman aşımı, '
+                'son ${v(snapshot.lastCaptureMs)} ms',
+                style: style,
+              ),
+              Text(
+                'Yakalama zaman aşımı oranı: ${snapshot.captureStats.rateText()} '
+                '(${snapshot.captureStats.total} yakalama)',
+                style: style,
+              ),
+              Text(
+                'Yakalama süresi (ms): ${snapshot.captureStats.durations.summary()}',
+                style: style,
+              ),
+              Text(
+                'Yakalama 2 sn üstü (SRS hedefi): '
+                '${snapshot.captureStats.overSrsTarget}',
+                style: style,
+              ),
+              Text(
+                'Yakalama 4 sn ve üstü (uygulama sınırı): '
+                '${snapshot.captureStats.overAppTimeout}',
+                style: style,
+              ),
+              Text(
+                'FRAME_DONE/kare oranı: ${snapshot.frameDoneRatioText}',
+                style: style,
+              ),
+              Text(
+                'Burst başına kare: ${snapshot.burstStats.summary()}',
+                style: style,
+              ),
+              Text(
+                'Barkod tarama (ms): ${snapshot.barcodeScanStats.summary()}, '
+                'bulunan ${snapshot.barcodeScansFound}',
+                style: style,
+              ),
+              Text(
+                'Ürün sorgusu: ${snapshot.productCountersText}',
+                style: style,
+              ),
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: () {
-                    ref
-                        .read(diagnosticsLogProvider)
-                        .add('eylem', 'Bağlantıyı yeniden dene');
-                    retry();
-                  },
-                  child: const Text('Bağlantıyı yeniden dene'),
+                  onPressed: _reset,
+                  child: const Text('Sayaçları sıfırla'),
                 ),
               ),
-            _header(context, 'Protokol'),
-            Text('Sürüm: ${v(snapshot.protocolVersion)}', style: style),
-            Text('Gözlük yazılımı: ${v(snapshot.firmware)}', style: style),
-            Text('Son MODE_STATE: ${v(snapshot.lastModeState)}', style: style),
-            _header(context, 'Sayaçlar'),
-            Text('Alınan kare: ${snapshot.framesReceived}', style: style),
-            Text(
-              'Gönderilen FRAME_DONE: ${snapshot.frameDoneSent}',
-              style: style,
-            ),
-            Text('ToF mesajı: ${snapshot.tofReceived}', style: style),
-            Text('STATUS: ${snapshot.statusReceived}', style: style),
-            Text('Bilinmeyen mesaj: ${snapshot.unknownMessages}', style: style),
-            Text(
-              'Son ToF: sol ${v(snapshot.lastTofLeftMm)} mm, '
-              'sağ ${v(snapshot.lastTofRightMm)} mm',
-              style: style,
-            ),
-            Text(
-              'Yakalama: ${snapshot.captureOk} tamam, '
-              '${snapshot.captureTimeouts} zaman aşımı, '
-              'son ${v(snapshot.lastCaptureMs)} ms',
-              style: style,
-            ),
-            Text(
-              'Yakalama zaman aşımı oranı: ${snapshot.captureStats.rateText()} '
-              '(${snapshot.captureStats.total} yakalama)',
-              style: style,
-            ),
-            Text(
-              'Yakalama süresi (ms): ${snapshot.captureStats.durations.summary()}',
-              style: style,
-            ),
-            Text(
-              'Yakalama 2 sn üstü (SRS hedefi): '
-              '${snapshot.captureStats.overSrsTarget}',
-              style: style,
-            ),
-            Text(
-              'Yakalama 4 sn ve üstü (uygulama sınırı): '
-              '${snapshot.captureStats.overAppTimeout}',
-              style: style,
-            ),
-            Text(
-              'FRAME_DONE/kare oranı: ${snapshot.frameDoneRatioText}',
-              style: style,
-            ),
-            Text(
-              'Burst başına kare: ${snapshot.burstStats.summary()}',
-              style: style,
-            ),
-            Text(
-              'Barkod tarama (ms): ${snapshot.barcodeScanStats.summary()}, '
-              'bulunan ${snapshot.barcodeScansFound}',
-              style: style,
-            ),
-            Text(
-              'Ürün sorgusu: ${snapshot.productCountersText}',
-              style: style,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: OutlinedButton(
+              _header(context, 'Olay günlüğü'),
+              OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(48, 48),
                 ),
-                onPressed: _reset,
-                child: const Text('Sayaçları sıfırla'),
+                onPressed: () => _copy(snapshot),
+                child: Text(_copied ? 'Kopyalandı' : 'Kopyala'),
               ),
-            ),
-            _header(context, 'Olay günlüğü'),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => _copy(snapshot),
-              child: Text(_copied ? 'Kopyalandı' : 'Kopyala'),
-            ),
-            const SizedBox(height: 8),
-            if (entries.isEmpty)
-              Text('Henüz olay yok.', style: style)
-            else
-              for (final e in entries)
-                Text(
-                  '${_clock(e.at)} [${e.kind}] ${e.text}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-            _header(context, 'Model ve performans'),
-            Text('Model profili: ${v(snapshot.modelProfile)}', style: style),
-            Text(
-              'Son çıkarım: ${snapshot.lastInferenceMs == null ? 'veri yok' : '${snapshot.lastInferenceMs} ms'}',
-              style: style,
-            ),
-            Text(
-              'Çıkarım süresi (ms): ${snapshot.inferenceStats.summary()}',
-              style: style,
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Geliştirici modu'),
-              value: settings.developerMode,
-              onChanged: (on) async {
-                await ref
-                    .read(userSettingsControllerProvider.notifier)
-                    .setDeveloperMode(on);
+              const SizedBox(height: 8),
+              if (entries.isEmpty)
+                Text('Henüz olay yok.', style: style)
+              else
+                for (final e in entries)
+                  Text(
+                    '${_clock(e.at)} [${e.kind}] ${e.text}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+              _header(context, 'Model ve performans'),
+              Text('Model profili: ${v(snapshot.modelProfile)}', style: style),
+              Text(
+                'Son çıkarım: ${snapshot.lastInferenceMs == null ? 'veri yok' : '${snapshot.lastInferenceMs} ms'}',
+                style: style,
+              ),
+              Text(
+                'Çıkarım süresi (ms): ${snapshot.inferenceStats.summary()}',
+                style: style,
+              ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Geliştirici modu'),
+                value: settings.developerMode,
+                onChanged: (on) async {
+                  await ref
+                      .read(userSettingsControllerProvider.notifier)
+                      .setDeveloperMode(on);
 
-                if (!on && context.mounted) Navigator.of(context).pop();
-              },
-            ),
-            _header(context, 'Ekran önizleme'),
-            const ScreenPreviewSection(),
-            // Moved here from the home screen (prompt 53): model choice and
-            // benchmarks, phone/mock environments only.
-            if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) ...[
-              _header(context, 'Model ve ölçüm araçları'),
-              const DeveloperTools(),
-            ],
+                  if (!on && context.mounted) Navigator.of(context).pop();
+                },
+              ),
+              // Moved here from the home screen (prompt 55): scenario choice, mock
+              // environment only.
+              if (ref.watch(appEnvironmentProvider) == AppEnvironment.mock) ...[
+                _header(context, 'Senaryo'),
+                DeveloperPanel(
+                  locked: !const [
+                    AssistantPhase.idle,
+                    AssistantPhase.stopped,
+                    AssistantPhase.failed,
+                  ].contains(ref.watch(assistantControllerProvider).phase),
+                ),
+              ],
+              _header(context, 'Ekran önizleme'),
+              const ScreenPreviewSection(),
+              // Moved here from the home screen (prompt 53): model choice and
+              // benchmarks, phone/mock environments only.
+              if (ref.watch(appEnvironmentProvider) !=
+                  AppEnvironment.device) ...[
+                _header(context, 'Model ve ölçüm araçları'),
+                const DeveloperTools(),
+              ],
             ],
           ),
         ),

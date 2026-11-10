@@ -12,7 +12,10 @@ import 'big_button.dart';
 /// Büyük "Metin Oku" düğmesi ve okunan metnin gösterildiği kart.
 /// Kamera yalnızca asistan çalışırken açık olduğundan düğme o zaman etkindir.
 class ReadTextSection extends ConsumerWidget {
-  const ReadTextSection({super.key});
+  /// False on the UI-04 screen, which shows the result card itself.
+  final bool showResult;
+
+  const ReadTextSection({super.key, this.showResult = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +41,7 @@ class ReadTextSection extends ConsumerWidget {
               ? ref.read(textReadingControllerProvider.notifier).readText
               : null,
         ),
-        if (reading.text.isNotEmpty || reading.message != null)
+        if (showResult && (reading.text.isNotEmpty || reading.message != null))
           ReadingResultCard(state: reading),
       ],
     );
@@ -107,10 +110,7 @@ class ReadingResultCard extends ConsumerWidget {
               ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 6,
-                  ),
+                  child: LinearProgressIndicator(value: progress, minHeight: 6),
                 ),
               ),
             if (state.text.isEmpty && state.message == _notFoundMessage)
