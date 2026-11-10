@@ -261,6 +261,9 @@ void main() {
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
 
+    // "Ekranlar" now sits above "Elle başlat"; scroll to the button.
+    await tester.ensureVisible(find.text('Metin Oku'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Metin Oku'));
     await tester.pumpAndSettle();
 
