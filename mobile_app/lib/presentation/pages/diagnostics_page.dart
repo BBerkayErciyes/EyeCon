@@ -185,6 +185,11 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                 style: style,
               ),
               Text(
+                'Taranan kare: ${snapshot.barcodeFramesScanned}, '
+                'barkod bulunan kare: ${snapshot.barcodeScansFound}',
+                style: style,
+              ),
+              Text(
                 'Ürün sorgusu: ${snapshot.productCountersText}',
                 style: style,
               ),

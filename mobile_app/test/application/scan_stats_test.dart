@@ -65,6 +65,30 @@ void main() {
     expect(productCacheHitObserver, isNull);
   });
 
+  test('scanned-frame counter keeps counting past the stats window', () async {
+    final collector = DiagnosticsCollector(
+      log: DiagnosticsLog(clock: () => t0),
+    );
+
+    for (var i = 0; i < 250; i++) {
+      barcodeScanObserver!(const Duration(milliseconds: 50), i == 3);
+    }
+
+    final snapshot = DiagnosticsSnapshot(
+      barcodeScanStats: collector.barcodeScanStats,
+      barcodeScansFound: collector.barcodeScansFound,
+    );
+
+    expect(snapshot.barcodeScanStats.count, 200, reason: 'window is bounded');
+    expect(snapshot.barcodeFramesScanned, 250);
+    expect(
+      snapshot.export(),
+      contains('Taranan kare: 250, barkod bulunan kare: 1'),
+    );
+
+    await collector.dispose();
+  });
+
   test('empty snapshot says "veri yok" and zero counters', () {
     final text = const DiagnosticsSnapshot().export();
 

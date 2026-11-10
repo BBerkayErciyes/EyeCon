@@ -147,6 +147,10 @@ class DiagnosticsSnapshot {
     this.productCacheHits = 0,
   });
 
+  /// Frames given to the barcode scanner since the last reset (the stats window
+  /// only keeps the latest samples). No barcode data.
+  int get barcodeFramesScanned => barcodeScanStats.totalAdded;
+
   int productOutcome(ProductLookupOutcome o) => productOutcomes[o] ?? 0;
 
   /// One line, counts only (no barcode numbers).
@@ -191,6 +195,7 @@ class DiagnosticsSnapshot {
       'Çıkarım süresi (ms): ${inferenceStats.summary()}',
       'Burst başına kare: ${burstStats.summary()}',
       'Barkod tarama (ms): ${barcodeScanStats.summary()}, bulunan $barcodeScansFound',
+      'Taranan kare: $barcodeFramesScanned, barkod bulunan kare: $barcodeScansFound',
       'Ürün sorgusu: $productCountersText',
     ].join('\n'),
   );
