@@ -8,6 +8,7 @@ import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/signal_source_port.dart';
+import '../../domain/ports/torch_port.dart';
 import '../../domain/services/image_orientation.dart';
 import 'jpeg_normalizer.dart';
 
@@ -47,10 +48,16 @@ abstract class FocusSettling {
   Future<void> settleFocus();
 }
 
+/// Optional driver capability: the camera torch.
+abstract class TorchControl {
+  Future<void> setTorch(bool on);
+}
+
 /// How long the camera gets to refocus before a text/barcode still.
 const Duration kFocusSettleTime = Duration(milliseconds: 300);
 
-class CameraPackageDriver implements PhoneCameraDriver, FocusSettling {
+class CameraPackageDriver
+    implements PhoneCameraDriver, FocusSettling, TorchControl {
   final ResolutionPreset preset;
 
   CameraController? _controller;
@@ -139,6 +146,15 @@ class CameraPackageDriver implements PhoneCameraDriver, FocusSettling {
   }
 
   @override
+  Future<void> setTorch(bool on) async {
+    final controller = _controller;
+
+    if (controller == null) return;
+
+    await controller.setFlashMode(on ? FlashMode.torch : FlashMode.off);
+  }
+
+  @override
   Future<Uint8List> capture() async {
     final controller = _controller;
 
@@ -168,7 +184,8 @@ class CameraPackageDriver implements PhoneCameraDriver, FocusSettling {
 /// Yön: her kare, YOLO ve ML Kit'e gitmeden önce piksel olarak dik hale
 /// getirilir (`jpegNormalizer`); `CameraFrame.width/height` dik karenin
 /// boyutudur. Sol/sağ ayrımı kutunun görüntüdeki yatay konumundan gelir.
-class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
+class PhoneCameraAdapter
+    implements FrameSourcePort, SignalSourcePort, TorchPort {
   final PhoneCameraDriver _driver;
   final DateTime Function() _clock;
 
@@ -217,6 +234,18 @@ class PhoneCameraAdapter implements FrameSourcePort, SignalSourcePort {
            ),
        _log = log,
        _clock = clock ?? DateTime.now;
+
+  @override
+  bool get torchSupported => _driver is TorchControl;
+
+  @override
+  Future<void> setTorch(bool on) async {
+    final driver = _driver;
+
+    if (driver is TorchControl && _running) {
+      await (driver as TorchControl).setTorch(on);
+    }
+  }
 
   @override
   String get label => 'Telefon kamerası';
