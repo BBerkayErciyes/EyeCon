@@ -20,6 +20,7 @@ import '../../domain/entities/persistence.dart';
 import '../../domain/entities/product_info.dart';
 import '../../domain/ports/barcode_reader_port.dart';
 import '../../domain/ports/device_ports.dart';
+import '../../domain/services/allergen_text_scan.dart';
 
 /// Barcode scan attempts of ONE reading: the first frame, then (only while no
 /// barcode was found) up to [maxFrames] frames in total within [budget]. One
@@ -268,7 +269,20 @@ class TextReadingController extends Notifier<TextReadingState> {
         text: text,
         kind: RecognitionKind.text,
       );
-      _speakThenRelease(_forSpeech(text), release);
+      // Barcode-less text never carries product data, so the offline ingredient
+      // scan is the only allergen hint here (no double announcement with a
+      // product lookup, which only exists on the barcode path). The text and the
+      // profile are not logged.
+      final note = allergenTextNote(
+        text,
+        ref.read(userSettingsControllerProvider).allergenProfile,
+      );
+
+      _speakThenRelease(
+        _forSpeech(text),
+        release,
+        followUp: note == null ? null : () async => note,
+      );
       _record(trigger, frame, text);
     } catch (error) {
       final message = _messageFor(error);
