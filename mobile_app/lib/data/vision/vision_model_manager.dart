@@ -79,13 +79,15 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     );
     final loaded = await model.loadModel();
 
-    if (!loaded) throw StateError('Model yüklenemedi: ${config.modelPath}');
+    if (!loaded) {
+      throw StateError('Model yüklenemedi: ${_fileName(config.modelPath)}');
+    }
 
     final info = _loadedModel;
 
     _log?.call(
       info == null
-          ? '[MODEL] yüklendi: dosya=$pluginPath'
+          ? '[MODEL] yüklendi: dosya=${_fileName(pluginPath)}'
           : '[MODEL] yüklendi: varyant=${info.name} ${info.describe()}'
                 '${info.reusedFile ? ' (hazır dosya yeniden kullanıldı)' : ' (yeni yazıldı)'}',
     );
@@ -171,3 +173,6 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     await _model?.dispose();
   }
 }
+
+/// Last path segment only: logs never carry the device's directory layout.
+String _fileName(String path) => path.split(RegExp(r'[/\\]')).last;

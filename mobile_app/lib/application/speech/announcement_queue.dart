@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import '../../domain/entities/announcement.dart';
 import '../../domain/ports/tts_port.dart';
 
@@ -16,6 +18,7 @@ class _Pending {
 class AnnouncementQueue {
   final TtsPort _tts;
   final DateTime Function() _clock;
+  final void Function(String line) _log;
 
   /// Aynı anahtarlı mesajın tekrar kabul edilmesi için gereken süre.
   final Duration cooldown;
@@ -53,8 +56,22 @@ class AnnouncementQueue {
     this.cooldown = const Duration(seconds: 4),
     this.maxAge = const Duration(seconds: 3),
     DateTime Function()? clock,
+    void Function(String line)? log,
   }) : _tts = tts,
+       _log = log ?? _debugLog,
        _clock = clock ?? DateTime.now;
+
+  static void _debugLog(String line) {
+    if (kDebugMode) debugPrint(line);
+  }
+
+  /// `[TTS]` developer line. User-captured content (barcode, OCR text, product
+  /// name) is never written: only its kind and length.
+  void _logSpoken(Announcement a) => _log(
+    a.source == null
+        ? '[TTS] ${a.text}'
+        : '[TTS] kaynak=${a.source} uzunluk=${a.text.length}',
+  );
 
   int get pendingCount => _pending.length;
 
@@ -162,6 +179,7 @@ class AnnouncementQueue {
         _started.add((announcement: next.announcement, at: _clock()));
 
         try {
+          _logSpoken(next.announcement);
           await _tts.speak(next.announcement.text);
         } catch (_) {
           // Başarısız konuşma kuyruğu durdurmamalı.

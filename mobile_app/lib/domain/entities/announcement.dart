@@ -28,6 +28,11 @@ class Announcement {
   /// keser ve bekleme süresi nedeniyle bayat sayılıp atılmaz.
   final bool exclusive;
 
+  /// Set when the text comes from something the user captured (`barkod`,
+  /// `ocr`, `urun`, `alerjen`). The TTS log then shows only this kind and the
+  /// length, never the text. Null: system sentence, logged as is.
+  final String? source;
+
   const Announcement({
     required this.key,
     required this.text,
@@ -36,6 +41,7 @@ class Announcement {
     this.interruptible = false,
     this.urgent = false,
     this.exclusive = false,
+    this.source,
   });
 
   Announcement withTrigger(DateTime? triggeredAt) {
@@ -47,6 +53,7 @@ class Announcement {
       interruptible: interruptible,
       urgent: urgent,
       exclusive: exclusive,
+      source: source,
     );
   }
 }
