@@ -40,6 +40,8 @@ void main() {
   late _ScriptedPort port;
   late InMemorySettingsRepository settings;
   late ProviderContainer container;
+  // Some tests never call start(); a late container must not be touched then.
+  var containerMade = false;
   var configured = true;
 
   TextReadingController controller() =>
@@ -69,6 +71,7 @@ void main() {
     frames.onRequestCapture = () =>
         frames.controller.add(frameAt(1, DateTime.now()));
 
+    containerMade = true;
     container = ProviderContainer(
       overrides: [
         metricsLogProvider.overrideWithValue((_) {}),
@@ -93,6 +96,7 @@ void main() {
   }
 
   setUp(() {
+    containerMade = false;
     tts = FakeTts();
     barcodes = FakeBarcodeReader()
       ..result = const [BarcodeResult(value: '8690000000011', format: 'ean13')];
@@ -102,7 +106,7 @@ void main() {
 
   tearDown(() {
     TextReadingController.lookupTimeout = const Duration(seconds: 5);
-    container.dispose();
+    if (containerMade) container.dispose();
   });
 
   test(
