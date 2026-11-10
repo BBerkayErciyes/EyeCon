@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/speech_providers.dart';
 import '../../application/activity/recent_activity_controller.dart';
+import '../../application/assistant/assistant_controller.dart';
 import '../../application/speech/announcement_keys.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/services/activity_text.dart';
@@ -11,7 +12,11 @@ import 'big_button.dart';
 /// "Son sonuç": son nesne / metin / barkod sonucu, büyük bir "Tekrar oku"
 /// düğmesiyle. Sonuç yokken kart gizlidir.
 class LastResultCard extends ConsumerWidget {
-  const LastResultCard({super.key});
+  /// The replay button lives on the recognition screens now; Home (UI-01)
+  /// shows the card alone.
+  final bool showReplay;
+
+  const LastResultCard({super.key, this.showReplay = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,21 +74,10 @@ class LastResultCard extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          BigButton(
-            label: 'Tekrar oku',
-            icon: Icons.replay,
-            semanticsLabel: 'Son sonucu tekrar sesli oku.',
-            onPressed: () => ref
-                .read(announcementQueueProvider)
-                .enqueue(
-                  Announcement(
-                    key: AnnouncementKeyFactory.shared.next('replay'),
-                    text: record.summary,
-                    priority: AnnouncementPriority.high,
-                  ),
-                ),
-          ),
+          if (showReplay) ...[
+            const SizedBox(height: 8),
+            ReplayButton(text: record.summary),
+          ],
         ],
       ),
     );
@@ -144,6 +138,58 @@ class RecentActivityCard extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Tekrar oku": speaks [text] again (high priority). Disabled with no text.
+class ReplayButton extends ConsumerWidget {
+  final String? text;
+
+  const ReplayButton({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spoken = text;
+
+    return BigButton(
+      label: 'Tekrar oku',
+      icon: Icons.replay,
+      semanticsLabel: 'Son sonucu tekrar sesli oku.',
+      onPressed: spoken == null
+          ? null
+          : () => ref
+                .read(announcementQueueProvider)
+                .enqueue(
+                  Announcement(
+                    key: AnnouncementKeyFactory.shared.next('replay'),
+                    text: spoken,
+                    priority: AnnouncementPriority.high,
+                  ),
+                ),
+    );
+  }
+}
+
+/// Why a start button is disabled (the assistant, hence the camera, is off).
+/// Plain text: it is read like any other line.
+class StartHint extends ConsumerWidget {
+  const StartHint({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final running = ref.watch(
+      assistantControllerProvider.select((s) => s.isRunning),
+    );
+
+    if (running) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        "Önce Ana ekrandan Başlat'a basın.",
+        style: Theme.of(context).textTheme.bodyLarge,
       ),
     );
   }

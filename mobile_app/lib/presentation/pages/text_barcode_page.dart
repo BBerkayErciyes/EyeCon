@@ -6,6 +6,9 @@ import '../../application/activity/recent_activity_controller.dart';
 import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/activity_text.dart';
+import '../../app/app_environment.dart';
+import '../widgets/activity_cards.dart';
+import '../widgets/analysis_card.dart';
 import '../widgets/read_text_section.dart';
 
 /// Pure: the status line under the title (null = nothing to say yet).
@@ -42,6 +45,15 @@ class TextBarcodePage extends ConsumerWidget {
     final progress = ref.watch(readingProgressProvider);
     final status = textBarcodeStatus(reading);
     final theme = Theme.of(context).textTheme;
+    final isDevice = ref.watch(appEnvironmentProvider) == AppEnvironment.device;
+    // Replay: what the page shows, else the last recorded text/barcode result.
+    final replayText = reading.text.isNotEmpty
+        ? reading.text
+        : last != null &&
+              (last.kind == RecognitionKind.text ||
+                  last.kind == RecognitionKind.barcode)
+        ? last.summary
+        : null;
     final source =
         last != null &&
             (last.kind == RecognitionKind.text ||
@@ -52,45 +64,59 @@ class TextBarcodePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Metin ve barkod')),
       body: SafeArea(
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [
-            if (source != null)
-              Semantics(
-                container: true,
-                label: source,
-                child: ExcludeSemantics(child: Chip(label: Text(source))),
-              ),
-            if (status != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Semantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Phone/mock: start the reading here. On the device environment it
+              // starts from the glasses.
+              if (!isDevice) ...[
+                const ReadTextSection(showResult: false),
+                const StartHint(),
+                const SizedBox(height: 12),
+              ],
+              if (source != null)
+                Semantics(
                   container: true,
-                  liveRegion: true,
-                  label: status,
-                  child: ExcludeSemantics(
-                    child: Text(status, style: theme.titleLarge),
-                  ),
+                  label: source,
+                  child: ExcludeSemantics(child: Chip(label: Text(source))),
                 ),
-              ),
-            if (reading.text.isNotEmpty || reading.message != null)
-              ReadingResultCard(state: reading)
-            else if (!reading.isBusy)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text('Henüz okuma yok.', style: theme.bodyLarge),
-              ),
-            if (speaking && reading.text.isNotEmpty)
-              ExcludeSemantics(
-                child: Padding(
+              if (status != null)
+                Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    'Sesli okunuyor · %${(progress * 100).round()}',
-                    style: theme.bodyLarge,
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    label: status,
+                    child: ExcludeSemantics(
+                      child: Text(status, style: theme.titleLarge),
+                    ),
                   ),
                 ),
-              ),
-          ],
+              if (reading.text.isNotEmpty || reading.message != null)
+                ReadingResultCard(state: reading)
+              else if (!reading.isBusy)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text('Henüz okuma yok.', style: theme.bodyLarge),
+                ),
+              if (speaking && reading.text.isNotEmpty)
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      'Sesli okunuyor · %${(progress * 100).round()}',
+                      style: theme.bodyLarge,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              ReplayButton(text: replayText),
+              const SizedBox(height: 16),
+              const AnalysisCard(),
+            ],
+          ),
         ),
       ),
     );

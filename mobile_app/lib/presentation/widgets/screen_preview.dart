@@ -226,11 +226,16 @@ class PreviewFrame extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        label,
-                        style: Theme.of(context).textTheme.titleMedium,
+                    // The band is a label, not content: its text scale is capped
+                    // so it never squeezes the screen above it on a small phone.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.5,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          label,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
                     ),
                   ),

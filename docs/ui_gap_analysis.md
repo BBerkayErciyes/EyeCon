@@ -226,3 +226,19 @@ yeni, yalnız gözlem), metin/barkod okunurken (`TextReadingState.isBusy`), SOS 
 | UI-05 Ayarlar | kısmen | `SettingsPage` | Sıra wireframe'e getirildi, altbilgi eklendi. "Ses çıkışı" **yok** (veri/ayar alanı yok) |
 
 Telefonda doğrulanmadı: ekran geçişleri, TalkBack'te çift okuma, SOS ekranının geri tuşu davranışı.
+
+## 5 ekranlı yapı (Prompt 55, 2026-11-10)
+
+Home yalnız UI-01'dir (durum kartı + Başlat/Durdur, uyarılar, Son etkinlikler, Son sonuç; device'ta "Tüm işlemler
+gözlükten başlar"). Diğer ekranlar ayrıdır:
+
+| Ortam | Yapı |
+|---|---|
+| device | Alt çubuk yok. Ayarlar app bar simgesiyle. UI-02/03/04 gözlük işlemiyle kendiliğinden açılır (push). |
+| phone / mock | Alt çubuk, 5 sekme: Ana ekran, Nesne tanıma, Metin ve barkod, SOS, Ayarlar (`AppShell`, durum korunur). |
+
+* Nesne / metin olayı phone/mock'ta ilgili sekmeyi seçer (push yok), işlem bitince sekmede kalır. SOS her ortamda
+  tam ekran UI-02'dir ve sekmelerin üstüne açılır (geri engeli geçerli).
+* SOS sekmesi her zaman önizlemedir ("ÖNİZLEME · gerçek arama yapılmaz"); gerçek arama, SOS_ACK, wake lock ve olay
+  günlüğü yan etkisi yoktur.
+* Ayarlar sekmesi uzun, kaydırılan bir liste olduğundan 14 durak sınırı ona uygulanmaz; diğer sekmeler ≤ 14 (çubuk dahil).
