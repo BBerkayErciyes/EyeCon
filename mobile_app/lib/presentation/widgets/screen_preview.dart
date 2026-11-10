@@ -106,7 +106,7 @@ void openScreenPreview(
     MaterialPageRoute<void>(
       builder: (_) => ProviderScope(
         overrides: overrides,
-        child: _PreviewFrame(label: label, child: page),
+        child: PreviewFrame(label: label, child: page),
       ),
     ),
   );
@@ -194,36 +194,47 @@ class ScreenPreviewSection extends StatelessWidget {
   }
 }
 
-/// "ÖNİZLEME" label and a close button over the real screen. Unlike the real
-/// SOS flow, the preview closes with the back key.
-class _PreviewFrame extends StatelessWidget {
+/// "ÖNİZLEME" band under the real screen, with an optional close button.
+/// Unlike the real SOS flow, a pushed preview closes with the back key.
+class PreviewFrame extends StatelessWidget {
   final Widget child;
   final String label;
 
-  const _PreviewFrame({required this.child, required this.label});
+  /// False when the preview is a tab (nothing to close).
+  final bool showClose;
+
+  const PreviewFrame({
+    super.key,
+    required this.child,
+    required this.label,
+    this.showClose = true,
+  });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return Stack(
+    return Column(
       children: [
-        child,
-        Align(
-          alignment: Alignment.bottomCenter,
+        Expanded(child: child),
+        Material(
+          color: scheme.secondaryContainer,
           child: SafeArea(
-            child: Material(
-              color: scheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Text(
                         label,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
+                  ),
+                  if (showClose)
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 56),
@@ -231,8 +242,7 @@ class _PreviewFrame extends StatelessWidget {
                       onPressed: () => Navigator.of(context).maybePop(),
                       child: const Text('Kapat'),
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
           ),

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/onboarding/onboarding_controller.dart';
 import '../application/settings/user_settings_controller.dart';
-import '../presentation/pages/home_page.dart';
+import '../presentation/pages/app_shell.dart';
 import 'navigation/navigation_host.dart';
 import '../presentation/pages/onboarding_page.dart';
 import 'app_theme.dart';
@@ -64,13 +64,13 @@ class AppGate extends ConsumerWidget {
 
     return done.when(
       data: (finished) => finished
-          ? const HomePage()
+          ? const AppShell()
           : OnboardingPage(
               onFinished: () => ref.invalidate(onboardingDoneProvider),
             ),
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (_, _) => const HomePage(),
+      error: (_, _) => const AppShell(),
     );
   }
 }

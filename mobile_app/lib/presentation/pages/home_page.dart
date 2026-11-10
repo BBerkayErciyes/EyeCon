@@ -209,14 +209,16 @@ class HomePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('EyeCon'),
+        // Phone/mock: Settings is a tab of the bottom bar (no second way in).
         actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: 'Ayarlar',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+          if (environment == AppEnvironment.device)
+            IconButton(
+              icon: const Icon(Icons.settings),
+              tooltip: 'Ayarlar',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+              ),
             ),
-          ),
         ],
       ),
       body: SafeArea(
