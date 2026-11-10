@@ -55,27 +55,72 @@ RecognitionRecord _sampleRead(RecognitionKind kind) => RecognitionRecord(
   summary: 'örnek',
 );
 
+/// Sample-data provider overrides shared by the developer "Ekran önizleme"
+/// section and the phone Home "Ekranlar" section (one implementation).
+List<Override> sosPreviewOverrides() => [
+  sosStatusProvider.overrideWith(
+    (ref) => Stream<SosStatus>.value(
+      const SosStatus(
+        phase: SosPhase.calling,
+        episode: 1,
+        contactName: 'Örnek Kişi',
+      ),
+    ),
+  ),
+];
+
+List<Override> objectsPreviewOverrides() => [
+  recentActivityControllerProvider.overrideWith(
+    () => _PreviewActivity(ActivityState(lastResult: _sampleObjects)),
+  ),
+  recognitionBusyProvider.overrideWith((ref) => const Stream<bool>.empty()),
+];
+
+List<Override> textPreviewOverrides(
+  TextReadingState state,
+  RecognitionKind kind,
+) => [
+  textReadingControllerProvider.overrideWith(() => _PreviewText(state)),
+  recentActivityControllerProvider.overrideWith(
+    () => _PreviewActivity(ActivityState(lastResult: _sampleRead(kind))),
+  ),
+];
+
+/// Sample text reading used when there is no real reading to show.
+const TextReadingState sampleTextReading = TextReadingState(
+  phase: TextReadingPhase.done,
+  text: 'Sütlü çikolata. İçindekiler: şeker, süt tozu, kakao.',
+  kind: RecognitionKind.text,
+);
+
+/// Pushes [page] in a nested provider scope with [overrides], under a
+/// "ÖNİZLEME" band ([label]) and a close button. It never touches the
+/// navigation coordinator, so no coordinator state changes.
+void openScreenPreview(
+  BuildContext context,
+  Widget page,
+  List<Override> overrides, {
+  String label = 'ÖNİZLEME · örnek veri',
+}) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ProviderScope(
+        overrides: overrides,
+        child: _PreviewFrame(label: label, child: page),
+      ),
+    ),
+  );
+}
+
 /// Developer "Ekran önizleme" section (UI-02..UI-04 with sample data).
 class ScreenPreviewSection extends StatelessWidget {
   const ScreenPreviewSection({super.key});
 
-  void _open(BuildContext context, Widget page, List<Override> overrides) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProviderScope(
-          overrides: overrides,
-          child: _PreviewFrame(child: page),
-        ),
-      ),
-    );
-  }
+  void _open(BuildContext context, Widget page, List<Override> overrides) =>
+      openScreenPreview(context, page, overrides);
 
-  List<Override> _text(TextReadingState state, RecognitionKind kind) => [
-    textReadingControllerProvider.overrideWith(() => _PreviewText(state)),
-    recentActivityControllerProvider.overrideWith(
-      () => _PreviewActivity(ActivityState(lastResult: _sampleRead(kind))),
-    ),
-  ];
+  List<Override> _text(TextReadingState state, RecognitionKind kind) =>
+      textPreviewOverrides(state, kind);
 
   @override
   Widget build(BuildContext context) {
@@ -97,42 +142,22 @@ class ScreenPreviewSection extends StatelessWidget {
       children: [
         button(
           'SOS (UI-02)',
-          () => _open(context, const SosPage(), [
-            sosStatusProvider.overrideWith(
-              (ref) => Stream<SosStatus>.value(
-                const SosStatus(
-                  phase: SosPhase.calling,
-                  episode: 1,
-                  contactName: 'Örnek Kişi',
-                ),
-              ),
-            ),
-          ]),
+          () => _open(context, const SosPage(), sosPreviewOverrides()),
         ),
         button(
           'Nesne tanıma (UI-03)',
-          () => _open(context, const ObjectRecognitionPage(), [
-            recentActivityControllerProvider.overrideWith(
-              () => _PreviewActivity(ActivityState(lastResult: _sampleObjects)),
-            ),
-            recognitionBusyProvider.overrideWith(
-              (ref) => const Stream<bool>.empty(),
-            ),
-          ]),
+          () => _open(
+            context,
+            const ObjectRecognitionPage(),
+            objectsPreviewOverrides(),
+          ),
         ),
         button(
           'Metin ve barkod (UI-04): örnek metin',
           () => _open(
             context,
             const TextBarcodePage(),
-            _text(
-              const TextReadingState(
-                phase: TextReadingPhase.done,
-                text: 'Sütlü çikolata. İçindekiler: şeker, süt tozu, kakao.',
-                kind: RecognitionKind.text,
-              ),
-              RecognitionKind.text,
-            ),
+            _text(sampleTextReading, RecognitionKind.text),
           ),
         ),
         button(
@@ -173,8 +198,9 @@ class ScreenPreviewSection extends StatelessWidget {
 /// SOS flow, the preview closes with the back key.
 class _PreviewFrame extends StatelessWidget {
   final Widget child;
+  final String label;
 
-  const _PreviewFrame({required this.child});
+  const _PreviewFrame({required this.child, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +220,7 @@ class _PreviewFrame extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'ÖNİZLEME · örnek veri',
+                        label,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),

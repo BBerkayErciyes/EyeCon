@@ -20,6 +20,7 @@ import '../widgets/device_status_card.dart';
 import '../widgets/device_extras.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/manual_start_section.dart';
+import '../widgets/screens_section.dart';
 import '../widgets/sos_status_card.dart';
 
 enum _HomeStatus {
@@ -181,6 +182,8 @@ class HomePage extends ConsumerWidget {
         const LastResultCard(),
         // Device environment: every action starts from the glasses (UI-01).
         if (environment != AppEnvironment.device) ...[
+          const SizedBox(height: 24),
+          const ScreensSection(),
           const SizedBox(height: 24),
           const ManualStartSection(),
         ],
