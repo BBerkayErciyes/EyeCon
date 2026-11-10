@@ -21,6 +21,7 @@ import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 
 import '../fakes/fakes.dart';
+import '../support/test_container.dart';
 
 class _PushAssistant extends AssistantController {
   void push(ObstacleReport report) =>
@@ -339,6 +340,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...fakeTtsOverrides(),
           appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
           assistantControllerProvider.overrideWith(_PushAssistant.new),
           metricsLogProvider.overrideWithValue((_) {}),

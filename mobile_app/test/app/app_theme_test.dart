@@ -10,6 +10,8 @@ import 'package:mobile_app/application/onboarding/onboarding_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 
+import '../support/test_container.dart';
+
 /// WCAG 2.x contrast ratio.
 double contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -151,6 +153,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...fakeTtsOverrides(),
             settingsRepositoryProvider.overrideWithValue(repository),
             // Kurulum kapısı bitmeden bekler; yalnızca tema denetlenir.
             onboardingDoneProvider.overrideWith(

@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app.dart';
 import 'package:mobile_app/application/onboarding/onboarding_controller.dart';
 
+import '../support/test_container.dart';
+
 /// Android TalkBack reads labels with the locale the app resolved (Flutter sends
 /// it to the engine, which turns it into a LocaleSpan). The app must resolve to
 /// Turkish even when the phone is set to another language. Not verified by
@@ -16,6 +18,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...fakeTtsOverrides(),
           // Never completes: AppGate stays on its loading screen.
           onboardingDoneProvider.overrideWith(
             (ref) => Completer<bool>().future,

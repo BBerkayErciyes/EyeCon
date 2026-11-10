@@ -12,6 +12,8 @@ import 'package:mobile_app/presentation/pages/text_barcode_page.dart';
 
 import '../support/semantics_stops.dart';
 
+import '../support/test_container.dart';
+
 class _PushAssistant extends AssistantController {
   void push(ObstacleReport report) =>
       state = state.copyWith(lastReport: report);
@@ -30,6 +32,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            ...fakeTtsOverrides(),
             appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
             assistantControllerProvider.overrideWith(_PushAssistant.new),
             metricsLogProvider.overrideWithValue((_) {}),
