@@ -5,6 +5,14 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../application/diagnostics/barcode_fixture_runner.dart';
 
+final RegExp _fixtureName = RegExp(r'^[A-Za-z0-9_.-]+$');
+
+/// A fixture name is a plain file stem: letters, digits, `_`, `.`, `-` only.
+/// Path separators, `..` and absolute paths (no `/`, `\` or `:`) are rejected,
+/// so a manifest entry can never leave the fixture folder.
+bool isValidFixtureName(String name) =>
+    _fixtureName.hasMatch(name) && !name.contains('..');
+
 /// `<external files dir>/barcode_fixtures/` (pushed with adb; not in the APK).
 class ExternalBarcodeFixtureSource implements BarcodeFixtureSource {
   Future<Directory?> _dir() async {
@@ -28,7 +36,7 @@ class ExternalBarcodeFixtureSource implements BarcodeFixtureSource {
 
   @override
   Future<Uint8List> image(String name) async {
-    if (name.contains('/') || name.contains(r'') || name.contains('..')) {
+    if (!isValidFixtureName(name)) {
       throw ArgumentError('Geçersiz ad.');
     }
 
