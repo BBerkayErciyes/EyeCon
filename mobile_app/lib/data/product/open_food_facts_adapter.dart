@@ -24,7 +24,11 @@ class ProductHttpResponse {
   final int statusCode;
   final String body;
 
-  const ProductHttpResponse(this.statusCode, this.body);
+  /// Network the request left through (`mobil` for the native mobile-data
+  /// client); null: the process default. Developer screen only.
+  final String? network;
+
+  const ProductHttpResponse(this.statusCode, this.body, {this.network});
 }
 
 /// Minimal HTTP seam so tests never touch the network.
