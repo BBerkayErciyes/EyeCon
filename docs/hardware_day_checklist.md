@@ -258,3 +258,10 @@ Metin Oku artık 15 sn bütçeli, sesle yönlendirmeli bir tarama yapar (`ScanSe
 - [ ] (d) **Meşale.** Karanlık odada iki kare sonra meşale yanmalı, oturum bitince (bulununca, süre dolunca, ekrandan çıkınca) sönmeli. Meşalesiz telefonda sessizce devam etmeli. Gözlük ortamında hiç denenmemeli.
 - [ ] (e) **Gözlük kamerası.** Odak mesafesi (en yakın keskin mesafe, cm) ve çözünürlük: kare tablosunda aynı barkodu 10, 20, 30 cm'den deneyin; hangi mesafede `ok` ve hangisinde okunuyor? Gözlükte meşale yok; "karanlık" ipucu yeterli mi?
 - [ ] (f) **Süre bütçesi.** 15 sn gerçek kullanımda çok uzun mu kısa mı (`kScanBudget`, `scan_session.dart`)? Barkodsuz bir yüzeyde "Barkod bulunamadı." sonrası OCR beklenen gibi devam etmeli.
+
+## 15. Release APK ile gözlük ağı (eklendi 2026-11-13, **telefonda denenmedi**)
+
+Release APK'da ağ izinleri `aapt dump permissions` ile doğrulandı (INTERNET, ACCESS/CHANGE_NETWORK_STATE, ACCESS/CHANGE_WIFI_STATE, NEARBY_WIFI_DEVICES). Manifest'te cleartext ayarı yok ve gerekmiyor: Android gömme katmanı `dart:io` için düz `ws://` bağlantısını kısıtlamaz (`mock_plan.md` Q4, kaynak incelemesiyle; cihazda kanıt bu madde). Derleme: `flutter build apk --release --dart-define=EYECON_ENV=device`.
+
+- [ ] (a) **Bağlanma.** Release APK ile **Başlat**: telefon SoftAP'a katılır, `ws://192.168.4.1:8765/ws` açılır, "Gözlük bağlandı." söylenir. `Non-https connection ... is not supported by the platform` hatası görülürse kaydedin (Q4 yanlışlanmış olur).
+- [ ] (b) **Kopma / dönüş.** Gözlüğün gücünü kesip geri verin (ya da menzil dışına çıkıp dönün): "Gözlük bağlantısı koptu.", sonra kendiliğinden yeniden bağlanma ve "Gözlük bağlandı." (adım 9 ile aynı beklenti, release derlemede). Süre: ______ sn.
