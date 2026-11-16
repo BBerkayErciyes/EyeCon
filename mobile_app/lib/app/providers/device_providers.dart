@@ -18,6 +18,7 @@ import '../../domain/ports/device_network_port.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/signal_source_port.dart';
 import '../app_environment.dart';
+import 'metrics_providers.dart';
 import 'mock_providers.dart';
 import 'mode_providers.dart';
 import 'persistence_providers.dart';
@@ -80,7 +81,7 @@ final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
       if (_environment(ref) == AppEnvironment.mock) return MockDeviceNetwork();
 
       return Platform.isAndroid
-          ? AndroidNetworkAdapter()
+          ? AndroidNetworkAdapter(log: ref.read(metricsLogProvider))
           : PassthroughNetwork();
     });
 

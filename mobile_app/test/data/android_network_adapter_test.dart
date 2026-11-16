@@ -297,4 +297,159 @@ void main() {
 
     expect(seen, [NetworkState.joined, NetworkState.idle]);
   });
+
+  group('[NET] günlüğü: sonuç sınıfı ve süre (sahte saat)', () {
+    late DateTime now;
+    late List<String> logs;
+    late AndroidNetworkAdapter timed;
+
+    setUp(() {
+      now = DateTime(2026, 11, 18, 12);
+      logs = [];
+      timed = AndroidNetworkAdapter(log: logs.add, clock: () => now);
+    });
+
+    Future<void> joinTaking(
+      Duration takes, {
+      String? failWithCode,
+      Duration? timeout,
+    }) async {
+      respond((call) async {
+        now = now.add(takes);
+
+        if (failWithCode != null) {
+          throw PlatformException(code: failWithCode, message: 'sabit');
+        }
+
+        return 'joined';
+      });
+
+      try {
+        await timed.join(
+          ssid: 'EyeCon-A1B2',
+          passphrase: 'gizli-parola',
+          timeout: timeout,
+        );
+      } on NetworkJoinException {
+        // The result is read from the log.
+      }
+    }
+
+    test('başarılı katılım: sonuç=joined ve geçen süre ms', () async {
+      await joinTaking(const Duration(milliseconds: 1234));
+
+      expect(logs, ['[NET] sonuç=joined süre=1234 ms']);
+    });
+
+    for (final (code, resultClass) in [
+      ('denied', 'userDenied'),
+      ('timeout', 'timeout'),
+      ('invalid', 'invalid'),
+      // Android cannot tell a rejected dialog, a missing SSID, a wrong
+      // passphrase and a timeout apart: all arrive as `unavailable`.
+      ('unavailable', 'failed'),
+      ('unsupported_api', 'failed'),
+      ('cancelled', 'failed'),
+      ('beklenmeyen', 'failed'),
+    ]) {
+      test('hata kodu $code -> sonuç=$resultClass, süre ölçülür', () async {
+        await joinTaking(
+          const Duration(milliseconds: 2500),
+          failWithCode: code,
+        );
+
+        expect(logs, ['[NET] sonuç=$resultClass süre=2500 ms']);
+      });
+    }
+
+    test('süre hızlı da yavaş da aynı sınıfı verir (sezgi yok)', () async {
+      await joinTaking(
+        const Duration(milliseconds: 300),
+        failWithCode: 'unavailable',
+      );
+      await joinTaking(
+        const Duration(seconds: 30),
+        failWithCode: 'unavailable',
+      );
+
+      expect(logs, [
+        '[NET] sonuç=failed süre=300 ms',
+        '[NET] sonuç=failed süre=30000 ms',
+      ]);
+    });
+
+    test('platform yoksa sonuç=failed', () async {
+      try {
+        await timed.join(ssid: 'x', passphrase: 'yyyyyyyy');
+      } on NetworkJoinException {
+        // Expected.
+      }
+
+      expect(logs, ['[NET] sonuç=failed süre=0 ms']);
+    });
+
+    test('ağ kaybı: sonuç=lost, katılımdan beri geçen süre', () async {
+      await joinTaking(const Duration(milliseconds: 800));
+      await pumpEventQueue();
+
+      now = now.add(const Duration(seconds: 42));
+      sink!.success('lost');
+      await pumpEventQueue();
+
+      expect(logs, [
+        '[NET] sonuç=joined süre=800 ms',
+        '[NET] sonuç=lost süre=42000 ms',
+      ]);
+    });
+
+    test(
+      'Android kendisi yeniden katılırsa kayıp süresi yeniden başlar',
+      () async {
+        await joinTaking(const Duration(milliseconds: 100));
+        await pumpEventQueue();
+
+        now = now.add(const Duration(seconds: 10));
+        sink!.success('joined');
+        await pumpEventQueue();
+
+        now = now.add(const Duration(seconds: 3));
+        sink!.success('lost');
+        await pumpEventQueue();
+
+        expect(logs.last, '[NET] sonuç=lost süre=3000 ms');
+      },
+    );
+
+    test(
+      'günlük SSID, parola ya da adres içermez; timeout da girmez',
+      () async {
+        await joinTaking(
+          const Duration(milliseconds: 50),
+          timeout: const Duration(seconds: 5),
+        );
+        await joinTaking(
+          const Duration(milliseconds: 60),
+          failWithCode: 'unavailable',
+        );
+
+        final text = logs.join('\n');
+
+        expect(text, isNot(contains('EyeCon-A1B2')));
+        expect(text, isNot(contains('gizli-parola')));
+        expect(text, isNot(contains('192.168')));
+        expect(
+          logs.every(
+            (l) => RegExp(r'^\[NET\] sonuç=\w+ süre=\d+ ms$').hasMatch(l),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('log verilmezse sessiz çalışır', () async {
+      respond((call) async => 'joined');
+
+      await AndroidNetworkAdapter().join(ssid: 'a', passphrase: 'bbbbbbbb');
+    });
+  });
 }

@@ -20,6 +20,8 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
 
   final MethodChannel _channel;
   final EventChannel _events;
+  final void Function(String line)? _log;
+  final DateTime Function() _clock;
 
   final StreamController<NetworkState> _states =
       StreamController<NetworkState>.broadcast();
@@ -27,9 +29,22 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
   NetworkState _state = NetworkState.idle;
   StreamSubscription<dynamic>? _eventSubscription;
 
-  AndroidNetworkAdapter({MethodChannel? channel, EventChannel? events})
-    : _channel = channel ?? defaultChannel,
-      _events = events ?? defaultEvents;
+  /// When the network was last joined (a `join` that succeeded or an Android
+  /// re-join); the `lost` line reports the time since then.
+  DateTime? _joinedAt;
+
+  /// [log] receives one `[NET]` line per join result and per network loss
+  /// (class and milliseconds only; never the SSID, passphrase or an address).
+  /// [clock] is injectable so the measured time can be tested.
+  AndroidNetworkAdapter({
+    MethodChannel? channel,
+    EventChannel? events,
+    void Function(String line)? log,
+    DateTime Function()? clock,
+  }) : _channel = channel ?? defaultChannel,
+       _events = events ?? defaultEvents,
+       _log = log,
+       _clock = clock ?? DateTime.now;
 
   @override
   NetworkState get state => _state;
@@ -48,6 +63,8 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     _listenForEvents();
     _setState(NetworkState.joining);
 
+    final started = _clock();
+
     try {
       await _channel.invokeMethod<String>('join', {
         'ssid': ssid,
@@ -55,8 +72,11 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
         if (timeout != null) 'timeoutMs': timeout.inMilliseconds,
       });
 
+      _joinedAt = _clock();
+      _logNet('joined', _joinedAt!.difference(started));
       _setState(NetworkState.joined);
     } on PlatformException catch (error) {
+      _logNet(joinResultClass(error.code), _clock().difference(started));
       _setState(NetworkState.failed);
 
       // API < 29 (`unsupported_api`) mevcut "desteklenmiyor" durumudur. Diğer
@@ -69,10 +89,39 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
         error.message ?? 'Gözlük ağına katılınamadı.',
       );
     } on MissingPluginException {
+      _logNet('failed', _clock().difference(started));
       _setState(NetworkState.failed);
 
       throw _unsupported;
     }
+  }
+
+  /// Result class of a failed join, from the Kotlin error code, for the `[NET]`
+  /// line: `userDenied` (`denied`), `timeout` (`timeout`), `invalid`
+  /// (`invalid`), otherwise `failed`.
+  ///
+  /// Android does NOT tell a rejected system dialog, a missing SSID, a wrong
+  /// passphrase and a timeout apart: all of them arrive as `unavailable` and
+  /// are `failed` here. `denied` is the missing-permission code
+  /// (SecurityException), and `timeout` is never produced by Android (only
+  /// recognised for compatibility), so in practice `userDenied` and `timeout`
+  /// stay rare. No guess is made from the elapsed time (decided after real
+  /// device data).
+  static String joinResultClass(String code) {
+    switch (code) {
+      case 'denied':
+        return 'userDenied';
+      case 'timeout':
+        return 'timeout';
+      case 'invalid':
+        return 'invalid';
+      default:
+        return 'failed';
+    }
+  }
+
+  void _logNet(String resultClass, Duration elapsed) {
+    _log?.call('[NET] sonuç=$resultClass süre=${elapsed.inMilliseconds} ms');
   }
 
   @override
@@ -97,8 +146,13 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     ) {
       switch (event) {
         case 'joined':
+          _joinedAt = _clock();
           _setState(NetworkState.joined);
         case 'lost':
+          final joinedAt = _joinedAt;
+
+          if (joinedAt != null) _logNet('lost', _clock().difference(joinedAt));
+
           _setState(NetworkState.lost);
       }
     }, onError: (Object _) {});
