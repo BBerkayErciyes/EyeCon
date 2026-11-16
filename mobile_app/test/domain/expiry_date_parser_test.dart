@@ -1,0 +1,365 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/domain/services/expiry_date_parser.dart';
+
+// All fixture texts are invented and generic (no product, brand or person).
+
+const _parser = ExpiryDateParser();
+
+ExpiryParseResult parse(String text) => _parser.parse(text);
+
+/// `2027-05-12` or `2027-05` (month precision), or `-` when nothing was chosen.
+String shown(ExpiryParseResult result) {
+  final c = result.candidate;
+
+  if (c == null) return '-';
+
+  final month = c.month.toString().padLeft(2, '0');
+
+  return c.day == null
+      ? '${c.year}-$month'
+      : '${c.year}-$month-${c.day.toString().padLeft(2, '0')}';
+}
+
+void main() {
+  group('biçimler (SKT etiketiyle)', () {
+    for (final (text, expected) in [
+      ('SKT 12.05.2027', '2027-05-12'),
+      ('SKT 12/05/2027', '2027-05-12'),
+      ('SKT 12-05-2027', '2027-05-12'),
+      ('SKT 12.05.27', '2027-05-12'),
+      ('SKT 05.2027', '2027-05'),
+      ('SKT 05/27', '2027-05'),
+      ('SKT 05/2027', '2027-05'),
+      ('SKT 12 MAY 2027', '2027-05-12'),
+      ('SKT 12 MAY 27', '2027-05-12'),
+      ('SKT MAY 2027', '2027-05'),
+      ('SKT 2027-05-12', '2027-05-12'),
+      ('SKT 12MAY2027', '2027-05-12'),
+    ]) {
+      test('"$text" -> $expected', () {
+        final r = parse(text);
+
+        expect(r.outcome, ExpiryParseOutcome.expiry);
+        expect(shown(r), expected);
+        expect(r.candidate!.kind, ExpiryKind.expiry);
+        expect(r.candidate!.confidence, ExpiryConfidence.labeled);
+      });
+    }
+
+    test('gün hassasiyeti ve ay hassasiyeti', () {
+      expect(parse('SKT 12.05.2027').candidate!.precision, DatePrecision.day);
+      expect(parse('SKT 05/27').candidate!.precision, DatePrecision.month);
+    });
+
+    test('ay hassasiyeti: ayın SON günü (artık yıl dahil)', () {
+      expect(parse('SKT 05/27').candidate!.lastDay, DateTime(2027, 5, 31));
+      expect(parse('SKT 02.2028').candidate!.lastDay, DateTime(2028, 2, 29));
+      expect(parse('SKT 02.2027').candidate!.lastDay, DateTime(2027, 2, 28));
+      expect(parse('SKT 12.05.2027').candidate!.lastDay, DateTime(2027, 5, 12));
+    });
+  });
+
+  group('anahtar kelimeler (expiry)', () {
+    for (final text in [
+      'Son Kullanma Tarihi: 12.05.2027',
+      'SON KULLANMA TARİHİ 12.05.2027',
+      'son kullanma tarihi 12.05.2027',
+      'son kullanma tarıhı 12.05.2027',
+      'SKT 12.05.2027',
+      'skt: 12.05.2027',
+      'S.K.T. 12.05.2027',
+      'S.K.T 12.05.2027',
+      'TETT 12.05.2027',
+      'Tavsiye Edilen Tüketim Tarihi 12.05.2027',
+      'TAVSİYE EDİLEN TÜKETİM TARİHİ: 12.05.2027',
+      'Tüketim Tarihi: 12.05.2027',
+      'EXP 12.05.2027',
+      'EXP. 12.05.2027',
+      'exp: 12.05.2027',
+      'BEST BEFORE 12.05.2027',
+      'Best Before: 12.05.2027',
+      'BBE 12.05.2027',
+      'USE BY 12.05.2027',
+      'SKT\n12.05.2027',
+      'EXP12.05.2027',
+    ]) {
+      test('"${text.replaceAll('\n', r'\n')}"', () {
+        final r = parse(text);
+
+        expect(r.outcome, ExpiryParseOutcome.expiry);
+        expect(shown(r), '2027-05-12');
+      });
+    }
+
+    test('anahtar kelime ile tarih arası çok uzaksa etiketli sayılmaz', () {
+      final r = parse('SKT bu satırda başka bir uzun açıklama var 12.05.2027');
+
+      expect(r.outcome, ExpiryParseOutcome.unknown);
+    });
+
+    test('sözcük içindeki "ut" / "exp" anahtar kelime değildir', () {
+      expect(parse('KUTU 12.05.2027').outcome, ExpiryParseOutcome.unknown);
+      expect(parse('EXPORT 12.05.2027').outcome, ExpiryParseOutcome.unknown);
+    });
+  });
+
+  group('ay adları', () {
+    for (final (name, month) in [
+      ('OCA', 1),
+      ('OCAK', 1),
+      ('ŞUB', 2),
+      ('SUB', 2),
+      ('ŞUBAT', 2),
+      ('MAR', 3),
+      ('MART', 3),
+      ('NİS', 4),
+      ('NIS', 4),
+      ('NİSAN', 4),
+      ('MAY', 5),
+      ('MAYIS', 5),
+      ('HAZ', 6),
+      ('HAZİRAN', 6),
+      ('TEM', 7),
+      ('TEMMUZ', 7),
+      ('AĞU', 8),
+      ('AGU', 8),
+      ('AĞUSTOS', 8),
+      ('EYL', 9),
+      ('EYLÜL', 9),
+      ('EKİ', 10),
+      ('EKI', 10),
+      ('EKİM', 10),
+      ('KAS', 11),
+      ('KASIM', 11),
+      ('ARA', 12),
+      ('ARALIK', 12),
+      ('JAN', 1),
+      ('FEB', 2),
+      ('APR', 4),
+      ('JUN', 6),
+      ('JUL', 7),
+      ('AUG', 8),
+      ('SEP', 9),
+      ('SEPT', 9),
+      ('OCT', 10),
+      ('NOV', 11),
+      ('DEC', 12),
+      ('Mayıs', 5),
+      ('mayıs', 5),
+      ('ağustos', 8),
+    ]) {
+      test('$name -> $month (gün ve ay-yıl)', () {
+        expect(parse('SKT 12 $name 2027').candidate!.month, month);
+        expect(parse('SKT $name 2027').candidate!.month, month);
+        expect(parse('SKT $name 2027').candidate!.day, isNull);
+      });
+    }
+
+    test('ay adına benzeyen sözcükler tarih değildir', () {
+      expect(parse('MAYONEZ 2027').outcome, ExpiryParseOutcome.none);
+      expect(parse('MARKA 2027').outcome, ExpiryParseOutcome.none);
+      expect(parse('ARAMA 2027').outcome, ExpiryParseOutcome.none);
+    });
+  });
+
+  group('Türkçe İ / ı katlama', () {
+    test('büyük İ, küçük ı ve noktasız I aynı kelimedir', () {
+      for (final text in [
+        'SON KULLANMA TARİHİ 12 EKİ 2027',
+        'son kullanma tarihi 12 eki 2027',
+        'SON KULLANMA TARIHI 12 EKI 2027',
+        'son kullanma tarıhı 12 ekı 2027',
+      ]) {
+        expect(shown(parse(text)), '2027-10-12', reason: text);
+      }
+    });
+
+    test('birleşik (ayrık nokta) İ de katlanır', () {
+      expect(shown(parse('SKT 12 EKİ 2027')), '2027-10-12');
+    });
+
+    test('foldTurkishUpper', () {
+      expect(foldTurkishUpper('İiıI ŞşĞğ ÜüÖöÇç'), 'IIII SSGG UUOOCC');
+    });
+  });
+
+  group('üretim tarihi expiry sayılmaz', () {
+    for (final text in [
+      'ÜRETİM TARİHİ 01.01.2026',
+      'Üretim: 01.01.2026',
+      'URETIM 01.01.2026',
+      'ÜT 01.01.2026',
+      'PRD 01.01.2026',
+      'MFG 01.01.2026',
+      'PROD 01.01.2026',
+      'MFG. 01.01.2026',
+    ]) {
+      test('"$text" -> production', () {
+        final r = parse(text);
+
+        expect(r.outcome, ExpiryParseOutcome.production);
+        expect(r.candidate!.kind, ExpiryKind.production);
+        expect(r.candidate!.kind, isNot(ExpiryKind.expiry));
+      });
+    }
+
+    test('üretim + SKT birlikte: SKT seçilir (iki sırada da)', () {
+      expect(
+        shown(parse('ÜRETİM TARİHİ 01.01.2026\nSKT 01.01.2027')),
+        '2027-01-01',
+      );
+      expect(shown(parse('SKT 01.01.2027 ÜRETİM 01.01.2026')), '2027-01-01');
+      expect(shown(parse('MFG 01.01.2026 EXP 01.01.2027')), '2027-01-01');
+    });
+  });
+
+  group('birden çok aday', () {
+    test('etiketli expiry, etiketsiz tarihe göre önceliklidir', () {
+      final r = parse('12.03.2026\nSKT 01.06.2028');
+
+      expect(r.outcome, ExpiryParseOutcome.expiry);
+      expect(shown(r), '2028-06-01');
+    });
+
+    test('etiketsiz tek tarih -> unknown / unlabeled', () {
+      final r = parse('Deneme ürünü 12.05.2027 net 500 g');
+
+      expect(r.outcome, ExpiryParseOutcome.unknown);
+      expect(r.candidate!.kind, ExpiryKind.unknown);
+      expect(r.candidate!.confidence, ExpiryConfidence.unlabeled);
+      expect(shown(r), '2027-05-12');
+    });
+
+    test('etiketsiz iki farklı tarih ve etiketli expiry yok -> ambiguous', () {
+      final r = parse('01.01.2026 ve 12.05.2027');
+
+      expect(r.outcome, ExpiryParseOutcome.ambiguous);
+      expect(r.candidate, isNull);
+    });
+
+    test('aynı etiketsiz tarih iki kez basılıysa belirsiz değildir', () {
+      expect(
+        parse('12.05.2027 12.05.2027').outcome,
+        ExpiryParseOutcome.unknown,
+      );
+    });
+
+    test('iki farklı etiketli expiry -> ambiguous', () {
+      final r = parse('SKT 12.05.2027 EXP 12.06.2027');
+
+      expect(r.outcome, ExpiryParseOutcome.ambiguous);
+      expect(r.candidate, isNull);
+    });
+
+    test('aynı etiketli expiry iki kez -> expiry', () {
+      expect(
+        parse('SKT 12.05.2027 EXP 12.05.2027').outcome,
+        ExpiryParseOutcome.expiry,
+      );
+    });
+
+    test('üretim etiketli + etiketsiz tek tarih -> unknown (expiry DEĞİL)', () {
+      final r = parse('ÜRETİM 01.01.2026 12.05.2027');
+
+      expect(r.outcome, ExpiryParseOutcome.unknown);
+      expect(r.candidate!.kind, ExpiryKind.unknown);
+    });
+  });
+
+  group('geçersiz tarihler reddedilir', () {
+    for (final text in [
+      'SKT 31.02.2027',
+      'SKT 30.02.2028',
+      'SKT 29.02.2027',
+      'SKT 31.04.2027',
+      'SKT 00.05.2027',
+      'SKT 32.01.2027',
+      'SKT 12.13.2027',
+      'SKT 12.00.2027',
+      'SKT 12.05.1999',
+      'SKT 12.05.2101',
+      'SKT 05.1999',
+      'SKT 13/27',
+      'SKT 2027-13-01',
+      'SKT 2027-02-30',
+    ]) {
+      test('"$text"', () {
+        expect(parse(text).outcome, ExpiryParseOutcome.none);
+      });
+    }
+
+    test('29 Şubat artık yılda geçerlidir', () {
+      expect(shown(parse('SKT 29.02.2028')), '2028-02-29');
+    });
+
+    test('2 haneli yıl 2000 + yy', () {
+      expect(parse('SKT 12.05.00').candidate!.year, 2000);
+      expect(parse('SKT 12.05.99').candidate!.year, 2099);
+    });
+  });
+
+  group('OCR basamak karışıklığı yalnız tarih bağlamında', () {
+    for (final (text, expected) in [
+      ('SKT 12.O5.2O27', '2027-05-12'),
+      ('SKT 12.05.2O27', '2027-05-12'),
+      ('SKT I2.05.2027', '2027-05-12'),
+      ('SKT l2.05.2027', '2027-05-12'),
+      ('SKT 12.05.2O27', '2027-05-12'),
+      ('SKT 12.O5.27', '2027-05-12'),
+      ('SKT O5/27', '2027-05'),
+      ('SKT 12 MAY 2O27', '2027-05-12'),
+      ('SKT 1S.05.2027', '2027-05-15'),
+      ('12.O5.2O27', '2027-05-12'),
+    ]) {
+      test('"$text" -> $expected', () {
+        expect(shown(parse(text)), expected);
+      });
+    }
+
+    test('tarih biçimi dışında harfler sayıya çevrilmez', () {
+      for (final text in [
+        'LOT SIL OIS',
+        'SKT OO.OO.OOOO',
+        'SKT II.II.IIII',
+        'SOS 2O27',
+        'ISO 9OO1',
+        'OIL SIS',
+      ]) {
+        expect(parse(text).outcome, ExpiryParseOutcome.none, reason: text);
+      }
+    });
+
+    test('her sayı grubunda en az bir gerçek rakam gerekir', () {
+      expect(parse('SKT OO.05.2027').outcome, ExpiryParseOutcome.none);
+      expect(parse('SKT 12.05.OOOO').outcome, ExpiryParseOutcome.none);
+    });
+  });
+
+  group('tarih olmayan metin', () {
+    for (final text in [
+      '',
+      '   ',
+      'Fındıklı bisküvi 250 g',
+      'Fiyat 3.50 TL',
+      'Oran 1/2',
+      'Enerji 1250 kJ',
+      'SKT yazısı var ama tarih yok',
+    ]) {
+      test('"$text" -> none', () {
+        final r = parse(text);
+
+        expect(r.outcome, ExpiryParseOutcome.none);
+        expect(r.candidate, isNull);
+      });
+    }
+  });
+
+  test('sonuç yalnız ayrıştırılmış alanları taşır (ham metin yok)', () {
+    final c = parse('SKT 12.05.2027 gizli-fixture-metni').candidate!;
+
+    expect(
+      [c.kind, c.confidence, c.year, c.month, c.day],
+      [ExpiryKind.expiry, ExpiryConfidence.labeled, 2027, 5, 12],
+    );
+  });
+}

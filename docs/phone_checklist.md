@@ -24,6 +24,11 @@ Report anything that differs; a few log lines are enough.
 - [ ] Obstacle chatter is held while reading; a Danger warning still cuts in; after reading, obstacle announcements resume.
 - [ ] Nothing to read -> "Metin bulunamadı."; a product barcode / QR code -> "Barkod: 8 6 9 ..." / "QR kod: ...".
 - [ ] Logs: `[OCR] ... konuşuldu=true kesildi=false`, `[BARCODE] ...`.
+- [ ] **SKT okuma** (gerçek ambalaj; tarih cümlesi okuma bittikten SONRA gelir, okumayı kesmez; günlükte `[EXPIRY] sonuç=... sınıf=... süre=...`, tarih/metin YOK) - etiketli SKT ("SKT 12.05.2027" ya da "Son Kullanma Tarihi"): "Okunan son kullanma tarihi ... Okuma hatası olabilir; etiketi kontrol edin." (`sonuç=expiry`). Geçmiş bir tarihte "Okunan tarih geçmiş görünüyor." (`pastDue`).
+- [ ] Üretim + SKT birlikte (ÜRETİM / MFG / PRD ve SKT / EXP aynı yüzde): söylenen tarih SKT olmalı, üretim tarihi asla SKT diye söylenmemeli.
+- [ ] Tek etiketsiz tarih (anahtar kelime yok): "Bir tarih okundu, ama son kullanma tarihi olduğu belli değil." (`sonuç=unknown`); iki etiketsiz tarihte "Birden fazla tarih okundu..." (`ambiguous`).
+- [ ] Ay/yıl biçimleri ("05/27", "05.2027", "MAY 2027"): ayın son günü kabul edilir (cümlede gün söylenmez); aynı ayın içindeki tarih "geçmiş" denmemeli.
+- [ ] Buruşuk ve parlak yüzey: OCR yanlış okuyabilir (basamak karışması, kayan harf). Sonuç yanlışsa not edin; cümle her zaman "etiketi kontrol edin" demeli ve hiçbir durumda "güvenli" / "sorun yok" gibi güvence vermemeli.
 
 ## 4. Models, variants and resolution (`[BENCH]`)
 - [ ] Build with the four variants in `mobile_app/assets/models/variants/` (`yolo26n_int8`, `yolo26n_w8a32`, `yolo26s_int8`, `yolo26s_w8a32`).
