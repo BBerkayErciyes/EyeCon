@@ -24,6 +24,8 @@ import '../../domain/ports/torch_port.dart';
 import '../../domain/services/scan_guidance.dart';
 import 'scan_session.dart';
 import '../../domain/services/allergen_text_scan.dart';
+import '../../domain/services/expiry_assessment.dart';
+import '../../domain/services/expiry_date_parser.dart';
 
 /// Barcode scan attempts of ONE reading: the first frame, then (only while no
 /// barcode was found) up to [maxFrames] frames in total within [budget]. One
@@ -123,6 +125,9 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   /// Okuma bitmeden tutma sonsuza dek açık kalmasın diye üst sınır.
   static Duration maxReadingTime = const Duration(seconds: 120);
+
+  /// A labeled expiry date this many days away or fewer is called "close".
+  static int expiryWithinDays = kExpiryWithinDays;
 
   ScanSession? _activeScan;
 
@@ -346,12 +351,17 @@ class TextReadingController extends Notifier<TextReadingState> {
         ref.read(userSettingsControllerProvider).allergenProfile,
       );
 
+      // A date read from the same text is added AFTER the reading (and after
+      // the allergen note); it never cuts or replaces the reading.
+      final expiry = _expiryNote(text);
+
       _speakThenRelease(
         _forSpeech(text),
         release,
         source: 'ocr',
         followUp: note == null ? null : () async => note,
         followUpSource: 'alerjen',
+        extraNotes: [if (expiry != null) (text: expiry, source: 'skt')],
       );
       _record(trigger, frame, text);
     } catch (error) {
@@ -637,12 +647,42 @@ class TextReadingController extends Notifier<TextReadingState> {
               : ProductLookupOutcome.otherFailure,
       };
 
+  /// The expiry-date sentence for [text], or null when no date was read (then
+  /// nothing is added). Never throws: a parser problem must not break reading.
+  /// The `[EXPIRY]` line carries only the result classes and milliseconds; the
+  /// text, the date and the matched fragment are never logged or stored.
+  String? _expiryNote(String text) {
+    try {
+      final watch = Stopwatch()..start();
+      final parsed = const ExpiryDateParser().parse(text);
+      final assessment = assessExpiry(
+        parsed.candidate,
+        ref.read(expiryClockProvider)(),
+        withinDays: expiryWithinDays,
+      );
+      final speech = expirySpeech(parsed, assessment);
+
+      _devLog(
+        '[EXPIRY] sonuç=${expiryOutcomeLogName(parsed.outcome)} '
+        'sınıf=${parsed.outcome == ExpiryParseOutcome.none ? 'none' : expiryClassLogName(assessment.expiryClass)} '
+        'süre=${watch.elapsedMilliseconds}',
+      );
+
+      return speech;
+    } catch (_) {
+      _devLog('[EXPIRY] sonuç=none sınıf=none süre=0');
+
+      return null;
+    }
+  }
+
   void _speakThenRelease(
     String text,
     void Function() release, {
     Future<String?> Function()? followUp,
     String? source,
     String? followUpSource,
+    List<({String text, String source})> extraNotes = const [],
   }) {
     final queue = ref.read(announcementQueueProvider);
     final key = AnnouncementKeyFactory.shared.next('ocr');
@@ -690,6 +730,18 @@ class TextReadingController extends Notifier<TextReadingState> {
               ),
             );
           }
+        }
+
+        for (final extra in extraNotes) {
+          queue.enqueue(
+            Announcement(
+              key: AnnouncementKeyFactory.shared.next('ocr'),
+              text: extra.text,
+              priority: AnnouncementPriority.critical,
+              exclusive: true,
+              source: extra.source,
+            ),
+          );
         }
 
         await queue.whenIdle.timeout(maxReadingTime, onTimeout: () {});

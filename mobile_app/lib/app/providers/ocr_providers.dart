@@ -35,3 +35,8 @@ final frameQualityProvider = Provider<FrameQualityPort>(
 final barcodeFixtureSourceProvider = Provider<BarcodeFixtureSource>(
   (ref) => ExternalBarcodeFixtureSource(),
 );
+
+/// "Today" for the expiry-date announcement; tests inject a fixed clock.
+final expiryClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
