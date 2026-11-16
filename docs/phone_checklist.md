@@ -40,6 +40,11 @@ Report anything that differs; a few log lines are enough.
       points to thermal throttling, not to the model. Note the `t+Ns` of the slow rows.
 - [ ] **Aynı kareyi tüm modellerle karşılaştır** on a scene with a known false positive (e.g. the microwave): read the `[COMPARE] tablo:` rows and
       the `yalnızca bazı modellerde:` line to see which models invent it.
+- [ ] **Model ölçümü** (developer panel, assistant stopped): keep scene, distance and light fixed; phone on the charger and cold (not just after a long run).
+      Tap **Kare yakala** (the frame stays in memory, only `WxH` is shown), then **Ölç**: 4 variants forward, then reversed (3 warm-up + 15 timed each).
+      The first measurement after app start is thrown away: run **Ölç** twice and keep the second table (cold start inflates the first variant).
+      A variant that is slower only in one round points to warm-up/thermal, not to the model. Note false detections (microwave, person) in the `sınıflar` column.
+      **Panoya kopyala** and paste the Markdown table into the Trello card; `[MODEL-BENCH]` lines carry only variant names, round and numbers.
 - [ ] For each variant: select it, run **Benchmark: model** (assistant stopped). Check `varyant=variants/<name>` matches the selection and `giriş=640x640`.
       Paste the `[BENCH] özet:` rows into the table in `docs/vision_evaluation.md` §6.2 (header once from `özet-başlık`).
 - [ ] **Benchmark: kamera** with `Orta`, then `Yüksek`, for the default and for one `s` variant: compare `yakalama`, `çıkarım`, `kare=WxH`, top conf.
