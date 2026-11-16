@@ -37,14 +37,22 @@ stateDiagram-v2
   [*] --> grace
   grace --> active: istemci bağlandı (onClientConnected)
   grace --> offlineReflex: istemcisiz 2 dk (graceTimeout)
-  active --> grace: istemci koptu (onClientLost)
+  active --> grace: istemci koptu (T6, onClientLost)
   grace --> criticalStandby: pil < %5 (T5)
   active --> criticalStandby: pil < %5 (T5)
+  offlineReflex --> criticalStandby: pil < %5 (T5)
   criticalStandby --> sosWindow: düğmeyle uyanma (T9)
   sosWindow --> criticalStandby: SOS_ACK'ten 30 sn sonra veya istemcisiz 2 dk (T10, yerel simülasyon)
   offlineReflex --> grace: düğmeyle uyanma (T8), önceki kullanıcı modu döner
   criticalStandby --> grace: pil >= %8 (T11), kullanıcı modu bellekte durur
+  sosWindow --> grace: pil >= %8 (T11), kullanıcı modu bellekte durur
 ```
+
+Kod karşılıkları (`domain/services/mode_controller.dart`):
+- **T5** (`:105-112`, `onBattery`): pil kritik düzeye (< %5) inince `_power`, `criticalStandby` ya da `sosWindow` DEĞİLSE `criticalStandby` olur (yani `grace`, `active` ve `offlineReflex`'ten); `sosWindow`'da `_power` değişmez, SOS penceresi kendi kuralıyla kapanır (T10).
+- **T11** (`:113-118`): bir önceki pil düzeyi kritikti ve artık değilse (>= %8, histerezis `:129-131`) `_power` **ne olursa olsun** `grace` olur; `criticalStandby` ve `sosWindow` dahildir. Kullanıcı modu (`_user`) korunur, geri gelen mod `grace`'ten `active`'e geçince görünür.
+- **T6** (`:160-169`, `onClientLost`): `active` iken istemci koparsa `grace` olur ve 2 dk sayacı (`_since`) başlar; test: `test/domain/mode_controller_test.dart:42`.
+- **T4** (düşük pil, `:245-246` ve `:254-256`, `_compute`): `_battery == low` iken bildirilen `override` her zaman `lowBattery`'dir (kullanıcı modundan bağımsız, `:245-246`); etkin mod yalnız kullanıcı modu Full ise Saver'a iner (`:254-256`); kullanıcı modu değişmez; test: `test/domain/mode_controller_test.dart:139`. T4 ayrı bir durum geçişi değil, `_compute()` çıktısıdır, bu yüzden güç durumu diyagramında ok yoktur.
 
 Senkronizasyon: telefon `MODE_SET` gönderir, arayüz yalnızca yanıtla değişir (iyimser güncelleme yok).
 Yanıt sayılan nedenler `WsModePort.replyCauses = {phone, sync}`; `boot/button/override` yanıt sayılmaz. Bağlantı
