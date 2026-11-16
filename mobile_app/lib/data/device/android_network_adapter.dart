@@ -37,8 +37,14 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
   @override
   Stream<NetworkState> get states => _states.stream;
 
+  /// [timeout]: sistem penceresi/ağ için bekleme süresi. Verilmezse kanala
+  /// `timeoutMs` hiç gönderilmez ve Kotlin varsayılanı (30 sn) geçerlidir.
   @override
-  Future<void> join({required String ssid, required String passphrase}) async {
+  Future<void> join({
+    required String ssid,
+    required String passphrase,
+    Duration? timeout,
+  }) async {
     _listenForEvents();
     _setState(NetworkState.joining);
 
@@ -46,6 +52,7 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
       await _channel.invokeMethod<String>('join', {
         'ssid': ssid,
         'passphrase': passphrase,
+        if (timeout != null) 'timeoutMs': timeout.inMilliseconds,
       });
 
       _setState(NetworkState.joined);

@@ -75,6 +75,7 @@ class MainActivity : FlutterActivity() {
                 "join" -> joiner().join(
                     call.argument<String>("ssid"),
                     call.argument<String>("passphrase"),
+                    call.argument<Int>("timeoutMs"),
                     result,
                 )
                 "leave" -> {
