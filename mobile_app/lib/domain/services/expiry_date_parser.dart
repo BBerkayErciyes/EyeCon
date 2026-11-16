@@ -99,6 +99,10 @@ String foldTurkishUpper(String text) {
 const String _d = '[0-9OILS]';
 const String _year = '(?:$_d{4}|$_d{2})';
 
+// 0-2 blanks around a separator ("12 . 05 . 2027", "12/ 05 /2027"). Blanks and
+// tabs only (a no-break space too): a date never spans a line.
+const String _sp = r'[ \t\u00A0]{0,2}';
+
 const Map<String, int> _months = {
   'OCA': 1,
   'SUB': 2,
@@ -135,12 +139,14 @@ const String _monthName =
 final List<_Shape> _shapes = [
   // 2027-05-12
   _Shape(
-    RegExp('(?<![0-9])($_d{4})-($_d{2})-($_d{2})(?![0-9])'),
+    RegExp('(?<![0-9])($_d{4})$_sp-$_sp($_d{2})$_sp-$_sp($_d{2})(?![0-9])'),
     (m) => _Raw(year: m[1]!, month: m[2]!, day: m[3]!),
   ),
   // 12.05.2027, 12/05/2027, 12-05-2027, 12.05.27 (same separator twice)
   _Shape(
-    RegExp('(?<![0-9])($_d{1,2})([./-])($_d{1,2})\\2($_year)(?![0-9])'),
+    RegExp(
+      '(?<![0-9])($_d{1,2})$_sp([./-])$_sp($_d{1,2})$_sp\\2$_sp($_year)(?![0-9])',
+    ),
     (m) => _Raw(year: m[4]!, month: m[3]!, day: m[1]!),
   ),
   // 12 MAY 2027, 12MAY27
@@ -157,19 +163,20 @@ final List<_Shape> _shapes = [
   ),
   // 05.2027, 05/2027, 05-2027 (month and a FOUR digit year)
   _Shape(
-    RegExp('(?<![0-9./-])($_d{2})[./-]($_d{4})(?![0-9./-])'),
+    RegExp('(?<![0-9./-])($_d{2})$_sp[./-]$_sp($_d{4})(?![0-9./-])'),
     (m) => _Raw(year: m[2]!, month: m[1]!),
   ),
   // 05/27 (slash only, two digit month: "3.50" or "1/2" are not dates)
   _Shape(
-    RegExp('(?<![0-9./-])($_d{2})/($_d{2})(?![0-9./-])'),
+    RegExp('(?<![0-9./-])($_d{2})$_sp/$_sp($_d{2})(?![0-9./-])'),
     (m) => _Raw(year: m[2]!, month: m[1]!),
   ),
 ];
 
 final RegExp _expiryKeyword = RegExp(
   '(?<![A-Z])(?:SON\\s*KULLANMA\\s*TARIHI|TAVSIYE\\s*EDILEN\\s*TUKETIM\\s*TARIHI|'
-  'TUKETIM\\s*TARIHI|SKT|S\\.\\s?K\\.\\s?T\\.?|TETT|EXP\\.?|BEST\\s*BEFORE|BBE|'
+  'TUKETIM\\s*TARIHI|SKT|S K T|S\\.\\s?K\\.\\s?T\\.?|TETT|EXP\\.?|E X P|'
+  'BEST\\s*BEFORE|BBE|'
   'USE\\s*BY)(?![A-Z])',
 );
 
