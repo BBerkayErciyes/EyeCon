@@ -28,8 +28,9 @@ Tam paket rastgele sırayla da yeşil olmalıdır (`flutter test --test-randomiz
 
 
 ## Test sayıları
-- `flutter test` (mobile_app): **1377** test, hepsi yeşil. Aşağıdaki dosya grubu sayıları `test(` / `testWidgets(` bildirimleridir; döngüyle üretilen testler (yerleşim matrisi, kılavuz testleri) çalışırken çoğalır, bu yüzden toplam bildirimden büyüktür.
-- Katman bazında yaklaşık (bildirim sayısı): presentation 195, application 457, domain 155, data 326, app 46, integration_sim (gerçek WebSocket adaptörü ↔ simülatör) 21; toplam 1200 bildirim.
+- `flutter test --test-randomize-ordering-seed random` (mobile_app, 2026-11-18, seed 2954484103): **1882** test, hepsi yeşil (156 test dosyası). Önceki **1377** değeri yanlıştı. Aşağıdaki dosya grubu sayıları `test(` / `testWidgets(` bildirimleridir; döngüyle üretilen testler (yerleşim matrisi, kılavuz testleri) çalışırken çoğalır, bu yüzden toplam bildirimden büyüktür.
+- Katman bazında yaklaşık (bildirim sayısı, `test(`/`testWidgets(` ile başlayan satırlar, 2026-11-18): presentation 296, application 572, domain 201, data 377, app 46, core 2, integration_sim (gerçek WebSocket adaptörü ↔ simülatör) 21; toplam 1515 bildirim. Bildirimler çalışırken 1882 teste çoğalır (döngüyle üretilen testler).
+- **Not:** yukarıdaki **satır kapsamı tabloları ve en düşük kapsamlı dosyalar eskidir** (2026-11-09, commit `7883cad`); `--coverage` ile yeniden ölçülmedi. Test sayıları ve dağılım güncellendi, kapsam yüzdeleri güncellenmedi.
 - Simülatör (`tools/mock_esp32`, `dart test`): **190** test, ayrı çalışır ve bu kapsam ölçümüne girmez.
 
 ## En düşük kapsamlı 10 dosya (en az 20 satırlı)
