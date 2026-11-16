@@ -116,12 +116,18 @@ String _hex(Uint8List bytes) =>
 void main() {
   late Rig rig;
 
+  // `rig` exists only in tests that call `begin`. Tests that never start a rig
+  // (e.g. the pure defaults check) must not touch it in `tearDown`, whatever
+  // order the tests run in.
+  var rigStarted = false;
+
   Future<Rig> begin(
     Map<String, Object?> scenario, {
     Duration handshakeTimeout = const Duration(milliseconds: 500),
     List<Duration>? backoff,
     Duration livenessTimeout = const Duration(seconds: 3),
   }) async {
+    rigStarted = true;
     rig = await Rig.start(
       scenario,
       handshakeTimeout: handshakeTimeout,
@@ -138,7 +144,12 @@ void main() {
     return rig;
   }
 
-  tearDown(() => rig.stop());
+  tearDown(() async {
+    if (!rigStarted) return;
+
+    rigStarted = false;
+    await rig.stop();
+  });
 
   /// The phone is connected AND the simulator has processed HELLO_ACK (its
   /// console commands need a completed handshake on its side).
@@ -150,28 +161,31 @@ void main() {
   );
 
   group('1. handshake', () {
-    test('succeeds, HELLO data and the glasses mode are synchronised', () async {
-      await begin({'firmware': 'sim-fw', 'tofIntervalMs': 20});
-      final modes = <OperatingMode>[];
+    test(
+      'succeeds, HELLO data and the glasses mode are synchronised',
+      () async {
+        await begin({'firmware': 'sim-fw', 'tofIntervalMs': 20});
+        final modes = <OperatingMode>[];
 
-      rig.link.modeStates.listen((m) => modes.add(m.userMode));
-      final port = WsModePort(rig.link)..start();
-      final readings = <Object>[];
+        rig.link.modeStates.listen((m) => modes.add(m.userMode));
+        final port = WsModePort(rig.link)..start();
+        final readings = <Object>[];
 
-      rig.link.readings.listen(readings.add);
+        rig.link.readings.listen(readings.add);
 
-      await connected();
-      await waitUntil(() => modes.isNotEmpty, what: 'MODE_STATE');
+        await connected();
+        await waitUntil(() => modes.isNotEmpty, what: 'MODE_STATE');
 
-      expect(rig.link.hello!.firmware, 'sim-fw');
-      expect(rig.link.hello!.protocolVersion, 2);
-      expect(rig.count('handshake_ok'), 1);
-      expect(rig.server.acceptedConnections, 1);
-      expect(port.state.userMode, OperatingMode.saver, reason: 'boot mode');
-      await waitUntil(() => readings.length >= 4, what: 'TOF stream');
+        expect(rig.link.hello!.firmware, 'sim-fw');
+        expect(rig.link.hello!.protocolVersion, 2);
+        expect(rig.count('handshake_ok'), 1);
+        expect(rig.server.acceptedConnections, 1);
+        expect(port.state.userMode, OperatingMode.saver, reason: 'boot mode');
+        await waitUntil(() => readings.length >= 4, what: 'TOF stream');
 
-      await port.stop();
-    });
+        await port.stop();
+      },
+    );
   });
 
   group('2. incompatible version', () {
@@ -196,10 +210,9 @@ void main() {
 
   group('3. HELLO later than the handshake timeout', () {
     test('the phone gives up and retries with growing back-off', () async {
-      await begin(
-        {'helloDelayMs': 800},
-        handshakeTimeout: const Duration(milliseconds: 150),
-      );
+      await begin({
+        'helloDelayMs': 800,
+      }, handshakeTimeout: const Duration(milliseconds: 150));
 
       await waitUntil(
         () => rig.server.acceptedConnections >= 3,
@@ -225,23 +238,26 @@ void main() {
   });
 
   group('4. capture', () {
-    test('CAPTURE_REQUEST -> FRAME with the same requestId, FRAME_DONE', () async {
-      await begin({});
-      await connected();
+    test(
+      'CAPTURE_REQUEST -> FRAME with the same requestId, FRAME_DONE',
+      () async {
+        await begin({});
+        await connected();
 
-      final source = WsFrameSource(rig.link, ackEnabled: () => true);
-      final frame = await captureFrame(
-        source,
-        CaptureResolution.vga,
-        timeout: const Duration(seconds: 2),
-      );
+        final source = WsFrameSource(rig.link, ackEnabled: () => true);
+        final frame = await captureFrame(
+          source,
+          CaptureResolution.vga,
+          timeout: const Duration(seconds: 2),
+        );
 
-      expect(frame.requestId, isNotNull);
-      expect(frame.saverBurst, isFalse, reason: 'reason 2 = on demand');
+        expect(frame.requestId, isNotNull);
+        expect(frame.saverBurst, isFalse, reason: 'reason 2 = on demand');
 
-      await source.acknowledge(frame.sequence);
-      await waitUntil(() => rig.count('frame_done') == 1, what: 'FRAME_DONE');
-    });
+        await source.acknowledge(frame.sequence);
+        await waitUntil(() => rig.count('frame_done') == 1, what: 'FRAME_DONE');
+      },
+    );
 
     test('a frame with another requestId is ignored (timeout)', () async {
       await begin({'ignoreCapture': true});
@@ -261,9 +277,9 @@ void main() {
       );
 
       unawaited(
-        Future<void>.delayed(const Duration(milliseconds: 100)).then(
-          (_) => rig.server.runCommand('malformed hex ${_hex(stray)}'),
-        ),
+        Future<void>.delayed(
+          const Duration(milliseconds: 100),
+        ).then((_) => rig.server.runCommand('malformed hex ${_hex(stray)}')),
       );
 
       await expectLater(
@@ -326,7 +342,11 @@ void main() {
       await waitUntil(() => frames.isNotEmpty, what: 'first burst frame');
       await Future<void>.delayed(const Duration(milliseconds: 300));
 
-      expect(frames, hasLength(1), reason: 'no second frame without FRAME_DONE');
+      expect(
+        frames,
+        hasLength(1),
+        reason: 'no second frame without FRAME_DONE',
+      );
       expect(flags.first & 0x01, 1, reason: 'bit0: first frame of the burst');
 
       for (var i = 0; i < 4; i++) {
@@ -466,78 +486,86 @@ void main() {
   });
 
   group('8. malformed input (deterministic seed)', () {
-    test('short, unknown, oversized, reversed: no crash, still usable', () async {
-      await begin({});
-      await connected();
+    test(
+      'short, unknown, oversized, reversed: no crash, still usable',
+      () async {
+        await begin({});
+        await connected();
 
-      final errors = <Object>[];
+        final errors = <Object>[];
 
-      rig.link.protocolErrors.listen(errors.add);
+        rig.link.protocolErrors.listen(errors.add);
 
-      final random = Random(42);
+        final random = Random(42);
 
-      for (var i = 0; i < 40; i++) {
-        final length = random.nextInt(24);
-        final bytes = Uint8List.fromList([
-          for (var b = 0; b < length; b++) random.nextInt(256),
-        ]);
+        for (var i = 0; i < 40; i++) {
+          final length = random.nextInt(24);
+          final bytes = Uint8List.fromList([
+            for (var b = 0; b < length; b++) random.nextInt(256),
+          ]);
 
-        if (bytes.isEmpty) {
-          rig.server.runCommand('malformed empty');
-        } else {
-          rig.server.runCommand('malformed hex ${_hex(bytes)}');
+          if (bytes.isEmpty) {
+            rig.server.runCommand('malformed empty');
+          } else {
+            rig.server.runCommand('malformed hex ${_hex(bytes)}');
+          }
         }
-      }
 
-      rig.server
-        ..runCommand('malformed short')
-        ..runCommand('malformed unknown')
-        ..runCommand('malformed badlen')
-        ..runCommand('malformed text');
+        rig.server
+          ..runCommand('malformed short')
+          ..runCommand('malformed unknown')
+          ..runCommand('malformed badlen')
+          ..runCommand('malformed text');
 
-      // Messages that only the phone should send, arriving at the phone.
-      for (final m in <sim.Message>[
-        sim.Hello(protocolVersion: 2, minCompatible: 2, caps: 0, firmware: 'x'),
-        sim.FrameDone(5),
-      ]) {
-        rig.server.runCommand('malformed hex ${_hex(sim.encode(m))}');
-      }
+        // Messages that only the phone should send, arriving at the phone.
+        for (final m in <sim.Message>[
+          sim.Hello(
+            protocolVersion: 2,
+            minCompatible: 2,
+            caps: 0,
+            firmware: 'x',
+          ),
+          sim.FrameDone(5),
+        ]) {
+          rig.server.runCommand('malformed hex ${_hex(sim.encode(m))}');
+        }
 
-      // A very large FRAME (200 KB JPEG body).
-      final big = sim.encode(
-        sim.Frame(
-          seq: 7,
-          deviceMs: 1,
-          width: 640,
-          height: 480,
-          reason: 1,
-          jpeg: Uint8List(200 * 1024)..fillRange(0, 200 * 1024, 0xAA),
-        ),
-      );
+        // A very large FRAME (200 KB JPEG body).
+        final big = sim.encode(
+          sim.Frame(
+            seq: 7,
+            deviceMs: 1,
+            width: 640,
+            height: 480,
+            reason: 1,
+            jpeg: Uint8List(200 * 1024)..fillRange(0, 200 * 1024, 0xAA),
+          ),
+        );
 
-      rig.server.runCommand('malformed hex ${_hex(big)}');
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+        rig.server.runCommand('malformed hex ${_hex(big)}');
+        await Future<void>.delayed(const Duration(milliseconds: 300));
 
-      expect(
-        rig.link.connectionState,
-        DeviceConnectionState.connected,
-        reason: 'connection survives',
-      );
-      expect(
-        errors.length + rig.link.unknownMessages,
-        greaterThan(0),
-        reason: 'bad input was noticed, not silently lost',
-      );
+        expect(
+          rig.link.connectionState,
+          DeviceConnectionState.connected,
+          reason: 'connection survives',
+        );
+        expect(
+          errors.length + rig.link.unknownMessages,
+          greaterThan(0),
+          reason: 'bad input was noticed, not silently lost',
+        );
 
-      // The link still works: a normal capture goes through.
-      final source = WsFrameSource(rig.link, ackEnabled: () => true);
-      final frame = await captureFrame(
-        source,
-        CaptureResolution.vga,
-        timeout: const Duration(seconds: 2),
-      );
+        // The link still works: a normal capture goes through.
+        final source = WsFrameSource(rig.link, ackEnabled: () => true);
+        final frame = await captureFrame(
+          source,
+          CaptureResolution.vga,
+          timeout: const Duration(seconds: 2),
+        );
 
-      expect(frame.requestId, isNotNull);
-    });
+        expect(frame.requestId, isNotNull);
+      },
+    );
   });
 }
