@@ -13,6 +13,12 @@ SRS metni depoda olmadığından SRS bölüm numaraları bilinmiyorsa "belirtilm
 | 06 | `06_mode_management.md` | Mod yönetimi | belirtilmedi (güç modları, kritik pil) |
 | 07 | `07_phone_detection_pipeline.md` | Phone algılama hattı; barkod önce, sonra OCR; opsiyonel ürün sorgusu | UC-03/UC-04 (nesne, metin, barkod) |
 | 08 | `08_srs_vs_implementation.md` | SRS ile uygulama farkları (tablo) | `docs/srs_v1_1_notes.md` |
+| 09 | `09_sdd_claims_verification.md` | SDD iddialarının kodla doğrulanması (DOĞRU / KISMEN / YANLIŞ) | SRS sayıları (ToF hızı, UC-03 eşikleri) |
+| 10 | `10_class_facts.md` | Sınıf diyagramı gerçekleri: alanlar, portlar, varlıklar, ilişkiler | belirtilmedi (sınıf diyagramı) |
+| 11 | `11_traceability.md` | İzlenebilirlik: UC → kod → test → belge; SRS gereksinim izlenebilirliği (PF/UI/P/SI/A) | tüm UC ve gereksinim ID'leri |
+| - | `_run_report_42.md` | Prompt 42 çalışma raporu (**tarihsel**, güncellenmez) | - |
+
+`presentation/pages` (9 ekran) ve `presentation/widgets` (19 dosya) için ayrı diyagram ya da sınıf özeti yoktur; ekran bazında eşleme `11_traceability.md` tablolarındadır, kaynak `mobile_app/lib/presentation/`.
 
 ## Nasıl görüntülenir
 
@@ -35,6 +41,9 @@ edildi, **render doğrulanmadı**. PNG üretilmedi ve commit'e alınmadı.
 | 06 | `domain/services/mode_controller.dart`, `domain/entities/operating_mode.dart`, `data/device/ws_mode_port.dart`, `application/mode/mode_observer.dart` |
 | 07 | `application/pipeline/*`, `data/vision/policy_detector.dart`, `application/recognition/recognition_controller.dart`, `application/text/text_reading_controller.dart`, `application/product/*`, `data/product/*`, `data/ocr/*` |
 | 08 | `application/capture/capture_frame.dart`, `embedded_esp32/src/config.h`, `docs/device_protocol_v2*.md`, `application/sos/sos_controller.dart`, `NetworkJoiner.kt` |
+| 09 | Satır bazlı kanıtlar kendi tablosundadır (`09_sdd_claims_verification.md`, "Kanıt" sütunu) |
+| 10 | `mobile_app/lib/**` (başlıklardaki dosya:satır), `data/db/app_database.dart` |
+| 11 | `mobile_app/lib/**`, `mobile_app/test/**`, `docs/**` (yalnız dosya varlığı) |
 
 ## SRS ile farklı çıkan sayılar (özet)
 
