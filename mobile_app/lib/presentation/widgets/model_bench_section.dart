@@ -71,7 +71,7 @@ class ModelBenchSection extends ConsumerWidget {
         if (blocked && !state.busy)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Ölçüm için asistanı durdurun.'),
+            child: Text('Model ölçümü için asistanı durdurun.'),
           ),
         if (state.frameSummary != null)
           Padding(
