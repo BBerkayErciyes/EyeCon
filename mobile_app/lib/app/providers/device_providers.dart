@@ -10,6 +10,7 @@ import '../../data/device/device_signal_source.dart';
 import '../../data/device/websocket_client_link.dart';
 import '../../data/device/ws_channel.dart';
 import '../../data/device/ws_device_ports.dart';
+import '../../data/mocks/mock_device_network.dart';
 import '../../data/mocks/mock_device_ports.dart';
 import '../../data/mocks/mock_signal_source.dart';
 import '../../domain/entities/operating_mode.dart';
@@ -76,6 +77,8 @@ final Provider<ProtocolErrorMonitor?> protocolErrorMonitorProvider =
 
 final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
     Provider<DeviceNetworkPort>((ref) {
+      if (_environment(ref) == AppEnvironment.mock) return MockDeviceNetwork();
+
       return Platform.isAndroid
           ? AndroidNetworkAdapter()
           : PassthroughNetwork();
