@@ -191,6 +191,11 @@ final RegExp _gapOnlySeparators = RegExp(
 );
 const int _maxKeywordGap = 20;
 
+/// A keyword AFTER its date ("12.05.2027 EXP"): shorter reach, blanks and
+/// separators only, no line break.
+final RegExp _backGapOnlySeparators = RegExp(r'^[ \t\u00A0:.\-/]*$');
+const int _maxBackGap = 12;
+
 class _Raw {
   final String year;
   final String? month;
@@ -219,9 +224,10 @@ class _Found {
 
 class _Keyword {
   final ExpiryKind kind;
+  final int start;
   final int end;
 
-  _Keyword(this.kind, this.end);
+  _Keyword(this.kind, this.start, this.end);
 }
 
 /// Pulls date candidates out of OCR text (pure Dart, no I/O).
@@ -248,8 +254,20 @@ class ExpiryDateParser {
     if (dates.isEmpty) return ExpiryParseResult.none;
 
     final keywords = _findKeywords(folded);
+
+    // A keyword in front of a date belongs to THAT date. A keyword that is the
+    // front keyword of a later date is never also read as the "after" label of
+    // an earlier one ("SKT 01.01.2027 ÜRETİM 01.01.2026": ÜRETİM is not the
+    // label of the first date).
+    final fronts = [for (final d in dates) _frontKeyword(d, folded, keywords)];
+    final claimed = <_Keyword>{for (final k in fronts) ?k};
     final candidates = <ExpiryCandidate>[
-      for (final d in dates) _label(d, folded, keywords),
+      for (var i = 0; i < dates.length; i++)
+        _label(
+          dates[i],
+          fronts[i],
+          _backKeyword(dates[i], folded, keywords, claimed),
+        ),
     ];
 
     final labeledExpiry = _distinct(
@@ -290,7 +308,9 @@ class ExpiryDateParser {
     return out;
   }
 
-  ExpiryCandidate _label(_Found date, String text, List<_Keyword> keywords) {
+  /// The nearest keyword BEFORE the date: at most [_maxKeywordGap] characters
+  /// away, only separators between (and "DATE"/"TARİH"), at most one line break.
+  _Keyword? _frontKeyword(_Found date, String text, List<_Keyword> keywords) {
     _Keyword? nearest;
 
     for (final k in keywords) {
@@ -299,14 +319,67 @@ class ExpiryDateParser {
       }
     }
 
-    var kind = ExpiryKind.unknown;
+    if (nearest == null) return null;
 
-    if (nearest != null) {
-      final gap = text.substring(nearest.end, date.start);
+    final gap = text.substring(nearest.end, date.start);
+    final lineBreaks = RegExp(r'\r\n|\n|\r').allMatches(gap).length;
 
-      if (gap.length <= _maxKeywordGap && _gapOnlySeparators.hasMatch(gap)) {
-        kind = nearest.kind;
+    if (gap.length > _maxKeywordGap ||
+        lineBreaks > 1 ||
+        !_gapOnlySeparators.hasMatch(gap)) {
+      return null;
+    }
+
+    return nearest;
+  }
+
+  /// The nearest keyword AFTER the date ("12.05.2027 EXP"): at most
+  /// [_maxBackGap] characters away, only blanks and separators between, no
+  /// line break, and not already the front keyword of another date.
+  _Keyword? _backKeyword(
+    _Found date,
+    String text,
+    List<_Keyword> keywords,
+    Set<_Keyword> claimed,
+  ) {
+    _Keyword? nearest;
+
+    for (final k in keywords) {
+      if (k.start >= date.end &&
+          !claimed.contains(k) &&
+          (nearest == null || k.start < nearest.start)) {
+        nearest = k;
       }
+    }
+
+    if (nearest == null) return null;
+
+    final gap = text.substring(date.end, nearest.start);
+
+    if (gap.length > _maxBackGap || !_backGapOnlySeparators.hasMatch(gap)) {
+      return null;
+    }
+
+    return nearest;
+  }
+
+  /// Front and back keyword together decide the kind. When they disagree
+  /// (production on one side, expiry on the other) production wins: a
+  /// production date is never read as an expiry date, and the date does not
+  /// become ambiguous.
+  ExpiryCandidate _label(_Found date, _Keyword? front, _Keyword? back) {
+    final kinds = <ExpiryKind>{
+      if (front != null) front.kind,
+      if (back != null) back.kind,
+    };
+    final ExpiryKind kind;
+
+    if (kinds.isEmpty) {
+      kind = ExpiryKind.unknown;
+    } else if (kinds.contains(ExpiryKind.production)) {
+      kind = ExpiryKind.production;
+    } else {
+      kind = ExpiryKind.expiry;
     }
 
     return ExpiryCandidate(
@@ -322,9 +395,9 @@ class ExpiryDateParser {
 
   List<_Keyword> _findKeywords(String text) => [
     for (final m in _expiryKeyword.allMatches(text))
-      _Keyword(ExpiryKind.expiry, m.end),
+      _Keyword(ExpiryKind.expiry, m.start, m.end),
     for (final m in _productionKeyword.allMatches(text))
-      _Keyword(ExpiryKind.production, m.end),
+      _Keyword(ExpiryKind.production, m.start, m.end),
   ];
 
   List<_Found> _findDates(String text) {

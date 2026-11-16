@@ -430,6 +430,168 @@ void main() {
     });
   });
 
+  group('anahtar kelime konumu', () {
+    group('tarihten ÖNCE (20 karakter, en çok 1 satır sonu)', () {
+      for (final text in [
+        'SKT\n12.05.2027',
+        'SKT\r\n12.05.2027',
+        'SKT:\n 12.05.2027',
+        'Son Kullanma Tarihi\n12.05.2027',
+        'EXP\n12.05.2027',
+      ]) {
+        test('"${text.replaceAll('\r', r'\r').replaceAll('\n', r'\n')}"', () {
+          final r = parse(text);
+
+          expect(r.outcome, ExpiryParseOutcome.expiry);
+          expect(shown(r), '2027-05-12');
+        });
+      }
+
+      test('iki satır sonu etiketi koparır (etiketsiz tek tarih: unknown)', () {
+        expect(parse('SKT\n\n12.05.2027').outcome, ExpiryParseOutcome.unknown);
+        expect(
+          parse('SKT\r\n\r\n12.05.2027').outcome,
+          ExpiryParseOutcome.unknown,
+        );
+      });
+
+      test('mesafe: 20 karakter etiketli, 21 etiketsiz', () {
+        expect(
+          parse('SKT${' ' * 20}12.05.2027').outcome,
+          ExpiryParseOutcome.expiry,
+        );
+        expect(
+          parse('SKT${' ' * 21}12.05.2027').outcome,
+          ExpiryParseOutcome.unknown,
+        );
+      });
+    });
+
+    group('tarihten SONRA (12 karakter, satır sonu yok)', () {
+      for (final text in [
+        '12.05.2027 EXP',
+        '12.05.2027 SKT',
+        '12.05.2027 EXP.',
+        '12.05.2027: SKT',
+        '12.05.2027SKT',
+        '12.05.2027 S K T',
+        '12 . 05 . 2027 BBE',
+        '12.05.2027 Son Kullanma Tarihi',
+      ]) {
+        test('"$text"', () {
+          final r = parse(text);
+
+          expect(r.outcome, ExpiryParseOutcome.expiry, reason: text);
+          expect(shown(r), '2027-05-12');
+        });
+      }
+
+      test('mesafe: 12 karakter etiketli, 13 etiketsiz', () {
+        expect(
+          parse('12.05.2027${' ' * 12}EXP').outcome,
+          ExpiryParseOutcome.expiry,
+        );
+        expect(
+          parse('12.05.2027${' ' * 13}EXP').outcome,
+          ExpiryParseOutcome.unknown,
+        );
+      });
+
+      test('satır sonu varsa sonraki satırdaki kelime etiketlemez', () {
+        expect(parse('12.05.2027\nEXP').outcome, ExpiryParseOutcome.unknown);
+        expect(parse('12.05.2027\r\nSKT').outcome, ExpiryParseOutcome.unknown);
+      });
+
+      test('arada sözcük varsa etiketlemez', () {
+        expect(
+          parse('12.05.2027 net 500 g EXP').outcome,
+          ExpiryParseOutcome.unknown,
+        );
+      });
+
+      test('üretim anahtar kelimesi de aynı konum kuralıyla production', () {
+        for (final text in [
+          '01.01.2026 ÜRETİM',
+          '01.01.2026 ÜT',
+          '01.01.2026 MFG',
+          '01.01.2026 PRD',
+          'ÜRETİM\n01.01.2026',
+        ]) {
+          final r = parse(text);
+
+          expect(r.outcome, ExpiryParseOutcome.production, reason: text);
+          expect(r.candidate!.kind, isNot(ExpiryKind.expiry), reason: text);
+        }
+      });
+    });
+
+    group('ön ve arka kelime çakışması', () {
+      test('ÜRETİM 12.05.2027 EXP: production kazanır, ambiguous değil', () {
+        final r = parse('ÜRETİM 12.05.2027 EXP');
+
+        expect(r.outcome, ExpiryParseOutcome.production);
+        expect(r.candidate!.kind, ExpiryKind.production);
+        expect(r.outcome, isNot(ExpiryParseOutcome.ambiguous));
+        expect(r.outcome, isNot(ExpiryParseOutcome.expiry));
+      });
+
+      test('tersi: EXP 12.05.2027 ÜRETİM de production', () {
+        final r = parse('EXP 12.05.2027 ÜRETİM');
+
+        expect(r.outcome, ExpiryParseOutcome.production);
+        expect(r.candidate!.kind, ExpiryKind.production);
+      });
+
+      test('MFG / PRD / ÜT ile de aynı', () {
+        for (final text in [
+          'MFG 12.05.2027 SKT',
+          'PRD 12.05.2027 EXP',
+          'ÜT 12.05.2027 BBE',
+        ]) {
+          expect(
+            parse(text).outcome,
+            ExpiryParseOutcome.production,
+            reason: text,
+          );
+        }
+      });
+
+      test('ön ve arka kelime aynı türdeyse tek etiket (expiry)', () {
+        expect(parse('SKT 12.05.2027 EXP').outcome, ExpiryParseOutcome.expiry);
+      });
+
+      test(
+        'bir sonraki tarihin ön kelimesi öncekinin arka kelimesi sayılmaz',
+        () {
+          // "EXP" belongs to the second date; the first date stays unlabeled.
+          final r = parse('12.05.2027 EXP 12.06.2027');
+
+          expect(r.outcome, ExpiryParseOutcome.expiry);
+          expect(shown(r), '2027-06-12');
+
+          // Same on one line with production first.
+          final p = parse('12.03.2026 SKT 01.06.2028');
+
+          expect(p.outcome, ExpiryParseOutcome.expiry);
+          expect(shown(p), '2028-06-01');
+        },
+      );
+
+      test('ÜRETİM önde, SKT ikinci tarihin arkasında: SKT ikinci tarihe', () {
+        final r = parse('ÜRETİM 01.01.2026 12.05.2027 EXP');
+
+        expect(r.outcome, ExpiryParseOutcome.expiry);
+        expect(shown(r), '2027-05-12');
+      });
+
+      test('mevcut sıra kuralları bozulmadı', () {
+        expect(shown(parse('SKT 01.01.2027 ÜRETİM 01.01.2026')), '2027-01-01');
+        expect(shown(parse('MFG 01.01.2026 EXP 01.01.2027')), '2027-01-01');
+        expect(shown(parse('ÜRETİM 01.01.2026\nSKT 01.01.2027')), '2027-01-01');
+      });
+    });
+  });
+
   test('sonuç yalnız ayrıştırılmış alanları taşır (ham metin yok)', () {
     final c = parse('SKT 12.05.2027 gizli-fixture-metni').candidate!;
 
