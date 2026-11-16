@@ -140,26 +140,31 @@ final List<_Shape> _shapes = [
   // 2027-05-12
   _Shape(
     RegExp('(?<![0-9])($_d{4})$_sp-$_sp($_d{2})$_sp-$_sp($_d{2})(?![0-9])'),
-    (m) => _Raw(year: m[1]!, month: m[2]!, day: m[3]!),
+    (m) => _Raw(year: m[1]!, month: m[2]!, day: m[3]!, unlabeledOk: true),
   ),
   // 12.05.2027, 12/05/2027, 12-05-2027, 12.05.27 (same separator twice)
   _Shape(
     RegExp(
       '(?<![0-9])($_d{1,2})$_sp([./-])$_sp($_d{1,2})$_sp\\2$_sp($_year)(?![0-9])',
     ),
-    (m) => _Raw(year: m[4]!, month: m[3]!, day: m[1]!),
+    (m) => _Raw(
+      year: m[4]!,
+      month: m[3]!,
+      day: m[1]!,
+      unlabeledOk: m[4]!.length == 4,
+    ),
   ),
   // 12 MAY 2027, 12MAY27
   _Shape(
     RegExp(
       '(?<![0-9])($_d{1,2})\\s*($_monthName)(?![A-Z])\\s*[.,-]?\\s*($_year)(?![0-9])',
     ),
-    (m) => _Raw(year: m[3]!, monthName: m[2]!, day: m[1]!),
+    (m) => _Raw(year: m[3]!, monthName: m[2]!, day: m[1]!, unlabeledOk: true),
   ),
   // MAY 2027
   _Shape(
     RegExp('(?<![A-Z])($_monthName)(?![A-Z])\\s*[.,/-]?\\s*($_year)(?![0-9])'),
-    (m) => _Raw(year: m[2]!, monthName: m[1]!),
+    (m) => _Raw(year: m[2]!, monthName: m[1]!, unlabeledOk: true),
   ),
   // 05.2027, 05/2027, 05-2027 (month and a FOUR digit year)
   _Shape(
@@ -202,7 +207,18 @@ class _Raw {
   final String? monthName;
   final String? day;
 
-  const _Raw({required this.year, this.month, this.monthName, this.day});
+  /// True when this shape is firm enough to be reported WITHOUT a keyword:
+  /// day + month + FOUR digit year, or month name + year. Short shapes
+  /// ("05/27", "05.2027", "12.05.27") need a keyword in front of or behind them.
+  final bool unlabeledOk;
+
+  const _Raw({
+    required this.year,
+    this.month,
+    this.monthName,
+    this.day,
+    this.unlabeledOk = false,
+  });
 }
 
 class _Shape {
@@ -218,8 +234,16 @@ class _Found {
   final int year;
   final int month;
   final int? day;
+  final bool unlabeledOk;
 
-  _Found(this.start, this.end, this.year, this.month, this.day);
+  _Found(
+    this.start,
+    this.end,
+    this.year,
+    this.month,
+    this.day,
+    this.unlabeledOk,
+  );
 }
 
 class _Keyword {
@@ -243,6 +267,9 @@ class _Keyword {
 /// - A labeled expiry date wins. Without one, a single unlabeled date is
 ///   `unknown`; two or more different unlabeled dates are `ambiguous` and
 ///   nothing is picked.
+/// - Without a keyword only a firm shape is a candidate: day.month.YYYY (also
+///   ISO) or a month name with a year. "10/12", "05/27", "05.2027", "12.05.27"
+///   need a keyword; with one they are read as before.
 /// - The raw matched text is never returned or kept.
 class ExpiryDateParser {
   const ExpiryDateParser();
@@ -263,12 +290,15 @@ class ExpiryDateParser {
     final claimed = <_Keyword>{for (final k in fronts) ?k};
     final candidates = <ExpiryCandidate>[
       for (var i = 0; i < dates.length; i++)
-        _label(
+        ?_label(
           dates[i],
           fronts[i],
           _backKeyword(dates[i], folded, keywords, claimed),
         ),
     ];
+
+    // Short shapes without a keyword were dropped by [_label].
+    if (candidates.isEmpty) return ExpiryParseResult.none;
 
     final labeledExpiry = _distinct(
       candidates.where((c) => c.kind == ExpiryKind.expiry),
@@ -367,7 +397,7 @@ class ExpiryDateParser {
   /// (production on one side, expiry on the other) production wins: a
   /// production date is never read as an expiry date, and the date does not
   /// become ambiguous.
-  ExpiryCandidate _label(_Found date, _Keyword? front, _Keyword? back) {
+  ExpiryCandidate? _label(_Found date, _Keyword? front, _Keyword? back) {
     final kinds = <ExpiryKind>{
       if (front != null) front.kind,
       if (back != null) back.kind,
@@ -375,6 +405,9 @@ class ExpiryDateParser {
     final ExpiryKind kind;
 
     if (kinds.isEmpty) {
+      // No keyword: only a firm shape counts as a date at all.
+      if (!date.unlabeledOk) return null;
+
       kind = ExpiryKind.unknown;
     } else if (kinds.contains(ExpiryKind.production)) {
       kind = ExpiryKind.production;
@@ -448,7 +481,7 @@ class ExpiryDateParser {
       return null;
     }
 
-    return _Found(start, end, fullYear, month, day);
+    return _Found(start, end, fullYear, month, day, raw.unlabeledOk);
   }
 
   /// Digit look-alikes to digits, but only when the group has a real digit.

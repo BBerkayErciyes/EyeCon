@@ -386,7 +386,9 @@ void main() {
       // happen is a day-month-year date glued across the line break.
       expect(shown(parse('SKT 12.\n05.2027')), isNot('2027-05-12'));
       expect(shown(parse('SKT 12 .\n05 . 2027')), isNot('2027-05-12'));
-      expect(parse('SKT 12.\n05.2027').candidate!.day, isNull);
+      // "05.2027" is a short shape: without a keyword next to it (the "SKT" is
+      // on another line, behind "12.") it is no candidate at all.
+      expect(parse('SKT 12.\n05.2027').outcome, ExpiryParseOutcome.none);
     });
 
     test('boşluklu fiyat / oran tarih sayılmaz', () {
@@ -590,6 +592,125 @@ void main() {
         expect(shown(parse('ÜRETİM 01.01.2026\nSKT 01.01.2027')), '2027-01-01');
       });
     });
+  });
+
+  group('etiketsiz tarih sıkılaştırma', () {
+    group('kısa biçimler etiketsizken aday DEĞİL (none)', () {
+      for (final text in [
+        '10/12',
+        '05/27',
+        '05.27',
+        '05.2027',
+        '05/2027',
+        '05-2027',
+        '12.05.27',
+        '12/05/27',
+        '12-05-27',
+        '05 / 27',
+        '05 . 2027',
+        'Parti 10/12',
+        'Son 10/12 adet',
+      ]) {
+        test('"$text"', () {
+          final r = parse(text);
+
+          expect(r.outcome, ExpiryParseOutcome.none);
+          expect(r.candidate, isNull);
+        });
+      }
+
+      test('fiyat, gramaj ve parti numarası tarih sayılmaz', () {
+        for (final text in [
+          'Fiyat 3.50 TL',
+          'Net 500 g',
+          'Parti No: 12345',
+          'LOT 2711/05',
+          'Oran 1/2',
+          'Enerji 1250 kJ',
+        ]) {
+          expect(parse(text).outcome, ExpiryParseOutcome.none, reason: text);
+        }
+      });
+    });
+
+    group('sağlam biçimler etiketsizken unknown', () {
+      for (final (text, expected) in [
+        ('12.05.2027', '2027-05-12'),
+        ('12/05/2027', '2027-05-12'),
+        ('12 . 05 . 2027', '2027-05-12'),
+        ('2027-05-12', '2027-05-12'),
+        ('12 MAY 2027', '2027-05-12'),
+        ('12 MAY 27', '2027-05-12'),
+        ('MAY 2027', '2027-05'),
+        ('Mayıs 2027', '2027-05'),
+        ('12.O5.2O27', '2027-05-12'),
+      ]) {
+        test('"$text" -> $expected', () {
+          final r = parse(text);
+
+          expect(r.outcome, ExpiryParseOutcome.unknown);
+          expect(shown(r), expected);
+          expect(r.candidate!.confidence, ExpiryConfidence.unlabeled);
+        });
+      }
+    });
+
+    group('etiketli kısa biçimler eskisi gibi okunur', () {
+      for (final (text, expected) in [
+        ('SKT 05/27', '2027-05'),
+        ('SKT 05.2027', '2027-05'),
+        ('SKT 05/2027', '2027-05'),
+        ('SKT 12.05.27', '2027-05-12'),
+        ('SKT 12/05/27', '2027-05-12'),
+        ('SKT 10/12', '2012-10'),
+        ('SKT 05 / 27', '2027-05'),
+        ('05/27 EXP', '2027-05'),
+        ('05.2027 SKT', '2027-05'),
+        ('12.05.27 BBE', '2027-05-12'),
+        ('EXP\n05/27', '2027-05'),
+      ]) {
+        test('"${text.replaceAll('\n', r'\n')}" -> $expected', () {
+          final r = parse(text);
+
+          expect(r.outcome, ExpiryParseOutcome.expiry);
+          expect(shown(r), expected);
+        });
+      }
+
+      test('üretim etiketli kısa biçim production', () {
+        final r = parse('ÜRETİM 05/27');
+
+        expect(r.outcome, ExpiryParseOutcome.production);
+        expect(shown(r), '2027-05');
+      });
+    });
+
+    test('etiketsiz kısa biçim, sağlam bir tarihi belirsiz yapmaz', () {
+      final r = parse('05/27 ve 12.05.2027');
+
+      expect(r.outcome, ExpiryParseOutcome.unknown);
+      expect(shown(r), '2027-05-12');
+    });
+
+    test('iki etiketsiz kısa biçim: none (ambiguous değil)', () {
+      expect(parse('05/27 ve 06/28').outcome, ExpiryParseOutcome.none);
+    });
+
+    test('etiketli kısa + etiketsiz sağlam: etiketli expiry kazanır', () {
+      final r = parse('12.03.2026\nSKT 05/27');
+
+      expect(r.outcome, ExpiryParseOutcome.expiry);
+      expect(shown(r), '2027-05');
+    });
+
+    test(
+      'kısa etiketsiz tarih tek başına, etiketli üretim yanında: production',
+      () {
+        final r = parse('ÜRETİM 01.01.2026 ve 05/27');
+
+        expect(r.outcome, ExpiryParseOutcome.production);
+      },
+    );
   });
 
   test('sonuç yalnız ayrıştırılmış alanları taşır (ham metin yok)', () {
