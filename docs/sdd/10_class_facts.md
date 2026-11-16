@@ -16,10 +16,10 @@ oradaki sayısal iddialar `09_sdd_claims_verification.md`'dedir.
 - Özel alanlar: `_frames: FrameSourcePort`, `_detector: ObjectDetectorPort`, `_announcements: AnnouncementQueue`, `_repository: RecognitionRepository?`, `_mode: ModePort?`, `_formatter: ObstacleAnnouncementFormatter`, `_clock: DateTime Function()`, `_keys: AnnouncementKeyFactory`, `_policy: DetectionPolicy`, `_busy: bool`. Genel alan: `frameTimeout: Duration` (varsayılan `kAppCaptureTimeout`).
 - Kamuya açık: `bool get isBusy`, `Future<void> recognise({RecognitionTrigger trigger = ...})`.
 
-### TextReadingController — `application/text/text_reading_controller.dart:58` (`extends Notifier<TextReadingState>`)
+### TextReadingController — `application/text/text_reading_controller.dart:100` (`extends Notifier<TextReadingState>`)
 - Statik: `Duration frameTimeout`, `int maxSpokenCharacters = 500`, `Duration lookupTimeout = 5 s`, `Duration maxReadingTime = 120 s`, `String lookupPendingSpeech`, `String lookupTimeoutSpeech`; özel `_productBarcode: RegExp`.
-- Durum tipi `TextReadingState` (`:21`): `phase: TextReadingPhase`, `text: String`, `message: String?`, `kind: RecognitionKind?`, `product: ProductInfoResult?`; `bool get isBusy`.
-- Kamuya açık: `TextReadingState build()`, `Future<void> readText({RecognitionTrigger trigger = RecognitionTrigger.ui})`.
+- Durum tipi `TextReadingState` (`:67`): `phase: TextReadingPhase`, `text: String`, `message: String?`, `kind: RecognitionKind?`, `product: ProductInfoResult?`; `bool get isBusy`.
+- Kamuya açık: `TextReadingState build()`, `Future<void> readText({RecognitionTrigger trigger = RecognitionTrigger.ui})`. Ayrıca `void cancelScan()` (`:139`; çalışan kılavuzlu taramayı iptal eder) ve `BarcodeScanPolicy` (`:36`). Özel alan listesi kılavuzlu tarama (`_guidedScan`, `:375`) eklenmeden önce çıkarılmıştı; yeniden doğrulanmadı.
 - Bağımlılıkları kurucuyla değil `ref.read(...)` ile alır (Riverpod).
 
 ### SosController — `application/sos/sos_controller.dart:86`
@@ -30,8 +30,8 @@ oradaki sayısal iddialar `09_sdd_claims_verification.md`'dedir.
 - Özel alanlar: `_frames: FrameSourcePort`, `_sensors: DistanceSensorPort`, `_detector: ObjectDetectorPort`, `_evaluator: SensorFusionEvaluator`, `_clock`, `_reports: StreamController<ObstacleReport>`, `_failures: StreamController<PipelineFailure>`, `_latest: Map<TofSide, DistanceReading>`, abonelikler, durum bayrakları ve pencere sayaçları. Genel: `slot: LatestFrameSlot`, `processedFrames`, `failedFrames`, `detectorBusyFrames`, `onDemandSkipped: int`.
 - Kamuya açık: `Stream<ObstacleReport> get reports`, `Stream<PipelineFailure> get failures`, `int get droppedFrames`, `void start()`, `Future<void> stop()`.
 
-### AnnouncementQueue — `application/speech/announcement_queue.dart:16`
-- Özel alanlar: `_tts: TtsPort`, `_clock`, `_pending: List<_Pending>`, `_accepted: Map<String, ({DateTime at, AnnouncementPriority priority})>`, `_started` / `_interrupted` / `_dropped` akış denetleyicileri, `_idle: Completer<void>?`, `_speakingPriority`, `_speaking: Announcement?`, `_speakingInterruptible` / `_speakingExclusive` / `_draining` / `_disposed: bool`, `_order: int`. Genel: `cooldown: Duration` (4 sn), `maxAge: Duration`, `droppedStale`, `suppressedByCooldown: int`.
+### AnnouncementQueue — `application/speech/announcement_queue.dart:18`
+- Özel alanlar: `_tts: TtsPort`, `_clock`, `_pending: List<_Pending>`, `_accepted: Map<String, ({DateTime at, AnnouncementPriority priority})>`, `_started` / `_interrupted` / `_dropped` akış denetleyicileri, `_idle: Completer<void>?`, `_speakingPriority`, `_speaking: Announcement?`, `_speakingInterruptible` / `_speakingExclusive` / `_draining` / `_disposed: bool`, `_order: int`. Genel: `cooldown: Duration` (4 sn), `maxAge: Duration` (3 sn), `droppedStale`, `suppressedByCooldown: int`.
 - Kamuya açık: `int get pendingCount`, `bool get isSpeaking`, `Stream<...> get started`, `Stream<Announcement> get interrupted`, `Stream<Announcement> get dropped`, `Future<void> get whenIdle`, `void enqueue(Announcement)`, `int dropPending(bool Function(Announcement) keep)`, `void resetCounters()`, `Future<void> clear()`, `Future<void> dispose()`.
 
 ### SensorFusionEvaluator — `domain/services/sensor_fusion_evaluator.dart:28`
