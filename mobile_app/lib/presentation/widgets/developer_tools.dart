@@ -6,11 +6,13 @@ import '../../app/providers/vision_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
 import '../../application/bench/benchmark_controller.dart';
+import '../../application/bench/model_bench_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/model_variant.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../domain/services/detection_policy.dart';
+import 'model_bench_section.dart';
 
 /// Geliştirici araçları: model profili (fast/balanced), kamera çözünürlüğü ve
 /// `[BENCH]` ölçümleri. Asistan çalışırken (model/kamera meşgul) kapalıdır.
@@ -32,8 +34,12 @@ class DeveloperTools extends ConsumerWidget {
     final phase = ref.watch(
       assistantControllerProvider.select((state) => state.phase),
     );
+    final modelBenchBusy = ref.watch(
+      modelBenchControllerProvider.select((state) => state.busy),
+    );
     final busy =
         bench.running ||
+        modelBenchBusy ||
         phase == AssistantPhase.running ||
         phase == AssistantPhase.starting ||
         phase == AssistantPhase.stopping;
@@ -238,6 +244,8 @@ class DeveloperTools extends ConsumerWidget {
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
             ),
+          const SizedBox(height: 16),
+          const ModelBenchSection(),
         ],
       ),
     );
