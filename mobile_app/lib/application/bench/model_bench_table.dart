@@ -1,6 +1,7 @@
 import 'model_bench_runner.dart';
 
 /// Markdown table of a model measurement, ready to paste into Trello.
+/// [frame] is a ready one-line frame summary (e.g. `Kare: 640x480, 61 KB`).
 /// Columns: varyant | tur | medyan ms | p95 ms | tespit | ort. güven | sınıflar.
 /// The class column lets false detections (e.g. a microwave) be noted by hand.
 String formatModelBenchMarkdown(List<ModelBenchRow> rows, {String? frame}) {
@@ -11,7 +12,7 @@ String formatModelBenchMarkdown(List<ModelBenchRow> rows, {String? frame}) {
 
   final out = StringBuffer();
 
-  if (frame != null) out.writeln('Kare: $frame\n');
+  if (frame != null) out.writeln('$frame\n');
 
   out
     ..writeln(
