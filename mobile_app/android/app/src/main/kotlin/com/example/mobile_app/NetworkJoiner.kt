@@ -65,7 +65,7 @@ class NetworkJoiner(
     /** Geçerli deneme; yalnızca ana iş parçacığında okunur/yazılır. */
     private var current: Attempt? = null
 
-    fun join(ssid: String?, passphrase: String?, result: MethodChannel.Result) {
+    fun join(ssid: String?, passphrase: String?, timeoutMs: Int?, result: MethodChannel.Result) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             result.error("unsupported_api", "Gözlük ağına katılma Android 10 (API 29) gerektirir.", null)
             return
@@ -121,7 +121,7 @@ class NetworkJoiner(
         attempt.callback = networkCallback
 
         try {
-            requestWithSpecifier(ssid, passphrase, networkCallback)
+            requestWithSpecifier(ssid, passphrase, timeoutMs?.takeIf { it > 0 } ?: JOIN_TIMEOUT_MS, networkCallback)
         } catch (e: SecurityException) {
             attempt.callback = null
             current = null
@@ -164,6 +164,7 @@ class NetworkJoiner(
     private fun requestWithSpecifier(
         ssid: String,
         passphrase: String,
+        timeoutMs: Int,
         callback: ConnectivityManager.NetworkCallback,
     ) {
         val specifier = WifiNetworkSpecifier.Builder()
@@ -177,11 +178,11 @@ class NetworkJoiner(
             .setNetworkSpecifier(specifier)
             .build()
 
-        connectivity.requestNetwork(request, callback, JOIN_TIMEOUT_MS)
+        connectivity.requestNetwork(request, callback, timeoutMs)
     }
 
     companion object {
-        /** Sistem penceresinde kullanıcının onaylaması için tanınan süre. */
+        /** Sistem penceresinde kullanıcının onaylaması için tanınan varsayılan süre (`timeoutMs` verilmezse). */
         private const val JOIN_TIMEOUT_MS = 30_000
     }
 }

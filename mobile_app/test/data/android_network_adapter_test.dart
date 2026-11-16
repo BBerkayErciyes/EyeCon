@@ -61,6 +61,30 @@ void main() {
     expect(adapter.state, NetworkState.joined);
   });
 
+  test('join: timeout verilirse kanala timeoutMs (ms) olarak gider', () async {
+    respond((call) async => 'joined');
+
+    await adapter.join(
+      ssid: 'EyeCon-A1B2',
+      passphrase: 'gizli-parola',
+      timeout: const Duration(seconds: 12),
+    );
+
+    expect(calls.single.arguments, {
+      'ssid': 'EyeCon-A1B2',
+      'passphrase': 'gizli-parola',
+      'timeoutMs': 12000,
+    });
+  });
+
+  test('join: timeout verilmezse timeoutMs anahtarı hiç gönderilmez', () async {
+    respond((call) async => 'joined');
+
+    await adapter.join(ssid: 'EyeCon-A1B2', passphrase: 'gizli-parola');
+
+    expect((calls.single.arguments as Map).containsKey('timeoutMs'), isFalse);
+  });
+
   test('sistem reddederse NetworkJoinException(reason) ve failed', () async {
     respond(
       (call) async => throw PlatformException(
