@@ -354,6 +354,82 @@ void main() {
     }
   });
 
+  group('boşluk toleransı (ayraç çevresinde 0-2 boşluk)', () {
+    for (final (text, expected) in [
+      ('SKT 12 . 05 . 2027', '2027-05-12'),
+      ('SKT 12/ 05 /2027', '2027-05-12'),
+      ('SKT 12 / 05 / 2027', '2027-05-12'),
+      ('SKT 12 - 05 - 2027', '2027-05-12'),
+      ('SKT 12 . 05 . 27', '2027-05-12'),
+      ('SKT 05 / 27', '2027-05'),
+      ('SKT 05 . 2027', '2027-05'),
+      ('SKT 2027 - 05 - 12', '2027-05-12'),
+      ('SKT 12  .  05  .  2027', '2027-05-12'),
+      ('SKT 12\t.\t05\t.\t2027', '2027-05-12'),
+      ('SKT 12 . 05 . 2027', '2027-05-12'),
+      ('SKT 12 . O5 . 2O27', '2027-05-12'),
+    ]) {
+      test('"${text.replaceAll('\t', r'\t').replaceAll(' ', '<nbsp>')}"', () {
+        final r = parse(text);
+
+        expect(r.outcome, ExpiryParseOutcome.expiry);
+        expect(shown(r), expected);
+      });
+    }
+
+    test('3 boşluk sınırı aşar; satır sonu tarihi bölmez', () {
+      expect(
+        parse('SKT 12   .   05   .   2027').outcome,
+        ExpiryParseOutcome.none,
+      );
+      // The second line alone is a month-year date ("05.2027"); what must NOT
+      // happen is a day-month-year date glued across the line break.
+      expect(shown(parse('SKT 12.\n05.2027')), isNot('2027-05-12'));
+      expect(shown(parse('SKT 12 .\n05 . 2027')), isNot('2027-05-12'));
+      expect(parse('SKT 12.\n05.2027').candidate!.day, isNull);
+    });
+
+    test('boşluklu fiyat / oran tarih sayılmaz', () {
+      expect(parse('Fiyat 3 . 50 TL').outcome, ExpiryParseOutcome.none);
+      expect(parse('Oran 1 / 2').outcome, ExpiryParseOutcome.none);
+    });
+
+    test('boşluklu etiketsiz tam tarih yine unknown', () {
+      expect(parse('12 . 05 . 2027').outcome, ExpiryParseOutcome.unknown);
+    });
+
+    for (final text in [
+      'S K T 12.05.2027',
+      's k t 12.05.2027',
+      'E X P 12.05.2027',
+      'e x p: 12.05.2027',
+      'S K T: 12 . 05 . 2027',
+    ]) {
+      test('harf arası boşluklu anahtar kelime: "$text"', () {
+        final r = parse(text);
+
+        expect(r.outcome, ExpiryParseOutcome.expiry);
+        expect(shown(r), '2027-05-12');
+      });
+    }
+
+    test('yalnız tek-harf-boşluk-tek-harf biçimi tanınır', () {
+      for (final text in [
+        'S KT 12.05.2027',
+        'SK T 12.05.2027',
+        'E XP 12.05.2027',
+        'EX P 12.05.2027',
+      ]) {
+        expect(parse(text).outcome, ExpiryParseOutcome.unknown, reason: text);
+      }
+    });
+
+    test('sözcüğün parçası olan harf dizisi anahtar kelime değildir', () {
+      expect(parse('AS K T 12.05.2027').outcome, ExpiryParseOutcome.unknown);
+      expect(parse('S K TO 12.05.2027').outcome, ExpiryParseOutcome.unknown);
+    });
+  });
+
   test('sonuç yalnız ayrıştırılmış alanları taşır (ham metin yok)', () {
     final c = parse('SKT 12.05.2027 gizli-fixture-metni').candidate!;
 
