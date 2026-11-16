@@ -265,3 +265,33 @@ Release APK'da ağ izinleri `aapt dump permissions` ile doğrulandı (INTERNET, 
 
 - [ ] (a) **Bağlanma.** Release APK ile **Başlat**: telefon SoftAP'a katılır, `ws://192.168.4.1:8765/ws` açılır, "Gözlük bağlandı." söylenir. `Non-https connection ... is not supported by the platform` hatası görülürse kaydedin (Q4 yanlışlanmış olur).
 - [ ] (b) **Kopma / dönüş.** Gözlüğün gücünü kesip geri verin (ya da menzil dışına çıkıp dönün): "Gözlük bağlantısı koptu.", sonra kendiliğinden yeniden bağlanma ve "Gözlük bağlandı." (adım 9 ile aynı beklenti, release derlemede). Süre: ______ sn.
+
+## 16. Hotspot provası (eklendi 2026-11-18, **telefonda hiç denenmedi**)
+
+Gözlük olmadan, `dev-next`'in `NetworkJoiner` yoluyla ağa katılma ve WebSocket bağlantısı denenir (`EYECON_NET=wifi`, varsayılan; "Ayarlar > Gözlük > Bağlantıyı dene" ve **Başlat**). Spike dalının (`SoftApConnector`) adımları bu yola uyarlandı; spike dalı birleştirilmedi.
+
+**Topoloji (düzeltilmiş):**
+- **Telefon B** = hotspot. WPA2, parola 8-63 karakter. Ağ adı ve parola yalnız elle girilir; repoya, günlüğe, ekran görüntüsüne girmez.
+- **Laptop** hotspot'a bağlı; `tools/mock_esp32` laptop'ta çalışır (`dart run bin/mock_esp32.dart --port 8765 --scenario happy_path`). Sunucu tüm arayüzleri dinlemelidir (loopback değil).
+- **Test telefonu** (uygulama) hotspot'a uygulamanın kendisi katılır (sistem penceresi çıkar).
+- Adres: `EYECON_DEVICE_URI=ws://<laptop'un hotspot IP'si>:8765/ws` (`ipconfig`'te hotspot'a bağlı bağdaştırıcının IPv4'ü). **Hamachi IP'si kullanılmaz** (Hamachi adresi telefona hotspot üzerinden ulaşmaz).
+- Windows güvenlik duvarında **TCP 8765** gelen bağlantıya açık olmalı (Özel ağ profili; hotspot ağı "Genel" görünürse kural o profile de uygulanmalı).
+- **Derleme release olmamalı:** `EYECON_DEVICE_URI` ve `EYECON_NET` release'de yok sayılır (`device_connection_config.dart`). Debug ya da profile derleme kullanın: `--dart-define=EYECON_ENV=device --dart-define=EYECON_NET=wifi --dart-define=EYECON_DEVICE_URI=ws://<ip>:8765/ws`.
+- Süreler elle ölçülmez: **`[NET] sonuç=<sınıf> süre=<ms> ms`** satırlarından okunur (`joined`, `userDenied`, `timeout`, `invalid`, `failed`, `lost`). Android reddedilen pencereyi, bulunamayan ağı, yanlış parolayı ve zaman aşımını ayırt etmez; hepsi `failed` görünür. `userDenied` yalnız `denied` (ağ izni yok) kodudur. Hangisi olduğunu **ayırmak için süreyi** kaydedin, ama sezgiyle sınıflandırmayın.
+
+| # | Adım | Beklenen / not |
+|---|---|---|
+| 1 | Hotspot açık, doğru ağ adı/parola ile **Bağlantıyı dene** ya da **Başlat** | Sistem penceresi çıkar; onaylanınca `[NET] sonuç=joined süre=...` ve "Gözlük bağlandı." |
+| 2 | Bağlıyken mock sunucuyla el sıkışma | İnternetsiz ağda HELLO/ToF/kare akar; sunucu günlüğünde bağlantı görünür |
+| 3 | Bağlıyken tarayıcı / uygulamanın interneti | Süreç hotspot ağına bağlıdır; ağın internet çıkışı yoktur. Uygulamanın interneti **yok değildir**: ürün sorgusu `ProductHttp` ile hücresel ağdan gider. **SIM'siz telefonda bu test edilemez** (yalnız "mobil veri yok" yolu görülür). Sistemin "internet yok" uyarısı gösterip göstermediğini not edin |
+| 4 | Bağlıyken yeniden katılma (**Yeniden dene**) | Önceki istek yenisiyle değişir; yine `joined` |
+| 5 | Sistem penceresini **reddet** | `[NET]` sınıfı büyük olasılıkla `failed`; süreyi kaydedin |
+| 6 | **Yanlış parola** | `failed`, gecikmeli; ek sistem mesajı çıkıp çıkmadığını not edin |
+| 7 | Ağ menzilde değil / hotspot kapalı | `failed`; süre bekleme süresine (varsayılan 30 sn) yakın mı not edin. Asistan 3 denemeden sonra "ağ" hatasını bir kez söyler |
+| 8 | Bağlıyken hotspot'u kapat | `[NET] sonuç=lost süre=...` (katılımdan beri geçen süre); süreç ağdan çözülür |
+| 9 | Hotspot'u geri aç | Android ağı kendisi getirir; bağlantı yeniden kurulur ("Gözlük bağlandı.") |
+| 10 | **Durdur** | `idle`; Wi-Fi olağan ağa döner |
+| 11 | **ATLANIR:** Android 9 ve altı cihaz | Prova telefonu API 29+; `unsupported` yolu cihaz gerektirir, birim testle kapsanır |
+| 12 | Düz `ws://` (cleartext) engeli var mı | Release `EYECON_DEVICE_URI` kabul etmediği için hotspot'ta **profile** derleme (`flutter build apk --profile`, aynı ana manifest) kullanın; engel varsa **Çarşamba sonrası** cleartext ayarı eklenir. Gerçek gözlükle release doğrulaması §15 (a) |
+| 13 | **ATLANIR:** SOS araması sürerken ağ | Hücresel arama SIM ister; test telefonunda SIM yok. Gerçek arama zaten `EYECON_REAL_CALL` ve SIM'li cihaz ister |
+| 14 | **Elle:** günlük incelemesi | `adb logcat` ve uygulama günlüğünde ağ adı ve parola **aranarak** bulunmadığı kontrol edilir (otomatik değil) |
