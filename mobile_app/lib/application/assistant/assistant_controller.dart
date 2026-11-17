@@ -189,7 +189,7 @@ class AssistantController extends Notifier<AssistantState> {
 
       _say(
         'system:ready',
-        'Asistan hazır.',
+        _readyText(connection),
         AnnouncementPriority.normal,
         interruptible: true,
       );
@@ -360,6 +360,18 @@ class AssistantController extends Notifier<AssistantState> {
       'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.',
       AnnouncementPriority.high,
     );
+  }
+
+  /// Device environment: "ready" must not suggest the glasses are connected
+  /// when they are not (yet). Phone and mock keep the plain sentence.
+  String _readyText(DeviceConnectionPort connection) {
+    final waitingForGlasses =
+        ref.read(appEnvironmentProvider) == AppEnvironment.device &&
+        connection.state != DeviceConnectionState.connected;
+
+    return waitingForGlasses
+        ? 'Asistan hazır; gözlüğe henüz bağlanılmadı.'
+        : 'Asistan hazır.';
   }
 
   /// Device environment only: the glasses must reach `connected` in time.
