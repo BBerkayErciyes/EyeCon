@@ -6,6 +6,7 @@ import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/resilience_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
+import '../../application/assistant/connection_announcer.dart';
 import '../../application/resilience/failure_reporter.dart';
 import '../../domain/entities/failure.dart';
 import '../../domain/ports/device_ports.dart';
@@ -21,6 +22,7 @@ enum _HomeStatus {
   starting,
   running,
   disconnected,
+  unreachable,
   networkFailed,
   incompatible,
   stopping,
@@ -37,7 +39,9 @@ _HomeStatus _statusOf(AssistantState state) {
     case AssistantPhase.running:
       switch (state.connection) {
         case DeviceConnectionState.listening:
-          return _HomeStatus.disconnected;
+          return state.glassesUnreachable
+              ? _HomeStatus.unreachable
+              : _HomeStatus.disconnected;
         case DeviceConnectionState.incompatible:
           return _HomeStatus.incompatible;
         case DeviceConnectionState.networkFailed:
@@ -72,6 +76,7 @@ class HomePage extends ConsumerWidget {
           connection: s.connection,
           errorMessage: s.errorMessage,
           stopReason: s.stopReason,
+          glassesUnreachable: s.glassesUnreachable,
         ),
       ),
     );
@@ -81,6 +86,7 @@ class HomePage extends ConsumerWidget {
       connection: view.connection,
       errorMessage: view.errorMessage,
       stopReason: view.stopReason,
+      glassesUnreachable: view.glassesUnreachable,
     );
     final controller = ref.read(assistantControllerProvider.notifier);
     // Read-only developer diagnostics observer (starts listening; no behaviour).
@@ -130,6 +136,7 @@ class HomePage extends ConsumerWidget {
         ),
         if (environment == AppEnvironment.device &&
             (_statusOf(state) == _HomeStatus.disconnected ||
+                _statusOf(state) == _HomeStatus.unreachable ||
                 _statusOf(state) == _HomeStatus.networkFailed ||
                 _statusOf(state) == _HomeStatus.incompatible))
           const ConnectionRetryButton(),
@@ -270,6 +277,8 @@ class _StatusCard extends StatelessWidget {
         return 'Engel uyarıları açık.';
       case _HomeStatus.disconnected:
         return 'Gözlük bağlı değil; gözlükten gelen uyarılar alınamıyor.';
+      case _HomeStatus.unreachable:
+        return kGlassesUnreachableText;
       case _HomeStatus.networkFailed:
         return 'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
             'parolasını kontrol edip Yeniden dene düğmesine basın.';
@@ -315,6 +324,7 @@ class _StatusCard extends StatelessWidget {
           foreground: scheme.onPrimaryContainer,
         );
       case _HomeStatus.disconnected:
+      case _HomeStatus.unreachable:
       case _HomeStatus.networkFailed:
         return (
           title: 'Bağlantı hatası',
