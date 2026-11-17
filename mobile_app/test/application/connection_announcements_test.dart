@@ -172,4 +172,59 @@ void main() {
       });
     }
   });
+
+  group('B) "Asistan hazır." gözlük bağlantısına göre', () {
+    const notConnected = 'Asistan hazır; gözlüğe henüz bağlanılmadı.';
+
+    Future<_Harness> started(
+      AppEnvironment environment,
+      DeviceConnectionState initial,
+    ) async {
+      final h = _Harness(environment, initial);
+
+      await h.assistant.start();
+      await pumpEventQueue();
+
+      return h;
+    }
+
+    test('device + bağlı değil: bağlanılmadı cümlesi', () async {
+      final h = await started(
+        AppEnvironment.device,
+        DeviceConnectionState.listening,
+      );
+
+      expect(h.tts.spoken.first, notConnected);
+      expect(h.tts.spoken, isNot(contains('Asistan hazır.')));
+    });
+
+    test('device + ağa katılınamadı: bağlanılmadı cümlesi', () async {
+      final h = await started(
+        AppEnvironment.device,
+        DeviceConnectionState.networkFailed,
+      );
+
+      expect(h.tts.spoken.first, notConnected);
+    });
+
+    test('device + bağlı: düz "Asistan hazır."', () async {
+      final h = await started(
+        AppEnvironment.device,
+        DeviceConnectionState.connected,
+      );
+
+      expect(h.tts.spoken.first, 'Asistan hazır.');
+    });
+
+    for (final environment in [AppEnvironment.phone, AppEnvironment.mock]) {
+      test(
+        '${environment.name}: bağlantı durumu ne olursa olsun AYNEN',
+        () async {
+          final h = await started(environment, DeviceConnectionState.listening);
+
+          expect(h.tts.spoken.first, 'Asistan hazır.');
+        },
+      );
+    }
+  });
 }
