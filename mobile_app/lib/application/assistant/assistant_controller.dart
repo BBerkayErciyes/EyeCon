@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_environment.dart';
 import '../../app/providers/background_providers.dart';
 import '../../app/providers/device_providers.dart';
+import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../app/providers/persistence_providers.dart';
@@ -53,6 +54,7 @@ class AssistantController extends Notifier<AssistantState> {
   /// When connection sentences are spoken (never-connected watch).
   late final ConnectionAnnouncer _announcer = ConnectionAnnouncer(
     say: _say,
+    clock: () => ref.read(diagnosticsClockProvider)(),
     onUnreachable: () => state = state.copyWith(glassesUnreachable: true),
   );
 
@@ -406,14 +408,18 @@ class AssistantController extends Notifier<AssistantState> {
 
     switch (connection) {
       case DeviceConnectionState.connected:
-        _announcer.onConnected();
+        final announce = _announcer.onConnected();
+
         logger.log(EventType.connect);
-        _say(
-          'system:connected',
-          'Gözlük bağlandı.',
-          AnnouncementPriority.high,
-          interruptible: true,
-        );
+
+        if (announce) {
+          _say(
+            'system:connected',
+            kGlassesConnectedText,
+            AnnouncementPriority.high,
+            interruptible: true,
+          );
+        }
       case DeviceConnectionState.listening:
         // "Yeniden dene" ağ hatasından çıkışı: kopma değildir.
         if (previous == DeviceConnectionState.networkFailed) {
@@ -426,11 +432,14 @@ class AssistantController extends Notifier<AssistantState> {
         }
 
         logger.log(EventType.disconnect, severity: EventSeverity.warning);
-        _say(
-          'system:disconnected',
-          'Gözlük bağlantısı koptu.',
-          AnnouncementPriority.critical,
-        );
+
+        if (_announcer.onDropped() == DropVerdict.normal) {
+          _say(
+            'system:disconnected',
+            'Gözlük bağlantısı koptu.',
+            AnnouncementPriority.critical,
+          );
+        }
       case DeviceConnectionState.incompatible:
         _announcer.markTold();
 

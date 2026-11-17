@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
+import 'package:mobile_app/app/providers/diagnostics_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/application/assistant/connection_announcer.dart';
+import 'package:mobile_app/application/speech/announcement_queue.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 
 import '../fakes/fakes.dart';
@@ -32,7 +34,11 @@ class _Harness {
   final source = FakeSignalSource();
   late final ProviderContainer container;
 
-  _Harness(AppEnvironment environment, DeviceConnectionState initial) {
+  _Harness(
+    AppEnvironment environment,
+    DeviceConnectionState initial, {
+    DateTime Function()? clock,
+  }) {
     connection.state = initial;
     container = makeContainer(
       overrides: [
@@ -42,6 +48,13 @@ class _Harness {
         deviceConnectionProvider.overrideWithValue(connection),
         signalSourceProvider.overrideWithValue(source),
         metricsLogProvider.overrideWithValue((_) {}),
+        if (clock != null) ...[
+          diagnosticsClockProvider.overrideWithValue(clock),
+          // The queue's 4 s per-key cooldown must follow the fake time too.
+          announcementQueueProvider.overrideWithValue(
+            AnnouncementQueue(tts: tts, clock: clock, log: (_) {}),
+          ),
+        ],
       ],
     );
   }
@@ -226,5 +239,153 @@ void main() {
         },
       );
     }
+  });
+
+  group('C) bağlan/kop sınırlayıcı', () {
+    const dropped = 'Gözlük bağlantısı koptu.';
+    const connected = 'Gözlük bağlandı.';
+
+    void run(void Function(_Harness h, FakeAsync async) body) {
+      fakeAsync((async) {
+        final base = DateTime(2026, 11, 17, 12);
+        final h = _Harness(
+          AppEnvironment.mock,
+          DeviceConnectionState.connected,
+          clock: () => base.add(async.elapsed),
+        );
+
+        unawaited(h.assistant.start());
+        async.flushMicrotasks();
+
+        body(h, async);
+      });
+    }
+
+    void drop(_Harness h, FakeAsync async) {
+      h.connection.emit(DeviceConnectionState.listening);
+      async.flushMicrotasks();
+    }
+
+    void reconnect(_Harness h, FakeAsync async) {
+      h.connection.emit(DeviceConnectionState.connected);
+      async.flushMicrotasks();
+    }
+
+    test('tekil kopma/bağlanma AYNEN: koptu ve bağlandı birer kez', () {
+      run((h, async) {
+        drop(h, async);
+        reconnect(h, async);
+
+        expect(h.count(dropped), 1);
+        expect(h.count(connected), 1);
+        expect(h.count(kGlassesUnstableText), 0);
+      });
+    });
+
+    test('2 dakikada 3 kopma hâlâ normal duyurulur', () {
+      run((h, async) {
+        for (var i = 0; i < kFlapMaxDrops; i++) {
+          drop(h, async);
+          reconnect(h, async);
+          async.elapse(const Duration(seconds: 10));
+        }
+
+        expect(h.count(dropped), 3);
+        expect(h.count(connected), 3);
+        expect(h.count(kGlassesUnstableText), 0);
+      });
+    });
+
+    test('4. kopma: tek "kararsız"; sonrası koptu/bağlandı bastırılır', () {
+      run((h, async) {
+        for (var i = 0; i < kFlapMaxDrops; i++) {
+          drop(h, async);
+          reconnect(h, async);
+          async.elapse(const Duration(seconds: 10));
+        }
+
+        drop(h, async);
+
+        expect(h.count(kGlassesUnstableText), 1);
+        expect(h.count(dropped), 3);
+
+        reconnect(h, async);
+        async.elapse(const Duration(seconds: 5));
+        drop(h, async);
+        reconnect(h, async);
+        async.elapse(const Duration(seconds: 5));
+        drop(h, async);
+
+        expect(h.count(kGlassesUnstableText), 1);
+        expect(h.count(dropped), 3);
+        expect(h.count(connected), 3);
+      });
+    });
+
+    test(
+      '30 sn kesintisiz bağlı kalınca tek "Gözlük bağlandı." ve normale dönüş',
+      () {
+        run((h, async) {
+          for (var i = 0; i < kFlapMaxDrops + 1; i++) {
+            drop(h, async);
+            reconnect(h, async);
+            async.elapse(const Duration(seconds: 5));
+          }
+
+          final before = h.count(connected);
+
+          async.elapse(kFlapStableFor);
+
+          expect(h.count(connected), before + 1);
+
+          async.elapse(const Duration(minutes: 5));
+
+          expect(h.count(connected), before + 1);
+
+          // Back to normal sentences, with an empty history.
+          drop(h, async);
+
+          expect(h.count(dropped), kFlapMaxDrops + 1);
+          expect(h.count(kGlassesUnstableText), 1);
+        });
+      },
+    );
+
+    test('30 sn dolmadan yeniden kopma kararlılık sayacını sıfırlar', () {
+      run((h, async) {
+        for (var i = 0; i < kFlapMaxDrops + 1; i++) {
+          drop(h, async);
+          reconnect(h, async);
+          async.elapse(const Duration(seconds: 5));
+        }
+
+        final before = h.count(connected);
+
+        // 5 s already passed after the last reconnect: 25 s in total.
+        async.elapse(const Duration(seconds: 20));
+        drop(h, async);
+        reconnect(h, async);
+        async.elapse(kFlapStableFor - const Duration(seconds: 1));
+
+        expect(h.count(connected), before);
+
+        async.elapse(const Duration(seconds: 1));
+
+        expect(h.count(connected), before + 1);
+      });
+    });
+
+    test('2 dakikaya yayılmış kopmalar sınırı aşmaz', () {
+      run((h, async) {
+        for (var i = 0; i < 6; i++) {
+          drop(h, async);
+          reconnect(h, async);
+          async.elapse(const Duration(seconds: 50));
+        }
+
+        expect(h.count(dropped), 6);
+        expect(h.count(kGlassesUnstableText), 0);
+      });
+    });
   });
 }
