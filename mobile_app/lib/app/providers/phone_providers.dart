@@ -8,8 +8,10 @@ import '../../data/phone/phone_camera_adapter.dart';
 import '../../data/phone/phone_haptic_adapter.dart';
 import '../../data/phone/vision_distance_estimator.dart';
 import '../../domain/entities/detection.dart';
+import '../../domain/entities/failure.dart';
 import '../../domain/ports/device_ports.dart';
 import '../app_environment.dart';
+import 'resilience_providers.dart';
 
 /// Hem kare kaynağı (`FrameSourcePort`) hem de yakalama döngüsünü başlatan
 /// sinyal kaynağıdır (`SignalSourcePort`); tek örnek paylaşılır.
@@ -22,6 +24,12 @@ final phoneCameraAdapterProvider = Provider<PhoneCameraAdapter>((ref) {
   final adapter = PhoneCameraAdapter(
     driver: CameraPackageDriver(preset: resolutionFor(preset)),
     log: debugPrint,
+    // The camera stopped delivering frames: one sentence, one "working again".
+    onStalled: () => ref
+        .read(failureReporterProvider)
+        .report(FailureComponent.camera, FailureKind.componentUnavailable),
+    onRecovered: () =>
+        ref.read(failureReporterProvider).recovered(FailureComponent.camera),
   );
 
   ref.onDispose(adapter.dispose);

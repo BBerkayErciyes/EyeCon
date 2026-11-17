@@ -53,6 +53,13 @@ abstract class TorchControl {
   Future<void> setTorch(bool on);
 }
 
+/// Consecutive failed captures (while running) after which the camera counts
+/// as stalled. A single failed capture stays silent.
+const int kCameraStallFailures = 5;
+
+/// No frame for this long while running also counts as stalled.
+const Duration kCameraStallAfter = Duration(seconds: 10);
+
 /// How long the camera gets to refocus before a text/barcode still.
 const Duration kFocusSettleTime = Duration(milliseconds: 300);
 
@@ -195,6 +202,11 @@ class PhoneCameraAdapter
   final FrameNormalizer _normalizer;
   final void Function(String message)? _log;
 
+  /// Called once when the camera stalls ([kCameraStallFailures] failed captures
+  /// in a row or no frame for [kCameraStallAfter]) and once when frames return.
+  final void Function()? _onStalled;
+  final void Function()? _onRecovered;
+
   final StreamController<CameraFrame> _frames =
       StreamController<CameraFrame>.broadcast();
 
@@ -209,6 +221,9 @@ class PhoneCameraAdapter
   int? _inFlightSequence;
 
   int captureFailures = 0;
+  int _failuresInARow = 0;
+  DateTime? _lastFrameAt;
+  bool _stalled = false;
 
   /// Kamera açıkken denetleyiciyi, kapalıyken null verir; arayüz canlı
   /// önizleme için dinler.
@@ -223,6 +238,8 @@ class PhoneCameraAdapter
     DateTime Function()? clock,
     FrameNormalizer? normalizer,
     void Function(String message)? log,
+    void Function()? onStalled,
+    void Function()? onRecovered,
   }) : _driver = driver,
        _normalizer =
            normalizer ??
@@ -233,6 +250,8 @@ class PhoneCameraAdapter
              ),
            ),
        _log = log,
+       _onStalled = onStalled,
+       _onRecovered = onRecovered,
        _clock = clock ?? DateTime.now;
 
   @override
@@ -270,6 +289,8 @@ class PhoneCameraAdapter
     _lastCaptureAt = null;
     _inFlightSince = null;
     _inFlightSequence = null;
+    _failuresInARow = 0;
+    _lastFrameAt = _clock();
     _finished = Completer<void>();
     _timer = Timer.periodic(pollInterval, (_) => unawaited(tick()));
   }
@@ -297,6 +318,12 @@ class PhoneCameraAdapter
     if (!_running || _capturing) return;
 
     final now = _clock();
+    final lastFrame = _lastFrameAt;
+
+    if (lastFrame != null && now.difference(lastFrame) >= kCameraStallAfter) {
+      _markStalled();
+    }
+
     final inFlight = _inFlightSince;
 
     if (inFlight != null && now.difference(inFlight) < ackTimeout) return;
@@ -362,6 +389,13 @@ class PhoneCameraAdapter
 
       _inFlightSince = now;
       _inFlightSequence = sequence;
+      _lastFrameAt = now;
+      _failuresInARow = 0;
+
+      if (_stalled) {
+        _stalled = false;
+        _onRecovered?.call();
+      }
 
       _frames.add(
         CameraFrame(
@@ -375,9 +409,19 @@ class PhoneCameraAdapter
     } catch (_) {
       // Tek bir başarısız çekim hattı durdurmamalı; sonraki tick yeniden dener.
       captureFailures++;
+      _failuresInARow++;
+
+      if (_failuresInARow >= kCameraStallFailures) _markStalled();
     } finally {
       _capturing = false;
     }
+  }
+
+  void _markStalled() {
+    if (_stalled) return;
+
+    _stalled = true;
+    _onStalled?.call();
   }
 
   Future<void> dispose() async {
