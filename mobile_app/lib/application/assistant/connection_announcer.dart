@@ -10,6 +10,31 @@ const Duration kGlassesConnectGiveUpAfter = Duration(seconds: 20);
 const String kGlassesUnreachableText =
     'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin.';
 
+/// Drops counted inside [kFlapWindow]; MORE than [kFlapMaxDrops] make the link
+/// "unstable".
+const Duration kFlapWindow = Duration(minutes: 2);
+const int kFlapMaxDrops = 3;
+
+/// While unstable, the link must stay connected this long without a break
+/// before normal drop/connect sentences come back.
+const Duration kFlapStableFor = Duration(seconds: 30);
+
+const String kGlassesUnstableText = 'Gözlük bağlantısı kararsız.';
+const String kGlassesConnectedText = 'Gözlük bağlandı.';
+
+/// What to do with a drop of an established connection.
+enum DropVerdict {
+  /// Speak the usual "Gözlük bağlantısı koptu.".
+  normal,
+
+  /// This drop tips the link into unstable: [ConnectionAnnouncer] has already
+  /// spoken [kGlassesUnstableText]; say nothing else.
+  becameUnstable,
+
+  /// Already unstable: say nothing.
+  suppressed,
+}
+
 typedef ConnectionSay =
     void Function(
       String key,
@@ -31,17 +56,23 @@ class ConnectionAnnouncer {
   final ConnectionSay _say;
   final void Function() _onUnreachable;
   final Duration giveUpAfter;
+  final DateTime Function() _clock;
 
   Timer? _giveUpTimer;
+  Timer? _stableTimer;
+  final List<DateTime> _drops = [];
+  bool _unstable = false;
   bool Function()? _stillWaiting;
   bool _told = false;
 
   ConnectionAnnouncer({
     required ConnectionSay say,
     required void Function() onUnreachable,
+    DateTime Function()? clock,
     this.giveUpAfter = kGlassesConnectGiveUpAfter,
   }) : _say = say,
-       _onUnreachable = onUnreachable;
+       _onUnreachable = onUnreachable,
+       _clock = clock ?? DateTime.now;
 
   /// Arms the watch. [stillWaiting] is asked when the time is up: true while
   /// the run is active and the link is not connected.
@@ -67,16 +98,67 @@ class ConnectionAnnouncer {
     _giveUpTimer = null;
   }
 
-  void onConnected() {
+  /// The link reached `connected`. Returns true when the usual "Gözlük
+  /// bağlandı." should be spoken; false while the link is unstable (the
+  /// announcer speaks it itself once the link stayed up for [kFlapStableFor]).
+  bool onConnected() {
     _giveUpTimer?.cancel();
     _giveUpTimer = null;
     _told = false;
+
+    if (!_unstable) return true;
+
+    _stableTimer?.cancel();
+    _stableTimer = Timer(kFlapStableFor, _becameStable);
+
+    return false;
+  }
+
+  /// A connected link dropped. Counts drops in [kFlapWindow].
+  DropVerdict onDropped() {
+    _stableTimer?.cancel();
+    _stableTimer = null;
+
+    if (_unstable) return DropVerdict.suppressed;
+
+    final now = _clock();
+
+    _drops
+      ..removeWhere((at) => now.difference(at) >= kFlapWindow)
+      ..add(now);
+
+    if (_drops.length <= kFlapMaxDrops) return DropVerdict.normal;
+
+    _unstable = true;
+    _say(
+      'system:unstable',
+      kGlassesUnstableText,
+      AnnouncementPriority.critical,
+    );
+
+    return DropVerdict.becameUnstable;
+  }
+
+  void _becameStable() {
+    _stableTimer = null;
+    _unstable = false;
+    _drops.clear();
+    _say(
+      'system:connected',
+      kGlassesConnectedText,
+      AnnouncementPriority.high,
+      interruptible: true,
+    );
   }
 
   /// Stops everything without any callback (safe while disposing).
   void reset() {
     _giveUpTimer?.cancel();
     _giveUpTimer = null;
+    _stableTimer?.cancel();
+    _stableTimer = null;
+    _drops.clear();
+    _unstable = false;
     _stillWaiting = null;
     _told = false;
   }
