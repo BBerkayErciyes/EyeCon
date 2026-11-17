@@ -11,6 +11,11 @@ import 'model_file_stager.dart';
 import 'vision_config.dart';
 import 'warmup_frame.dart';
 
+/// After a failed model load, `detect()` does not try to load again for this
+/// long (it fails fast with the same error); then one new attempt is made.
+/// An explicit `initialize()` (assistant Start) always tries.
+const Duration kModelRetryInterval = Duration(seconds: 30);
+
 /// Modelin tek sahibi: `ultralytics_yolo` eklentisini sarar (çıkarım eklentinin
 /// native thread'inde çalışır). Aynı anda tek çıkarım kabul eder; meşgulken
 /// gelen kare `null` ile reddedilir.
@@ -25,6 +30,11 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
   final VisionConfig config;
   final void Function(String line)? _log;
   late final ModelFileStager _stager;
+  final DateTime Function() _clock;
+
+  /// When and why the last load failed; null after a success.
+  DateTime? _lastFailureAt;
+  Object? _lastFailure;
 
   YOLO? _model;
   LoadedModel? _loadedModel;
@@ -36,7 +46,9 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     this.config = const VisionConfig(),
     ModelFileStager? stager,
     void Function(String line)? log,
-  }) : _log = log {
+    DateTime Function()? clock,
+  }) : _log = log,
+       _clock = clock ?? DateTime.now {
     _stager = stager ?? ModelFileStager.platform();
   }
 
@@ -55,10 +67,32 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
       return Future.error(StateError('VisionModelManager kapatıldı.'));
     }
 
-    return _loading ??= _loadAndWarmUp().catchError((Object error) {
-      _loading = null;
-      throw error;
-    });
+    return _loading ??= _loadAndWarmUp().then<void>(
+      (_) {
+        _lastFailureAt = null;
+        _lastFailure = null;
+      },
+      onError: (Object error) {
+        _loading = null;
+        _lastFailureAt = _clock();
+        _lastFailure = error;
+        throw error;
+      },
+    );
+  }
+
+  /// `detect()` path: a load that failed less than [kModelRetryInterval] ago is
+  /// not repeated for every frame (re-hashing and staging the model each time).
+  Future<void> _ensureLoaded() {
+    final failedAt = _lastFailureAt;
+
+    if (_loading == null &&
+        failedAt != null &&
+        _clock().difference(failedAt) < kModelRetryInterval) {
+      return Future.error(_lastFailure!);
+    }
+
+    return initialize();
   }
 
   Future<void> _loadAndWarmUp() async {
@@ -118,7 +152,7 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     _busy = true;
 
     try {
-      await initialize();
+      await _ensureLoaded();
 
       final stopwatch = Stopwatch()..start();
       final raw = await _predict(jpegBytes);
