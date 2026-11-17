@@ -23,6 +23,7 @@ import '../../app/providers/metrics_providers.dart';
 import '../metrics/run_metrics.dart';
 import '../pipeline/obstacle_report.dart';
 import 'assistant_state.dart';
+import 'connection_announcer.dart';
 
 /// Tüm sistemi ayağa kaldıran orkestratör: TTS sağlık kontrolü, pipeline,
 /// reporter ve sinyal kaynağı (senaryo motoru ya da WebSocket sunucusu).
@@ -48,6 +49,12 @@ class AssistantController extends Notifier<AssistantState> {
 
   bool _speechEnabled = false;
   int _detectLogged = 0;
+
+  /// When connection sentences are spoken (never-connected watch).
+  late final ConnectionAnnouncer _announcer = ConnectionAnnouncer(
+    say: _say,
+    onUnreachable: () => state = state.copyWith(glassesUnreachable: true),
+  );
 
   /// Senaryo bittiğinde son anonsun bitmesi için beklenecek en uzun süre.
   static const Duration _drainTimeout = Duration(seconds: 5);
@@ -177,6 +184,8 @@ class AssistantController extends Notifier<AssistantState> {
         connection: connection.state,
       );
       _logLifecycle('basladi');
+
+      _watchFirstConnection(connection);
 
       _say(
         'system:ready',
@@ -353,10 +362,31 @@ class AssistantController extends Notifier<AssistantState> {
     );
   }
 
+  /// Device environment only: the glasses must reach `connected` in time.
+  void _watchFirstConnection(DeviceConnectionPort connection) {
+    if (ref.read(appEnvironmentProvider) != AppEnvironment.device ||
+        connection.state == DeviceConnectionState.connected) {
+      return;
+    }
+
+    _announcer.watch(
+      () =>
+          state.isRunning &&
+          ref.read(deviceConnectionProvider).state ==
+              DeviceConnectionState.listening,
+    );
+  }
+
   void _onConnection(DeviceConnectionState connection) {
     final previous = state.connection;
 
-    state = state.copyWith(connection: connection);
+    state = state.copyWith(
+      connection: connection,
+      // Any state other than "still listening" ends the unreachable notice.
+      glassesUnreachable: connection == DeviceConnectionState.listening
+          ? null
+          : false,
+    );
 
     if (!state.isRunning) return;
 
@@ -364,6 +394,7 @@ class AssistantController extends Notifier<AssistantState> {
 
     switch (connection) {
       case DeviceConnectionState.connected:
+        _announcer.onConnected();
         logger.log(EventType.connect);
         _say(
           'system:connected',
@@ -373,7 +404,14 @@ class AssistantController extends Notifier<AssistantState> {
         );
       case DeviceConnectionState.listening:
         // "Yeniden dene" ağ hatasından çıkışı: kopma değildir.
-        if (previous == DeviceConnectionState.networkFailed) return;
+        if (previous == DeviceConnectionState.networkFailed) {
+          _announcer.rewatch();
+          return;
+        }
+
+        if (previous == DeviceConnectionState.incompatible) {
+          _announcer.rewatch();
+        }
 
         logger.log(EventType.disconnect, severity: EventSeverity.warning);
         _say(
@@ -382,6 +420,8 @@ class AssistantController extends Notifier<AssistantState> {
           AnnouncementPriority.critical,
         );
       case DeviceConnectionState.incompatible:
+        _announcer.markTold();
+
         // Sürüm uyuşmazlığı yeniden denemeyle düzelmez: kullanıcı bilgilendirilir.
         logger.log(EventType.handshakeFail, severity: EventSeverity.critical);
         _say(
@@ -395,6 +435,7 @@ class AssistantController extends Notifier<AssistantState> {
         // katılmaya kadar) tekrar söylenmez.
         if (previous == DeviceConnectionState.networkFailed) return;
 
+        _announcer.markTold();
         logger.log(
           EventType.disconnect,
           severity: EventSeverity.critical,
@@ -494,6 +535,7 @@ class AssistantController extends Notifier<AssistantState> {
     final connection = _connectionSubscription;
     final speech = _speechSubscription;
 
+    _announcer.reset();
     _reportSubscription = null;
     _failureSubscription = null;
     _connectionSubscription = null;

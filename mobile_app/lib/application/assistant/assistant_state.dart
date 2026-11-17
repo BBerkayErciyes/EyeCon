@@ -62,6 +62,11 @@ class AssistantState {
   final String? errorMessage;
   final AssistantStopReason? stopReason;
 
+  /// Device environment: the glasses did not reach `connected` in time after
+  /// Start (spoken once, shown in the status area). Cleared by any other link
+  /// state and by a new run.
+  final bool glassesUnreachable;
+
   const AssistantState({
     this.phase = AssistantPhase.idle,
     this.issues = const [],
@@ -69,6 +74,7 @@ class AssistantState {
     this.lastReport,
     this.errorMessage,
     this.stopReason,
+    this.glassesUnreachable = false,
   });
 
   bool get isRunning => phase == AssistantPhase.running;
@@ -82,6 +88,7 @@ class AssistantState {
     ObstacleReport? lastReport,
     String? errorMessage,
     AssistantStopReason? stopReason,
+    bool? glassesUnreachable,
   }) {
     return AssistantState(
       phase: phase ?? this.phase,
@@ -90,6 +97,7 @@ class AssistantState {
       lastReport: lastReport ?? this.lastReport,
       errorMessage: errorMessage ?? this.errorMessage,
       stopReason: stopReason ?? this.stopReason,
+      glassesUnreachable: glassesUnreachable ?? this.glassesUnreachable,
     );
   }
 }
