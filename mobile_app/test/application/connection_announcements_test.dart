@@ -187,7 +187,7 @@ void main() {
   });
 
   group('B) "Asistan hazır." gözlük bağlantısına göre', () {
-    const notConnected = 'Asistan hazır; gözlüğe henüz bağlanılmadı.';
+    const notConnected = 'Asistan başlatıldı. Gözlüğe bağlanılıyor.';
 
     Future<_Harness> started(
       AppEnvironment environment,
