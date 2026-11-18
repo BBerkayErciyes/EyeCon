@@ -59,6 +59,11 @@ _HomeStatus _statusOf(AssistantState state) {
   }
 }
 
+/// Persistent banner while the app runs on in-memory stores (SQLite failed).
+const String persistenceDegradedBannerText =
+    'Kayıtlar açılamadı. Acil durum kişisi ve gözlük eşleşmesi '
+    'kaydedilmeyecek.';
+
 /// UI-01 Ana ekran / Durum: asistan durumu (Başlat / Durdur içinde), uyarılar,
 /// son etkinlikler ve son sonuç. Başka kart ya da düğme yok.
 class HomePage extends ConsumerWidget {
@@ -142,6 +147,11 @@ class HomePage extends ConsumerWidget {
           const ConnectionRetryButton(),
         const DeviceStatusCard(),
         const DeviceModeIndicator(),
+        // Shown from the first frame (not only after Start): the database
+        // could not be opened, so contact and pairing will not be saved.
+        // Silent live region; the spoken notice still comes with Start.
+        if (ref.watch(persistenceDegradedProvider))
+          const _IssueBanner(text: persistenceDegradedBannerText),
         for (final issue in state.issues) _IssueBanner(text: issue.message),
         // Runtime loss of a component (e.g. detector failing on every frame);
         // the startup case is already covered by the issue banners above.
