@@ -50,11 +50,16 @@ class OnboardingState {
   /// Kurulum tamamlandı ve kalıcı işaretlendi.
   final bool completed;
 
+  /// Bir izin "bir daha sorma" durumunda: tek yol sistem ayarlarıdır, ekranda
+  /// "Ayarları aç" eylemi gösterilir.
+  final bool offerSettings;
+
   const OnboardingState({
     this.step = OnboardingStep.welcome,
     this.busy = false,
     this.message,
     this.completed = false,
+    this.offerSettings = false,
   });
 
   OnboardingState copyWith({
@@ -63,12 +68,14 @@ class OnboardingState {
     String? message,
     bool clearMessage = false,
     bool? completed,
+    bool? offerSettings,
   }) {
     return OnboardingState(
       step: step ?? this.step,
       busy: busy ?? this.busy,
       message: clearMessage ? null : (message ?? this.message),
       completed: completed ?? this.completed,
+      offerSettings: offerSettings ?? this.offerSettings,
     );
   }
 }
@@ -102,7 +109,11 @@ class OnboardingController extends Notifier<OnboardingState> {
   Future<void> grantPermissions() async {
     if (state.busy) return;
 
-    state = state.copyWith(busy: true, clearMessage: true);
+    state = state.copyWith(
+      busy: true,
+      clearMessage: true,
+      offerSettings: false,
+    );
 
     final camera = await ref.read(cameraPermissionProvider).request();
     var notifications = true;
@@ -112,18 +123,48 @@ class OnboardingController extends Notifier<OnboardingState> {
       notifications = await ref.read(notificationPermissionProvider).request();
     }
 
+    final settings = ref.read(permissionSettingsProvider);
+    final cameraBlocked =
+        !camera &&
+        await settings.isPermanentlyDenied(
+          AppPermission.camera,
+          assumeAsked: true,
+        );
+    final notificationsBlocked =
+        !notifications &&
+        await settings.isPermanentlyDenied(
+          AppPermission.notifications,
+          assumeAsked: true,
+        );
+
+    // When the system will not ask again, "try again" is wrong: only the
+    // system settings can grant the permission.
     final problems = [
       if (!camera)
-        'Kamera izni verilmedi; asistan görüntü alamaz. İzni telefon '
-            'ayarlarından açabilirsiniz.',
+        cameraBlocked
+            ? 'Kamera izni verilmedi; asistan görüntü alamaz. Sistem artık '
+                  'izin sormayacak; Ayarları aç düğmesine dokunup izni verin.'
+            : 'Kamera izni verilmedi; asistan görüntü alamaz. İzni telefon '
+                  'ayarlarından açabilirsiniz.',
       if (!notifications)
-        'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
-            'bildirim görünmez.',
+        notificationsBlocked
+            ? 'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
+                  'bildirim görünmez. İzin için Ayarları aç düğmesine dokunun.'
+            : 'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
+                  'bildirim görünmez.',
     ];
 
     state = state.copyWith(busy: false);
 
-    _advance(problems.isEmpty ? 'İzinler tamam.' : problems.join(' '));
+    _advance(
+      problems.isEmpty ? 'İzinler tamam.' : problems.join(' '),
+      offerSettings: cameraBlocked || notificationsBlocked,
+    );
+  }
+
+  /// Sistem uygulama ayarlarını açar ("Ayarları aç" eylemi).
+  Future<void> openAppSettings() async {
+    await ref.read(permissionSettingsProvider).openAppSettings();
   }
 
   /// Pil kısıtlamasını kaldırma penceresini açar; dönüşte durumu okuyup söyler.
@@ -196,15 +237,23 @@ class OnboardingController extends Notifier<OnboardingState> {
   ) => describeWifiCredentialErrors(errors);
 
   /// Sonucu söyleyip gösterir, sonra sonraki adımın açıklamasını okutur.
-  void _advance(String result) {
+  void _advance(String result, {bool offerSettings = false}) {
     final next = OnboardingStep.values[_nextIndex()];
 
-    state = state.copyWith(step: next, message: result);
+    state = state.copyWith(
+      step: next,
+      message: result,
+      offerSettings: offerSettings,
+    );
     _speak('$result ${onboardingExplanations[next]!}');
   }
 
   void _goTo(OnboardingStep step) {
-    state = state.copyWith(step: step, clearMessage: true);
+    state = state.copyWith(
+      step: step,
+      clearMessage: true,
+      offerSettings: false,
+    );
     _speak(onboardingExplanations[step]!);
   }
 

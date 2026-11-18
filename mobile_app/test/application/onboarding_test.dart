@@ -126,6 +126,51 @@ void main() {
       expect(state().step, OnboardingStep.battery);
     });
 
+    test(
+      'kamera kalıcı reddedildi: "tekrar dene" yok, Ayarları aç sunulur',
+      () async {
+        final settingsPort = FakePermissionSettings()
+          ..permanent.add(AppPermission.camera);
+
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            ...overrides(),
+            permissionSettingsProvider.overrideWithValue(settingsPort),
+          ],
+        );
+        camera.granted = false;
+        controller().next();
+
+        await controller().grantPermissions();
+        await pumpEventQueue();
+
+        expect(state().offerSettings, isTrue);
+        expect(state().message, contains('Kamera izni verilmedi'));
+        expect(state().message, contains('Ayarları aç'));
+        expect(state().message, isNot(contains('tekrar')));
+        expect(state().step, OnboardingStep.battery);
+
+        await controller().openAppSettings();
+
+        expect(settingsPort.openCount, 1);
+
+        // The next step clears the action again.
+        await controller().requestBatteryExemption();
+
+        expect(state().offerSettings, isFalse);
+      },
+    );
+
+    test('kamera normal reddedildi: Ayarları aç sunulmaz', () async {
+      camera.granted = false;
+      controller().next();
+
+      await controller().grantPermissions();
+
+      expect(state().offerSettings, isFalse);
+    });
+
     test('bildirim izni zaten varsa yeniden istenmez', () async {
       background.notification = NotificationPermission.granted;
       controller().next();
