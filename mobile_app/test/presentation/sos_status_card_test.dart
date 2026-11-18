@@ -58,6 +58,15 @@ void main() {
         'Başarısız: arama yapılamadı',
       );
       expect(
+        text(
+          const SosStatus(
+            phase: SosPhase.failed,
+            failure: SosFailure.noCallPermission,
+          ),
+        ),
+        'Başarısız: arama izni yok',
+      );
+      expect(
         text(const SosStatus(phase: SosPhase.placed, dryRun: true)),
         'Deneme modu: arama yapılmadı',
       );

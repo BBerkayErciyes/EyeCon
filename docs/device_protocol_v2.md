@@ -51,7 +51,7 @@ Distance fields: `0xFFFF` = no reading. Device clock `deviceMs` is diagnostic on
 | `0x83` | FRAME_DONE | `u32 seq` | **Saver and on-demand frames only.** The phone never sends it in Full (also not for on-demand frames). The glasses ignore a FRAME_DONE for a `seq` they are not waiting for (§7 Q23) |
 | `0x84` | MODE_SET | `u8 userMode` | Request. The glasses answer with MODE_STATE; the phone UI changes only on that reply (no optimistic update). `userMode` > 2: mode unchanged, reply with the current MODE_STATE `cause=sync` (§7 Q1) |
 | `0x85` | STREAM_CONTROL | `u8 paused`, `u8 fpsMax` (1–15), `u8 jpegQuality` (0–63) | Applies to Full; resolution is fixed at 640×480. Lets the phone throttle when inference falls behind or the app is backgrounded. Out-of-range values are clamped and STREAM_STATE echoes the values really used (§7 Q2). Outside Full: accepted and stored, STREAM_STATE `active=0`, applied when Full starts (§7 Q3) |
-| `0x86` | SOS_ACK | `u8 outcome` | 0 call placed, 1 awaiting user confirmation (iOS), 2 failed / no verified contact. Glasses play a distinct haptic pattern per outcome and stop retransmitting. An SOS_ACK with no SOS pending is ignored (§7 Q22) |
+| `0x86` | SOS_ACK | `u8 outcome` | 0 call placed, 1 awaiting user confirmation (iOS), 2 failed / no verified contact / Android without CALL_PHONE (the phone only opens the dialer best effort; outcome 1 is reserved for the real iOS confirmation path; wire format unchanged). Glasses play a distinct haptic pattern per outcome and stop retransmitting. An SOS_ACK with no SOS pending is ignored (§7 Q22) |
 
 Enums `side`, `status`, `pattern` are unchanged from v1.
 

@@ -21,6 +21,7 @@ import '../../application/sos/sos_controller.dart';
     SosPhase.awaitingUser => 'Onay bekleniyor (iOS)',
     SosPhase.failed => switch (status.failure) {
       SosFailure.noContact => 'Başarısız: onaylanmış acil kişi yok',
+      SosFailure.noCallPermission => 'Başarısız: arama izni yok',
       _ => 'Başarısız: arama yapılamadı',
     },
   };

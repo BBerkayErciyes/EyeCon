@@ -13,7 +13,8 @@ abstract class EmergencyCallPort {
   /// Aramanın başlatılması denemesinin sonucu; hata atmaz.
   /// - `callPlaced`: arama onaysız başlatıldı (Android).
   /// - `awaitingUser`: arama ekranı/sistem onayı açıldı, kullanıcı onaylamalı (iOS,
-  ///   ya da izinsiz Android'de çevirici).
+  ///   ya da izinsiz Android'de çevirici; SosController izinsiz Android'de
+  ///   bunu `failed` sayar).
   /// - `failed`: hiçbir şey başlatılamadı.
   Future<SosOutcome> call(String number);
 }
