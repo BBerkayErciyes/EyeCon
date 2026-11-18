@@ -172,4 +172,51 @@ void main() {
     expect(nearBoundary.single.level, ThreatLevel.danger);
     expect(beyondHysteresis.single.level, ThreatLevel.warning);
   });
+
+  test(
+    'aynı nesne iki koniyi kapatır: orta engel DAHA ciddi seviyeyi alır',
+    () {
+      final person = _detection('person', 0.3, 0.7);
+
+      // The right cone is the nearer (more severe) one this time. Warning
+      // needs 2 of 3 readings; danger passes at once.
+      evaluator.evaluate(
+        now: _now,
+        left: _reading(TofSide.left, 800),
+        right: _reading(TofSide.right, 300),
+        detections: [person],
+      );
+
+      final result = evaluator.evaluate(
+        now: _now,
+        left: _reading(TofSide.left, 800),
+        right: _reading(TofSide.right, 300),
+        detections: [person],
+      );
+
+      expect(result, hasLength(1));
+      expect(result.single.direction, Direction.center);
+      expect(result.single.level, ThreatLevel.danger);
+      expect(result.single.distanceMm, 300);
+    },
+  );
+
+  test('aynı örtüşmede güveni yüksek tespit seçilir (sıra önemsiz)', () {
+    final low = _detection('chair', 0.05, 0.4, confidence: 0.6);
+    final high = _detection('table', 0.05, 0.4, confidence: 0.9);
+
+    for (final detections in [
+      [low, high],
+      [high, low],
+    ]) {
+      final fresh = SensorFusionEvaluator();
+      final result = fresh.evaluate(
+        now: _now,
+        left: _reading(TofSide.left, 400),
+        detections: detections,
+      );
+
+      expect(result.single.className, 'table');
+    }
+  });
 }
