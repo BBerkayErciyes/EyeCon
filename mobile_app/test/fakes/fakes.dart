@@ -535,3 +535,21 @@ class FakeBatteryOptimization implements BatteryOptimizationPort {
     return true;
   }
 }
+
+class FakePermissionSettings implements PermissionSettingsPort {
+  final Set<AppPermission> permanent = {};
+  int openCount = 0;
+
+  @override
+  Future<bool> isPermanentlyDenied(
+    AppPermission permission, {
+    bool assumeAsked = false,
+  }) async => permanent.contains(permission);
+
+  @override
+  Future<bool> openAppSettings() async {
+    openCount++;
+
+    return true;
+  }
+}

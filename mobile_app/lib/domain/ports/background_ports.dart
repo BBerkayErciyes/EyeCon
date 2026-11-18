@@ -36,3 +36,20 @@ abstract class NotificationPermissionPort {
   /// Sistem izin penceresini açar; verildiyse true.
   Future<bool> request();
 }
+
+/// Çalışma anı izinleri (kullanıcıya sorulanlar).
+enum AppPermission { camera, notifications, callPhone }
+
+/// "Bir daha sorma" durumu ve sistem uygulama ayarları. Yeni izin penceresi
+/// artık açılmayacaksa tek yol ayarlardır.
+abstract class PermissionSettingsPort {
+  /// İzin verilmemiş ve sistem artık pencere göstermeyecekse true. [assumeAsked]
+  /// çağıran az önce istek yapıp ret aldıysa true verilir. Hata atmaz.
+  Future<bool> isPermanentlyDenied(
+    AppPermission permission, {
+    bool assumeAsked = false,
+  });
+
+  /// Uygulamanın sistem ayarları sayfasını açar; açıldıysa true. Hata atmaz.
+  Future<bool> openAppSettings();
+}

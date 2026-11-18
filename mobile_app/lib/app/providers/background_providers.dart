@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/background/background_permission_coordinator.dart';
 import '../../data/phone/android_background_adapter.dart';
 import '../../data/phone/camera_permission_adapter.dart';
+import '../../data/phone/permission_settings_adapter.dart';
 import '../../domain/ports/background_ports.dart';
 import 'device_providers.dart';
 import 'mode_providers.dart';
@@ -29,6 +30,12 @@ final cameraPermissionProvider = Provider<CameraPermissionPort>(
   (ref) => CameraPermissionAdapter(),
 );
 
+final permissionSettingsProvider = Provider<PermissionSettingsPort>(
+  (ref) => Platform.isAndroid
+      ? AndroidPermissionSettings()
+      : const NoPermissionSettings(),
+);
+
 final backgroundServiceProvider = Provider<BackgroundServicePort>(
   (ref) => ref.watch(backgroundAdapterProvider) as BackgroundServicePort,
 );
@@ -48,6 +55,7 @@ final backgroundPermissionCoordinatorProvider =
       return BackgroundPermissionCoordinator(
         notifications: ref.watch(notificationPermissionProvider),
         call: ref.watch(emergencyCallPortProvider),
+        permissionSettings: ref.watch(permissionSettingsProvider),
         settings: ref.watch(settingsRepositoryProvider),
         announcements: ref.watch(announcementQueueProvider),
       );
