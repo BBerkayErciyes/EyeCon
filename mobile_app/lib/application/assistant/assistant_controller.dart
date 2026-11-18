@@ -372,7 +372,7 @@ class AssistantController extends Notifier<AssistantState> {
         connection.state != DeviceConnectionState.connected;
 
     return waitingForGlasses
-        ? 'Asistan hazır; gözlüğe henüz bağlanılmadı.'
+        ? 'Asistan başlatıldı. Gözlüğe bağlanılıyor.'
         : 'Asistan hazır.';
   }
 
