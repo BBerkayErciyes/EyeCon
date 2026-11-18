@@ -32,7 +32,7 @@ enum SosPhase {
   failed,
 }
 
-enum SosFailure { noContact, callFailed }
+enum SosFailure { noContact, callFailed, noCallPermission }
 
 /// What the SOS card shows. [episode] grows with every new SOS (not with
 /// duplicates), so the UI can restart its own timers. No wall-clock time.
@@ -275,7 +275,16 @@ class SosController {
       ),
     );
 
-    final outcome = await _call.call(settings.emergencyNumber);
+    var outcome = await _call.call(settings.emergencyNumber);
+    var noPermission = false;
+
+    // Android without CALL_PHONE: the adapter only opened the dialer (best
+    // effort) and the call did NOT start. That is a failure, not "awaiting
+    // user" (which stays reserved for the real iOS confirmation path).
+    if (outcome == SosOutcome.awaitingUser && !await _hasCallPermission()) {
+      outcome = SosOutcome.failed;
+      noPermission = true;
+    }
 
     switch (outcome) {
       case SosOutcome.callPlaced:
@@ -283,10 +292,15 @@ class SosController {
       case SosOutcome.awaitingUser:
         _say('Aramayı başlatmak için ekranda onaylayın.');
       case SosOutcome.failed:
-        _say('Arama başlatılamadı.');
+        _say(
+          noPermission
+              ? 'Arama izni yok; acil durum araması yapılamadı. '
+                    'Telefon iznini ayarlardan verin.'
+              : 'Arama başlatılamadı.',
+        );
     }
 
-    _log(outcome, event);
+    _log(outcome, event, reason: noPermission ? 'no_call_permission' : null);
     _publish(
       SosStatus(
         phase: switch (outcome) {
@@ -295,12 +309,24 @@ class SosController {
           SosOutcome.failed => SosPhase.failed,
         },
         episode: episode,
-        failure: outcome == SosOutcome.failed ? SosFailure.callFailed : null,
+        failure: outcome == SosOutcome.failed
+            ? (noPermission
+                  ? SosFailure.noCallPermission
+                  : SosFailure.callFailed)
+            : null,
         contactName: settings.emergencyName,
       ),
     );
 
     return outcome;
+  }
+
+  Future<bool> _hasCallPermission() async {
+    try {
+      return await _call.hasPermission();
+    } catch (_) {
+      return false;
+    }
   }
 
   void _publish(SosStatus next) {

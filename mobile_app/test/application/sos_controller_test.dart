@@ -78,6 +78,41 @@ void main() {
     },
   );
 
+  test('Android izinsiz: çevirici denendi ama ACK = failed (2) ve izin '
+      'duyurusu', () async {
+    call.result = SosOutcome.awaitingUser;
+    call.permissionGranted = false;
+
+    device.sos();
+    await pumpEventQueue();
+    tts.finishCurrent();
+    await pumpEventQueue();
+
+    expect(call.calls, ['+905551112233']);
+    expect(device.acks, [SosOutcome.failed]);
+    expect(controller.status.phase, SosPhase.failed);
+    expect(controller.status.failure, SosFailure.noCallPermission);
+    expect(
+      tts.spoken.join(' '),
+      contains(
+        'Arama izni yok; acil durum araması yapılamadı. '
+        'Telefon iznini ayarlardan verin.',
+      ),
+    );
+    expect(tts.spoken.join(' '), isNot(contains('onaylayın')));
+  });
+
+  test('izin varken eski davranış: callPlaced ve awaitingUser aynen', () async {
+    call.permissionGranted = true;
+    call.result = SosOutcome.callPlaced;
+
+    device.sos();
+    await pumpEventQueue();
+
+    expect(device.acks, [SosOutcome.callPlaced]);
+    expect(controller.status.phase, SosPhase.placed);
+  });
+
   test('kişi tanımlı değilse aranmaz, ACK = failed', () async {
     await settings.save(const UserSettings());
 
