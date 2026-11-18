@@ -402,5 +402,23 @@ void main() {
       expect(controller.onButtonPress(), isFalse);
       expect(controller.state.power, PowerState.active);
     });
+
+    test('SosWindow ikinci basış uyandırma sayılmaz, pencere değişmez', () {
+      controller.onBattery(4);
+      expect(controller.onButtonPress(), isTrue);
+
+      final before = controller.state;
+
+      expect(controller.onButtonPress(), isFalse);
+      expect(controller.state.power, PowerState.sosWindow);
+      expect(controller.state.overrideKind, ModeOverride.critical);
+      expect(controller.state.effective, before.effective);
+    });
+
+    test('Grace durumunda düğme uyandırma sayılmaz', () {
+      expect(controller.state.power, PowerState.grace);
+      expect(controller.onButtonPress(), isFalse);
+      expect(controller.state.power, PowerState.grace);
+    });
   });
 }

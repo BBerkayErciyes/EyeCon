@@ -50,6 +50,9 @@ class FakeWsChannel implements WsChannel {
     _incoming.close();
   }
 
+  /// Akış hatayla biter (soket hatası): telefon bunu kopma sayar.
+  void failWithError() => _incoming.addError(const SocketException('hata'));
+
   /// Telefonun gönderdiği mesajlardan belirli türdekiler.
   List<Uint8List> sentOfType(int type) =>
       sent.where((m) => m.isNotEmpty && m[0] == type).toList();

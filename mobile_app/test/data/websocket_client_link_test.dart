@@ -746,4 +746,54 @@ void main() {
       });
     });
   });
+
+  group('kapsam: ağ hatası ve eski bağlantı', () {
+    test('akış hatası kopma sayılır: listening, sonra yeniden bağlanır', () {
+      fakeAsync((async) {
+        final h = _Harness();
+        final first = h.connect(async);
+
+        expect(h.link.isConnected, isTrue);
+
+        first.failWithError();
+        async.flushMicrotasks();
+
+        expect(h.link.connectionState, DeviceConnectionState.listening);
+        expect(h.link.isConnected, isFalse);
+
+        final count = h.connector.channels.length;
+
+        async.elapse(const Duration(milliseconds: 500));
+
+        expect(h.connector.channels, hasLength(count + 1));
+      });
+    });
+
+    test('bağlantı kurulurken Stop gelirse geç gelen kanal kapatılır', () {
+      fakeAsync((async) {
+        final pending = Completer<FakeWsChannel>();
+        final channel = FakeWsChannel();
+        final link = WebSocketClientLink(
+          connector: (uri) => pending.future,
+          clock: () => DateTime(2026, 5, 1, 12),
+        );
+
+        link.start();
+        async.flushMicrotasks();
+        unawaited(link.stop());
+        async.flushMicrotasks();
+
+        pending.complete(channel);
+        async.flushMicrotasks();
+
+        expect(channel.closed, isTrue);
+        expect(channel.closeCode, 1000);
+        expect(link.isConnected, isFalse);
+
+        // Nothing reconnects after Stop.
+        async.elapse(const Duration(minutes: 1));
+        expect(link.isConnected, isFalse);
+      });
+    });
+  });
 }
