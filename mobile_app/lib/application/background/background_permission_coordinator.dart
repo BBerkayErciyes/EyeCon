@@ -23,6 +23,7 @@ class BackgroundPermissionCoordinator {
   final EmergencyCallPort _call;
   final SettingsRepository _settings;
   final AnnouncementQueue _announcements;
+  final PermissionSettingsPort? _permissionSettings;
   final Duration speakTimeout;
   final AnnouncementKeyFactory _keys;
 
@@ -34,9 +35,11 @@ class BackgroundPermissionCoordinator {
     required EmergencyCallPort call,
     required SettingsRepository settings,
     required AnnouncementQueue announcements,
+    PermissionSettingsPort? permissionSettings,
     this.speakTimeout = const Duration(seconds: 12),
     AnnouncementKeyFactory? keys,
   }) : _notifications = notifications,
+       _permissionSettings = permissionSettings,
        _call = call,
        _settings = settings,
        _announcements = announcements,
@@ -46,6 +49,25 @@ class BackgroundPermissionCoordinator {
   Future<void> ensure({required bool speak}) async {
     await _ensureNotifications(speak);
     await _ensureCall(speak);
+  }
+
+  /// Asks for the phone permission again (system dialog only, no speech): used
+  /// when the Settings screen opens. Does nothing without a verified contact,
+  /// with the permission already granted, or when the system will not show the
+  /// dialog any more (permanently denied: only the app settings can help).
+  Future<bool> reaskCallPermission() async {
+    if (!await _hasVerifiedContact()) return false;
+    if (await _call.hasPermission()) return true;
+
+    final denied =
+        await _permissionSettings?.isPermanentlyDenied(
+          AppPermission.callPhone,
+        ) ??
+        false;
+
+    if (denied) return false;
+
+    return _call.prepare();
   }
 
   Future<void> _ensureNotifications(bool speak) async {

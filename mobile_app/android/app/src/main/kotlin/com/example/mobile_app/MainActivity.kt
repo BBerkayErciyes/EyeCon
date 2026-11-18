@@ -121,6 +121,13 @@ class MainActivity : FlutterActivity() {
                     EyeconForegroundService.stop(applicationContext)
                     result.success(null)
                 }
+                "permissionPermanentlyDenied" -> result.success(
+                    permissionPermanentlyDenied(
+                        call.argument<String>("permission"),
+                        call.argument<Boolean>("assumeAsked") ?: false,
+                    ),
+                )
+                "openAppSettings" -> result.success(openAppSettings())
                 "notificationStatus" -> result.success(notificationStatus())
                 "batteryOptimizationStatus" -> result.success(batteryOptimizationStatus())
                 "requestBatteryExemption" -> result.success(requestBatteryExemption())
@@ -196,12 +203,55 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun manifestPermission(name: String?): String? = when (name) {
+        "camera" -> Manifest.permission.CAMERA
+        "callPhone" -> Manifest.permission.CALL_PHONE
+        "notifications" ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Manifest.permission.POST_NOTIFICATIONS
+            } else {
+                null
+            }
+        else -> null
+    }
+
+    /**
+     * İzin verilmemiş, daha önce istenmiş ve sistem artık pencere göstermiyorsa
+     * ("bir daha sorma" ya da iki kez ret) true. Telefonda doğrulanmadı.
+     */
+    private fun permissionPermanentlyDenied(name: String?, assumeAsked: Boolean): Boolean {
+        val permission = manifestPermission(name) ?: return false
+
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            return false
+        }
+
+        val asked = assumeAsked ||
+            getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE).getBoolean("asked_$permission", false)
+
+        return asked && !ActivityCompat.shouldShowRequestPermissionRationale(this, permission)
+    }
+
+    /** Uygulamanın sistem ayarları sayfasını açar. Telefonda doğrulanmadı. */
+    private fun openAppSettings(): Boolean = try {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:$packageName")),
+        )
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     /** İzin zaten varsa hemen true; yoksa sistem penceresini açar, sonuç gelince döner. */
     private fun requestPermission(permission: String, code: Int, result: MethodChannel.Result) {
         if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
             result.success(true)
             return
         }
+
+        getSharedPreferences(PERMISSION_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean("asked_$permission", true).apply()
 
         pending.remove(code)?.success(false)
         pending[code] = result
@@ -227,6 +277,7 @@ class MainActivity : FlutterActivity() {
         private const val NETWORK_CHANNEL = "eyecon/network"
         private const val PRODUCT_HTTP_CHANNEL = "eyecon/product_lookup_http"
         private const val NETWORK_EVENTS_CHANNEL = "eyecon/network_events"
+        private const val PERMISSION_PREFS = "eyecon_permissions"
         private const val CALL_PERMISSION_REQUEST = 4711
         private const val NOTIFICATION_PERMISSION_REQUEST = 4712
     }
