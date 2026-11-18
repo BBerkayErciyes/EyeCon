@@ -85,6 +85,8 @@ class OnboardingState {
 /// işaretlenir; kurulum bir daha kendiliğinden açılmaz. Atlanan adımlar
 /// Ayarlar'dan sonra yapılabilir.
 class OnboardingController extends Notifier<OnboardingState> {
+  static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
+
   @override
   OnboardingState build() => const OnboardingState();
 
@@ -201,9 +203,19 @@ class OnboardingController extends Notifier<OnboardingState> {
 
     state = state.copyWith(busy: true, clearMessage: true);
 
-    final errors = await ref
-        .read(devicePairingControllerProvider.notifier)
-        .save(ssid: ssid, passphrase: passphrase);
+    ({WifiCredentialError? ssid, WifiCredentialError? passphrase}) errors;
+
+    try {
+      errors = await ref
+          .read(devicePairingControllerProvider.notifier)
+          .save(ssid: ssid, passphrase: passphrase);
+    } catch (_) {
+      // A storage failure must not leave the step stuck on "busy".
+      state = state.copyWith(busy: false, message: saveFailedMessage);
+      _speak(saveFailedMessage);
+
+      return saveFailedMessage;
+    }
 
     state = state.copyWith(busy: false);
 
