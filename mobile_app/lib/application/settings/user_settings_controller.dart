@@ -12,7 +12,7 @@ import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 import '../../domain/services/allergen_labels.dart';
 
-enum ContactSaveResult { saved, invalidNumber }
+enum ContactSaveResult { saved, invalidNumber, failed }
 
 /// Kullanıcı ayarları (konuşma hızı/sesi, titreşim şiddeti, acil durum kişisi).
 ///
@@ -23,6 +23,21 @@ class UserSettingsController extends Notifier<UserSettings> {
   static const double maxRate = 1.0;
   static const int minHaptic = 10;
   static const int maxHaptic = 100;
+
+  /// Spoken when a settings write fails (same text on screen).
+  static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
+
+  /// A failed write is announced at most once per window (burst guard, like
+  /// the global error handler); the failure itself is always handled.
+  static const Duration failureAnnounceWindow = Duration(seconds: 10);
+
+  /// Replaceable clock (tests).
+  DateTime Function() clock = DateTime.now;
+
+  DateTime? _lastFailureAnnounced;
+
+  /// Writes that failed since the app started (count only, no content).
+  int failedWrites = 0;
 
   @override
   UserSettings build() {
@@ -81,9 +96,8 @@ class UserSettingsController extends Notifier<UserSettings> {
       _update((s) => s.copyWith(productLookupEnabled: on));
 
   /// Normalized allergen tags the user wants warnings for.
-  Future<void> setAllergenProfile(List<String> tags) => _update(
-    (s) => s.copyWith(allergenProfile: normalizeAllergenTags(tags)),
-  );
+  Future<void> setAllergenProfile(List<String> tags) =>
+      _update((s) => s.copyWith(allergenProfile: normalizeAllergenTags(tags)));
 
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));
@@ -105,7 +119,7 @@ class UserSettingsController extends Notifier<UserSettings> {
 
     await ref.read(emergencyCallPortProvider).prepare();
 
-    await _update(
+    final written = await _update(
       (s) => s.copyWith(
         emergencyName: name.trim(),
         emergencyNumber: normalized,
@@ -113,7 +127,7 @@ class UserSettingsController extends Notifier<UserSettings> {
       ),
     );
 
-    return ContactSaveResult.saved;
+    return written ? ContactSaveResult.saved : ContactSaveResult.failed;
   }
 
   Future<void> clearEmergencyContact() => _update(
@@ -137,15 +151,51 @@ class UserSettingsController extends Notifier<UserSettings> {
         );
   }
 
-  Future<void> _update(UserSettings Function(UserSettings) change) async {
-    final repository = ref.read(settingsRepositoryProvider);
-    final next = change(await repository.load());
+  /// Applies [change] to the stored settings. Returns false when the write
+  /// failed: the in-memory state is then NOT changed (it must not claim a value
+  /// that was not stored) and the failure is announced, rate limited.
+  Future<bool> _update(UserSettings Function(UserSettings) change) async {
+    try {
+      final repository = ref.read(settingsRepositoryProvider);
+      final next = change(await repository.load());
 
-    await repository.save(next);
+      await repository.save(next);
 
-    state = next;
+      state = next;
 
-    await _applyAudio(next);
+      await _applyAudio(next);
+
+      return true;
+    } catch (_) {
+      _reportWriteFailure();
+
+      return false;
+    }
+  }
+
+  void _reportWriteFailure() {
+    failedWrites++;
+
+    final now = clock();
+    final last = _lastFailureAnnounced;
+
+    if (last != null && now.difference(last) < failureAnnounceWindow) return;
+
+    _lastFailureAnnounced = now;
+
+    try {
+      ref
+          .read(announcementQueueProvider)
+          .enqueue(
+            Announcement(
+              key: AnnouncementKeyFactory.shared.next('settings:save_failed'),
+              text: saveFailedMessage,
+              priority: AnnouncementPriority.critical,
+            ),
+          );
+    } catch (_) {
+      // Reporting must never throw out of the controller.
+    }
   }
 
   Future<void> _applyAudio(UserSettings settings) async {

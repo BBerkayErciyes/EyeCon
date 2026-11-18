@@ -55,7 +55,6 @@ final backgroundPermissionCoordinatorProvider =
       return BackgroundPermissionCoordinator(
         notifications: ref.watch(notificationPermissionProvider),
         call: ref.watch(emergencyCallPortProvider),
-        permissionSettings: ref.watch(permissionSettingsProvider),
         settings: ref.watch(settingsRepositoryProvider),
         announcements: ref.watch(announcementQueueProvider),
       );

@@ -4,6 +4,7 @@ import '../../app/app_version.dart';
 import '../../app/providers/background_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/mode_providers.dart';
+import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/product_providers.dart';
 import '../../application/onboarding/onboarding_controller.dart';
 import '../widgets/mode_selector.dart';
@@ -634,9 +635,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!mounted) return;
 
     setState(() {
-      _numberError = result == ContactSaveResult.invalidNumber
-          ? 'Geçerli bir telefon numarası girin.'
-          : null;
+      _numberError = switch (result) {
+        ContactSaveResult.invalidNumber =>
+          'Geçerli bir telefon numarası girin.',
+        ContactSaveResult.failed => UserSettingsController.saveFailedMessage,
+        ContactSaveResult.saved => null,
+      };
     });
   }
 }
@@ -823,11 +827,22 @@ class _CallPermissionNoticeState extends ConsumerState<_CallPermissionNotice>
     if (state == AppLifecycleState.resumed) unawaited(_refresh());
   }
 
+  /// System dialog only (no speech): skipped without a verified contact, with
+  /// the permission granted, or when the system will not ask any more.
   Future<void> _reask() async {
     try {
-      await ref
-          .read(backgroundPermissionCoordinatorProvider)
-          .reaskCallPermission();
+      final call = ref.read(emergencyCallPortProvider);
+      // The repository, not the notifier: the notifier may still be loading.
+      final verified = (await ref.read(settingsRepositoryProvider).load())
+          .hasVerifiedContact;
+
+      if (verified &&
+          !await call.hasPermission() &&
+          !await ref
+              .read(permissionSettingsProvider)
+              .isPermanentlyDenied(AppPermission.callPhone)) {
+        await call.prepare();
+      }
     } catch (_) {
       // The notice below still tells the user.
     }
