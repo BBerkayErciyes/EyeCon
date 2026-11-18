@@ -96,6 +96,16 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                   ),
                 ),
               ),
+            if (state.offerSettings) ...[
+              const SizedBox(height: 12),
+              BigButton(
+                label: 'Ayarları aç',
+                icon: Icons.settings,
+                semanticsLabel:
+                    'Ayarları aç. Telefon izinlerini uygulama ayarlarından verin.',
+                onPressed: _controller.openAppSettings,
+              ),
+            ],
             if (state.step == OnboardingStep.glasses) ..._glassesFields(),
             const SizedBox(height: 24),
             ..._actions(state),
