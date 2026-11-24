@@ -13,7 +13,7 @@ oradaki sayısal iddialar `09_sdd_claims_verification.md`'dedir.
 
 ### RecognitionController — `application/recognition/recognition_controller.dart:19`
 - Sabit: `static const int maxSpokenGroups = 5`.
-- Özel alanlar: `_frames: FrameSourcePort`, `_detector: ObjectDetectorPort`, `_announcements: AnnouncementQueue`, `_repository: RecognitionRepository?`, `_mode: ModePort?`, `_formatter: ObstacleAnnouncementFormatter`, `_clock: DateTime Function()`, `_keys: AnnouncementKeyFactory`, `_policy: DetectionPolicy`, `_busy: bool`. Genel alan: `frameTimeout: Duration` (varsayılan `kAppCaptureTimeout`).
+- Özel alanlar: `_frames: FrameSourcePort`, `_detector: ObjectDetectorPort`, `_announcements: AnnouncementQueue`, `_repository: RecognitionRepository?`, `_mode: ModePort?`, `_formatter: ObstacleAnnouncementFormatter`, `_clock: DateTime Function()`, `_keys: AnnouncementKeyFactory`, `_policy: DetectionPolicy`, `_busy: bool`. Genel alan: `frameTimeout: Duration` (varsayılan `kAppCaptureTimeout` = 2 sn).
 - Kamuya açık: `bool get isBusy`, `Future<void> recognise({RecognitionTrigger trigger = ...})`.
 
 ### TextReadingController — `application/text/text_reading_controller.dart:100` (`extends Notifier<TextReadingState>`)

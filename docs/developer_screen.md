@@ -32,9 +32,9 @@ Kare ve ToF akışı (sıcak yol) günlüğe **satır yazmaz**; yalnızca sayaç
   Ekranda ağ adı görünür (gözlük etiketindeki ad).
 
 ## Donanım günü ve W12 ölçümünde kullanım
-- **Yakalama zaman aşımı (SRS 2 sn, uygulama 4 sn):** "Yakalama: N tamam, M zaman aşımı, son X ms" satırı.
+- **Yakalama zaman aşımı (SRS 2 sn; nesne tanıma 2 sn, metin okuma 4 sn):** "Yakalama: N tamam, M zaman aşımı, son X ms" satırı.
   `captureFrame` her isteğin süresini ve zaman aşımını gözlemler. Çift basış (metin) ve tek basış (nesne) sonrası
-  "son X ms" gerçek aktarım süresini verir; 2 sn'yi aşan ama 4 sn'de dönen yakalamalar M'ye girmez, X'ten görülür.
+  "son X ms" gerçek aktarım süresini verir; Metin okumada 2 sn'yi aşan ama 4 sn'de dönen yakalamalar M'ye girmez, X'ten görülür.
   Zaman aşımı olursa günlükte "yakalama: zaman aşımı (… ms)" satırı çıkar. Birkaç ölçüm için X her yakalamada
   üzerine yazılır; bu yüzden ölçümleri tek tek not alın.
 - **HELLO sürümü ve MODE_STATE nedeni:** Protokol bölümü ve günlükte `connected (HELLO v2, min 2, yazılım)` ile
@@ -51,7 +51,7 @@ Kare ve ToF akışı (sıcak yol) günlüğe **satır yazmaz**; yalnızca sayaç
 - Sayaçlar ve istatistikler uygulama oturumu boyunca birikir; "Sayaçları sıfırla" ile sıfırlanır (aşağıda).
 - Burst başına kare: FRAME bayrakları (bit0 ilk kare) ve `reason` (Saver) `CameraFrame`e salt-okunur taşınır; bit0 yeni burst başlatır, sonraki Saver kareleri sayılır, istek ve akış kareleri sayılmaz. Açık (sürmekte olan) burst özete dahildir. Yalnız gözlem, hiçbir karar bu alana bağlı değildir. Mock/telefon kamerasında bayrak olmadığından "veri yok". **Donanımda doğrulanmadı.**
 - Çıkarım süresi yalnız asistanın her görüntü raporundaki mevcut `timings.inference` değerinden beslenir (yeni ölçüm hattı yok); rapor yoksa "veri yok".
-- Yakalama süresi istatistiği yalnız tamamlanan yakalamaları içerir; zaman aşımları ayrı sayılır (süreleri ~4 sn olup dağılımı bozardı).
+- Yakalama süresi istatistiği yalnız tamamlanan yakalamaları içerir; zaman aşımları ayrı sayılır (süreleri 2-4 sn olup dağılımı bozardı).
 
 ## İstatistikler (Sayaçlar ve Model ve performans bölümleri)
 Son 200 örnek üzerinde (`RollingStats`, sınırlı bellek) min, maks, ortalama, p50, p95 (en yakın sıra yöntemi).
@@ -60,12 +60,12 @@ Son 200 örnek üzerinde (`RollingStats`, sınırlı bellek) min, maks, ortalama
 | Yakalama zaman aşımı oranı | zaman aşımı ÷ (tamam + zaman aşımı), yüzde |
 | Yakalama süresi (ms) | tamamlanan yakalamalar: n, min, maks, ort, p50, p95 |
 | Yakalama 2 sn üstü (SRS hedefi) | süre > `kSrsCaptureTarget` (2 sn) olan tamamlanan yakalamalar **artı** tüm zaman aşımları (kümülatif) |
-| Yakalama 4 sn ve üstü (uygulama sınırı) | zaman aşımları artı süresi `kAppCaptureTimeout` (4 sn) ve üstü olan tamamlananlar |
+| Yakalama 4 sn ve üstü (metin okuma sınırı) | zaman aşımları artı süresi `kTextCaptureTimeout` (4 sn) ve üstü olan tamamlananlar |
 | FRAME_DONE/kare oranı | gönderilen FRAME_DONE ÷ alınan kare. Saver ve istek kareleri onaylanır; Full akışı onaylanmaz |
 | Burst başına kare | Saver burst başına kare sayısı: n, min, maks, ort, p50, p95; "veri yok" = burst görülmedi |
 | Çıkarım süresi (ms) | görüntü raporlarının çıkarım süresi; yoksa "veri yok" |
 
-Eşik sabitleri `application/diagnostics/rolling_stats.dart` içindedir; değerler protokol belgesinden (D8: uygulama 4 sn, SRS 2 sn).
+Eşik sabitleri `application/diagnostics/rolling_stats.dart` içindedir; değerler protokol belgesinden (D8: nesne tanıma 2 sn, metin okuma 4 sn, SRS 2 sn).
 
 **Sayaçları sıfırla:** yalnız geliştirici ekranında. Sayaçları ve istatistikleri sıfırlar (gözlükteki bağlantı sayaçlarına dokunmaz; ekran
 farkı gösterir). Olay günlüğü silinmez, "sayaçlar sıfırlandı" satırı eklenir. **Kopyala** çıktısı aynı redaksiyonla istatistik özetini içerir.
@@ -77,7 +77,7 @@ farkı gösterir). Olay günlüğü silinmez, "sayaçlar sıfırlandı" satırı
 3. Rapora yazın: koşul (mod, çözünürlük, mesafe), n (tamam), zaman aşımı oranı, min/p50/p95/maks (ms), "2 sn üstü" ve "4 sn ve üstü" sayıları,
    FRAME_DONE/kare oranı. **Kopyala** çıktısını olduğu gibi ekleyin.
 4. Yorum: p95 ≤ 2000 ms ve "2 sn üstü" = 0 ise SRS hedefi tutuyor; "2 sn üstü" > 0 ama zaman aşımı oranı 0 ise 4 sn sınırı yeterli, 2 sn hedefi
-   tutmuyor; zaman aşımı oranı > 0 ise 4 sn sınırı yetersiz (D8'in yeniden değerlendirilmesi gerekir). Bu eşikler bir öneridir, karar sahibinindir.
+   tutmuyor; zaman aşımı oranı > 0 ise sınır yetersiz (D8'in yeniden değerlendirilmesi gerekir). Bu eşikler bir öneridir, karar sahibinindir.
 
 Sınırlamalar: TTS "bitti" olayı artık var (`TtsPort.events`, ana ekranda "Konuşuyor…" ve okuma çubuğu), ancak toplam konuşma süresi hâlâ ölçülmüyor ve bu ekranda gösterilmiyor; uçtan uca gecikme yok; çıkarım süresi yalnız asistan görüntü raporu üretiyorsa dolar.
 Bu istatistik düzeni **donanımda doğrulanmadı**.

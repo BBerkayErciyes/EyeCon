@@ -30,12 +30,12 @@ Her not: SRS referansı, sistemin şimdiki davranışı, önerilen SRS metni.
 - **Önerilen SRS metni:** "2a. Telefonla bağlantı yoksa gözlük 5 sn bağlantı bekler; bağlantı kurulmazsa kullanıcıya başarısızlık titreşimi verir. Bağlantı
   SOS iletildikten sonra kesilirse sistem, SOS'un ilk 5 sn basışından itibaren 60 sn boyunca iletmeyi sürdürür."
 
-## 3. UC-03 2a / P-02: Çerçeve aktarım süresi (2 sn, ölçülen 4 sn)
+## 3. UC-03 2a / P-02: Çerçeve aktarım süresi (2 sn, nesne tanımada hizalandı; ölçülmedi)
 
 - **SRS referansı:** UC-03 alternatif akış 2a ve performans maddesi P-02 (çerçeve aktarımı için 2 sn).
-- **Sistem şimdi:** Uygulama, yakalama isteğine (CAPTURE_REQUEST) cevap beklerken **4 sn** zaman aşımı kullanır (karar D8: donanımda ölçülene kadar böyle kalır).
+- **Sistem şimdi:** Uygulama, yakalama isteğine (CAPTURE_REQUEST) cevap beklerken zaman aşımı kullanır; nesne tanıma (UC-03) için bu süre 2 sn'ye indirildi (SRS ile hizalı, donanımda ÖLÇÜLMEDİ). Metin/barkod okuma (UC-04) 4 sn'de kaldı.
   SRS'teki 2 sn gerçek gözlükte ölçülmedi; hangisinin doğru olduğu **doğrulanmadı**.
-- **Önerilen SRS metni:** "Yakalama isteğinden çerçevenin gelmesine kadar geçen süre 4 sn'yi aşarsa sistem hata bildirir. (Hedef süre donanım ölçümüyle
+- **Önerilen SRS metni:** "Yakalama isteğinden çerçevenin gelmesine kadar geçen süre 2 sn'yi aşarsa sistem hata bildirir. (Hedef süre donanım ölçümüyle
   belirlenecek; ölçüm sonucu P-02'ye yazılacaktır.)"
 
 ## 4. Full modda 20 fps ile `fpsMax` ≤ 15

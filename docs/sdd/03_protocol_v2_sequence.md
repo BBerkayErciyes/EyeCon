@@ -40,7 +40,7 @@ sequenceDiagram
   P->>G: FRAME_DONE (seq)  [yalnız Saver ve istek kareleri]
   P->>G: CAPTURE_REQUEST (resolution 0 QVGA / 1 VGA / 2 SVGA, requestId >= 1)
   G->>P: FRAME (reason 2, requestId yankılanır)
-  Note over P: captureFrame: yalnız aynı requestId kabul edilir, zaman aşımı 4 sn
+  Note over P: captureFrame: yalnız aynı requestId kabul edilir, zaman aşımı 2 sn (nesne tanıma; metin okuma 4 sn)
   G->>P: BUTTON_EVENT (button, gesture 0 tek / 1 çift / 2 üçlü)
   Note over P: tek = nesne tanıma, çift = metin okuma (ButtonActionController)
   G->>P: SOS_EVENT (attempt 1)
@@ -49,7 +49,7 @@ sequenceDiagram
   Note over G: ACK gelince tekrar durur, sonuca göre titreşim
 ```
 
-Not: SRS'te çerçeve aktarımı için 2 sn (UC-03 2a, P-02), uygulamada yakalama zaman aşımı 4 sn
+Not: SRS'te çerçeve aktarımı için 2 sn (UC-03 2a, P-02), uygulamada yakalama zaman aşımı 2 sn (nesne tanıma; metin okuma 4 sn)
 (`recognition_controller.dart` ve `text_reading_controller.dart` `frameTimeout`); donanımda ölçülmedi
 (`docs/srs_v1_1_notes.md` §3). Full mod hedefi SRS'te 20 fps, protokolde `fpsMax` varsayılan 10, üst sınır 15
 (`docs/srs_v1_1_notes.md` §4). ToF iletimi protokolde her yan için 100 ms (SRS: 15 Hz).
