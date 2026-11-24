@@ -3,8 +3,13 @@ import 'dart:async';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/ports/device_ports.dart';
 
-/// Uygulamanın yakalama zaman aşımı (karar D8, `docs/device_protocol_v2.md` §7.8).
-const Duration kAppCaptureTimeout = Duration(seconds: 4);
+/// Frame wait timeout of the object recognition flow (SRS UC-03 alt flow 2a).
+/// Aligned with the SRS 2 s transfer target; NOT measured on hardware yet.
+const Duration kAppCaptureTimeout = Duration(seconds: 2);
+
+/// Frame wait timeout of the text/barcode reading flow (UC-04). Kept at the
+/// previous 4 s; independent of [kAppCaptureTimeout].
+const Duration kTextCaptureTimeout = Duration(seconds: 4);
 
 /// SRS'in tek yakalama aktarımı hedefi (`docs/srs_v1_1_notes.md`).
 const Duration kSrsCaptureTarget = Duration(seconds: 2);

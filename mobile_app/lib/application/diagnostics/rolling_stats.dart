@@ -1,5 +1,6 @@
 import '../capture/capture_frame.dart';
-export '../capture/capture_frame.dart' show kAppCaptureTimeout, kSrsCaptureTarget;
+export '../capture/capture_frame.dart'
+    show kAppCaptureTimeout, kSrsCaptureTarget, kTextCaptureTimeout;
 
 /// Immutable statistics over the last [capacity] integer samples (default 200).
 /// Memory is bounded: [add] returns a new value holding at most [capacity]
@@ -67,7 +68,7 @@ class RollingStats {
 /// - [overSrsTarget]: completed captures slower than [kSrsCaptureTarget], plus
 ///   every timeout.
 /// - [overAppTimeout]: timeouts, plus completed captures at or above
-///   [kAppCaptureTimeout] (a result racing the timer).
+///   [kTextCaptureTimeout] (a result racing the timer).
 class CaptureStats {
   final RollingStats durations;
   final int timeouts;
@@ -90,7 +91,7 @@ class CaptureStats {
 
   CaptureStats record(Duration elapsed, {required bool timedOut}) {
     final over = timedOut || elapsed > kSrsCaptureTarget;
-    final overApp = timedOut || elapsed >= kAppCaptureTimeout;
+    final overApp = timedOut || elapsed >= kTextCaptureTimeout;
 
     return CaptureStats(
       durations: timedOut ? durations : durations.add(elapsed.inMilliseconds),

@@ -71,9 +71,9 @@ void main() {
         s.record(Duration(milliseconds: ms), timedOut: timedOut);
 
     test('thresholds come from the protocol values', () {
-      expect(kAppCaptureTimeout, const Duration(seconds: 4));
-      expect(kSrsCaptureTarget, const Duration(seconds: 2));
-      expect(TextReadingController.frameTimeout, kAppCaptureTimeout);
+      expect(kAppCaptureTimeout, kSrsCaptureTarget);
+      expect(kTextCaptureTimeout, greaterThan(kAppCaptureTimeout));
+      expect(TextReadingController.frameTimeout, kTextCaptureTimeout);
     });
 
     test('empty: no rate', () {
@@ -104,11 +104,14 @@ void main() {
       expect(s.durations.max, 3999);
     });
 
-    test('a completed capture at the 4 s limit counts as over the app limit', () {
-      final s = rec(const CaptureStats(), 4000);
+    test(
+      'a completed capture at the 4 s limit counts as over the app limit',
+      () {
+        final s = rec(const CaptureStats(), 4000);
 
-      expect(s.overAppTimeout, 1);
-      expect(s.timeouts, 0);
-    });
+        expect(s.overAppTimeout, 1);
+        expect(s.timeouts, 0);
+      },
+    );
   });
 }
