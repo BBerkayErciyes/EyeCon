@@ -15,11 +15,12 @@ import 'package:mobile_app/domain/entities/operating_mode.dart';
 
 import '../fakes/fakes.dart';
 
-/// The app-side capture timeout (kAppCaptureTimeout, 4 s) with a fake clock:
+/// The app-side capture timeouts (kAppCaptureTimeout for recognition,
+/// kTextCaptureTimeout for text reading) with a fake clock:
 /// no real waiting. Existing tests use short real timeouts; these cover the
 /// default value, the "not busy afterwards" rule and the late-frame rule.
 void main() {
-  group('RecognitionController at the default 4 s timeout', () {
+  group('RecognitionController at the default kAppCaptureTimeout', () {
     late FakeFrameSource frames;
     late FakeDetector detector;
     late FakeTts tts;
@@ -28,8 +29,7 @@ void main() {
 
     setUp(() {
       frames = FakeFrameSource();
-      detector = FakeDetector()
-        ..autoResult = [detectionAt('person', 0.1, 0.3)];
+      detector = FakeDetector()..autoResult = [detectionAt('person', 0.1, 0.3)];
       tts = FakeTts();
       queue = AnnouncementQueue(tts: tts);
       controller = RecognitionController(
@@ -47,11 +47,11 @@ void main() {
 
     tearDown(() => queue.dispose());
 
-    test('no frame: announces at 4 s, not before; then not busy', () {
+    test('no frame: announces at the timeout, not before; then not busy', () {
       fakeAsync((async) {
         frames.onRequestCapture = null;
         controller.recognise();
-        async.elapse(const Duration(milliseconds: 3900));
+        async.elapse(kAppCaptureTimeout - const Duration(milliseconds: 100));
 
         expect(controller.isBusy, isTrue);
         expect(tts.spoken, isEmpty);
@@ -64,22 +64,51 @@ void main() {
       });
     });
 
-    test('late frame after the timeout is ignored (no second announcement)', () {
+    test('a frame 100 ms before the timeout is analysed', () {
       fakeAsync((async) {
         frames.onRequestCapture = null;
         controller.recognise();
-        async.elapse(kAppCaptureTimeout + const Duration(milliseconds: 1));
-        async.flushMicrotasks();
-
+        async.elapse(kAppCaptureTimeout - const Duration(milliseconds: 100));
         frames.controller.add(frameAt(1, DateTime(2026)));
         async.flushMicrotasks();
-        tts.finishCurrent();
+
+        expect(tts.spoken, ['Görüntüde: insan.']);
+      });
+    });
+
+    test('no frame 100 ms past the timeout: failure announced', () {
+      fakeAsync((async) {
+        frames.onRequestCapture = null;
+        controller.recognise();
+        async.elapse(kAppCaptureTimeout + const Duration(milliseconds: 100));
         async.flushMicrotasks();
 
         expect(tts.spoken, ['Kamera karesi alınamadı.']);
-        expect(detector.seenBytes, isEmpty, reason: 'late frame not analysed');
       });
     });
+    test(
+      'late frame after the timeout is ignored (no second announcement)',
+      () {
+        fakeAsync((async) {
+          frames.onRequestCapture = null;
+          controller.recognise();
+          async.elapse(kAppCaptureTimeout + const Duration(milliseconds: 1));
+          async.flushMicrotasks();
+
+          frames.controller.add(frameAt(1, DateTime(2026)));
+          async.flushMicrotasks();
+          tts.finishCurrent();
+          async.flushMicrotasks();
+
+          expect(tts.spoken, ['Kamera karesi alınamadı.']);
+          expect(
+            detector.seenBytes,
+            isEmpty,
+            reason: 'late frame not analysed',
+          );
+        });
+      },
+    );
 
     test('the next button event works normally after a timeout', () {
       fakeAsync((async) {
@@ -102,7 +131,7 @@ void main() {
     });
   });
 
-  group('TextReadingController at the default 4 s timeout', () {
+  group('TextReadingController at the default kTextCaptureTimeout', () {
     late FakeFrameSource frames;
     late FakeTextReader reader;
     late FakeTts tts;
@@ -114,7 +143,7 @@ void main() {
     TextReadingState current() => container.read(textReadingControllerProvider);
 
     setUp(() {
-      TextReadingController.frameTimeout = kAppCaptureTimeout;
+      TextReadingController.frameTimeout = kTextCaptureTimeout;
       frames = FakeFrameSource();
       reader = FakeTextReader()..result = 'Yazı';
       tts = FakeTts();
@@ -136,33 +165,36 @@ void main() {
     });
 
     tearDown(() {
-      TextReadingController.frameTimeout = kAppCaptureTimeout;
+      TextReadingController.frameTimeout = kTextCaptureTimeout;
       container.dispose();
     });
 
-    test('no frame: failed at 4 s with the existing message; not busy', () {
-      fakeAsync((async) {
-        frames.onRequestCapture = null;
-        controller().readText();
-        async.elapse(const Duration(milliseconds: 3900));
+    test(
+      'no frame: failed at kTextCaptureTimeout with the existing message; not busy',
+      () {
+        fakeAsync((async) {
+          frames.onRequestCapture = null;
+          controller().readText();
+          async.elapse(kTextCaptureTimeout - const Duration(milliseconds: 100));
 
-        expect(current().isBusy, isTrue);
+          expect(current().isBusy, isTrue);
 
-        async.elapse(const Duration(milliseconds: 200));
-        async.flushMicrotasks();
+          async.elapse(const Duration(milliseconds: 200));
+          async.flushMicrotasks();
 
-        expect(current().phase, TextReadingPhase.failed);
-        expect(current().message, 'Kamera karesi alınamadı.');
-        expect(current().isBusy, isFalse);
-        expect(tts.spoken, ['Kamera karesi alınamadı.']);
-      });
-    });
+          expect(current().phase, TextReadingPhase.failed);
+          expect(current().message, 'Kamera karesi alınamadı.');
+          expect(current().isBusy, isFalse);
+          expect(tts.spoken, ['Kamera karesi alınamadı.']);
+        });
+      },
+    );
 
     test('late frame after the timeout is ignored', () {
       fakeAsync((async) {
         frames.onRequestCapture = null;
         controller().readText();
-        async.elapse(kAppCaptureTimeout + const Duration(milliseconds: 1));
+        async.elapse(kTextCaptureTimeout + const Duration(milliseconds: 1));
         async.flushMicrotasks();
 
         frames.controller.add(frameAt(1, DateTime(2026)));
@@ -178,7 +210,7 @@ void main() {
       fakeAsync((async) {
         frames.onRequestCapture = null;
         controller().readText();
-        async.elapse(kAppCaptureTimeout + const Duration(milliseconds: 1));
+        async.elapse(kTextCaptureTimeout + const Duration(milliseconds: 1));
         async.flushMicrotasks();
         tts.finishCurrent();
         async.flushMicrotasks();

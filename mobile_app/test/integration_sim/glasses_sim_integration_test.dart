@@ -3,7 +3,7 @@
 // tools/mock_esp32 (MockServer). Loopback only, random port, no real hardware.
 //
 // Timeouts are shortened through the link's own parameters; there is no long
-// real waiting. The 4 s default (kAppCaptureTimeout) is covered with a fake clock
+// real waiting. The default timeouts (kAppCaptureTimeout, kTextCaptureTimeout) is covered with a fake clock
 // in test/application/capture_timeout_test.dart.
 // ignore_for_file: avoid_relative_lib_imports
 import 'dart:async';
