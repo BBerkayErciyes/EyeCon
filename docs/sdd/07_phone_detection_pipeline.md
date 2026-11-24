@@ -35,7 +35,7 @@ flowchart TD
   BTN["BUTTON_EVENT (device) veya ekran düğmesi (phone)"] --> BAC["ButtonActionController<br/>buttons/button_action_controller.dart"]
   BAC -->|tek basış| REC["RecognitionController.recognise<br/>nesne tanıma"]
   BAC -->|çift basış / Metin Oku| TXT["TextReadingController.readText"]
-  REC --> CAP["captureFrame (CAPTURE_REQUEST / kamera)<br/>zaman aşımı kAppCaptureTimeout = 4 sn"]
+  REC --> CAP["captureFrame (CAPTURE_REQUEST / kamera)<br/>zaman aşımı kAppCaptureTimeout = 2 sn"]
   TXT --> CAP
   CAP --> ARB2["DetectorArbiter.user"]
   ARB2 --> OBJ["PolicyDetector -> 'Muhtemelen X' özeti"]
@@ -57,6 +57,5 @@ flowchart TD
 Ürün kartı okunan metin kartının altındadır (ad, marka, alerjen, iz ve sabit uyarı; tek ekran okuyucu durağı). Sonuç metinleri hiçbir koşulda
 "alerjen içermiyor" ya da "güvenli" demez (`domain/services/product_speech.dart`). Ayrıntı: `docs/product_lookup_design.md`.
 
-Not: SRS'te çerçeve aktarım süresi 2 sn (`kSrsCaptureTarget`); uygulamada yakalama zaman aşımı 4 sn (`kAppCaptureTimeout`, `capture_frame.dart:7`;
-`recognition_controller.dart` ve `text_reading_controller.dart` `frameTimeout` varsayılanı). Güven eşikleri ve model profilleri
+Not: SRS'te çerçeve aktarım süresi 2 sn (`kSrsCaptureTarget`); uygulamada nesne tanıma yakalama zaman aşımı 2 sn (`kAppCaptureTimeout`, `capture_frame.dart:8`; `recognition_controller.dart` `frameTimeout` varsayılanı; metin okuma `kTextCaptureTimeout` = 4 sn). Güven eşikleri ve model profilleri
 `domain/services/detection_policy.dart` içindedir ve profile göre değişir; bu belgede tek sayı verilmemiştir.

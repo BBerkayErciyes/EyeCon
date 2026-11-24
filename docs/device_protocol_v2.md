@@ -154,7 +154,7 @@ below; points where the system now differs from the SRS are listed for the SRS o
 
 - **Q2** The glasses MUST clamp out-of-range STREAM_CONTROL values (`fpsMax` 1–15, `jpegQuality` 0–63), and STREAM_STATE MUST echo the values really used.
 - **Q3** Outside Full the glasses MUST accept and store STREAM_CONTROL, reply STREAM_STATE `active=0`, and apply the stored values when Full starts.
-- **Q19** On a CAPTURE_REQUEST with invalid arguments (`requestId=0`, `resolution` > 2) or on a camera failure the glasses MUST send nothing and SHOULD count the event. The phone's 4 s capture timeout covers this case.
+- **Q19** On a CAPTURE_REQUEST with invalid arguments (`requestId=0`, `resolution` > 2) or on a camera failure the glasses MUST send nothing and SHOULD count the event. The phone's capture timeout (2 s for recognition, 4 s for text reading) covers this case.
 - **Q23** The phone MUST NOT send FRAME_DONE in Full (also not for on-demand frames). The glasses MUST ignore a FRAME_DONE for a `seq` they are not waiting for (no error, no state change).
 - **Q24** In Full the glasses MUST send the capture reply frame as soon as it is ready; stream frames MAY come before and after it; the stream pause, if any, MUST be at most one frame period. The firmware owner states the measured value.
 
@@ -191,7 +191,7 @@ below; points where the system now differs from the SRS are listed for the SRS o
 
 ### 7.8 App-side decisions (capture timeout, battery warnings, STREAM_CONTROL, SSID case, MODE_SET reply)
 
-- **D8** The app keeps its 4 s capture timeout until it is measured on hardware (the SRS says 2 s for the transfer; see `srs_v1_1_notes.md`).
+- **D8** The app's object recognition capture timeout is 2 s, aligned with the SRS transfer target; text reading keeps 4 s. Not measured on hardware (see `srs_v1_1_notes.md`).
 - **D9** In device mode the phone's battery warnings MUST follow the glasses' flags: STATUS `lowBattery` / `critical` and MODE_STATE `override`. The app's own 15 % / 5 % thresholds are only a fallback when the glasses send no flags.
 - **D10 (2026-11-08, STREAM_CONTROL)** The app does not throttle the stream with STREAM_CONTROL in this iteration. Reason: on Android a foreground service and a wake lock keep the app running, so no throttling in the background is needed. iOS and the case where analysis cannot keep up are revisited in the second term. Difference from §2.2: the text there ("lets the phone throttle when inference falls behind or the app is backgrounded") describes what the message allows; it is unchanged, but the app does not use it yet. The firmware MUST still implement STREAM_CONTROL as specified (Q2, Q3).
 - **D11 (2026-11-08, SSID case)** See §1: upper-case hex in the SSID; the app uses a typed SSID as is.

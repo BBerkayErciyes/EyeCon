@@ -47,7 +47,7 @@ edildi, **render doğrulanmadı**. PNG üretilmedi ve commit'e alınmadı.
 
 ## SRS ile farklı çıkan sayılar (özet)
 
-- Çerçeve aktarım süresi: SRS 2 sn, uygulama zaman aşımı 4 sn (donanımda ölçülmedi).
+- Çerçeve aktarım süresi: SRS 2 sn, nesne tanıma zaman aşımı 2 sn, metin okuma 4 sn (donanımda ölçülmedi).
 - Full mod kare hızı: SRS 20 fps, protokol varsayılan 10, üst sınır 15.
 - ToF hızı: SRS 15 Hz, protokol her yan için 100 ms.
 - Saver: protokol v2 (2.0 m tetik, 2.5 m yeniden silahlanma, 3 sn bekleme, ~1 sn burst) mevcut ürün yazılımında henüz yok

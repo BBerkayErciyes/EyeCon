@@ -36,7 +36,7 @@ Tick a line when the firmware does it and a test or a hardware run shows it.
 - [ ] STREAM_CONTROL out of range: clamp (`fpsMax` 1–15, `jpegQuality` 0–63); STREAM_STATE echoes the values really used. (Q2)
 - [ ] STREAM_CONTROL outside Full: accept, store, reply STREAM_STATE `active=0`; apply the values when Full starts. (Q3)
 - [ ] CAPTURE_REQUEST with `requestId=0` or `resolution` > 2: no reply, no frame, count it. (Q19)
-- [ ] Camera failure on a capture: no reply, count it (the app times out after 4 s). (Q19)
+- [ ] Camera failure on a capture: no reply, count it (the app times out after 2 s for recognition, 4 s for text reading). (Q19)
 - [ ] FRAME_DONE for a `seq` you are not waiting for: ignore (no error, no state change). The app never sends FRAME_DONE in Full. (Q23)
 - [ ] Capture in Full: send the reply frame (`reason=2`, `requestId`) as soon as it is ready; stream frames may come before and after it; stream pause at most one frame period. (Q24)
 

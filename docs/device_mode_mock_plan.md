@@ -33,7 +33,7 @@ Docs and code were read; the app side is far more complete than the task brief a
 | Start/stop + join | `lib/data/device/device_signal_source.dart` (`DeviceSignalSource`, `DeviceSetupException`) | implemented; **requires paired SSID/PSK** and always calls `DeviceNetworkPort.join` |
 | Network | `lib/data/device/android_network_adapter.dart` (`AndroidNetworkAdapter`, `PassthroughNetwork`) | implemented; Android adapter unverified on hardware (S1 never run) |
 | Pairing store | `lib/application/device/paired_device_store.dart` | implemented |
-| Controllers using device events | `SosController`, `ButtonActionController`, `RecognitionController` (4 s frame timeout), `DeviceStatusController`, `ModeObserver`, `AssistantController` | implemented |
+| Controllers using device events | `SosController`, `ButtonActionController`, `RecognitionController` (2 s frame timeout), `DeviceStatusController`, `ModeObserver`, `AssistantController` | implemented |
 | In-process fake | `test/fakes/fake_ws.dart` (`FakeWsChannel`, `FakeWsConnector`, byte builders) + `test/app/device_mode_e2e_test.dart` | implemented (no real socket, no real time, no ping/pong, no close handshake) |
 | Mock env (no ESP32) | `lib/data/mocks/*` (`ScenarioEngine`, `MockSignalSource`) | implemented; bypasses WS and codec entirely |
 | Device-side encoder / server | any Dart/Python code that *encodes* glasses→phone messages outside tests | **missing** (only test helpers in `fake_ws.dart`) |
@@ -261,7 +261,7 @@ sequenceDiagram
 | Malformed: known type too short / bad bytes | `FormatException` from `decode` | Emitted on `protocolErrors`, dropped, connection stays open ⚠ nobody consumes the stream; propose logging to the event log (D6) | link test (stream only) |
 | Malformed before handshake | not HELLO | Dropped silently | link test |
 | Second HELLO on same connection | `_dispatch` | Ignored | – |
-| Missing `requestId` reply (CAPTURE_REQUEST answered by no/other frame) | `RecognitionController.frameTimeout` 4 s | Frames with other/0 id ignored; after 4 s `TimeoutException` path (announce failure, release announcement hold) | e2e (wrong-id frame ignored); timeout path ⚠ confirm in mock |
+| Missing `requestId` reply (CAPTURE_REQUEST answered by no/other frame) | `RecognitionController.frameTimeout` 2 s | Frames with other/0 id ignored; after 2 s `TimeoutException` path (announce failure, release announcement hold) | e2e (wrong-id frame ignored); timeout path ⚠ confirm in mock |
 | CAPTURE_REQUEST while not Ready | `sendCaptureRequest` returns null | `StateError('Cihaz bağlı değil.')`, "Gözlük bağlı değil." | e2e |
 | Socket closed mid-stream | `onDone`/`onError` | Ready→Reconnecting, `ModePort` → `PowerState.grace` keeping `userMode`, frame slot drained, reconnect with back-off; MODE_STATE after reconnect re-adopts glasses' mode | link test; stream part mock only |
 | Silent peer (no messages, pongs stop) | 12 s `livenessTimeout` | Treated as dropped connection | link test (fake_async) |
@@ -288,7 +288,7 @@ starts talking before HELLO is acknowledged except HELLO itself; it drops anythi
 | `sos_no_ack` | SOS_EVENT attempts 1..10 every 1 s ignoring ACK, then give up; variant `sos_ack_after=3` accepts an ACK on attempt 3 | `--scenario sos_no_ack --ack-after 0|N` |
 | `battery` | STATUS + MODE_STATE walk: 80 → 14 % (LowBattery override, effective capped Full→Saver) → 4 % (Critical, AP-off simulated by closing the socket; button/SOS window reopens) → recovery with hysteresis (≥18 %, ≥8 %) | `--scenario battery --speed 20` |
 | `silent` | stop sending *and* stop answering pings after Ready | `--scenario silent` |
-| `capture_no_reply` | never answer CAPTURE_REQUEST (tests 4 s timeout) | `--scenario capture_no_reply` |
+| `capture_no_reply` | never answer CAPTURE_REQUEST (tests the 2 s recognition timeout) | `--scenario capture_no_reply` |
 
 Selection: CLI flag chooses a built-in scenario; `--scenario-file docs/mock_scenarios/<name>.json` **(proposed)**
 loads a data-driven one (timeline of `{atMs, action}` with actions `send <vectorName|hex>`, `sendBuilt <type, fields>`,
@@ -412,7 +412,7 @@ flutter run --dart-define=EYECON_ENV=device
 | Q6 | Firmware is v1; v2 names/fields for BUTTON/SOS/MODE/STREAM cannot be confirmed from `embedded_esp32/`. The mock encodes the v2 doc; if firmware work changes a field the vectors file must change first. | Firmware not started |
 | Q7 | No consumer for `WebSocketClientLink.protocolErrors` and no caller of `retry()` (D5, D6): malformed input is invisible and an `incompatible` device has no manual retry path. | Read from code, not run |
 | Q8 | `WsModePort.setMode` completes on the *first* MODE_STATE after sending, which may be an unrelated broadcast (compares `userMode` only). A mock that sends a MODE_STATE in the same window can expose a flaky result. | Reasoned from code |
-| Q9 | The recognition 4 s timeout path (`capture_no_reply`) was located (`RecognitionController.frameTimeout`) but its user-visible behaviour was not read in full. | Time-box |
+| Q9 | The recognition 2 s timeout path (`capture_no_reply`) was located (`RecognitionController.frameTimeout`) but its user-visible behaviour was not read in full. | Time-box |
 | Q10 | Real-time integration tests are slower and can be flaky; mitigate by injecting short `handshakeTimeout`/`backoff`/`livenessTimeout` into `WebSocketClientLink` (constructor parameters already exist). | Not tried |
 | Q11 | Mock fidelity risk: a passing mock does not prove timing on the ESP32 (esp. TCP backpressure and AP behaviour). Treat the mock as protocol/state-machine verification only. | Inherent |
 
