@@ -52,5 +52,5 @@ Hiçbir varyant bu cihazda (Redmi Note 9 sınıfı, 3,6 GB RAM) A-01'i sağlamı
 - Release derlemesinde geliştirici menüsü kontrol edilmedi.
 - Ölçüm APK'sı aynı paket adıyla kurulduğundan sonrasında ana profile APK yeniden kuruldu (`adb install -r`, veri korunur).
 
-yapılan commitler: (aşağıda eklendi)
+yapılan commitler: 6ba0120
 değiştirilen lib dosyası: yok
