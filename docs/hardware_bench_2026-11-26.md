@@ -71,4 +71,4 @@ Boş heap: başlangıç 363 784; kamera init sonrası 343 564; deinit sonrası 3
 ## Eklenen dosyalar
 `embedded_esp32/hw_selftest/platformio.ini`, `embedded_esp32/hw_selftest/src/main.cpp`, bu rapor. Mevcut `embedded_esp32/platformio.ini` ve `lib/` dahil mevcut hiçbir dosya değişmedi (ayrı proje klasörü kullanıldı; env'i ana platformio.ini'ye eklemedim).
 
-commit: (aşağıda)
+commit: 80ccb69
