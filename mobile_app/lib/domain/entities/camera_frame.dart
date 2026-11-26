@@ -18,6 +18,10 @@ class CameraFrame {
   /// akıştaki kareden ayırmak için kullanılır.
   final int? requestId;
 
+  /// CAPTURE_REQUEST sent -> FRAME received on the phone clock; null for streamed frames and
+  /// frames whose request time is unknown. Diagnostic only.
+  final Duration? requestLatency;
+
   /// FRAME `flags` (protocol v2): bit0 first frame of a burst, bit1 left and
   /// bit2 right side triggered. Read-only observation data; 0 when the source
   /// has none (phone camera, mock).
@@ -37,6 +41,7 @@ class CameraFrame {
     this.tofLeftMm,
     this.tofRightMm,
     this.requestId,
+    this.requestLatency,
     this.flags = 0,
     this.saverBurst = false,
   });

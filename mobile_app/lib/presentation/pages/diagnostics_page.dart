@@ -252,6 +252,20 @@ class _DiagnosticsPageState extends ConsumerState<DiagnosticsPage> {
                   if (!on && context.mounted) Navigator.of(context).pop();
                 },
               ),
+              // Device environment, debug/profile builds only (the card never exists in release).
+              if (ref.watch(appEnvironmentProvider) == AppEnvironment.device &&
+                  ref.watch(debugOrProfileBuildProvider))
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Son kare önizlemesi'),
+                  subtitle: const Text(
+                    'Ana ekranda gözlükten gelen son kare. Bellekte tutulur, kaydedilmez.',
+                  ),
+                  value: settings.framePreviewEnabled,
+                  onChanged: (on) => ref
+                      .read(userSettingsControllerProvider.notifier)
+                      .setFramePreviewEnabled(on),
+                ),
               // Moved here from the home screen (prompt 55): scenario choice, mock
               // environment only.
               if (ref.watch(appEnvironmentProvider) == AppEnvironment.mock) ...[

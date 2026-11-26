@@ -1,10 +1,11 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/device/device_signal_source.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../app_environment.dart';
+import '../../application/settings/user_settings_controller.dart';
+import 'diagnostics_providers.dart';
 import 'persistence_providers.dart';
 import 'device_providers.dart';
 import 'mode_providers.dart';
@@ -44,11 +45,17 @@ final Provider<void Function()?> deviceRetryProvider =
       return ref.watch(webSocketClientLinkProvider).retry;
     });
 
-/// Debug builds only: show the latest glasses frame. `kDebugMode` is a compile-time constant,
-/// so in release the preview code path is never built or subscribed.
+/// Single gate for the latest-glasses-frame preview: device environment, a debug or profile build
+/// ([debugOrProfileBuildProvider], overridable in tests) and the developer switch
+/// (`UserSettings.framePreviewEnabled`). Release is always off, whatever the switch says, so the
+/// preview code path is never built or subscribed there.
 final Provider<bool> framePreviewEnabledProvider = Provider<bool>(
   (ref) =>
-      kDebugMode && ref.watch(appEnvironmentProvider) == AppEnvironment.device,
+      ref.watch(appEnvironmentProvider) == AppEnvironment.device &&
+      ref.watch(debugOrProfileBuildProvider) &&
+      ref.watch(
+        userSettingsControllerProvider.select((s) => s.framePreviewEnabled),
+      ),
 );
 
 /// Raw frames from the glasses (no acknowledgement side effects).

@@ -45,6 +45,10 @@ class UserSettings {
   /// Geliştirici modu (sürüm numarasına 7 dokunuşla açılır).
   final bool developerMode;
 
+  /// Developer: show the "Son kare" card (latest glasses frame) on the device home screen.
+  /// Effective only in debug/profile builds; the card is never built in release.
+  final bool framePreviewEnabled;
+
   /// "Ürün bilgisi sorgusu": the barcode number is sent to a third party
   /// (Open Food Facts), so it is OFF by default.
   final bool productLookupEnabled;
@@ -68,6 +72,7 @@ class UserSettings {
     this.onboardingDone = false,
     this.highContrast,
     this.developerMode = false,
+    this.framePreviewEnabled = true,
     this.productLookupEnabled = false,
     this.allergenProfile = const [],
   });
@@ -92,6 +97,7 @@ class UserSettings {
     bool? onboardingDone,
     bool? highContrast,
     bool? developerMode,
+    bool? framePreviewEnabled,
     bool? productLookupEnabled,
     List<String>? allergenProfile,
   }) {
@@ -114,6 +120,7 @@ class UserSettings {
       onboardingDone: onboardingDone ?? this.onboardingDone,
       highContrast: highContrast ?? this.highContrast,
       developerMode: developerMode ?? this.developerMode,
+      framePreviewEnabled: framePreviewEnabled ?? this.framePreviewEnabled,
       productLookupEnabled: productLookupEnabled ?? this.productLookupEnabled,
       allergenProfile: allergenProfile ?? this.allergenProfile,
     );
@@ -136,6 +143,7 @@ class UserSettings {
       other.onboardingDone == onboardingDone &&
       other.highContrast == highContrast &&
       other.developerMode == developerMode &&
+      other.framePreviewEnabled == framePreviewEnabled &&
       other.productLookupEnabled == productLookupEnabled &&
       other.allergenProfile.join(',') == allergenProfile.join(',');
 
@@ -155,6 +163,7 @@ class UserSettings {
     onboardingDone,
     highContrast,
     developerMode,
+    framePreviewEnabled,
     productLookupEnabled,
     Object.hashAll(allergenProfile),
   );

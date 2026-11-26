@@ -9,7 +9,7 @@ class SchemaMigration {
 }
 
 /// docs/architecture_plan.md §6. Sürüm 1: UserSettings, Device, EventLog,
-/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Sürüm 5: yüksek karşıtlık. Sürüm 6: geliştirici modu. Sürüm 7: ürün sorgusu, alerjen profili, ProductCache. Eski sürümlerden yükseltme için yeni bir
+/// RecognitionResult. Sürüm 2: model profili, çözünürlük, onboarding bayrağı. Sürüm 3: model varyantı. Sürüm 4: otomatik model profili. Sürüm 5: yüksek karşıtlık. Sürüm 6: geliştirici modu. Sürüm 7: ürün sorgusu, alerjen profili, ProductCache. Sürüm 8: "Son kare" önizleme anahtarı. Eski sürümlerden yükseltme için yeni bir
 /// `SchemaMigration` eklenir; var olanlar asla değiştirilmez.
 final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(1, _createV1),
@@ -19,7 +19,15 @@ final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(5, _addHighContrast),
   SchemaMigration(6, _addDeveloperMode),
   SchemaMigration(7, _addProductLookup),
+  SchemaMigration(8, _addFramePreview),
 ];
+
+/// Sürüm 8: geliştirici "Son kare" önizlemesi (1 = açık; yalnız debug/profile'da etkili).
+Future<void> _addFramePreview(DatabaseExecutor db) async {
+  await db.execute(
+    'ALTER TABLE UserSettings ADD COLUMN frame_preview INTEGER NOT NULL DEFAULT 1',
+  );
+}
 
 /// Sürüm 7: ürün bilgisi sorgusu ayarı (0 = kapalı), alerjen profili (virgülle ayrılmış
 /// normalize etiketler) ve `ProductCache` tablosu (barkod, JSON, kayıt zamanı).

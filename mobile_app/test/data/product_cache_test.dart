@@ -139,41 +139,44 @@ void main() {
       expect(await cache.get('1'), isNull);
     });
 
-    test('v6 -> v7: data kept, new settings default off, cache table exists',
-        () async {
-      final dir = await factory.getDatabasesPath();
-      final path = '$dir/v6_to_v7_${DateTime.now().microsecondsSinceEpoch}.db';
-      addTearDown(() => factory.deleteDatabase(path));
+    test(
+      'v6 -> v7: data kept, new settings default off, cache table exists',
+      () async {
+        final dir = await factory.getDatabasesPath();
+        final path =
+            '$dir/v6_to_v7_${DateTime.now().microsecondsSinceEpoch}.db';
+        addTearDown(() => factory.deleteDatabase(path));
 
-      final v6 = await AppDatabase.open(
-        factory: factory,
-        path: path,
-        migrations: schemaMigrations.where((m) => m.version <= 6).toList(),
-      );
-      await v6.insert('UserSettings', {
-        'id': 1,
-        'tts_rate': 0.8,
-        'tts_volume': 1.0,
-        'haptic_intensity': 70,
-        'last_user_mode': 0,
-        'developer_mode': 1,
-        'updated_at': 1,
-      });
-      expect(await v6.getVersion(), 6);
-      await v6.close();
+        final v6 = await AppDatabase.open(
+          factory: factory,
+          path: path,
+          migrations: schemaMigrations.where((m) => m.version <= 6).toList(),
+        );
+        await v6.insert('UserSettings', {
+          'id': 1,
+          'tts_rate': 0.8,
+          'tts_volume': 1.0,
+          'haptic_intensity': 70,
+          'last_user_mode': 0,
+          'developer_mode': 1,
+          'updated_at': 1,
+        });
+        expect(await v6.getVersion(), 6);
+        await v6.close();
 
-      final v7 = await AppDatabase.open(factory: factory, path: path);
-      addTearDown(v7.close);
+        final v7 = await AppDatabase.open(factory: factory, path: path);
+        addTearDown(v7.close);
 
-      final loaded = await SqliteSettingsRepository(v7).load();
+        final loaded = await SqliteSettingsRepository(v7).load();
 
-      expect(await v7.getVersion(), 7);
-      expect(loaded.ttsRate, 0.8);
-      expect(loaded.developerMode, isTrue);
-      expect(loaded.productLookupEnabled, isFalse);
-      expect(loaded.allergenProfile, isEmpty);
-      expect(await SqliteProductCache(v7).get('x'), isNull);
-    });
+        expect(await v7.getVersion(), 8);
+        expect(loaded.ttsRate, 0.8);
+        expect(loaded.developerMode, isTrue);
+        expect(loaded.productLookupEnabled, isFalse);
+        expect(loaded.allergenProfile, isEmpty);
+        expect(await SqliteProductCache(v7).get('x'), isNull);
+      },
+    );
 
     test('settings: lookup switch and allergen profile persist', () async {
       final db = await AppDatabase.open(

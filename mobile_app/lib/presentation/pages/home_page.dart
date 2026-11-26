@@ -15,6 +15,7 @@ import '../widgets/big_button.dart';
 import 'settings_page.dart';
 import '../widgets/device_status_card.dart';
 import '../widgets/device_extras.dart';
+import '../widgets/last_frame_card.dart';
 import '../widgets/sos_status_card.dart';
 
 enum _HomeStatus {
@@ -185,6 +186,8 @@ class HomePage extends ConsumerWidget {
           ),
         ),
         const LastResultCard(showReplay: false),
+        // Developer aid (debug/profile + switch); builds nothing otherwise.
+        if (environment == AppEnvironment.device) const LastFrameCard(),
       ],
     );
 

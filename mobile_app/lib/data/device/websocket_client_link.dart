@@ -480,6 +480,7 @@ class WebSocketClientLink {
             tofLeftMm: message.tofLeftMm,
             tofRightMm: message.tofRightMm,
             requestId: message.requestId == 0 ? null : message.requestId,
+            requestLatency: _takeCaptureLatency(message.requestId, now),
             flags: message.flags,
             saverBurst: message.reason == FrameReason.saverBurst,
           ),
@@ -561,6 +562,17 @@ class WebSocketClientLink {
     );
   }
 
+  /// Send time of recent CAPTURE_REQUESTs, for the diagnostic request->frame latency only.
+  final Map<int, DateTime> _captureSentAt = {};
+
+  Duration? _takeCaptureLatency(int requestId, DateTime now) {
+    if (requestId == 0) return null;
+
+    final sentAt = _captureSentAt.remove(requestId);
+
+    return sentAt == null ? null : now.difference(sentAt);
+  }
+
   /// İstek gönderildiyse kimliğini (1..65535), bağlı değilse null döner. Gelen
   /// kare aynı kimliği `CameraFrame.requestId` olarak taşır.
   int? sendCaptureRequest(CaptureResolution resolution) {
@@ -572,6 +584,11 @@ class WebSocketClientLink {
     if (!sent) return null;
 
     _nextRequestId = id % 0xFFFF + 1;
+    _captureSentAt[id] = _clock();
+
+    if (_captureSentAt.length > 16) {
+      _captureSentAt.remove(_captureSentAt.keys.first);
+    }
 
     return id;
   }
