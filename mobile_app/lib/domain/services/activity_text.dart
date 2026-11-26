@@ -2,7 +2,9 @@ import '../entities/persistence.dart';
 import 'obstacle_announcement_formatter.dart';
 
 /// Olay günlüğü satırının ana ekranda gösterilen kısa Türkçe metni.
-String describeEvent(EventLogEntry entry) {
+/// [detailed] (debug/profile builds only) adds the source and kind of an error event on a second
+/// line; release keeps the bare "Hata". Only fixed labels are read from the payload.
+String describeEvent(EventLogEntry entry, {bool detailed = false}) {
   final p = entry.payload;
 
   switch (entry.type) {
@@ -51,7 +53,7 @@ String describeEvent(EventLogEntry entry) {
     case EventType.barcode:
       return 'Barkod okundu';
     case EventType.error:
-      return 'Hata';
+      return detailed ? _errorText(p) : 'Hata';
   }
 }
 
@@ -68,6 +70,34 @@ String _direction(String name) => switch (name) {
   'center' => 'önde',
   _ => '',
 };
+
+/// "Hata" plus the source: `protokol: <short decoder message>` (ProtocolErrorMonitor) or
+/// `<component>: <kind>` (FailureReporter). The text is cut to letters, digits and a few
+/// separators and to 48 characters, so a payload can never carry anything else onto the screen.
+String _errorText(Map<String, Object?> payload) {
+  String safe(Object? value) {
+    final text = '${value ?? ''}'
+        .replaceAll(RegExp(r'[^A-Za-zÇĞİÖŞÜçğıöşü0-9 .:_-]'), '')
+        .trim();
+
+    return text.length > 48 ? text.substring(0, 48) : text;
+  }
+
+  final source = payload['source'];
+
+  if (source == 'protocol') {
+    final message = safe(payload['message']);
+
+    return message.isEmpty ? 'Hata\n  protokol' : 'Hata\n  protokol: $message';
+  }
+
+  final component = safe(payload['component']);
+  final kind = safe(payload['kind']);
+
+  if (component.isEmpty) return 'Hata';
+
+  return kind.isEmpty ? 'Hata\n  $component' : 'Hata\n  $component: $kind';
+}
 
 /// "az önce" / "2 dk önce" / "1 sa önce" (display only; never read aloud).
 String relativeTimeText(DateTime now, DateTime at) {

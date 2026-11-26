@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../application/activity/recent_activity_controller.dart';
 import '../../application/assistant/assistant_controller.dart';
@@ -94,8 +95,10 @@ class RecentActivityCard extends ConsumerWidget {
     final events = ref.watch(
       recentActivityControllerProvider.select((state) => state.events),
     );
+    final detailed = ref.watch(debugOrProfileBuildProvider);
     final lines = [
-      for (final e in events) '${clockText(e.at)}  ${describeEvent(e)}',
+      for (final e in events)
+        '${clockText(e.at)}  ${describeEvent(e, detailed: detailed)}',
     ];
 
     return Padding(
