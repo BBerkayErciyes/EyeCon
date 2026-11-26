@@ -62,7 +62,7 @@ void main() {
 
     final loaded = await SqliteSettingsRepository(v5).load();
 
-    expect(await v5.getVersion(), 7);
+    expect(await v5.getVersion(), 8);
     expect(loaded.ttsRate, 0.9);
     expect(loaded.emergencyName, 'Ayşe');
     expect(loaded.highContrast, isNull);

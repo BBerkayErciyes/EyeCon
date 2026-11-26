@@ -91,6 +91,10 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setDeveloperMode(bool on) =>
       _update((s) => s.copyWith(developerMode: on));
 
+  /// Developer: "Son kare" card on the device home screen (debug/profile only).
+  Future<void> setFramePreviewEnabled(bool on) =>
+      _update((s) => s.copyWith(framePreviewEnabled: on));
+
   /// Privacy: when on, scanned barcode numbers are sent to Open Food Facts.
   Future<void> setProductLookupEnabled(bool on) =>
       _update((s) => s.copyWith(productLookupEnabled: on));
