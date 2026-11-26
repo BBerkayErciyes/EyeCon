@@ -31,7 +31,7 @@ with the ToF distance, and answers with haptic feedback and speech.
  Glasses (ESP32-S3)                          Phone (Flutter app)
  ┌──────────────────────┐   Wi-Fi hotspot    ┌────────────────────────────────────────┐
  │ 2x VL53L1X ToF       │  WebSocket (binary)│ WebSocket server                       │
- │ OV2640 camera        │ ─────────────────► │  ToF readings + JPEG frames            │
+ │ OV3660 camera        │ ─────────────────► │  ToF readings + JPEG frames            │
  │ 2x vibration motors  │                    │  → YOLO detection → sensor fusion      │
  │                      │ ◄───────────────── │  → haptic commands + TTS announcements │
  └──────────────────────┘   haptic commands  └────────────────────────────────────────┘
@@ -115,7 +115,7 @@ The firmware enforces this with a **dual-task FreeRTOS architecture**:
 - **Dummy-frame warm-up:** after loading, the model is fed a black 640×480 JPEG so the one-time
   initialization cost is paid **while the system is idle** (≈ 430 ms measured at startup)
   instead of on the first real obstacle.
-- **On-glasses capture stability:** the OV2640 is initialized at **SVGA**, so its JPEG buffers
+- **On-glasses capture stability:** the OV3660 is initialized at **SVGA**, so its JPEG buffers
   are large enough for SVGA requests (used by text reading), and immediately switched to **VGA**
   for obstacle frames. Resolution changes do not block; frames still in the queue at the old
   size (**stale frames**) are discarded by a size check before upload. The upload buffer is

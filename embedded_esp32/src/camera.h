@@ -7,7 +7,7 @@
 
 namespace cam {
 
-/// OV2640'ı VGA JPEG için başlatır (kareler PSRAM'de).
+/// OV3660'ı VGA JPEG için başlatır (kareler PSRAM'de).
 bool begin();
 
 /// Son istenen çözünürlükte güncel kareyi döner; boyutu tutmayan bayat

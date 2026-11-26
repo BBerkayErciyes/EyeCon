@@ -69,7 +69,7 @@ motorlar yalnızca güvenlik görevine aittir.
 | `protocol.*` | Mesaj kodlama/çözme (Arduino'ya bağımlı değil) |
 | `tof_sensors.*` | İki VL53L1X başlatma ve okuma |
 | `haptics.*` | DRV8833 motorları, engellemeyen desen durum makinesi |
-| `camera.*` | OV2640 JPEG yakalama, çözünürlük değiştirme |
+| `camera.*` | OV3660 JPEG yakalama, çözünürlük değiştirme |
 | `link.*` | Wi-Fi + WebSocket istemcisi, yeniden bağlanma |
 | `config.h` | Pinler, eşikler, zamanlamalar |
 
