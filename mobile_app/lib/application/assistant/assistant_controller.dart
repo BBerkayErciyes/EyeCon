@@ -23,8 +23,11 @@ import '../../domain/ports/tts_port.dart';
 import '../../app/providers/metrics_providers.dart';
 import '../metrics/run_metrics.dart';
 import '../pipeline/obstacle_report.dart';
+import '../../app/providers/device_ui_providers.dart'
+    show deviceJoinFailureStreakProvider;
 import 'assistant_state.dart';
 import 'connection_announcer.dart';
+import 'reconnect_guidance.dart';
 
 /// Tüm sistemi ayağa kaldıran orkestratör: TTS sağlık kontrolü, pipeline,
 /// reporter ve sinyal kaynağı (senaryo motoru ya da WebSocket sunucusu).
@@ -40,6 +43,7 @@ class AssistantController extends Notifier<AssistantState> {
   int _failedInARow = 0;
   static const int _unavailableAfter = 3;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
+  StreamSubscription<int>? _guidanceSubscription;
   StreamSubscription<({Announcement announcement, DateTime at})>?
   _speechSubscription;
 
@@ -56,6 +60,14 @@ class AssistantController extends Notifier<AssistantState> {
     say: _say,
     clock: () => ref.read(diagnosticsClockProvider)(),
     onUnreachable: () => state = state.copyWith(glassesUnreachable: true),
+  );
+
+  /// Voice guidance while the glasses cannot be reached (device environment). The
+  /// first sentence also counts as "the user was told" for the never-connected
+  /// watch, so the two never speak back to back.
+  late final ReconnectGuidance _guidance = ReconnectGuidance(
+    say: _say,
+    onFirstSentence: _announcer.markTold,
   );
 
   /// Senaryo bittiğinde son anonsun bitmesi için beklenecek en uzun süre.
@@ -170,6 +182,9 @@ class AssistantController extends Notifier<AssistantState> {
         (event) => _metrics.addSpeech(event.announcement, event.at),
       );
       _connectionSubscription = connection.states.listen(_onConnection);
+      _guidanceSubscription = ref
+          .read(deviceJoinFailureStreakProvider)
+          ?.listen(_guidance.onJoinFailureStreak);
 
       // Kaynak başlamadan dinlemeye geçilir; ilk düğme/SOS olayı kaçmasın.
       await _startInteraction();
@@ -555,8 +570,11 @@ class AssistantController extends Notifier<AssistantState> {
     final failure = _failureSubscription;
     final connection = _connectionSubscription;
     final speech = _speechSubscription;
+    final guidance = _guidanceSubscription;
 
     _announcer.reset();
+    _guidance.reset();
+    _guidanceSubscription = null;
     _reportSubscription = null;
     _failureSubscription = null;
     _connectionSubscription = null;
@@ -567,6 +585,7 @@ class AssistantController extends Notifier<AssistantState> {
     unawaited(failure?.cancel());
     unawaited(connection?.cancel());
     unawaited(speech?.cancel());
+    unawaited(guidance?.cancel());
   }
 }
 

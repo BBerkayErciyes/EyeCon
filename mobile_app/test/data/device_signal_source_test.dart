@@ -133,8 +133,8 @@ void main() {
 
   group('geçici katılım hatası', () {
     for (final reason in ['unavailable', 'timeout', 'denied']) {
-      test('$reason: başlatma başarılı sayılır; en çok 3 deneme (3/6 sn), '
-          'sonra durur ve networkFailed', () {
+      test('$reason: başlatma başarılı sayılır; 3 deneme (3/6 sn), sonra '
+          'networkFailed ve yavaş otomatik deneme (30 sn, sonra 60 sn)', () {
         fakeAsync((async) {
           final rig = _Rig(async);
           final states = <DeviceConnectionState>[];
@@ -157,9 +157,17 @@ void main() {
           expect(rig.network.joins, hasLength(3));
           expect(rig.link.connectionState, DeviceConnectionState.networkFailed);
 
-          // Döngü durdu: reddedilen sistem penceresi yeniden açılmaz.
-          async.elapse(const Duration(minutes: 10));
+          // Durmaz: 30 sn sonra, sonra her 60 sn'de bir yeniden dener.
+          async.elapse(const Duration(seconds: 29));
           expect(rig.network.joins, hasLength(3));
+          async.elapse(const Duration(seconds: 1));
+          expect(rig.network.joins, hasLength(4));
+          async.elapse(const Duration(seconds: 59));
+          expect(rig.network.joins, hasLength(4));
+          async.elapse(const Duration(seconds: 1));
+          expect(rig.network.joins, hasLength(5));
+
+          // Durum boyunca ekranda hata kalır; WS yalnız ağ gelince başlar.
           expect(rig.connector.uris, isEmpty);
           expect(states, [DeviceConnectionState.networkFailed]);
         });
@@ -356,7 +364,7 @@ void main() {
     });
 
     test(
-      'kayıp sonrası katılma 3 kez başarısız olursa networkFailed; WS durur',
+      'kayıp sonrası katılma 3 kez başarısız olursa networkFailed; yavaş deneme sürer',
       () {
         fakeAsync((async) {
           final rig = _Rig(async);
@@ -380,14 +388,18 @@ void main() {
 
           final attempts = rig.connector.uris.length;
 
-          async.elapse(const Duration(minutes: 10));
-          expect(rig.network.joins, hasLength(4));
+          // Yavaş deneme sürer (30 sn sonra); başarısız oldukça WS açılmaz.
+          async.elapse(const Duration(seconds: 30));
+          expect(rig.network.joins, hasLength(5));
           expect(rig.connector.uris, hasLength(attempts));
+          expect(rig.link.connectionState, DeviceConnectionState.networkFailed);
 
-          // Bu durumda gelen ağ olayları kendiliğinden yeniden başlatmaz.
+          // Gelen kayıp olayları ek deneme başlatmaz; yalnız yavaş zamanlayıcı çalışır.
           rig.network.emit(NetworkState.lost);
-          async.elapse(const Duration(minutes: 1));
-          expect(rig.network.joins, hasLength(4));
+          async.elapse(const Duration(seconds: 30));
+          expect(rig.network.joins, hasLength(5));
+          async.elapse(const Duration(seconds: 30));
+          expect(rig.network.joins, hasLength(6));
         });
       },
     );
@@ -467,6 +479,190 @@ void main() {
 
       expect(rig.connector.uris, isEmpty);
       expect(rig.link.isRunning, isFalse);
+    });
+  });
+
+  group('otomatik toparlanma (dokunuşsuz)', () {
+    test('yavaş denemede ağ bulunursa WS kendiliğinden başlar', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+
+        rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+        expect(rig.link.connectionState, DeviceConnectionState.networkFailed);
+
+        rig.network.failWith = null; // gözlük açıldı
+
+        async.elapse(const Duration(seconds: 30));
+
+        expect(rig.network.joins, hasLength(4));
+        expect(rig.connector.uris, hasLength(1));
+
+        rig.handshake(async);
+        expect(rig.link.connectionState, DeviceConnectionState.connected);
+
+        // Toparlandıktan sonra daha fazla katılma çağrısı olmaz.
+        async.elapse(const Duration(minutes: 10));
+        expect(rig.network.joins, hasLength(4));
+      });
+    });
+
+    test('yavaş deneme aralığı tavanda 60 sn kalır (sınırsız, hız sabit)', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+
+        rig.network.failWith = const NetworkJoinException('timeout', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+
+        final before = rig.network.joins.length;
+
+        async.elapse(const Duration(hours: 1));
+
+        // 30 sn + 59 x 60 sn = 3570 sn içinde 60 deneme.
+        expect(rig.network.joins.length - before, 60);
+      });
+    });
+
+    test('"Yeniden dene" yavaş zamanlayıcıyı sıfırlar ve çifte deneme açmaz', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+
+        rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+        expect(rig.network.joins, hasLength(3));
+
+        async.elapse(const Duration(seconds: 20));
+        rig.source.retry();
+        async.flushMicrotasks();
+        expect(rig.network.joins, hasLength(4));
+
+        // "Yeniden dene" kendi 3 denemelik döngüsünü başlatır (4., 5., 6.).
+        // Eski 30 sn'lik zamanlayıcı (10 sn sonra dolacaktı) 7. denemeyi eklememeli.
+        async.elapse(const Duration(seconds: 10));
+        expect(rig.network.joins, hasLength(6));
+      });
+    });
+
+    test('durdurulunca yavaş deneme de sona erer', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+
+        rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+
+        rig.source.stop();
+        async.flushMicrotasks();
+
+        final joins = rig.network.joins.length;
+
+        async.elapse(const Duration(minutes: 10));
+        expect(rig.network.joins, hasLength(joins));
+      });
+    });
+
+    test(
+      'ağ Android tarafından kendiliğinden geri gelirse (joined) bağlanır',
+      () {
+        fakeAsync((async) {
+          final rig = _Rig(async);
+
+          rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+          rig.source.start();
+          async.elapse(const Duration(seconds: 9));
+          expect(rig.link.connectionState, DeviceConnectionState.networkFailed);
+
+          rig.network.emit(NetworkState.joined);
+          async.flushMicrotasks();
+
+          expect(rig.connector.uris, hasLength(1));
+        });
+      },
+    );
+
+    test(
+      'kayıp sonrası 5 dk / 5 hak: aşılınca hızlı döngü durur, yavaş sürer',
+      () {
+        fakeAsync((async) {
+          final rig = _Rig(async);
+
+          rig.source.start();
+          rig.handshake(async);
+
+          for (var i = 0; i < 5; i++) {
+            rig.network.emit(NetworkState.lost);
+            async.elapse(const Duration(seconds: 15));
+          }
+
+          rig.network.emit(NetworkState.lost);
+          async.elapse(const Duration(seconds: 15));
+          expect(rig.link.connectionState, DeviceConnectionState.networkFailed);
+          expect(rig.network.joins, hasLength(6));
+
+          // Hızlı bütçe bitti, ama yavaş döngü 60 sn tavanıyla sürer.
+          async.elapse(const Duration(minutes: 3));
+          expect(rig.network.joins.length, greaterThan(6));
+          expect(rig.network.joins.length, lessThanOrEqualTo(6 + 4));
+        });
+      },
+    );
+  });
+
+  group('başarısız deneme sayacı (sesli yönlendirme için)', () {
+    test('her başarısızlıkta artar, toparlanınca sıfırlanır', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+        final streaks = <int>[];
+
+        rig.source.joinFailureStreak.listen(streaks.add);
+        rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+
+        expect(streaks, [1, 2, 3]);
+
+        async.elapse(const Duration(seconds: 30));
+        expect(streaks, [1, 2, 3, 4]);
+
+        rig.network.failWith = null;
+        async.elapse(const Duration(seconds: 60));
+        expect(streaks.last, 0);
+      });
+    });
+
+    test('"Yeniden dene" sayacı sıfırlamaz (aynı kesinti)', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+        final streaks = <int>[];
+
+        rig.source.joinFailureStreak.listen(streaks.add);
+        rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+        rig.source.retry();
+        async.flushMicrotasks();
+
+        expect(streaks.last, 4);
+      });
+    });
+
+    test('durdurulunca sayaç sıfırlanır', () {
+      fakeAsync((async) {
+        final rig = _Rig(async);
+        final streaks = <int>[];
+
+        rig.source.joinFailureStreak.listen(streaks.add);
+        rig.network.failWith = const NetworkJoinException('unavailable', 'x');
+        rig.source.start();
+        async.elapse(const Duration(seconds: 9));
+        rig.source.stop();
+        async.flushMicrotasks();
+
+        expect(streaks.last, 0);
+      });
     });
   });
 

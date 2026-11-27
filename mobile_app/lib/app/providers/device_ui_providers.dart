@@ -45,6 +45,19 @@ final Provider<void Function()?> deviceRetryProvider =
       return ref.watch(webSocketClientLinkProvider).retry;
     });
 
+/// Consecutive failed Wi-Fi join attempts of the glasses (0 = recovered or stopped); null
+/// outside device mode. Drives the voice guidance while the glasses cannot be reached.
+final Provider<Stream<int>?> deviceJoinFailureStreakProvider =
+    Provider<Stream<int>?>((ref) {
+      if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) {
+        return null;
+      }
+
+      final source = ref.watch(signalSourceProvider);
+
+      return source is DeviceSignalSource ? source.joinFailureStreak : null;
+    });
+
 /// Single gate for the latest-glasses-frame preview: device environment, a debug or profile build
 /// ([debugOrProfileBuildProvider], overridable in tests) and the developer switch
 /// (`UserSettings.framePreviewEnabled`). Release is always off, whatever the switch says, so the
