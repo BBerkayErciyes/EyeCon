@@ -1,10 +1,16 @@
-// ToF I2C bring-up: scan the bus every 2 s and identify a sensor at 0x29.
+// ToF bench: scan the I2C bus once at boot, then read raw VL53L1X distance.
 #include <Arduino.h>
+#include <VL53L1X.h>
 #include <Wire.h>
 
 static const int kSdaPin = 5;  // XIAO ESP32S3 D4
 static const int kSclPin = 6;  // XIAO ESP32S3 D5
 static const uint8_t kToFAddr = 0x29;
+static const uint32_t kInitRetryMs = 2000;
+
+static VL53L1X sensor;
+static bool sensorReady = false;
+static uint32_t lastInitAttemptMs = 0;
 
 // Reads one byte from a VL53L0X-style 8-bit register. Returns -1 on error.
 static int readReg8(uint8_t addr, uint8_t reg) {
@@ -57,14 +63,51 @@ static void scanBus() {
   if (toFFound) identifyToF();
 }
 
+// Configures the sensor; returns false (and prints the reason) on failure.
+static bool initSensor() {
+  sensor.setBus(&Wire);
+  sensor.setAddress(kToFAddr);
+  sensor.setTimeout(500);
+  if (!sensor.init()) {
+    Serial.println("ERR init failed");
+    return false;
+  }
+  sensor.setDistanceMode(VL53L1X::Medium);
+  sensor.setMeasurementTimingBudget(33000);
+  sensor.startContinuous(50);
+  return true;
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1500);
   Wire.begin(kSdaPin, kSclPin, 100000);
-  Serial.println("tof_bench: I2C bring-up (SDA=GPIO5, SCL=GPIO6, 100 kHz)");
+  Serial.println("tof_bench: I2C scan (SDA=GPIO5, SCL=GPIO6, 100 kHz)");
+  scanBus();
+  Wire.setClock(400000);
+  lastInitAttemptMs = millis();
+  sensorReady = initSensor();
 }
 
 void loop() {
-  scanBus();
-  delay(2000);
+  if (!sensorReady) {
+    if (millis() - lastInitAttemptMs >= kInitRetryMs) {
+      lastInitAttemptMs = millis();
+      sensorReady = initSensor();
+    }
+    delay(10);
+    return;
+  }
+  sensor.read();  // blocks at most the 500 ms timeout
+  if (sensor.timeoutOccurred()) {
+    Serial.println("ERR read timeout");
+    sensorReady = false;
+    lastInitAttemptMs = millis();
+    return;
+  }
+  Serial.printf("mm=%u status=%s sigRate=%.2f ambient=%.2f\n",
+                sensor.ranging_data.range_mm,
+                VL53L1X::rangeStatusToString(sensor.ranging_data.range_status),
+                sensor.ranging_data.peak_signal_count_rate_MCPS,
+                sensor.ranging_data.ambient_count_rate_MCPS);
 }
