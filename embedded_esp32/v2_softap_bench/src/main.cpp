@@ -46,6 +46,15 @@ constexpr uint32_t kStatusMs = 5000;
 constexpr uint32_t kStatMs = 10000;
 
 // --- Camera ---
+// Sensor-level orientation, chosen at build time (-DCAM_HMIRROR=1 / -DCAM_VFLIP=1).
+// Both default to 0 = no flip, the behaviour before this option existed. The bench
+// serial command "flip none|h|v|hv" changes it at run time (RAM only, not persisted).
+#ifndef CAM_HMIRROR
+#define CAM_HMIRROR 0
+#endif
+#ifndef CAM_VFLIP
+#define CAM_VFLIP 0
+#endif
 constexpr int kQualityDefault = 12;
 constexpr int kDiscardOnCapture = 3;
 constexpr size_t kTxBytes = 21 + 160 * 1024;
@@ -141,6 +150,15 @@ void sendButton() {
   sendMsg(b, sizeof b);
 }
 
+// Sets the sensor-level mirror/flip. Affects every following frame.
+void applyFlip(bool hmirror, bool vflip) {
+  sensor_t* s = esp_camera_sensor_get();
+  if (!s) return;
+  s->set_hmirror(s, hmirror ? 1 : 0);
+  s->set_vflip(s, vflip ? 1 : 0);
+  Serial.printf("[cam] flip hmirror=%d vflip=%d\n", hmirror ? 1 : 0, vflip ? 1 : 0);
+}
+
 bool initCamera() {
   camera_config_t c = {};
   c.ledc_channel = LEDC_CHANNEL_0; c.ledc_timer = LEDC_TIMER_0;
@@ -158,7 +176,7 @@ bool initCamera() {
   sensor_t* s = esp_camera_sensor_get();
   Serial.printf("[cam] sensor pid=0x%04X\n", s->id.PID);
   s->set_framesize(s, FRAMESIZE_VGA);
-  // No vflip/hmirror applied: orientation is judged from a saved test frame.
+  if (CAM_HMIRROR != 0 || CAM_VFLIP != 0) applyFlip(CAM_HMIRROR != 0, CAM_VFLIP != 0);  // 0/0: sensor untouched
   return true;
 }
 
@@ -374,6 +392,29 @@ void buttonTick() {  // TEMPORARY stand-in for the real buttons
   }
 }
 
+// Bench serial command: "flip none|h|v|hv". Reads only; never echoes anything else.
+void serialTick() {
+  static char line[24];
+  static size_t n = 0;
+  while (Serial.available()) {
+    const char c = (char)Serial.read();
+    if (c == '\r' || c == '\n') {
+      line[n] = 0;
+      if (strncmp(line, "flip ", 5) == 0) {
+        const char* arg = line + 5;
+        if (strcmp(arg, "none") == 0) applyFlip(false, false);
+        else if (strcmp(arg, "h") == 0) applyFlip(true, false);
+        else if (strcmp(arg, "v") == 0) applyFlip(false, true);
+        else if (strcmp(arg, "hv") == 0) applyFlip(true, true);
+        else Serial.println("[cmd] usage: flip none|h|v|hv");
+      }
+      n = 0;
+    } else if (n < sizeof line - 1) {
+      line[n++] = c;
+    }
+  }
+}
+
 }  // namespace
 
 void setup() {
@@ -422,4 +463,5 @@ void loop() {
   streamTick();
   housekeeping();
   buttonTick();
+  serialTick();
 }
