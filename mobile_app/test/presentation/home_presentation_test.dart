@@ -120,7 +120,7 @@ void main() {
         screenReaderStops(tester).where((l) => l.startsWith('Gözlük durumu')),
         [
           'Gözlük durumu. Bağlı değil. Pil bilinmiyor. Sinyal bilinmiyor. '
-              'Gözlük ağı: EyeCon-01A4',
+              'Gözlük sıcaklığı: bilinmiyor. Gözlük ağı: EyeCon-01A4',
         ],
       );
 
