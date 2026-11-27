@@ -57,3 +57,25 @@ SRS metninde bu sayılar yer almadığı için karşılaştırma yapılamadı.
 Gerekçe: gözlüğü takan kullanıcı görme engellidir. Kopup geri gelen gözlüğe telefon kendi bağlanmalı ve sesle haber vermelidir; "Yeniden dene", "Bağlan" ya da bir sistem penceresinde onay gerektiren bir adım kabul edilebilir bir tek yol olamaz. Düğme yalnız yedek olarak kalabilir.
 
 Bu kuralı bozan, ölçülmüş durumlar (2026-11-27, Android 12 telefon; ayrıntı ve öneriler raporda): `networkFailed` durumunda otomatik deneme durur ve yalnız "Yeniden dene" yeniden başlatır; "Yeniden dene" ile başlatılan `WifiNetworkSpecifier` isteği sistem penceresini ("Cihaza bağlanın, İptal / Bağlan") açtı ve pencere basılmadan kapanınca yeni pencereler çıktı. Kartın uykusuz kopup dönmesinde (59 sn) pencere görülmedi, ama bu tek bir gözlemdir. Bunlar **henüz düzeltilmedi**; bu not kuralı koyar, kodu değiştirmez.
+
+## Dokunmasız toparlanma: uygulanan değişiklik ve deneyler (2026-11-27)
+
+**Uygulandı (A, B; `c81fcf5`, birim testleriyle; telefonda ve kartla DENENMEDİ):**
+- `networkFailed` artık durdurmaz: `slowRetryDelays=[30 sn, 60 sn]` (60 sn tavan, sınırsız). Durum ekranda hata olarak kalır; ağ bulunursa WebSocket kendiliğinden başlar. Android ağı kendisi geri getirirse (`joined`) hemen bağlanılır. "Yeniden dene" yedektir.
+- "5 dk içinde 5 hak" yalnız HIZLI döngüyü (15 sn bekleyip yeniden katılma) sınırlar; aşılınca yavaş döngü devralır, yük en çok dakikada bir katılma çağrısıdır.
+- Sesli yönlendirme: ard arda 2 başarısız katılmadan sonra "Gözlüğe bağlanılamıyor. Gözlüğü açın." (kritik), sonra her 60 sn'de bir, en çok 5 tekrar; ardından susar (ana ekranda hata durumu kalır). Bağlanınca mevcut "Gözlük bağlandı." Cümle canlı bölgeye yazılmaz, yalnız konuşma kuyruğundan gider (çift okuma yok). Aynı kesintide "Gözlüğe bağlanılamadı…" (20 sn izleme) ayrıca söylenmez.
+
+**Hazırlandı, bayrak arkasında, varsayılan KAPALI, cihazda DENENMEDİ** (`--dart-define=EYECON_NET_EXPERIMENT=keep|suggestion`; yalnız geliştirme, release'te yok sayılır). Telefon ve kart gerekir.
+
+### Deney C: ağ isteğini açık tut (`keep`)
+Kopmada `requestNetwork` isteği bırakılmaz ve 15 sn sonra yeni `join` yapılmaz (yeni sistem penceresi açan şey budur); ağ dönünce sistemin aynı isteği pencere açmadan eşleştirmesi beklenir. 120 sn sonra normal yeniden katılmaya düşer.
+Ölçülecek: kartı çek, 60 sn sonra tak, telefona dokunma. Kaydet: "Bağlı" olana kadar süre, sistem penceresi çıktı mı (ekran görüntüsü), `[NET]` satırları.
+Sonuç: **bekliyor (telefon ve kart gerekli).**
+
+### Deney D: WifiNetworkSuggestion (`suggestion`)
+`SuggestionJoiner.kt` (derleniyor, çalıştırılmadı): `addNetworkSuggestions`, ardından internetsiz bir Wi-Fi ağı dinlenir; ağ geçidi 192.168.4.1 olan ağ gözlük sayılır ve `bindProcessToNetwork` yapılır.
+Kanıtlanacak iki soru:
+1. İnternetsiz ağda sistem bağlantıyı bırakıyor mu? (bağlandıktan sonra 5 dk izle: ağ düşüyor mu, otomatik katılım kapanıyor mu, kullanıcıya "internet yok" bildirimi çıkıyor mu)
+2. `bindProcessToNetwork` ve WebSocket ile uyumlu mu? (bağlanınca `ws://192.168.4.1:8765/ws` el sıkışması tamamlanıyor mu, hücresel veri açıkken de)
+Ayrıca: ilk öneride sistem onay bildirimi çıkıyor mu, dokunuş gerekiyor mu.
+Sonuç: **bekliyor (telefon ve kart gerekli).** Çalışmazsa ya da riskliyse bu belgeye açıkça yazılır; zorlanmaz.

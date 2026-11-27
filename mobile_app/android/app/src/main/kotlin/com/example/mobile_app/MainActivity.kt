@@ -33,6 +33,13 @@ class MainActivity : FlutterActivity() {
         networkJoiner ?: NetworkJoiner(applicationContext) { event -> networkEvents?.success(event) }
             .also { networkJoiner = it }
 
+    private var suggestionJoiner: SuggestionJoiner? = null
+
+    /** DENEY D (varsayılan kapalı, yalnız `EYECON_NET_EXPERIMENT=suggestion`). */
+    private fun suggestions(): SuggestionJoiner =
+        suggestionJoiner ?: SuggestionJoiner(applicationContext) { event -> networkEvents?.success(event) }
+            .also { suggestionJoiner = it }
+
     private var productHttpInstance: ProductHttp? = null
 
     private fun productHttp(): ProductHttp =
@@ -80,6 +87,16 @@ class MainActivity : FlutterActivity() {
                 )
                 "leave" -> {
                     joiner().leave()
+                    result.success(null)
+                }
+                "suggestJoin" -> suggestions().join(
+                    call.argument<String>("ssid"),
+                    call.argument<String>("passphrase"),
+                    call.argument<Int>("timeoutMs"),
+                    result,
+                )
+                "suggestLeave" -> {
+                    suggestions().leave()
                     result.success(null)
                 }
                 else -> result.notImplemented()

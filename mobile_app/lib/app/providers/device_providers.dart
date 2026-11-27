@@ -81,7 +81,12 @@ final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
       if (_environment(ref) == AppEnvironment.mock) return MockDeviceNetwork();
 
       return Platform.isAndroid
-          ? AndroidNetworkAdapter(log: ref.read(metricsLogProvider))
+          ? AndroidNetworkAdapter(
+              log: ref.read(metricsLogProvider),
+              useSuggestion:
+                  ref.watch(deviceConnectionConfigProvider).experiment ==
+                  DeviceNetExperiment.suggestion,
+            )
           : PassthroughNetwork();
     });
 
@@ -112,6 +117,9 @@ final Provider<SignalSourcePort> signalSourceProvider =
             network: ref.watch(deviceNetworkPortProvider),
             store: ref.watch(pairedDeviceStoreProvider),
             skipNetwork: ref.watch(deviceConnectionConfigProvider).skipNetwork,
+            keepNetworkRequest:
+                ref.watch(deviceConnectionConfigProvider).experiment ==
+                DeviceNetExperiment.keepRequest,
           );
       }
     });

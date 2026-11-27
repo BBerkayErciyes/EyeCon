@@ -64,6 +64,12 @@ class DeviceSignalSource implements SignalSourcePort {
   /// Ağ bu kadar süre kayıp kalırsa yeniden katılınır.
   final Duration lostRejoinAfter;
 
+  /// DENEY C (varsayılan kapalı): kopmada ağ isteği bırakılmaz ve ağ geri gelince
+  /// sistemin aynı isteği eşleştirmesi ([NetworkState.joined]) beklenir; yeni
+  /// `join` (yeni sistem penceresi) yalnız [keepRequestFallbackAfter] sonra denenir.
+  final bool keepNetworkRequest;
+  final Duration keepRequestFallbackAfter;
+
   /// `networkFailed` sırasında otomatik yeniden katılma aralıkları (n. deneme için
   /// n. değer; liste kısaysa son değer = tavan).
   final List<Duration> slowRetryDelays;
@@ -126,6 +132,8 @@ class DeviceSignalSource implements SignalSourcePort {
     this.joinRetryDelays = const [Duration(seconds: 3), Duration(seconds: 6)],
     this.lostRejoinAfter = const Duration(seconds: 15),
     this.slowRetryDelays = const [Duration(seconds: 30), Duration(seconds: 60)],
+    this.keepNetworkRequest = false,
+    this.keepRequestFallbackAfter = const Duration(seconds: 120),
     this.maxRejoins = 5,
     this.rejoinWindow = const Duration(minutes: 5),
   }) : assert(maxJoinAttempts >= 1),
@@ -434,7 +442,7 @@ class DeviceSignalSource implements SignalSourcePort {
 
         _lostTimer?.cancel();
         _lostTimer = Timer(
-          lostRejoinAfter,
+          keepNetworkRequest ? keepRequestFallbackAfter : lostRejoinAfter,
           () => unawaited(_joinInBackground(session, recovery: true)),
         );
       case NetworkState.joined:
