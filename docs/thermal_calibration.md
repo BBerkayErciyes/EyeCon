@@ -52,3 +52,29 @@ Fill-in table (all cells empty on purpose; °C):
 | 70 | | | | | | |
 
 Surface target for long skin contact: **(not set; needs a verified source)** — open frame: ____ °C, closed enclosure: ____ °C.
+
+
+## 5. Measured on the bench, 2026-11-27 (die temperature only)
+
+What this is: the chip's own die sensor read over serial (`[temp]`, `[thermal]`, `[stat]`), with the board open on a desk, camera on, SoftAP up, phone connected and streaming. Whole degrees, 1 Hz, median of 3. **No surface temperature was measured** (no IR thermometer), so nothing here sets or checks a skin-contact limit. Air temperature was not recorded.
+
+Cold start, board unplugged for 5 minutes beforehand (boot reading 27.2 C):
+
+| Event | Time after boot | Die |
+|---|---|---|
+| Boot | 0 s | 27 C |
+| Phone joined, stream on (about 10 fps) | 22 s | about 46 C |
+| NORMAL to WARMING (stream drops to 5 fps) | 75 s | 60 C |
+| WARMING to HOT (continuous stream off) | 160 s | 66 C |
+| HOT to CRITICAL (camera off) | 272 s (4 min 32 s) | 71 C |
+
+Other observations (each is one run, not a statistic):
+
+- In HOT the stream was already off, yet the die kept rising: 66 C at 16:32:22 to 71 C at 16:34:14 (112 s). Stopping the stream alone did not stop the heating; the radio, CPU and the powered camera stay on.
+- In CRITICAL (camera off) the die only fell from 71 to 70 C in 4 minutes. It left CRITICAL at 66 C after 5 min 19 s (first run: after 46 s, with a jumpy reading 71, 65, 60, 62, 64).
+- The firmware re-initialised the camera on leaving CRITICAL and the die started climbing again at once. With these thresholds the loop HOT, CRITICAL, HOT repeats; it does not settle.
+- Warm restart: unplugged 59 s from 69 C, the boot reading was 42.2 C. WARMING came 22 s after that boot.
+- Unplugged for 5 minutes from about 70 C: boot reading 27.2 C (near room temperature; room not measured).
+- Idle first run (no client): 55 C at boot rising to 60 C (WARMING) after about 30 s.
+
+Consequence (a finding, not a decision): with 60 / 66 / 71 C on the die, a normal streaming session reaches HOT in under 3 minutes and CRITICAL in under 5 on this board and this setup. Whether the thresholds, the stream policy or the cooling should change is for the team; the surface target below is still blank on purpose.

@@ -80,3 +80,27 @@ Kullanıcı doğrulaması (cihazda DENENMEDİ):
 1. Gözlüğü takılı konumda tut, bir nesneyi görüntünün **sağına** koy (kendi sağında).
 2. "Son kare" kartındaki kutu ve duyuru ("Sağda ...") nesneyle uyumlu mu bak.
 3. Sağ/sol ters ise `flip h`; baş aşağı ise `flip v`; ikisi birden ise `flip hv` dene. Düzelten değeri `-DCAM_HMIRROR` / `-DCAM_VFLIP` olarak derlemeye yaz.
+
+
+
+## 2026-11-27: telefonda ve gerçek kartta doğrulama (v2_softap_bench, profil APK, EYECON_ENV=device)
+
+Ölçülenler kartın seri çıktısından (PC saati) ve telefon ekranından alındı. Profil derlemesi uygulama logu yazmadığı için telefon tarafı ekran metni ve ses odağı kayıtlarına dayanır; saat çözünürlüğü yaklaşık 1 sn. SSID, parola ve IP yazılmadı.
+
+| Madde | Durum | Kanıt |
+|---|---|---|
+| a) Katılma süresi, deneme sayısı | GEÇTİ (kısmen) | Kart açılışından katılmaya 22 sn (AP hazır 3 sn); `[wifi] station joined` sonra `[ws] handshake ok after 385 ms`. Katılma olayı 1 kez, aradan `station left` yok. Başarısız denemeler kart tarafında görünmez, **deneme sayısı ölçülmedi**. İkinci katılma: handshake 104 ms. |
+| b) UC-03 (tek basış) | GEÇTİ | BOOT tek basış, kart `cap=0 -> cap=1`, `capfail=0`; telefon ekranı "Son sonuç, Nesne, Görüntüde: muhtemelen insan"; konuşma basıştan yaklaşık 1,1 ve 1,9 sn sonra (±1 sn). Konuşmanın içeriğini kullanıcı "muhtemelen insan" diye bildirdi. |
+| b) çift basış | YAPILAMADI | Bench firmware yalnız tek basış gönderir (çift basış metin okumadır). |
+| c) STATUS 10 bayt, ısı seviyesi | GEÇTİ | Kart `lvl=` ve `temp=` basıyor; telefon aynı seviyeyi gösterdi (Normal, Isınıyor, Sıcak, Kritik). |
+| d) Ana ekranda ısı satırı | GEÇTİ | "Gözlük sıcaklığı: 67 derece, Sıcak" ekran görüntüsü (repo dışında). Release derlemede derece gizlenir (yalnız seviye). |
+| e) Sol/sağ, flip | ERTELENDİ | Yerleşim kararı sonrası. |
+| f) Isınma ve soğuma | ÖLÇÜLDÜ (yalnız die) | Ayrıntı: `docs/thermal_calibration.md` bölüm 5. Soğuk açılış: WARMING 75 sn, HOT 160 sn, CRITICAL 272 sn. 5 dk kapalı: 27,2 C; 59 sn kapalı: 42,2 C. CRITICAL'de kamera kapandı ve 5 dk 19 sn sonra geri açıldı. Yüzey ısısı ölçülmedi. |
+| g) Mesafe bantları | ERTELENDİ | Yerleşim kararı sonrası. `docs/distance_calibration.md` boş. |
+| h) Kopma ve yeniden bağlanma | GEÇTİ | USB çekildi 16:40:41, telefonda "Bağlı değil" 16:40:51 (yaklaşık 10 sn). Takıldı, kart açılışı 16:41:40, telefon kendiliğinden "Bağlı" 16:42:04 (açılıştan 24 sn). İlk denemede asistan "Beklemede"ye düşmüştü (nedeni bilinmiyor, ölçülmedi). `[NET]` satırları profil derlemede yok. |
+| i) Açılıştan ilk konuşmaya | ÖLÇÜLDÜ (sınırlı) | Kart açılışı 16:29:42, ilk konuşma yaklaşık 16:30:06: 24 sn. Bunun 22 sn'si kartın açılıp AP kurmasına ve Başlat'a basma anına bağlı; katılmadan konuşmaya yaklaşık 1-2 sn. |
+| j) fps | KISMEN | Kart tarafında gönderilen kare: NORMAL'de 298 kare / 30 sn = 9,9 kare/sn; WARMING'de 50 kare / 10 sn = 5 kare/sn; 60 sn penceresi (16:30:10-16:31:10) 534 kare = 8,9 kare/sn. Telefonda alınan ve işlenen kare sayısı **ölçülmedi** (profil derlemesinde `[FRAMES]` yok); önceki 3,7 kare/sn ile karşılaştırılamadı. |
+
+Bulgu: eşikler (60/66/71) bu kartta normal kullanımda 5 dk içinde CRITICAL'e varıyor; ayrıntı ve öneri çerçevesi `docs/thermal_calibration.md`.
+
+Cihazda yapılmadı: sol/sağ (flip), mesafe bantları, çift ve üçlü basış, SOS deneme modu (bench'te SOS ve gerçek düğmeler yok), mod değişimi gözlükten, ayarlar menüsü turu, gerçek arama (kural gereği hiç denenmedi), Trello için gereken testler (`trello_checks` dosyası yok, hangi kart olduğu sorulacak).
