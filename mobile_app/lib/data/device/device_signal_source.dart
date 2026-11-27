@@ -35,6 +35,13 @@ class DeviceSetupException implements Exception {
 ///   [lostRejoinAfter]'dan uzun sürerse aynı bilgilerle yeniden katılınır. Kayıp
 ///   sonrası katılma çağrıları [rejoinWindow] içinde en çok [maxRejoins] kez
 ///   yapılır; aşılırsa `networkFailed`.
+/// - **Dokunuşsuz toparlanma:** `networkFailed` durumu (3 başarısız deneme ya da
+///   kayıp sonrası hakkın bitmesi) otomatik denemeyi DURDURMAZ. Durum ekranda
+///   kalır, ama [slowRetryDelays] aralıkla (30 sn, sonra 60 sn tavan; sınırsız)
+///   ağa yeniden katılmayı sürdürür; başarırsa WebSocket kendiliğinden başlar.
+///   "5 dk içinde 5 hak" yalnız HIZLI döngüyü (15 sn bekleyip yeniden katılma)
+///   sınırlar; sınır aşılınca yavaş döngü devralır, yani yük en çok dakikada bir
+///   katılma çağrısıdır. "Yeniden dene" yedek olarak kalır.
 /// - [retry] ("Yeniden dene") sayaçları sıfırlar, önce ağa yeniden katılır, sonra
 ///   WebSocket'i dener.
 /// - Bağlanınca `Device` kaydına son bağlantı, yazılım ve protokol sürümü yazılır;
@@ -57,6 +64,10 @@ class DeviceSignalSource implements SignalSourcePort {
   /// Ağ bu kadar süre kayıp kalırsa yeniden katılınır.
   final Duration lostRejoinAfter;
 
+  /// `networkFailed` sırasında otomatik yeniden katılma aralıkları (n. deneme için
+  /// n. değer; liste kısaysa son değer = tavan).
+  final List<Duration> slowRetryDelays;
+
   /// Kayıp sonrası katılma çağrısı sınırı: [rejoinWindow] içinde en çok [maxRejoins].
   final int maxRejoins;
   final Duration rejoinWindow;
@@ -72,6 +83,15 @@ class DeviceSignalSource implements SignalSourcePort {
   StreamSubscription<NetworkState>? _networkSubscription;
   Timer? _joinTimer;
   Timer? _lostTimer;
+  Timer? _slowTimer;
+
+  /// `networkFailed` döneminde yapılan yavaş denemeler (aralık seçimi için).
+  int _slowRetries = 0;
+
+  /// Aynı kesintide ard arda başarısız katılma denemeleri; yalnız başarı ya da
+  /// durdurma sıfırlar ("Yeniden dene" sıfırlamaz). Sesli yönlendirme bunu izler.
+  int _failStreak = 0;
+  final StreamController<int> _streak = StreamController<int>.broadcast();
 
   bool _running = false;
 
@@ -105,10 +125,12 @@ class DeviceSignalSource implements SignalSourcePort {
     this.maxJoinAttempts = 3,
     this.joinRetryDelays = const [Duration(seconds: 3), Duration(seconds: 6)],
     this.lostRejoinAfter = const Duration(seconds: 15),
+    this.slowRetryDelays = const [Duration(seconds: 30), Duration(seconds: 60)],
     this.maxRejoins = 5,
     this.rejoinWindow = const Duration(minutes: 5),
   }) : assert(maxJoinAttempts >= 1),
        assert(joinRetryDelays.isNotEmpty),
+       assert(slowRetryDelays.isNotEmpty),
        _link = link,
        _network = network,
        _store = store,
@@ -116,6 +138,9 @@ class DeviceSignalSource implements SignalSourcePort {
 
   @override
   Future<void> get finished => _never.future;
+
+  /// Ard arda başarısız katılma denemesi sayısı (0 = toparlandı ya da durduruldu).
+  Stream<int> get joinFailureStreak => _streak.stream;
 
   @override
   String get label => 'Gözlük (WebSocket)';
@@ -179,11 +204,26 @@ class DeviceSignalSource implements SignalSourcePort {
   void _resetJoinState() {
     _joinTimer?.cancel();
     _lostTimer?.cancel();
+    _slowTimer?.cancel();
     _joinTimer = null;
     _lostTimer = null;
+    _slowTimer = null;
+    _slowRetries = 0;
     _joinFailures = 0;
     _lost = false;
     _rejoins.clear();
+  }
+
+  void _noteFailure() {
+    _failStreak++;
+    _streak.add(_failStreak);
+  }
+
+  void _clearFailStreak() {
+    if (_failStreak == 0) return;
+
+    _failStreak = 0;
+    _streak.add(0);
   }
 
   bool _isCurrent(int session) => _running && session == _session;
@@ -241,6 +281,7 @@ class DeviceSignalSource implements SignalSourcePort {
 
   void _onJoinFailed(int session, {required bool recovery}) {
     _joinFailures++;
+    _noteFailure();
 
     if (_joinFailures >= maxJoinAttempts) {
       _enterNetworkFailed();
@@ -277,6 +318,10 @@ class DeviceSignalSource implements SignalSourcePort {
     _joinFailures = 0;
     _lost = false;
     _everJoined = true;
+    _slowTimer?.cancel();
+    _slowTimer = null;
+    _slowRetries = 0;
+    _clearFailStreak();
 
     // Bağlantı zaten çalışıyorsa (kayıp sonrası, yeniden dene) geri çekilme
     // atlanır; ilk katılmada bağlantı başlar.
@@ -295,16 +340,89 @@ class DeviceSignalSource implements SignalSourcePort {
     _lost = false;
 
     _link.holdForNetwork();
+    _scheduleSlowRetry(_session);
+  }
+
+  void _scheduleSlowRetry(int session) {
+    _slowTimer?.cancel();
+
+    final index = _slowRetries.clamp(0, slowRetryDelays.length - 1);
+
+    _slowTimer = Timer(
+      slowRetryDelays[index],
+      () => unawaited(_slowRetry(session)),
+    );
+  }
+
+  /// `networkFailed` sırasında sessiz yeniden katılma: durum ekranda hata olarak
+  /// kalır; ağ bulunursa WebSocket başlar.
+  Future<void> _slowRetry(int session) async {
+    if (!_isCurrent(session)) return;
+
+    final credentials = _credentials;
+
+    if (credentials == null) return;
+
+    if (_joinInFlightSession == session) {
+      _scheduleSlowRetry(session);
+
+      return;
+    }
+
+    _slowRetries++;
+    _joinInFlightSession = session;
+
+    var joined = false;
+
+    try {
+      await _network.join(
+        ssid: credentials.ssid,
+        passphrase: credentials.passphrase,
+      );
+      joined = true;
+    } on NetworkJoinException {
+      // Hangi nedenle olursa olsun denemeye devam edilir.
+    } finally {
+      if (_joinInFlightSession == session) _joinInFlightSession = null;
+    }
+
+    if (!_isCurrent(session)) return;
+
+    if (joined) {
+      _link.clearNetworkHold();
+      _onJoined();
+
+      return;
+    }
+
+    _noteFailure();
+
+    if (_link.connectionState == DeviceConnectionState.networkFailed) {
+      _scheduleSlowRetry(session);
+    } else {
+      // "Yeniden dene" bu denemenin sürdüğü sırada durumu değiştirdi.
+      _onJoinFailed(session, recovery: false);
+    }
   }
 
   void _onNetwork(NetworkState state) {
-    if (!_running || !_everJoined) return;
+    if (!_running) return;
 
-    // Kendi katılma çağrımızın olayları (joining/joined/failed) `_join` içinde ele alınır.
+    // Kendi katılma çağrımızın olayları (joining/joined/failed) içeride ele alınır.
     if (_joinInFlightSession == _session) return;
 
-    // Katılınamadı durumunda yalnızca kullanıcı (yeniden dene) yeniden başlatır.
-    if (_link.connectionState == DeviceConnectionState.networkFailed) return;
+    // Katılınamadı durumunda ek deneme açılmaz (yavaş zamanlayıcı çalışır); ama
+    // Android ağı kendisi geri getirirse hemen bağlanılır.
+    if (_link.connectionState == DeviceConnectionState.networkFailed) {
+      if (state == NetworkState.joined) {
+        _link.clearNetworkHold();
+        _onJoined();
+      }
+
+      return;
+    }
+
+    if (!_everJoined) return;
 
     switch (state) {
       case NetworkState.lost:
@@ -390,6 +508,7 @@ class DeviceSignalSource implements SignalSourcePort {
   Future<void> _teardown() async {
     _session++;
     _resetJoinState();
+    _clearFailStreak();
     _everJoined = false;
     _joinInFlightSession = null;
 
