@@ -1,4 +1,5 @@
 import 'direction.dart';
+import 'distance_band.dart';
 import 'threat_level.dart';
 
 enum ObstacleSource {
@@ -25,6 +26,10 @@ class FusedObstacle {
   /// Orta güven: sınıf adı "muhtemelen" ile söylenir.
   final bool hedged;
 
+  /// Image-based distance class, set only for vision-only obstacles (no ToF covers
+  /// them) and only when the estimate is trusted. Spoken as "yaklaşık ...".
+  final DistanceBand? estimatedBand;
+
   const FusedObstacle({
     required this.direction,
     required this.level,
@@ -33,5 +38,6 @@ class FusedObstacle {
     this.className,
     this.confidence,
     this.hedged = false,
+    this.estimatedBand,
   });
 }
