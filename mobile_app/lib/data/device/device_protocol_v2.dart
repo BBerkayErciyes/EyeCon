@@ -5,6 +5,7 @@ import '../../domain/entities/device_events.dart';
 import '../../domain/entities/distance_reading.dart';
 import '../../domain/entities/haptic_command.dart';
 import '../../domain/entities/operating_mode.dart';
+import '../../domain/entities/thermal_level.dart';
 import '../../domain/ports/device_ports.dart';
 
 /// ESP32 <-> telefon ikili protokolü v2 (docs/device_protocol_v2.md).
@@ -114,12 +115,21 @@ class V2Status extends V2Message {
   final int? batteryMv;
   final int framesDropped;
 
+  /// Die temperature in whole degrees Celsius from the STATUS temperature extension
+  /// (PROPOSAL, docs/device_protocol_v2.md); `null` = not sent or unknown.
+  final int? chipTempC;
+
+  /// Firmware thermal level from the same extension; `null` = not sent or unknown.
+  final ThermalLevel? thermalLevel;
+
   const V2Status({
     required this.batteryPercent,
     required this.flags,
     required this.rssi,
     required this.batteryMv,
     required this.framesDropped,
+    this.chipTempC,
+    this.thermalLevel,
   });
 
   bool get charging => flags & 0x01 != 0;
@@ -188,6 +198,11 @@ class DeviceProtocolV2 {
   static const int _tofLength = 9;
   static const int _frameHeaderLength = 21;
   static const int _statusLength = 8;
+  static const int _statusTempOffset = 8;
+  static const int _statusLevelOffset = 9;
+
+  /// STATUS temperature byte meaning "unknown" (i8 -128).
+  static const int _tempUnknown = -128;
   static const int _modeStateLength = 5;
   static const int _buttonLength = 7;
   static const int _sosLength = 6;
@@ -243,6 +258,10 @@ class DeviceProtocolV2 {
           rssi: view.getInt8(3),
           batteryMv: mv == 0 ? null : mv,
           framesDropped: view.getUint16(6, Endian.little),
+          chipTempC: _tempOf(data, view),
+          thermalLevel: data.length > _statusLevelOffset
+              ? ThermalLevel.fromWire(data[_statusLevelOffset])
+              : null,
         );
 
       case _typeModeState:
@@ -374,6 +393,14 @@ class DeviceProtocolV2 {
     }
 
     return values[index];
+  }
+
+  static int? _tempOf(Uint8List data, ByteData view) {
+    if (data.length <= _statusTempOffset) return null;
+
+    final value = view.getInt8(_statusTempOffset);
+
+    return value == _tempUnknown ? null : value;
   }
 
   static void _require(Uint8List data, int length, String type) {

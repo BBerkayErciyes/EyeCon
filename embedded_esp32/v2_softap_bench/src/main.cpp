@@ -18,6 +18,8 @@
 #include <esp_mac.h>
 #include <esp_wifi.h>
 
+#include "thermal_policy.h"
+
 #if __has_include("bench_secrets.h")
 #include "bench_secrets.h"
 #else
@@ -95,6 +97,14 @@ framesize_t curSize = FRAMESIZE_VGA;
 int curQuality = kQualityDefault;
 uint16_t curW = 640, curH = 480;
 
+// Thermal state (docs/device_protocol_v2.md "STATUS temperature extension", PROPOSAL).
+thermal::State therm = {thermal::kNormal, 0};
+int tempHist[3] = {0, 0, 0};
+uint8_t tempSamples = 0;
+int chipTempC = 0;        // median of the last 3 one-second samples (0 until the first sample)
+bool cameraOn = false;
+bool curHMirror = CAM_HMIRROR != 0, curVFlip = CAM_VFLIP != 0;
+
 volatile bool apJoined = false, apLeft = false;
 
 void put16(uint8_t* p, uint16_t v) { p[0] = v; p[1] = v >> 8; }
@@ -127,20 +137,33 @@ void sendModeState(uint8_t cause) {
   sendMsg(b, sizeof b);
 }
 
-bool streamActive() { return handshaken && effectiveMode() == 2 && !streamPaused; }
+// Rates really used: WARMING caps the stream at 5 fps and lowers the JPEG quality.
+uint8_t effFps() { return therm.level == thermal::kWarming ? min<uint8_t>(streamFps, thermal::kWarmingFps) : streamFps; }
+uint8_t effQuality() {
+  return therm.level == thermal::kWarming ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd)
+                                          : streamQuality;
+}
+
+// HOT and CRITICAL stop the continuous stream (CAPTURE_REQUEST still works in HOT).
+bool streamActive() {
+  return handshaken && effectiveMode() == 2 && !streamPaused && cameraOn && therm.level < thermal::kHot;
+}
 
 void sendStreamState() {
-  const uint8_t b[4] = {kTStreamState, (uint8_t)(effectiveMode() == 2 && !streamPaused),
-                        streamFps, streamQuality};
+  const uint8_t b[4] = {kTStreamState, (uint8_t)streamActive(), effFps(), effQuality()};
   sendMsg(b, sizeof b);
 }
 
-uint8_t statusFlags() { return 0x08; }  // bit3 cameraReady; no ToF, no battery
+uint8_t statusFlags() { return cameraOn ? 0x08 : 0x00; }  // bit3 cameraReady; no ToF, no battery
 
+// STATUS = the 8 v2 bytes + PROPOSED extension: [8] i8 chipTempC (0x80 = unknown),
+// [9] u8 thermal level (0 normal, 1 warming, 2 hot, 3 critical). Old decoders ignore [8..].
 void sendStatus() {
-  uint8_t b[8];
+  uint8_t b[10];
   b[0] = kTStatus; b[1] = 255; b[2] = statusFlags(); b[3] = (uint8_t)stationRssi();
   put16(b + 4, 0); put16(b + 6, (uint16_t)framesDropped);
+  b[8] = tempSamples == 0 ? 0x80 : (uint8_t)(int8_t)constrain(chipTempC, -127, 127);
+  b[9] = (uint8_t)therm.level;
   sendMsg(b, sizeof b);
 }
 
@@ -156,6 +179,8 @@ void applyFlip(bool hmirror, bool vflip) {
   if (!s) return;
   s->set_hmirror(s, hmirror ? 1 : 0);
   s->set_vflip(s, vflip ? 1 : 0);
+  curHMirror = hmirror;
+  curVFlip = vflip;
   Serial.printf("[cam] flip hmirror=%d vflip=%d\n", hmirror ? 1 : 0, vflip ? 1 : 0);
 }
 
@@ -176,8 +201,18 @@ bool initCamera() {
   sensor_t* s = esp_camera_sensor_get();
   Serial.printf("[cam] sensor pid=0x%04X\n", s->id.PID);
   s->set_framesize(s, FRAMESIZE_VGA);
-  if (CAM_HMIRROR != 0 || CAM_VFLIP != 0) applyFlip(CAM_HMIRROR != 0, CAM_VFLIP != 0);  // 0/0: sensor untouched
+  // Re-init after a CRITICAL standby keeps the orientation chosen at run time.
+  if (curHMirror || curVFlip) applyFlip(curHMirror, curVFlip);  // 0/0: sensor untouched
+  curSize = FRAMESIZE_VGA; curW = 640; curH = 480; curQuality = kQualityDefault;
+  cameraOn = true;
   return true;
+}
+
+// CRITICAL: camera off (frees the sensor and its PSRAM frame buffers); AP and WebSocket stay up.
+void cameraOff() {
+  if (!cameraOn) return;
+  esp_camera_deinit();
+  cameraOn = false;
 }
 
 void setSize(uint8_t res) {  // 0 QVGA, 1 VGA, 2 SVGA
@@ -231,6 +266,11 @@ void onCapture(uint8_t res, uint16_t requestId) {
     Serial.println("[cap] invalid request ignored");
     return;
   }
+  if (!cameraOn) {  // CRITICAL standby: no reply, like a camera failure
+    nCaptureFail++;
+    Serial.println("[cap] camera off (thermal), no reply");
+    return;
+  }
   setSize(res);
   setQuality(kQualityDefault);
   camera_fb_t* f = grab(kDiscardOnCapture);
@@ -242,7 +282,7 @@ void onCapture(uint8_t res, uint16_t requestId) {
 
 void streamTick() {
   if (!streamActive() || (int32_t)(millis() - nextStreamAt) < 0) return;
-  const uint32_t period = 1000 / streamFps;
+  const uint32_t period = 1000 / effFps();
   const uint32_t now = millis();
   nextStreamAt += period;
   if ((int32_t)(now - nextStreamAt) > (int32_t)period) {  // fell behind: count skipped slots
@@ -250,7 +290,7 @@ void streamTick() {
     nextStreamAt = now + period;
   }
   setSize(1);
-  setQuality(streamQuality);
+  setQuality(effQuality());
   camera_fb_t* f = grab(0);
   if (!f) { framesDropped++; return; }
   if (sendFrame(f, 1, 0)) nStream++; else framesDropped++;
@@ -369,9 +409,9 @@ void housekeeping() {
   }
   if (now - lastStat >= kStatMs) {
     lastStat = now;
-    Serial.printf("[stat] up=%lus heap=%u psram=%u temp=%.1fC client=%d mode=%u cap=%lu capfail=%lu "
+    Serial.printf("[stat] lvl=%u up=%lus heap=%u psram=%u temp=%.1fC client=%d mode=%u cap=%lu capfail=%lu "
                   "stream=%lu dropped=%lu framedone=%lu haptic=%lu unknown=%lu\n",
-                  (unsigned long)(now / 1000), ESP.getFreeHeap(), ESP.getFreePsram(), temperatureRead(),
+                  (unsigned)therm.level, (unsigned long)(now / 1000), ESP.getFreeHeap(), ESP.getFreePsram(), temperatureRead(),
                   handshaken ? 1 : 0, userMode, (unsigned long)nCapture, (unsigned long)nCaptureFail,
                   (unsigned long)nStream, (unsigned long)framesDropped, (unsigned long)nFrameDone,
                   (unsigned long)nHaptic, (unsigned long)nUnknown);
@@ -412,6 +452,43 @@ void serialTick() {
     } else if (n < sizeof line - 1) {
       line[n++] = c;
     }
+  }
+}
+
+const char* levelName(uint8_t l) {
+  return l == thermal::kWarming ? "WARMING" : l == thermal::kHot ? "HOT" : l == thermal::kCritical ? "CRITICAL" : "NORMAL";
+}
+
+// 1 Hz: read the die sensor, take the median of the last 3 samples, run the state machine,
+// apply the level's action and tell the phone at once when the level changes.
+void thermalTick() {
+  static uint32_t last = 0;
+  const uint32_t now = millis();
+  if (last != 0 && now - last < 1000) return;
+  last = now ? now : 1;
+
+  const int t = (int)lroundf(temperatureRead());
+  if (tempSamples == 0) { tempHist[0] = tempHist[1] = tempHist[2] = t; }
+  else { tempHist[0] = tempHist[1]; tempHist[1] = tempHist[2]; tempHist[2] = t; }
+  if (tempSamples < 255) tempSamples++;
+  chipTempC = thermal::median3(tempHist[0], tempHist[1], tempHist[2]);
+
+  const thermal::State next = thermal::step(therm, chipTempC, now);
+  const bool changed = next.level != therm.level;
+  const thermal::Level before = therm.level;
+  therm = next;
+  Serial.printf("[temp] %dC median level=%s\n", chipTempC, levelName(therm.level));
+  if (changed) {
+    Serial.printf("[thermal] %s -> %s at %dC\n", levelName(before), levelName(therm.level), chipTempC);
+    if (therm.level == thermal::kCritical) cameraOff();
+    nextStreamAt = millis();
+  }
+  if (!cameraOn && therm.level != thermal::kCritical) {  // left CRITICAL: bring the camera back
+    if (!initCamera()) Serial.println("[thermal] camera re-init failed, retrying");
+  }
+  if (changed) {
+    sendStreamState();
+    sendStatus(); lastStatus = millis();
   }
 }
 
@@ -464,4 +541,5 @@ void loop() {
   housekeeping();
   buttonTick();
   serialTick();
+  thermalTick();
 }

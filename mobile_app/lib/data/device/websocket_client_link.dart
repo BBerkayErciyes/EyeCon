@@ -497,6 +497,8 @@ class WebSocketClientLink {
                 : message.lowBattery
                 ? BatteryFlag.low
                 : BatteryFlag.normal,
+            chipTempC: message.chipTempC,
+            thermalLevel: message.thermalLevel,
           ),
         );
       case V2ModeState():

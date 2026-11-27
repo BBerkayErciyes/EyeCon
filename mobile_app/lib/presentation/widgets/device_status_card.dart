@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/providers/device_ui_providers.dart';
 import '../../application/status/device_status_controller.dart';
+import '../../domain/entities/thermal_level.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
 
@@ -24,6 +26,7 @@ class DeviceStatusCard extends ConsumerWidget {
     final ssid = ref.watch(pairedSsidProvider).valueOrNull;
     final scheme = Theme.of(context).colorScheme;
     final low = isDeviceBatteryLow(status);
+    final thermal = describeGlassesThermal(status, showValue: !kReleaseMode);
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -35,6 +38,7 @@ class DeviceStatusCard extends ConsumerWidget {
         header: true,
         label:
             'Gözlük durumu. ${summary.spoken}'
+            '. ${thermal.spoken}'
             '${ssid == null ? '' : '. Gözlük ağı: $ssid'}',
         child: ExcludeSemantics(
           child: Card(
@@ -52,6 +56,10 @@ class DeviceStatusCard extends ConsumerWidget {
                         Text(
                           summary.text,
                           style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          thermal.text,
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         if (ssid != null)
                           Text(
@@ -74,6 +82,28 @@ class DeviceStatusCard extends ConsumerWidget {
 /// Kartın kırmızı gösterildiği düşük pil durumu (%15 altı, şarj olmuyor).
 bool isDeviceBatteryLow(DeviceStatusState status) =>
     (status.batteryPercent ?? 100) < 15 && !status.charging;
+
+/// "Gözlük sıcaklığı" row: the level word always, the number only when [showValue]
+/// (profile and debug builds; release shows the level alone). Pure; tested. It
+/// never says the glasses are safe: only what the firmware reported.
+({String text, String spoken}) describeGlassesThermal(
+  DeviceStatusState status, {
+  required bool showValue,
+}) {
+  final level = status.thermalLevel;
+  final word = switch (level) {
+    ThermalLevel.normal => 'Normal',
+    ThermalLevel.warming => 'Isınıyor',
+    ThermalLevel.hot => 'Sıcak',
+    ThermalLevel.critical => 'Kritik',
+    null => 'bilinmiyor',
+  };
+  final temp = status.chipTempC;
+  final value = showValue && level != null && temp != null ? '$temp °C, ' : '';
+  final text = 'Gözlük sıcaklığı: $value$word';
+
+  return (text: text, spoken: text.replaceAll(' °C', ' derece'));
+}
 
 /// Ekranda ve ekran okuyucuda gösterilen özet (saf; test edilir). Düşük pil
 /// yalnızca renkle değil metinle de belirtilir ("(düşük)").
