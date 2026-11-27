@@ -78,3 +78,9 @@ Other observations (each is one run, not a statistic):
 - Idle first run (no client): 55 C at boot rising to 60 C (WARMING) after about 30 s.
 
 Consequence (a finding, not a decision): with 60 / 66 / 71 C on the die, a normal streaming session reaches HOT in under 3 minutes and CRITICAL in under 5 on this board and this setup. Whether the thresholds, the stream policy or the cooling should change is for the team; the surface target below is still blank on purpose.
+
+### Open risk: HOT and CRITICAL can alternate (2026-11-27)
+
+Observed on the bench (section 5): the firmware leaves CRITICAL after the die has fallen only a few degrees (to 66 C, with the 30 s hold), re-initialises the camera at once, and the die starts rising again, so the level can go HOT, CRITICAL, HOT repeatedly. Camera-off also cooled the die very slowly (71 to 70 C in 4 minutes), so the loop is slow but real. This is an **open risk**, not yet addressed. No threshold, level behaviour or cooling was changed.
+
+Proposed direction (**proposal only; not implemented and not approved**): leave CRITICAL later and at a lower die temperature, i.e. a longer cool-down hold and a lower exit threshold than today's (entry 71 C, exit 67 C after 30 s). The numbers are to be chosen together once the **skin-surface temperature has been measured**; raising thresholds on the die reading alone is not safe, because the die is not the surface the wearer touches.
