@@ -221,3 +221,23 @@ Sonuçlar (koddan çıkarıldı, gerçek cihazda **doğrulanmadı**):
 - Bağlantının sağlıklı kalması için gözlüğün **12 sn'den kısa aralıklarla** en az bir protokol mesajı göndermesi gerekir. §2.1 / Q16 STATUS'u **her 5 sn'de** zorunlu kılar (aralık payı 12 / 5 = 2,4 mesaj). `embedded_esp32/src/main.cpp:294` (`kStatusIntervalMs = 5000`, yalnız bağlıyken) bunu v1 ürün yazılımı için gösterir.
 - **Belirsiz (firmware sahibine sorulacak, `docs/questions_for_firmware.md` #1):** v2 ürün yazılımının, ToF akışı kapalıyken (engel yok, Saver) ve Kritik SOS penceresinde STATUS'u **gerçekten** her 5 sn'de gönderdiği, ve herhangi bir sessiz dönemde iki mesaj arası **en uzun** boşluğun kaç sn olduğu belgede ve bu depoda doğrulanabilir değildir. STATUS gecikirse (ör. Wi-Fi yoğunluğu) 12 sn'lik kural sağlıklı bir bağlantıyı düşürebilir.
 - Gözlük tarafının kuralı (Q9: telefondan gelen **her** çerçeve, ping / pong dahil, 12 sn'lik sayacı sıfırlar) telefon kuralıyla **simetrik değildir**: telefon ping / pong'u saymaz.
+
+### 7.11 STATUS temperature extension — ÖNERİ, Cem onayı bekliyor
+
+Status: **proposal, not agreed.** Not part of the v2.1 decisions above. Needed so the phone can show the glasses' die temperature and thermal level.
+
+Today STATUS (§2.1) has no reserved or spare field. Compatible extension: the body stays at least 8 bytes (all existing fields and offsets unchanged); two optional bytes are appended:
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 8 | `i8 chipTempC` | die temperature, whole °C; `0x80` (−128) = unknown |
+| 9 | `u8 thermalLevel` | 0 normal, 1 warming, 2 hot, 3 critical |
+
+Rules:
+- Decoders MUST accept a STATUS of 8 or more bytes and ignore bytes they do not know; the phone decoder already does (`device_protocol_v2.dart`, `_require` checks only a minimum length). A decoder that knows the extension treats a missing byte as "unknown".
+- Glasses with the extension send STATUS immediately when `thermalLevel` changes (in addition to the 5 s cadence and the `flags` rule of Q16).
+- Levels: the firmware owns the thresholds and hysteresis (`thermal_policy.h`); the phone MUST NOT recompute a level from the temperature.
+- Level actions (bench firmware): warming = 5 fps and lower JPEG quality; hot = no continuous stream, `CAPTURE_REQUEST` still answered; critical = camera off, AP and WebSocket up, STATUS continues, `CAPTURE_REQUEST` ignored without reply. STREAM_STATE reports the rate and quality really used.
+- `flags` bit3 `cameraReady` is 0 while the camera is off.
+
+Open for Cem: byte offsets, whether `thermalLevel` should be carried in `flags` instead, and whether the extension belongs in `protocol_vectors.json` (not added; the shared vector file is unchanged).

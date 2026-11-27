@@ -1,3 +1,5 @@
+import 'thermal_level.dart';
+
 /// Protokol v2 BUTTON_EVENT hareketleri (5 sn basılı tutma SOS'tur; ayrı olay).
 enum ButtonGesture { single, double, triple }
 
@@ -45,10 +47,17 @@ class DeviceStatus {
   final int? rssiDbm;
   final BatteryFlag? batteryFlag;
 
+  /// Die temperature (whole degrees C) and firmware thermal level from the STATUS
+  /// temperature extension; `null` = the source did not send them.
+  final int? chipTempC;
+  final ThermalLevel? thermalLevel;
+
   const DeviceStatus({
     this.batteryPercent,
     this.charging = false,
     this.rssiDbm,
     this.batteryFlag,
+    this.chipTempC,
+    this.thermalLevel,
   });
 }

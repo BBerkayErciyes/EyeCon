@@ -11,8 +11,10 @@ import '../../domain/entities/announcement.dart';
 import '../../domain/entities/device_events.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/entities/thermal_level.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
+import '../../domain/services/thermal_announcement_policy.dart';
 import '../speech/announcement_keys.dart';
 
 class DeviceStatusState {
@@ -23,11 +25,18 @@ class DeviceStatusState {
   /// Gözlük bağlantısı; telefon modunda (gözlük yok) null.
   final DeviceConnectionState? link;
 
+  /// Glasses die temperature (whole degrees C) and thermal level from the STATUS
+  /// temperature extension; `null` = unknown (old STATUS, no STATUS yet).
+  final int? chipTempC;
+  final ThermalLevel? thermalLevel;
+
   const DeviceStatusState({
     this.batteryPercent,
     this.charging = false,
     this.rssiDbm,
     this.link,
+    this.chipTempC,
+    this.thermalLevel,
   });
 
   SignalQuality get signal => signalQualityOf(rssiDbm);
@@ -38,12 +47,19 @@ class DeviceStatusState {
     int? rssiDbm,
     DeviceConnectionState? link,
     bool clearLink = false,
+    int? chipTempC,
+    ThermalLevel? thermalLevel,
+    bool setThermal = false,
   }) {
     return DeviceStatusState(
       batteryPercent: batteryPercent ?? this.batteryPercent,
       charging: charging ?? this.charging,
       rssiDbm: rssiDbm ?? this.rssiDbm,
       link: clearLink ? null : (link ?? this.link),
+      // A STATUS replaces the thermal fields as a pair: one without the extension
+      // makes them unknown instead of keeping a stale reading.
+      chipTempC: setThermal ? chipTempC : this.chipTempC,
+      thermalLevel: setThermal ? thermalLevel : this.thermalLevel,
     );
   }
 
@@ -53,10 +69,19 @@ class DeviceStatusState {
       other.batteryPercent == batteryPercent &&
       other.charging == charging &&
       other.rssiDbm == rssiDbm &&
-      other.link == link;
+      other.link == link &&
+      other.chipTempC == chipTempC &&
+      other.thermalLevel == thermalLevel;
 
   @override
-  int get hashCode => Object.hash(batteryPercent, charging, rssiDbm, link);
+  int get hashCode => Object.hash(
+    batteryPercent,
+    charging,
+    rssiDbm,
+    link,
+    chipTempC,
+    thermalLevel,
+  );
 }
 
 /// Gözlükten gelen STATUS (pil, RSSI, şarj) ve bağlantı durumunu izler;
@@ -74,6 +99,9 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
   BatteryFlag _statusFlag = BatteryFlag.normal;
   BatteryFlag _overrideFlag = BatteryFlag.normal;
   bool _flagsSeen = false;
+
+  /// Speaks once per RISE of the glasses' thermal level (never repeats a level).
+  final ThermalAnnouncementPolicy _thermalPolicy = ThermalAnnouncementPolicy();
 
   StreamSubscription<DeviceStatus>? _statusSubscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
@@ -98,6 +126,7 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     _statusFlag = BatteryFlag.normal;
     _overrideFlag = BatteryFlag.normal;
     _flagsSeen = false;
+    _thermalPolicy.reset();
     state = DeviceStatusState(link: ref.read(deviceConnectionProvider).state);
 
     if (ref.read(appEnvironmentProvider) == AppEnvironment.device) {
@@ -141,7 +170,12 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
       batteryPercent: status.batteryPercent,
       charging: status.charging,
       rssiDbm: status.rssiDbm,
+      chipTempC: status.chipTempC,
+      thermalLevel: status.thermalLevel,
+      setThermal: true,
     );
+
+    _announceThermal(status.thermalLevel);
 
     final flag = status.batteryFlag;
 
@@ -168,6 +202,22 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
       case BatteryWarning.critical:
         _warn(percent, critical: true);
     }
+  }
+
+  void _announceThermal(ThermalLevel? level) {
+    final text = _thermalPolicy.update(level);
+
+    if (text == null) return;
+
+    ref
+        .read(announcementQueueProvider)
+        .enqueue(
+          Announcement(
+            key: AnnouncementKeyFactory.shared.next('thermal'),
+            text: text,
+            priority: AnnouncementPriority.high,
+          ),
+        );
   }
 
   /// MODE_STATE override: critical -> critical, lowBattery -> low (device mode only).
