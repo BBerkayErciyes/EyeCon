@@ -1,10 +1,12 @@
 import '../entities/bounding_box.dart';
 import '../entities/detection.dart';
 import '../entities/direction.dart';
+import '../entities/distance_band.dart';
 import '../entities/distance_reading.dart';
 import '../entities/fused_obstacle.dart';
 import '../entities/threat_level.dart';
 import 'fusion_config.dart';
+import 'image_distance_estimator.dart';
 
 const int _unknownDistance = 1 << 30;
 
@@ -28,6 +30,10 @@ class _SideState {
 class SensorFusionEvaluator {
   final FusionConfig _config;
 
+  /// Image-based distance for vision-only obstacles (no usable ToF). `null` = off.
+  /// A usable ToF always wins: this is never consulted for a covered detection.
+  final ImageDistanceEstimator? _imageDistance;
+
   final Map<TofSide, List<ThreatLevel>> _history = {
     for (final side in TofSide.values) side: <ThreatLevel>[],
   };
@@ -35,8 +41,11 @@ class SensorFusionEvaluator {
     for (final side in TofSide.values) side: ThreatLevel.none,
   };
 
-  SensorFusionEvaluator({FusionConfig config = const FusionConfig()})
-    : _config = config;
+  SensorFusionEvaluator({
+    FusionConfig config = const FusionConfig(),
+    ImageDistanceEstimator? imageDistance,
+  }) : _config = config,
+       _imageDistance = imageDistance;
 
   void reset() {
     for (final side in TofSide.values) {
@@ -268,8 +277,18 @@ class SensorFusionEvaluator {
         className: _spokenName(detection),
         confidence: detection.confidence,
         hedged: detection.nameMode == NameMode.hedged,
+        estimatedBand: _trustedBand(detection),
       );
     }
+  }
+
+  /// The band of a trusted image-based estimate; low confidence stays silent.
+  DistanceBand? _trustedBand(Detection detection) {
+    final estimate = _imageDistance?.estimate(detection);
+
+    return estimate != null && estimate.confidence == EstimateConfidence.medium
+        ? estimate.band
+        : null;
   }
 
   /// Sınıf adı yalnızca adlı/"muhtemelen" tespitlerde söylenir; genel "engel"

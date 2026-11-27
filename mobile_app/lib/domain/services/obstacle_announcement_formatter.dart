@@ -1,5 +1,6 @@
 import '../entities/announcement.dart';
 import '../entities/direction.dart';
+import '../entities/distance_band.dart';
 import '../entities/fused_obstacle.dart';
 import '../entities/threat_level.dart';
 import 'item_finder.dart';
@@ -53,7 +54,10 @@ class ObstacleAnnouncementFormatter {
     final label = labelOf(obstacle);
     final parts = [
       '${_directionPhrase(obstacle.direction)} $label',
-      if (obstacle.distanceMm != null) distanceText(obstacle.distanceMm!),
+      if (obstacle.distanceMm != null)
+        distanceText(obstacle.distanceMm!)
+      else if (obstacle.estimatedBand != null)
+        bandText(obstacle.estimatedBand!),
     ];
     final sentence = parts.join(', ');
 
@@ -130,6 +134,20 @@ class ObstacleAnnouncementFormatter {
         return 'sağda';
       case Direction.center:
         return 'önde';
+    }
+  }
+
+  /// Image-based distance is always "yaklaşık" and always a range, never a point.
+  String bandText(DistanceBand band) {
+    switch (band) {
+      case DistanceBand.veryClose:
+        return 'yaklaşık 1 metreden yakın';
+      case DistanceBand.close:
+        return 'yaklaşık 1 ile 2 metre';
+      case DistanceBand.medium:
+        return 'yaklaşık 2 ile 4 metre';
+      case DistanceBand.far:
+        return 'yaklaşık 4 metreden uzak';
     }
   }
 
