@@ -7,6 +7,7 @@ static const int kSdaPin = 5;  // XIAO ESP32S3 D4
 static const int kSclPin = 6;  // XIAO ESP32S3 D5
 static const uint8_t kToFAddr = 0x29;
 static const uint32_t kInitRetryMs = 2000;
+static const uint32_t kI2cClockHz = 100000;  // 400 kHz failed on the breadboard setup
 
 static VL53L1X sensor;
 static bool sensorReady = false;
@@ -81,10 +82,9 @@ static bool initSensor() {
 void setup() {
   Serial.begin(115200);
   delay(1500);
-  Wire.begin(kSdaPin, kSclPin, 100000);
+  Wire.begin(kSdaPin, kSclPin, kI2cClockHz);
   Serial.println("tof_bench: I2C scan (SDA=GPIO5, SCL=GPIO6, 100 kHz)");
   scanBus();
-  Wire.setClock(400000);
   lastInitAttemptMs = millis();
   sensorReady = initSensor();
 }

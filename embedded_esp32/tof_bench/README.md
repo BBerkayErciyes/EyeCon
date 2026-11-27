@@ -2,7 +2,7 @@
 
 Scans the I2C bus once at boot (identifies a VL53L1X / VL53L0X at 0x29), then reads raw
 VL53L1X distance (Pololu `VL53L1X` 1.3.1, Medium mode, 33 ms budget, ~20 readings/s,
-I2C 400 kHz). On init failure or a 500 ms read timeout it prints `ERR <reason>` and
+I2C 100 kHz; see note below). On init failure or a 500 ms read timeout it prints `ERR <reason>` and
 retries init every 2 s. No Wi-Fi, camera or secrets.
 
 ## Wiring (XIAO ESP32S3 Sense)
@@ -49,6 +49,13 @@ mm=312 status=range valid sigRate=3.10 ambient=0.05
 - VL53L1X: register 0x010F (16-bit address) reads 0xEACC.
 - VL53L0X: register 0xC0 reads 0xEE.
 - Otherwise `unknown`; `no devices` means check wiring/power.
+
+## I2C clock
+
+The sketch runs at 100 kHz (`kI2cClockHz` in `src/main.cpp`). At 400 kHz the boot scan
+still found the sensor, but reads failed with `i2cRead returned Error -1` and every
+`init()` retry failed. That was on the unsoldered breadboard setup; the cause (wiring,
+pull-ups or the sensor) is unverified. At 100 kHz reads work.
 
 ## Test procedure
 
