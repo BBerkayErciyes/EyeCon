@@ -20,6 +20,10 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
 
   final MethodChannel _channel;
   final EventChannel _events;
+
+  /// DENEY D (varsayılan kapalı): `WifiNetworkSuggestion` yolu (`suggestJoin` /
+  /// `suggestLeave`); `WifiNetworkSpecifier` yolu (`join` / `leave`) yerine.
+  final bool useSuggestion;
   final void Function(String line)? _log;
   final DateTime Function() _clock;
 
@@ -41,6 +45,7 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     EventChannel? events,
     void Function(String line)? log,
     DateTime Function()? clock,
+    this.useSuggestion = false,
   }) : _channel = channel ?? defaultChannel,
        _events = events ?? defaultEvents,
        _log = log,
@@ -66,11 +71,12 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
     final started = _clock();
 
     try {
-      await _channel.invokeMethod<String>('join', {
-        'ssid': ssid,
-        'passphrase': passphrase,
-        if (timeout != null) 'timeoutMs': timeout.inMilliseconds,
-      });
+      await _channel
+          .invokeMethod<String>(useSuggestion ? 'suggestJoin' : 'join', {
+            'ssid': ssid,
+            'passphrase': passphrase,
+            if (timeout != null) 'timeoutMs': timeout.inMilliseconds,
+          });
 
       _joinedAt = _clock();
       _logNet('joined', _joinedAt!.difference(started));
@@ -127,7 +133,9 @@ class AndroidNetworkAdapter implements DeviceNetworkPort {
   @override
   Future<void> leave() async {
     try {
-      await _channel.invokeMethod<void>('leave');
+      await _channel.invokeMethod<void>(
+        useSuggestion ? 'suggestLeave' : 'leave',
+      );
     } on PlatformException {
       // Bırakırken hata önemsizdir.
     } on MissingPluginException {

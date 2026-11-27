@@ -9,6 +9,20 @@ enum DeviceNetMode {
   none,
 }
 
+/// Ağ katılımı DENEYLERİ (`EYECON_NET_EXPERIMENT`), varsayılan kapalı. Yalnızca
+/// geliştirme; release'te yok sayılır. Telefonda ve kartla henüz denenmedi.
+enum DeviceNetExperiment {
+  none,
+
+  /// C: kopmada `requestNetwork` isteğini bırakma; ağ dönünce sistemin aynı isteği
+  /// pencere açmadan eşleştirmesini bekle (süre dolarsa normal yeniden katılma).
+  keepRequest,
+
+  /// D: `WifiNetworkSuggestion` ile katıl (sistem penceresi yok; bağlama ve
+  /// internetsiz ağ davranışı doğrulanacak).
+  suggestion,
+}
+
 /// Cihaz modu bağlantı ayarı (`EYECON_DEVICE_URI`, `EYECON_NET`).
 ///
 /// Geliştirici bu ayarlarla uygulamayı bilgisayardaki sahte ESP32'ye yöneltir
@@ -17,11 +31,17 @@ enum DeviceNetMode {
 class DeviceConnectionConfig {
   final Uri uri;
   final DeviceNetMode netMode;
+  final DeviceNetExperiment experiment;
 
   /// `true` ise varsayılandan farklı bir ayar etkindir.
   final bool overridden;
 
-  const DeviceConnectionConfig._(this.uri, this.netMode, this.overridden);
+  const DeviceConnectionConfig._(
+    this.uri,
+    this.netMode,
+    this.overridden, [
+    this.experiment = DeviceNetExperiment.none,
+  ]);
 
   /// Varsayılan: `ws://192.168.4.1:8765/ws` ve Wi-Fi katılımı.
   factory DeviceConnectionConfig.defaults() => DeviceConnectionConfig._(
@@ -37,6 +57,7 @@ class DeviceConnectionConfig {
   factory DeviceConnectionConfig({
     String uri = '',
     String net = '',
+    String experiment = '',
     required bool isRelease,
   }) {
     if (isRelease) return DeviceConnectionConfig.defaults();
@@ -45,11 +66,15 @@ class DeviceConnectionConfig {
         ? WebSocketClientLink.defaultUri
         : _parseUri(uri);
     final mode = _parseNet(net);
+    final parsedExperiment = _parseExperiment(experiment);
 
     return DeviceConnectionConfig._(
       parsedUri,
       mode,
-      uri.isNotEmpty || mode != DeviceNetMode.wifi,
+      uri.isNotEmpty ||
+          mode != DeviceNetMode.wifi ||
+          parsedExperiment != DeviceNetExperiment.none,
+      parsedExperiment,
     );
   }
 
@@ -58,6 +83,7 @@ class DeviceConnectionConfig {
     return DeviceConnectionConfig(
       uri: const String.fromEnvironment('EYECON_DEVICE_URI'),
       net: const String.fromEnvironment('EYECON_NET'),
+      experiment: const String.fromEnvironment('EYECON_NET_EXPERIMENT'),
       isRelease: isRelease,
     );
   }
@@ -68,6 +94,7 @@ class DeviceConnectionConfig {
   String? get warning => overridden
       ? 'UYARI: cihaz bağlantısı geçersiz kılındı (geliştirme): '
             'uri=$uri, net=${netMode.name}'
+            '${experiment == DeviceNetExperiment.none ? '' : ', deney=${experiment == DeviceNetExperiment.keepRequest ? 'keep' : 'suggestion'}'}'
       : null;
 
   static Uri _parseUri(String value) {
@@ -93,6 +120,23 @@ class DeviceConnectionConfig {
     }
 
     return parsed;
+  }
+
+  static DeviceNetExperiment _parseExperiment(String value) {
+    switch (value) {
+      case '':
+        return DeviceNetExperiment.none;
+      case 'keep':
+        return DeviceNetExperiment.keepRequest;
+      case 'suggestion':
+        return DeviceNetExperiment.suggestion;
+      default:
+        throw ArgumentError.value(
+          value,
+          'EYECON_NET_EXPERIMENT',
+          '"keep" ya da "suggestion" olmalı',
+        );
+    }
   }
 
   static DeviceNetMode _parseNet(String value) {
