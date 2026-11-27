@@ -72,3 +72,11 @@ Boş heap: başlangıç 363 784; kamera init sonrası 343 564; deinit sonrası 3
 `embedded_esp32/hw_selftest/platformio.ini`, `embedded_esp32/hw_selftest/src/main.cpp`, bu rapor. Mevcut `embedded_esp32/platformio.ini` ve `lib/` dahil mevcut hiçbir dosya değişmedi (ayrı proje klasörü kullanıldı; env'i ana platformio.ini'ye eklemedim).
 
 commit: 80ccb69
+
+## Kamera yönü (ayna / ters) doğrulama planı
+Firmware (`v2_softap_bench`): derleme bayrakları `-DCAM_HMIRROR=1` ve `-DCAM_VFLIP=1` (varsayılan 0 = sensöre dokunulmaz, eski davranış). Çalışma anında seri komut: `flip none|h|v|hv` (RAM'de tutulur, yeniden başlatınca bayrağa döner).
+Telefon tarafında sağ/sol kuralı (kutu merkezi x, üçte bir bantları: `sensor_fusion_evaluator.dart:282-286`, `item_finder.dart:70-73`) iki kaynakta aynı; ayna/ters düzeltmesi yalnız firmware'de yapılır.
+Kullanıcı doğrulaması (cihazda DENENMEDİ):
+1. Gözlüğü takılı konumda tut, bir nesneyi görüntünün **sağına** koy (kendi sağında).
+2. "Son kare" kartındaki kutu ve duyuru ("Sağda ...") nesneyle uyumlu mu bak.
+3. Sağ/sol ters ise `flip h`; baş aşağı ise `flip v`; ikisi birden ise `flip hv` dene. Düzelten değeri `-DCAM_HMIRROR` / `-DCAM_VFLIP` olarak derlemeye yaz.
