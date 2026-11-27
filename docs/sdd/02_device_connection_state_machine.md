@@ -49,3 +49,11 @@ Kritik pil sonrası SOS penceresi için `criticalReconnectInterval=2 sn`, `criti
 
 Not: Protokol belgesi 3 sn el sıkışma zaman aşımı ve 4001 kodunu aynen verir (`docs/device_protocol_v2.md` §3);
 SRS metninde bu sayılar yer almadığı için karşılaştırma yapılamadı.
+
+## Dokunmasız yeniden bağlanma kuralı (eklendi 2026-11-27)
+
+**Cihaz modunda yeniden bağlanma kullanıcı dokunuşu istemez; başarısızlıkta sesli bilgi verilir.**
+
+Gerekçe: gözlüğü takan kullanıcı görme engellidir. Kopup geri gelen gözlüğe telefon kendi bağlanmalı ve sesle haber vermelidir; "Yeniden dene", "Bağlan" ya da bir sistem penceresinde onay gerektiren bir adım kabul edilebilir bir tek yol olamaz. Düğme yalnız yedek olarak kalabilir.
+
+Bu kuralı bozan, ölçülmüş durumlar (2026-11-27, Android 12 telefon; ayrıntı ve öneriler raporda): `networkFailed` durumunda otomatik deneme durur ve yalnız "Yeniden dene" yeniden başlatır; "Yeniden dene" ile başlatılan `WifiNetworkSpecifier` isteği sistem penceresini ("Cihaza bağlanın, İptal / Bağlan") açtı ve pencere basılmadan kapanınca yeni pencereler çıktı. Kartın uykusuz kopup dönmesinde (59 sn) pencere görülmedi, ama bu tek bir gözlemdir. Bunlar **henüz düzeltilmedi**; bu not kuralı koyar, kodu değiştirmez.
