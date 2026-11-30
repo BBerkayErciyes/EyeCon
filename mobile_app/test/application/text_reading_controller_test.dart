@@ -323,18 +323,21 @@ void main() {
       expect(tts.spoken.single, 'Yazı');
     });
 
-    test('barkod ve yazı aynı karede: yalnız barkod okunur, OCR bastırılır', () async {
-      reader.result = 'Yan yazı süt ürünü';
-      barcodes.result = const [BarcodeResult(value: '123', format: 'ean13')];
+    test(
+      'barkod ve yazı aynı karede: yalnız barkod okunur, OCR bastırılır',
+      () async {
+        reader.result = 'Yan yazı süt ürünü';
+        barcodes.result = const [BarcodeResult(value: '123', format: 'ean13')];
 
-      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
-      await pumpEventQueue();
+        await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+        await pumpEventQueue();
 
-      expect(reader.calls, 0);
-      expect(current().kind, RecognitionKind.barcode);
-      expect(tts.spoken.single, 'Barkod: 1 2 3');
-      expect(tts.spoken.join(' '), isNot(contains('Yan yazı')));
-    });
+        expect(reader.calls, 0);
+        expect(current().kind, RecognitionKind.barcode);
+        expect(tts.spoken.single, 'Barkod: 1 2 3');
+        expect(tts.spoken.join(' '), isNot(contains('Yan yazı')));
+      },
+    );
 
     test('barkod okuyucu hata verirse OCR ile devam edilir', () async {
       reader.result = 'Yazı';
@@ -357,24 +360,21 @@ void main() {
       expect(tts.spoken, ['Metin bulunamadı.']);
     });
 
-    test(
-      'barkod bulununca rakamlar tek tek okunur ve OCR çalışmaz',
-      () async {
-        reader.result = '  ';
-        barcodes.result = const [
-          BarcodeResult(value: '8690504010', format: 'ean13'),
-        ];
+    test('barkod bulununca rakamlar tek tek okunur ve OCR çalışmaz', () async {
+      reader.result = '  ';
+      barcodes.result = const [
+        BarcodeResult(value: '8690504010', format: 'ean13'),
+      ];
 
-        await controller().readText(trigger: RecognitionTrigger.buttonDouble);
-        await pumpEventQueue();
+      await controller().readText(trigger: RecognitionTrigger.buttonDouble);
+      await pumpEventQueue();
 
-        expect(reader.calls, 0, reason: 'barkod varsa OCR çalışmaz');
-        expect(current().phase, TextReadingPhase.done);
-        expect(current().kind, RecognitionKind.barcode);
-        expect(current().text, 'Barkod: 8690504010');
-        expect(tts.spoken.single, 'Barkod: 8 6 9 0 5 0 4 0 1 0');
-      },
-    );
+      expect(reader.calls, 0, reason: 'barkod varsa OCR çalışmaz');
+      expect(current().phase, TextReadingPhase.done);
+      expect(current().kind, RecognitionKind.barcode);
+      expect(current().text, 'Barkod: 8690504010');
+      expect(tts.spoken.single, 'Barkod: 8 6 9 0 5 0 4 0 1 0');
+    });
 
     test('QR kod metni/URL olduğu gibi okunur ve etiketlenir', () async {
       barcodes.result = const [

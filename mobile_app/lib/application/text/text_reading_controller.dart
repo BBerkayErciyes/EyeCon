@@ -26,6 +26,7 @@ import 'scan_session.dart';
 import '../../domain/services/allergen_text_scan.dart';
 import '../../domain/services/expiry_assessment.dart';
 import '../../domain/services/expiry_date_parser.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Barcode scan attempts of ONE reading: the first frame, then (only while no
 /// barcode was found) up to [maxFrames] frames in total within [budget]. One
@@ -110,10 +111,16 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Product lookup deadline; after it "Ürün bilgisi alınamadı." is spoken.
   static Duration lookupTimeout = const Duration(seconds: 5);
 
-  static const String lookupPendingSpeech = 'Barkod okundu, ürün aranıyor.';
-  static const String lookupTimeoutSpeech = 'Ürün bilgisi alınamadı.';
-  static const String lookupOffSpeech =
-      'Ürün bilgisi sorgusu kapalı; alerjenleri etiketten kontrol edin.';
+  static String get lookupPendingSpeech => tr(
+    'Barkod okundu, ürün aranıyor.',
+    'Barcode read, looking up the product.',
+  );
+  static String get lookupTimeoutSpeech =>
+      tr('Ürün bilgisi alınamadı.', 'Could not get product information.');
+  static String get lookupOffSpeech => tr(
+    'Ürün bilgisi sorgusu kapalı; alerjenleri etiketten kontrol edin.',
+    'Product lookup is off; check the label for allergens.',
+  );
 
   static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
 
@@ -329,11 +336,11 @@ class TextReadingController extends Notifier<TextReadingState> {
       );
 
       if (text.isEmpty) {
-        state = const TextReadingState(
+        state = TextReadingState(
           phase: TextReadingPhase.done,
-          message: 'Metin bulunamadı.',
+          message: tr('Metin bulunamadı.', 'No text found.'),
         );
-        _speakThenRelease('Metin bulunamadı.', release);
+        _speakThenRelease(tr('Metin bulunamadı.', 'No text found.'), release);
         return;
       }
 
@@ -505,8 +512,9 @@ class TextReadingController extends Notifier<TextReadingState> {
     }
   }
 
-  String _barcodeLabel(BarcodeResult barcode) =>
-      barcode.format == 'qrCode' ? 'QR kod' : 'Barkod';
+  String _barcodeLabel(BarcodeResult barcode) => barcode.format == 'qrCode'
+      ? tr('QR kod', 'QR code')
+      : tr('Barkod', 'Barcode');
 
   /// Rakamlar tek tek okunur ("8 6 9 0 ..."); metin/URL olduğu gibi.
   String _barcodeSpeech(BarcodeResult barcode) {
@@ -568,10 +576,14 @@ class TextReadingController extends Notifier<TextReadingState> {
   }
 
   String _messageFor(Object error) {
-    if (error is TimeoutException) return 'Kamera karesi alınamadı.';
-    if (error is StateError) return 'Önce asistanı başlatın.';
+    if (error is TimeoutException) {
+      return tr('Kamera karesi alınamadı.', 'Could not get a camera frame.');
+    }
+    if (error is StateError) {
+      return tr('Önce asistanı başlatın.', 'Start the assistant first.');
+    }
 
-    return 'Metin okunamadı.';
+    return tr('Metin okunamadı.', 'Could not read the text.');
   }
 
   String _clean(String raw) => raw.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -582,7 +594,10 @@ class TextReadingController extends Notifier<TextReadingState> {
     final cut = text.lastIndexOf(' ', maxSpokenCharacters);
     final end = cut > 0 ? cut : maxSpokenCharacters;
 
-    return '${text.substring(0, end)}. Metnin devamı ekranda.';
+    return tr(
+      '${text.substring(0, end)}. Metnin devamı ekranda.',
+      '${text.substring(0, end)}. The rest of the text is on screen.',
+    );
   }
 
   /// Metni `exclusive` olarak kuyruğa alır ve konuşma bitince engel anonslarını

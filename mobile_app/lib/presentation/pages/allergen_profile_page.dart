@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/services/allergen_labels.dart';
+import '../../domain/localization/app_language.dart';
 
 /// "Alerjenlerim": one checkbox per allergen, Turkish name as the label, so the
 /// screen reader says e.g. "süt, seçili". Every change is saved at once.
@@ -16,7 +17,7 @@ class AllergenProfilePage extends ConsumerWidget {
         .toSet();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Alerjenlerim')),
+      appBar: AppBar(title: Text(tr('Alerjenlerim', 'My allergens'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
@@ -24,8 +25,11 @@ class AllergenProfilePage extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Seçtiğiniz alerjenler ürün bilgisinde öne çıkarılır. '
-                'Bu bir garanti değildir; etiketi her zaman kontrol edin.',
+                tr(
+                  'Seçtiğiniz alerjenler ürün bilgisinde öne çıkarılır. '
+                      'Bu bir garanti değildir; etiketi her zaman kontrol edin.',
+                  'The allergens you select are highlighted in product information. This is not a guarantee; always check the label.',
+                ),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),

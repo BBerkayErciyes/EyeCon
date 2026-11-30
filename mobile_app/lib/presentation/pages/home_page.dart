@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
+import '../../app/app_theme.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/resilience_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
@@ -119,33 +120,30 @@ class HomePage extends ConsumerWidget {
         const SosStatusCard(),
         _StatusCard(
           state: state,
-          footer: Row(
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: BigButton(
-                  label: tr('Başlat', 'Start'),
-                  compact: true,
-                  icon: Icons.play_arrow,
-                  semanticsLabel: tr(
-                    'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
-                    'Start the assistant. Turns on spoken and vibration obstacle warnings.',
-                  ),
-                  onPressed: canStart ? controller.start : null,
+              BigButton(
+                label: tr('Başlat', 'Start'),
+                compact: true,
+                icon: Icons.play_arrow,
+                semanticsLabel: tr(
+                  'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
+                  'Start the assistant. Turns on spoken and vibration obstacle warnings.',
                 ),
+                onPressed: canStart ? controller.start : null,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: BigButton(
-                  label: tr('Durdur', 'Stop'),
-                  compact: true,
-                  icon: Icons.stop,
-                  semanticsLabel: tr(
-                    'Asistanı durdur. Tüm uyarıları kapatır.',
-                    'Stop the assistant. Turns off all warnings.',
-                  ),
-                  onPressed: canStop ? controller.stop : null,
-                  destructive: true,
+              const SizedBox(height: 12),
+              BigButton(
+                label: tr('Durdur', 'Stop'),
+                compact: true,
+                icon: Icons.stop,
+                semanticsLabel: tr(
+                  'Asistanı durdur. Tüm uyarıları kapatır.',
+                  'Stop the assistant. Turns off all warnings.',
                 ),
+                onPressed: canStop ? controller.stop : null,
+                destructive: true,
               ),
             ],
           ),
@@ -247,10 +245,14 @@ class _StatusCard extends StatelessWidget {
     final look = _look(status, scheme);
     final subtitle = _subtitle(status);
 
+    final theme = Theme.of(context).textTheme;
+
+    // A tinted band with a left-aligned headline, and the session buttons on a
+    // white panel inside it: one glance for the state, one place to act.
     return Card(
       color: look.background,
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -259,37 +261,51 @@ class _StatusCard extends StatelessWidget {
               liveRegion: true,
               label: '${look.title}. $subtitle',
               child: ExcludeSemantics(
-                child: Column(
-                  children: [
-                    BeaconEmblem(
-                      icon: look.icon,
-                      color: look.foreground,
-                      onColor: look.background,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      look.title,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineLarge
-                          ?.copyWith(
-                            color: look.foreground,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                          ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyLarge?.copyWith(color: look.foreground),
-                    ),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      BeaconEmblem(
+                        icon: look.icon,
+                        color: look.foreground,
+                        onColor: look.background,
+                        size: 72,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        look.title,
+                        style: theme.headlineLarge?.copyWith(
+                          color: look.foreground,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: theme.titleMedium?.copyWith(
+                          color: look.foreground,
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            if (footer != null) ...[const SizedBox(height: 20), footer!],
+            if (footer != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(EyeConShapes.control),
+                ),
+                child: footer,
+              ),
+            ],
           ],
         ),
       ),

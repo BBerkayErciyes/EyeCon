@@ -99,10 +99,10 @@ void main() {
     });
   });
 
-  group('normal tema "Gece Feneri" renkleri (WCAG AA)', () {
+  group('normal tema "Care" renkleri (WCAG AA)', () {
     for (final brightness in Brightness.values) {
       test('${brightness.name}: metin >= 4.5:1, bileşen >= 3:1', () {
-        final s = AppThemes.beaconScheme(brightness);
+        final s = AppThemes.careScheme(brightness);
         final textPairs = <String, (Color, Color)>{
           'onSurface/surface': (s.onSurface, s.surface),
           'onSurface/surfaceContainerLow': (s.onSurface, s.surfaceContainerLow),
@@ -152,6 +152,18 @@ void main() {
         }
       });
     }
+  });
+
+  test('marka renkleri: sarı üstünde metin ve SOS kırmızısı >= 4.5:1', () {
+    expect(
+      contrast(EyeConColors.onSunshine, EyeConColors.sunshine),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      contrast(EyeConColors.onSos, EyeConColors.sos),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(EyeConColors.sos, const Color(0xFFFF0000));
   });
 
   group('tema seçimi', () {

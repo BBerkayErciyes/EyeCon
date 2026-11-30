@@ -44,10 +44,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Kişi adı'),
-      'Ayşe',
-    );
+    await tester.enterText(find.widgetWithText(TextField, 'Kişi adı'), 'Ayşe');
     await tester.enterText(
       find.widgetWithText(TextField, 'Telefon numarası'),
       '+90 555 111 22 33',

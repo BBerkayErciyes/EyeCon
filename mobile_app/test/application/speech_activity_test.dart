@@ -123,35 +123,38 @@ void main() {
     });
   });
   group('TextReadingSpeechFlag', () {
-    test('only an ocr: announcement start sets it; next start or finish clears', () async {
-      final started = StreamController<String>.broadcast();
-      final events = StreamController<TtsEvent>.broadcast();
-      final flag = TextReadingSpeechFlag(started.stream, events.stream);
-      var last = false;
+    test(
+      'only an ocr: announcement start sets it; next start or finish clears',
+      () async {
+        final started = StreamController<String>.broadcast();
+        final events = StreamController<TtsEvent>.broadcast();
+        final flag = TextReadingSpeechFlag(started.stream, events.stream);
+        var last = false;
 
-      flag.addListener((v) => last = v);
-      addTearDown(() {
-        flag.dispose();
-        started.close();
-        events.close();
-      });
+        flag.addListener((v) => last = v);
+        addTearDown(() {
+          flag.dispose();
+          started.close();
+          events.close();
+        });
 
-      started.add('left:chair');
-      await pumpEventQueue();
-      expect(last, isFalse);
+        started.add('left:chair');
+        await pumpEventQueue();
+        expect(last, isFalse);
 
-      started.add('ocr:3');
-      await pumpEventQueue();
-      expect(last, isTrue);
+        started.add('ocr:3');
+        await pumpEventQueue();
+        expect(last, isTrue);
 
-      started.add('left:chair');
-      await pumpEventQueue();
-      expect(last, isFalse);
+        started.add('left:chair');
+        await pumpEventQueue();
+        expect(last, isFalse);
 
-      started.add('ocr:4');
-      events.add(const TtsEvent(TtsEventKind.finished, 1));
-      await pumpEventQueue();
-      expect(last, isFalse);
-    });
+        started.add('ocr:4');
+        events.add(const TtsEvent(TtsEventKind.finished, 1));
+        await pumpEventQueue();
+        expect(last, isFalse);
+      },
+    );
   });
 }

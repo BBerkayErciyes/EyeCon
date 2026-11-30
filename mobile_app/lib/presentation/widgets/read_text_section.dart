@@ -8,6 +8,7 @@ import '../../application/text/text_reading_controller.dart';
 import '../../domain/services/product_speech.dart';
 import '../../domain/entities/persistence.dart';
 import 'big_button.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Büyük "Metin Oku" düğmesi ve okunan metnin gösterildiği kart.
 /// Kamera yalnızca asistan çalışırken açık olduğundan düğme o zaman etkindir.
@@ -32,13 +33,24 @@ class ReadTextSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BigButton(
-          label: reading.isBusy ? 'Okunuyor…' : 'Metin Oku',
+          label: reading.isBusy
+              ? tr('Okunuyor…', 'Reading…')
+              : tr('Metin Oku', 'Read text'),
           icon: Icons.text_fields,
           semanticsLabel: reading.isBusy
-              ? 'Metin okunuyor, lütfen bekleyin.'
+              ? tr(
+                  'Metin okunuyor, lütfen bekleyin.',
+                  'Reading text, please wait.',
+                )
               : !running
-              ? 'Metin oku. Önce asistanı başlatın.'
-              : 'Metin oku. Kamerayı bir yazıya tutun, yazıyı sesli okur. Yazı yoksa barkod veya QR kodu okur.',
+              ? tr(
+                  'Metin oku. Önce asistanı başlatın.',
+                  'Read text. Start the assistant first.',
+                )
+              : tr(
+                  'Metin oku. Kamerayı bir yazıya tutun, yazıyı sesli okur. Yazı yoksa barkod veya QR kodu okur.',
+                  'Read text. Point the camera at writing and it is read aloud. If there is no writing, a barcode or QR code is read.',
+                ),
           onPressed: enabled
               ? ref.read(textReadingControllerProvider.notifier).readText
               : null,
@@ -52,7 +64,7 @@ class ReadTextSection extends ConsumerWidget {
 
 /// The controller's "nothing found" message (also spoken by the TTS). Text is
 /// tried first and the barcode on the same frame, so this means both failed.
-const String _notFoundMessage = 'Metin bulunamadı.';
+String get _notFoundMessage => tr('Metin bulunamadı.', 'No text found.');
 
 /// Result card shared by the home reading section and the UI-04 screen.
 class ReadingResultCard extends ConsumerWidget {
@@ -67,10 +79,10 @@ class ReadingResultCard extends ConsumerWidget {
     final failed = state.phase == TextReadingPhase.failed;
     final body = state.text.isNotEmpty ? state.text : state.message ?? '';
     final title = state.text.isEmpty
-        ? 'Metin okuma'
+        ? tr('Metin okuma', 'Text reading')
         : state.kind == RecognitionKind.barcode
-        ? 'Okunan barkod'
-        : 'Okunan metin';
+        ? tr('Okunan barkod', 'Barcode read')
+        : tr('Okunan metin', 'Text read');
 
     return Card(
       margin: const EdgeInsets.only(top: 12),
@@ -119,7 +131,7 @@ class ReadingResultCard extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Barkod görünmüyor.',
+                  tr('Barkod görünmüyor.', 'No barcode in view.'),
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
               ),
@@ -145,7 +157,10 @@ class _ProductBlock extends StatelessWidget {
       padding: const EdgeInsets.only(top: 12),
       child: Semantics(
         container: true,
-        label: 'Ürün bilgisi. ${lines.join('. ')}',
+        label: tr(
+          'Ürün bilgisi. ${lines.join('. ')}',
+          'Product information. ${lines.join('. ')}',
+        ),
         child: ExcludeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

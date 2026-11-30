@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/onboarding/onboarding_controller.dart';
+import '../../application/settings/user_settings_controller.dart';
 import '../widgets/big_button.dart';
 import '../widgets/connection_test_button.dart';
 import '../widgets/beacon_emblem.dart';
+import '../../domain/localization/app_language.dart';
 
 /// İlk açılış kurulumu. Her adımın açıklaması hem sesli okunur hem ekranda
 /// görünür; her adımda büyük "Devam" ve "Atla" düğmeleri vardır.
@@ -49,6 +51,42 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     if (mounted) widget.onFinished();
   }
 
+  /// Switches the language and reads the current explanation again in it.
+  Future<void> _switchLanguage(AppLanguage language) async {
+    await ref
+        .read(userSettingsControllerProvider.notifier)
+        .setLanguage(language);
+
+    if (mounted) _controller.begin();
+  }
+
+  /// Labelled in the OTHER language, so its speakers can find it.
+  Widget _languageButton(bool busy) {
+    final other = L10n.isEnglish ? AppLanguage.tr : AppLanguage.en;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Semantics(
+          button: true,
+          enabled: !busy,
+          label: other == AppLanguage.en
+              ? 'English. Switch the app language to English.'
+              : 'Türkçe. Uygulama dilini Türkçe yap.',
+          excludeSemantics: true,
+          onTap: busy ? null : () => _switchLanguage(other),
+          child: OutlinedButton.icon(
+            onPressed: busy ? null : () => _switchLanguage(other),
+            icon: const Icon(Icons.language),
+            label: Text(other.nativeName),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pair() async {
     final error = await _controller.pairGlasses(
       ssid: _ssid.text,
@@ -65,7 +103,12 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final total = OnboardingStep.values.length;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Kurulum · $index/$total')),
+      appBar: AppBar(
+        title: Text(tr('Kurulum · $index/$total', 'Setup · $index/$total')),
+        actions: [
+          if (state.step == OnboardingStep.welcome) _languageButton(state.busy),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -129,10 +172,12 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             if (state.offerSettings) ...[
               const SizedBox(height: 12),
               BigButton(
-                label: 'Ayarları aç',
+                label: tr('Ayarları aç', 'Open settings'),
                 icon: Icons.settings,
-                semanticsLabel:
-                    'Ayarları aç. Telefon izinlerini uygulama ayarlarından verin.',
+                semanticsLabel: tr(
+                  'Ayarları aç. Telefon izinlerini uygulama ayarlarından verin.',
+                  'Open settings. Grant phone permissions in the app settings.',
+                ),
                 onPressed: _controller.openAppSettings,
               ),
             ],
@@ -159,8 +204,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       TextField(
         controller: _ssid,
         autocorrect: false,
-        decoration: const InputDecoration(
-          labelText: 'Gözlük ağ adı (SSID)',
+        decoration: InputDecoration(
+          labelText: tr('Gözlük ağ adı (SSID)', 'Glasses network name (SSID)'),
           border: OutlineInputBorder(),
         ),
       ),
@@ -171,7 +216,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         autocorrect: false,
         enableSuggestions: false,
         decoration: InputDecoration(
-          labelText: 'Gözlük Wi-Fi parolası',
+          labelText: tr('Gözlük Wi-Fi parolası', 'Glasses Wi-Fi password'),
           errorText: _error,
           border: const OutlineInputBorder(),
         ),
@@ -186,52 +231,60 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       case OnboardingStep.welcome:
         return [
           BigButton(
-            label: 'Başla',
+            label: tr('Başla', 'Begin'),
             icon: Icons.play_arrow,
-            semanticsLabel: 'Kurulumu başlat.',
+            semanticsLabel: tr('Kurulumu başlat.', 'Start setup.'),
             onPressed: busy ? null : _controller.next,
           ),
           const SizedBox(height: 12),
           BigButton(
-            label: 'Kurulumu atla',
+            label: tr('Kurulumu atla', 'Skip setup'),
             secondary: true,
             icon: Icons.skip_next,
-            semanticsLabel: 'Kurulumu atla ve ana ekrana geç.',
+            semanticsLabel: tr(
+              'Kurulumu atla ve ana ekrana geç.',
+              'Skip setup and go to the home screen.',
+            ),
             onPressed: busy ? null : _finish,
           ),
         ];
       case OnboardingStep.permissions:
         return [
           BigButton(
-            label: 'Devam',
+            label: tr('Devam', 'Continue'),
             icon: Icons.check,
-            semanticsLabel: 'Devam. Kamera ve bildirim izinlerini ister.',
+            semanticsLabel: tr(
+              'Devam. Kamera ve bildirim izinlerini ister.',
+              'Continue. Asks for camera and notification permission.',
+            ),
             onPressed: busy ? null : _controller.grantPermissions,
           ),
           const SizedBox(height: 12),
           BigButton(
-            label: 'Atla',
+            label: tr('Atla', 'Skip'),
             secondary: true,
             icon: Icons.skip_next,
-            semanticsLabel: 'Bu adımı atla.',
+            semanticsLabel: tr('Bu adımı atla.', 'Skip this step.'),
             onPressed: busy ? null : _controller.skip,
           ),
         ];
       case OnboardingStep.battery:
         return [
           BigButton(
-            label: 'Devam',
+            label: tr('Devam', 'Continue'),
             icon: Icons.battery_charging_full,
-            semanticsLabel:
-                'Devam. Pil kısıtlamasını kaldırma penceresini açar.',
+            semanticsLabel: tr(
+              'Devam. Pil kısıtlamasını kaldırma penceresini açar.',
+              'Continue. Opens the window to remove the battery restriction.',
+            ),
             onPressed: busy ? null : _controller.requestBatteryExemption,
           ),
           const SizedBox(height: 12),
           BigButton(
-            label: 'Atla',
+            label: tr('Atla', 'Skip'),
             secondary: true,
             icon: Icons.skip_next,
-            semanticsLabel: 'Bu adımı atla.',
+            semanticsLabel: tr('Bu adımı atla.', 'Skip this step.'),
             onPressed: busy ? null : _controller.skip,
           ),
         ];
@@ -243,27 +296,35 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           ),
           const SizedBox(height: 12),
           BigButton(
-            label: 'Gözlüğü kaydet',
+            label: tr('Gözlüğü kaydet', 'Save glasses'),
             icon: Icons.save,
-            semanticsLabel: 'Gözlük ağ adını ve parolasını kaydet.',
+            semanticsLabel: tr(
+              'Gözlük ağ adını ve parolasını kaydet.',
+              'Save the network name and password of the glasses.',
+            ),
             onPressed: busy ? null : _pair,
           ),
           const SizedBox(height: 12),
           BigButton(
-            label: 'Atla',
+            label: tr('Atla', 'Skip'),
             secondary: true,
             icon: Icons.skip_next,
-            semanticsLabel:
-                'Gözlük eşleştirmeyi atla; sonra Ayarlar bölümünden yapılır.',
+            semanticsLabel: tr(
+              'Gözlük eşleştirmeyi atla; sonra Ayarlar bölümünden yapılır.',
+              'Skip pairing the glasses; you can do it later in Settings.',
+            ),
             onPressed: busy ? null : _controller.skip,
           ),
         ];
       case OnboardingStep.finish:
         return [
           BigButton(
-            label: 'Bitir',
+            label: tr('Bitir', 'Finish'),
             icon: Icons.done_all,
-            semanticsLabel: 'Kurulumu bitir ve ana ekrana geç.',
+            semanticsLabel: tr(
+              'Kurulumu bitir ve ana ekrana geç.',
+              'Finish setup and go to the home screen.',
+            ),
             onPressed: busy ? null : _finish,
           ),
         ];

@@ -51,7 +51,8 @@ class AppShell extends ConsumerWidget {
 /// and starts nothing (no call, no acknowledgement, no wake lock, no log); the
 /// real UI-02 opens full screen above the tabs when a real SOS runs.
 class SosTab extends StatelessWidget {
-  static const String label = 'ÖNİZLEME · gerçek arama yapılmaz';
+  static String get label =>
+      tr('ÖNİZLEME · gerçek arama yapılmaz', 'PREVIEW · no real call is made');
 
   const SosTab({super.key});
 
@@ -59,11 +60,7 @@ class SosTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProviderScope(
       overrides: sosPreviewOverrides(),
-      child: const PreviewFrame(
-        label: label,
-        showClose: false,
-        child: SosPage(),
-      ),
+      child: PreviewFrame(label: label, showClose: false, child: SosPage()),
     );
   }
 }

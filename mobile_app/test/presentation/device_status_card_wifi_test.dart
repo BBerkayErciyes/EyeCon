@@ -31,35 +31,36 @@ void main() {
     }
   });
 
-  testWidgets('card shows the Wi-Fi icon and the SSID, one screen reader stop', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
+  testWidgets(
+    'card shows the Wi-Fi icon and the SSID, one screen reader stop',
+    (tester) async {
+      final handle = tester.ensureSemantics();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
-          pairedSsidProvider.overrideWith((ref) async => 'EyeCon-A1B2'),
-        ],
-        child: const MaterialApp(home: Scaffold(body: DeviceStatusCard())),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appEnvironmentProvider.overrideWithValue(AppEnvironment.device),
+            pairedSsidProvider.overrideWith((ref) async => 'EyeCon-A1B2'),
+          ],
+          child: const MaterialApp(home: Scaffold(body: DeviceStatusCard())),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.wifi_off), findsOneWidget);
-    expect(find.byIcon(Icons.bluetooth_disabled), findsNothing);
-    expect(find.text('Wi-Fi: EyeCon-A1B2'), findsOneWidget);
+      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
+      expect(find.byIcon(Icons.bluetooth_disabled), findsNothing);
+      expect(find.text('Wi-Fi: EyeCon-A1B2'), findsOneWidget);
 
-    final stops = screenReaderStops(tester);
+      final stops = screenReaderStops(tester);
 
-    expect(stops, hasLength(1), reason: 'the card is a single stop');
-    expect(stops.single, startsWith('Gözlük durumu.'));
-    expect(stops.single, contains('Gözlük ağı: EyeCon-A1B2'));
-    expect(stops.single.toLowerCase(), isNot(contains('parola')));
+      expect(stops, hasLength(1), reason: 'the card is a single stop');
+      expect(stops.single, startsWith('Gözlük durumu.'));
+      expect(stops.single, contains('Gözlük ağı: EyeCon-A1B2'));
+      expect(stops.single.toLowerCase(), isNot(contains('parola')));
 
-    handle.dispose();
-  });
+      handle.dispose();
+    },
+  );
 
   testWidgets('no paired glasses: no SSID line', (tester) async {
     await tester.pumpWidget(

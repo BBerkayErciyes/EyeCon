@@ -1,19 +1,27 @@
 import 'frame_quality.dart';
+import '../localization/app_language.dart';
 
 /// Spoken while a guided barcode scan has found nothing yet.
 enum ScanHint { dark, blurry, glare, turn, backSide }
 
 /// Turkish hint texts, written for the TTS (no digits or abbreviations).
-const Map<ScanHint, String> kScanHintTexts = {
-  ScanHint.dark: 'Ortam karanlık.',
-  ScanHint.blurry: 'Biraz uzaklaştırın.',
-  ScanHint.glare: 'Işık yansıyor, ürünü hafifçe eğin.',
-  ScanHint.turn: 'Ürünü yavaşça çevirin.',
-  ScanHint.backSide: 'Barkod genelde alt veya arka yüzdedir.',
+Map<ScanHint, String> get kScanHintTexts => {
+  ScanHint.dark: tr('Ortam karanlık.', 'It is dark.'),
+  ScanHint.blurry: tr('Biraz uzaklaştırın.', 'Move a little farther away.'),
+  ScanHint.glare: tr(
+    'Işık yansıyor, ürünü hafifçe eğin.',
+    'Light is reflecting, tilt the product slightly.',
+  ),
+  ScanHint.turn: tr('Ürünü yavaşça çevirin.', 'Turn the product slowly.'),
+  ScanHint.backSide: tr(
+    'Barkod genelde alt veya arka yüzdedir.',
+    'The barcode is usually on the bottom or back.',
+  ),
 };
 
 /// Spoken when the scan budget ran out; the OCR reading follows.
-const String kScanNotFoundSpeech = 'Barkod bulunamadı.';
+String get kScanNotFoundSpeech =>
+    tr('Barkod bulunamadı.', 'Barcode not found.');
 
 /// Short code of a hint for developer logs (never the text).
 String scanHintCode(ScanHint hint) => switch (hint) {

@@ -39,10 +39,14 @@ void main() {
 
   test('mock environment uses the mock port and is always configured', () {
     final mock = ProviderContainer(
-      overrides: [appEnvironmentProvider.overrideWithValue(AppEnvironment.mock)],
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+      ],
     );
     final phone = ProviderContainer(
-      overrides: [appEnvironmentProvider.overrideWithValue(AppEnvironment.phone)],
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
+      ],
     );
     addTearDown(mock.dispose);
     addTearDown(phone.dispose);
