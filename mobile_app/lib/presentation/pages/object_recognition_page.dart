@@ -18,6 +18,7 @@ import '../widgets/search_selector.dart';
 import '../widgets/device_extras.dart';
 import '../widgets/live_vision_panel.dart';
 import '../widgets/section_header.dart';
+import '../../domain/localization/app_language.dart';
 
 /// One row of the result list: name and confidence. Direction is not in the
 /// recognition record (only the glasses' ToF sides are), so it is not shown.
@@ -77,18 +78,24 @@ class ObjectRecognitionPage extends ConsumerWidget {
     const formatter = ObstacleAnnouncementFormatter();
     final distances = <String>[
       if (object?.tofLeftMm != null)
-        'solda ${formatter.distanceText(object!.tofLeftMm!)}',
+        tr(
+          'solda ${formatter.distanceText(object!.tofLeftMm!)}',
+          'left ${formatter.distanceText(object.tofLeftMm!)}',
+        ),
       if (object?.tofRightMm != null)
-        'sağda ${formatter.distanceText(object!.tofRightMm!)}',
+        tr(
+          'sağda ${formatter.distanceText(object!.tofRightMm!)}',
+          'right ${formatter.distanceText(object.tofRightMm!)}',
+        ),
     ];
     final progress = analysing
-        ? 'Analiz ediliyor…'
+        ? tr('Analiz ediliyor…', 'Analyzing…')
         : speaking
-        ? 'Sonuç okunuyor…'
+        ? tr('Sonuç okunuyor…', 'Reading the result…')
         : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Nesne tanıma')),
+      appBar: AppBar(title: Text(tr('Nesne tanıma', 'Object recognition'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -100,13 +107,22 @@ class ObjectRecognitionPage extends ConsumerWidget {
               if (!isDevice) ...[
                 const StartAssistantButton(),
                 BigButton(
-                  label: 'Nesne tanı',
+                  label: tr('Nesne tanı', 'Recognize objects'),
                   icon: Icons.center_focus_strong,
                   semanticsLabel: !running
-                      ? 'Nesne tanı. Önce asistanı başlatın.'
+                      ? tr(
+                          'Nesne tanı. Önce asistanı başlatın.',
+                          'Recognize objects. Start the assistant first.',
+                        )
                       : analysing
-                      ? 'Nesne tanı. Analiz sürüyor, lütfen bekleyin.'
-                      : 'Nesne tanı. Kameradaki nesneleri bulur ve sesli söyler.',
+                      ? tr(
+                          'Nesne tanı. Analiz sürüyor, lütfen bekleyin.',
+                          'Recognize objects. Analysis in progress, please wait.',
+                        )
+                      : tr(
+                          'Nesne tanı. Kameradaki nesneleri bulur ve sesli söyler.',
+                          'Recognize objects. Finds the objects in front of the camera and says them aloud.',
+                        ),
                   onPressed: running && !analysing
                       ? () => ref
                             .read(recognitionControllerProvider)
@@ -152,8 +168,14 @@ class ObjectRecognitionPage extends ConsumerWidget {
               Semantics(
                 container: true,
                 label: rows.isEmpty
-                    ? 'Sonuçlar. Henüz sonuç yok.'
-                    : 'Sonuçlar. ${[for (final r in rows) '${r.name}, yüzde ${r.percent}', ...distances].join('. ')}',
+                    ? tr(
+                        'Sonuçlar. Henüz sonuç yok.',
+                        'Results. No results yet.',
+                      )
+                    : tr(
+                        'Sonuçlar. ${[for (final r in rows) '${r.name}, yüzde ${r.percent}', ...distances].join('. ')}',
+                        'Results. ${[for (final r in rows) '${r.name}, ${r.percent} percent', ...distances].join('. ')}',
+                      ),
                 child: ExcludeSemantics(
                   child: Card(
                     child: Padding(
@@ -163,23 +185,29 @@ class ObjectRecognitionPage extends ConsumerWidget {
                         children: [
                           SectionHeader(
                             icon: Icons.checklist,
-                            title: 'Sonuçlar',
+                            title: tr('Sonuçlar', 'Results'),
                           ),
                           const SizedBox(height: 8),
                           if (rows.isEmpty)
-                            Text('Henüz sonuç yok.', style: theme.bodyLarge)
+                            Text(
+                              tr('Henüz sonuç yok.', 'No results yet.'),
+                              style: theme.bodyLarge,
+                            )
                           else
                             for (final r in rows)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Text(
-                                  '${r.name} · %${r.percent}',
+                                  '${r.name} · ${percentText(r.percent)}',
                                   style: theme.bodyLarge,
                                 ),
                               ),
                           if (distances.isNotEmpty)
                             Text(
-                              'Mesafe: ${distances.join(' · ')}',
+                              tr(
+                                'Mesafe: ${distances.join(' · ')}',
+                                'Distance: ${distances.join(' · ')}',
+                              ),
                               style: theme.bodyLarge,
                             ),
                         ],
@@ -190,10 +218,13 @@ class ObjectRecognitionPage extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               BigButton(
-                label: 'SON SONUCU TEKRARLA',
+                label: tr('SON SONUCU TEKRARLA', 'REPEAT LAST RESULT'),
                 secondary: true,
                 icon: Icons.replay,
-                semanticsLabel: 'Son sonucu tekrarla.',
+                semanticsLabel: tr(
+                  'Son sonucu tekrarla.',
+                  'Repeat the last result.',
+                ),
                 onPressed: object == null
                     ? null
                     : () => ref

@@ -95,9 +95,7 @@ void main() {
 
     expect(texts.any((t) => t.toLowerCase().contains('doğrula')), isFalse);
     expect(
-      screenReaderStops(
-        tester,
-      ).any((l) => l.toLowerCase().contains('doğrula')),
+      screenReaderStops(tester).any((l) => l.toLowerCase().contains('doğrula')),
       isFalse,
     );
 

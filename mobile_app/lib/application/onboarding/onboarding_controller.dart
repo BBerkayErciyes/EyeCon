@@ -11,33 +11,44 @@ import '../../domain/services/wifi_credentials.dart';
 import '../settings/device_pairing_controller.dart';
 import '../settings/user_settings_controller.dart';
 import '../speech/announcement_keys.dart';
+import '../../domain/localization/app_language.dart';
 
 enum OnboardingStep { welcome, permissions, battery, glasses, finish }
 
 /// Her adımın girişte sesli okunan açıklaması (görme engelli kullanıcı için
 /// ekran okuyucudan bağımsız, aynı metin ekranda da gösterilir).
-const Map<OnboardingStep, String> onboardingExplanations = {
-  OnboardingStep.welcome:
-      'EyeCon kurulumuna hoş geldiniz. Dört kısa adım var: izinler, pil ayarı, '
-      'gözlük eşleştirme ve bitiş. Her adımda Devam ya da Atla düğmesine '
-      'dokunabilirsiniz.',
-  OnboardingStep.permissions:
-      'Birinci adım: izinler. Kamera izni, çevrenizi görebilmek için gerekir. '
-      'Bildirim izni, ekran kapalıyken uygulamanın çalıştığını göstermek için '
-      'gerekir. Devam düğmesine dokununca sistem izin pencereleri açılır; her '
-      'birinde İzin ver düğmesine dokunun.',
-  OnboardingStep.battery:
-      'İkinci adım: pil ayarı. Telefon, uygulamayı arka planda durdurabilir; '
-      'bu durumda ekran kapalıyken engel uyarıları ve acil durum araması '
-      'çalışmaz. Devam düğmesine dokununca açılan pencerede İzin ver '
-      'seçeneğini seçerek pil kısıtlamasını kaldırın.',
-  OnboardingStep.glasses:
-      'Üçüncü adım: gözlük eşleştirme. Gözlüğün Wi-Fi ağ adını ve parolasını '
-      'girin. Gözlüğünüz yoksa ya da şimdi eşleştirmek istemiyorsanız Atla '
-      'düğmesine dokunun; sonra Ayarlar bölümünden ekleyebilirsiniz.',
-  OnboardingStep.finish:
-      'Kurulum tamamlandı. Asistanı başlatmak için ana ekrandaki Başlat '
-      'düğmesine dokunun.',
+Map<OnboardingStep, String> get onboardingExplanations => {
+  OnboardingStep.welcome: tr(
+    'EyeCon kurulumuna hoş geldiniz. Dört kısa adım var: izinler, pil ayarı, '
+        'gözlük eşleştirme ve bitiş. Her adımda Devam ya da Atla düğmesine '
+        'dokunabilirsiniz.',
+    'Welcome to EyeCon setup. There are four short steps: permissions, battery setting, pairing the glasses and finish. On each step you can tap Continue or Skip.',
+  ),
+  OnboardingStep.permissions: tr(
+    'Birinci adım: izinler. Kamera izni, çevrenizi görebilmek için gerekir. '
+        'Bildirim izni, ekran kapalıyken uygulamanın çalıştığını göstermek için '
+        'gerekir. Devam düğmesine dokununca sistem izin pencereleri açılır; her '
+        'birinde İzin ver düğmesine dokunun.',
+    'Step one: permissions. Camera permission is needed to see your surroundings. Notification permission shows that the app is running while the screen is off. When you tap Continue, system permission windows open; tap Allow in each one.',
+  ),
+  OnboardingStep.battery: tr(
+    'İkinci adım: pil ayarı. Telefon, uygulamayı arka planda durdurabilir; '
+        'bu durumda ekran kapalıyken engel uyarıları ve acil durum araması '
+        'çalışmaz. Devam düğmesine dokununca açılan pencerede İzin ver '
+        'seçeneğini seçerek pil kısıtlamasını kaldırın.',
+    'Step two: battery setting. The phone may stop the app in the background; then obstacle warnings and emergency calls do not work with the screen off. Tap Continue, then choose Allow in the window to remove the battery restriction.',
+  ),
+  OnboardingStep.glasses: tr(
+    'Üçüncü adım: gözlük eşleştirme. Gözlüğün Wi-Fi ağ adını ve parolasını '
+        'girin. Gözlüğünüz yoksa ya da şimdi eşleştirmek istemiyorsanız Atla '
+        'düğmesine dokunun; sonra Ayarlar bölümünden ekleyebilirsiniz.',
+    'Step three: pairing the glasses. Enter the Wi-Fi name and password of the glasses. If you have no glasses or do not want to pair now, tap Skip; you can add them later in Settings.',
+  ),
+  OnboardingStep.finish: tr(
+    'Kurulum tamamlandı. Asistanı başlatmak için ana ekrandaki Başlat '
+        'düğmesine dokunun.',
+    'Setup is complete. To start the assistant, tap Start on the home screen.',
+  ),
 };
 
 class OnboardingState {
@@ -85,7 +96,8 @@ class OnboardingState {
 /// işaretlenir; kurulum bir daha kendiliğinden açılmaz. Atlanan adımlar
 /// Ayarlar'dan sonra yapılabilir.
 class OnboardingController extends Notifier<OnboardingState> {
-  static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
+  static String get saveFailedMessage =>
+      tr('Kaydedilemedi. Tekrar deneyin.', 'Could not save. Please try again.');
 
   @override
   OnboardingState build() => const OnboardingState();
@@ -144,22 +156,36 @@ class OnboardingController extends Notifier<OnboardingState> {
     final problems = [
       if (!camera)
         cameraBlocked
-            ? 'Kamera izni verilmedi; asistan görüntü alamaz. Sistem artık '
-                  'izin sormayacak; Ayarları aç düğmesine dokunup izni verin.'
-            : 'Kamera izni verilmedi; asistan görüntü alamaz. İzni telefon '
-                  'ayarlarından açabilirsiniz.',
+            ? tr(
+                'Kamera izni verilmedi; asistan görüntü alamaz. Sistem artık '
+                    'izin sormayacak; Ayarları aç düğmesine dokunup izni verin.',
+                'Camera permission was not granted; the assistant cannot see. The system will not ask again; tap Open settings and grant it.',
+              )
+            : tr(
+                'Kamera izni verilmedi; asistan görüntü alamaz. İzni telefon '
+                    'ayarlarından açabilirsiniz.',
+                'Camera permission was not granted; the assistant cannot see. You can grant it in the phone settings.',
+              ),
       if (!notifications)
         notificationsBlocked
-            ? 'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
-                  'bildirim görünmez. İzin için Ayarları aç düğmesine dokunun.'
-            : 'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
-                  'bildirim görünmez.',
+            ? tr(
+                'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
+                    'bildirim görünmez. İzin için Ayarları aç düğmesine dokunun.',
+                'Notification permission was not granted; the app still works in the background but shows no notification. To allow it, tap Open settings.',
+              )
+            : tr(
+                'Bildirim izni verilmedi; uygulama arka planda yine çalışır ama '
+                    'bildirim görünmez.',
+                'Notification permission was not granted; the app still works in the background but shows no notification.',
+              ),
     ];
 
     state = state.copyWith(busy: false);
 
     _advance(
-      problems.isEmpty ? 'İzinler tamam.' : problems.join(' '),
+      problems.isEmpty
+          ? tr('İzinler tamam.', 'Permissions are set.')
+          : problems.join(' '),
       offerSettings: cameraBlocked || notificationsBlocked,
     );
   }
@@ -187,9 +213,12 @@ class OnboardingController extends Notifier<OnboardingState> {
 
     _advance(
       status == BatteryOptimization.restricted
-          ? 'Pil kısıtlaması kaldırılmadı. Ekran kapalıyken uygulama durabilir; '
-                'telefon ayarlarından pil kısıtlamasını kaldırabilirsiniz.'
-          : 'Pil ayarı tamam.',
+          ? tr(
+              'Pil kısıtlaması kaldırılmadı. Ekran kapalıyken uygulama durabilir; '
+                  'telefon ayarlarından pil kısıtlamasını kaldırabilirsiniz.',
+              'The battery restriction was not removed. The app may stop with the screen off; you can remove the restriction in the phone settings.',
+            )
+          : tr('Pil ayarı tamam.', 'Battery setting done.'),
     );
   }
 
@@ -228,7 +257,7 @@ class OnboardingController extends Notifier<OnboardingState> {
       return message;
     }
 
-    _advance('Gözlük kaydedildi.');
+    _advance(tr('Gözlük kaydedildi.', 'Glasses saved.'));
 
     return null;
   }

@@ -13,6 +13,7 @@ import '../../domain/services/obstacle_announcement_formatter.dart';
 import '../capture/capture_frame.dart';
 import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
+import '../../domain/localization/app_language.dart';
 
 /// "Tanı" (tek basış): o anki kareyi yakalar, nesneleri bulur, özetini sesli
 /// okur ve `RecognitionResult` olarak kaydeder.
@@ -87,7 +88,9 @@ class RecognitionController {
       final result = await _detector.detect(frame.jpegBytes);
 
       if (result == null) {
-        _say('Analiz meşgul, tekrar deneyin.');
+        _say(
+          tr('Analiz meşgul, tekrar deneyin.', 'Analysis is busy, try again.'),
+        );
         return;
       }
 
@@ -103,11 +106,11 @@ class RecognitionController {
         latency: _clock().difference(started),
       );
     } on TimeoutException {
-      _say('Kamera karesi alınamadı.');
+      _say(tr('Kamera karesi alınamadı.', 'Could not get a camera frame.'));
     } on StateError {
-      _say('Önce asistanı başlatın.');
+      _say(tr('Önce asistanı başlatın.', 'Start the assistant first.'));
     } catch (_) {
-      _say('Tanıma başarısız oldu.');
+      _say(tr('Tanıma başarısız oldu.', 'Recognition failed.'));
     } finally {
       _setBusy(false);
     }
@@ -124,22 +127,29 @@ class RecognitionController {
       final label = _formatter.labelForClass(detection.className);
 
       counts.update(
-        hedged ? 'muhtemelen $label' : label,
+        hedged ? tr('muhtemelen $label', 'probably $label') : label,
         (n) => n + 1,
         ifAbsent: () => 1,
       );
     }
 
-    if (counts.isEmpty) return 'Tanınan bir şey yok.';
+    if (counts.isEmpty) {
+      return tr('Tanınan bir şey yok.', 'Nothing recognized.');
+    }
 
     final ordered = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final parts = [
       for (final entry in ordered.take(maxSpokenGroups))
-        entry.value == 1 ? entry.key : '${entry.value} ${entry.key}',
+        entry.value == 1
+            ? entry.key
+            : '${entry.value} ${L10n.isEnglish ? englishPlural(entry.key) : entry.key}',
     ];
 
-    return 'Görüntüde: ${parts.join(', ')}.';
+    return tr(
+      'Görüntüde: ${parts.join(', ')}.',
+      'In view: ${parts.join(', ')}.',
+    );
   }
 
   Future<void> _record({
@@ -191,4 +201,29 @@ class RecognitionController {
       ),
     );
   }
+}
+
+/// Plural of a COCO class name, possibly with a "probably " prefix.
+String englishPlural(String noun) {
+  if (noun.endsWith('person')) {
+    return '${noun.substring(0, noun.length - 'person'.length)}people';
+  }
+
+  if (noun.endsWith('knife')) {
+    return '${noun.substring(0, noun.length - 2)}ves';
+  }
+
+  if (noun.endsWith('mouse')) {
+    return '${noun.substring(0, noun.length - 'mouse'.length)}mice';
+  }
+
+  if (noun.endsWith('sheep') ||
+      noun.endsWith('skis') ||
+      noun.endsWith('scissors')) {
+    return noun;
+  }
+
+  final sibilant = ['s', 'ch', 'sh', 'x'].any(noun.endsWith);
+
+  return sibilant ? '${noun}es' : '${noun}s';
 }

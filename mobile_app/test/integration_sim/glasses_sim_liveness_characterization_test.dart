@@ -50,35 +50,38 @@ void main() {
     await toStop?.stop();
   });
 
-  test(
-    'characterization: documents current behaviour, not a requirement - '
-    'a healthy but silent connection is dropped and re-established',
-    () async {
-      // No ToF, no STATUS. The simulator pings every 150 ms and the phone answers
-      // (dart:io does it by itself); the transport is alive the whole time.
-      await begin({'tofIntervalMs': 0, 'statusIntervalMs': 0, 'pingIntervalMs': 150});
+  test('characterization: documents current behaviour, not a requirement - '
+      'a healthy but silent connection is dropped and re-established', () async {
+    // No ToF, no STATUS. The simulator pings every 150 ms and the phone answers
+    // (dart:io does it by itself); the transport is alive the whole time.
+    await begin({
+      'tofIntervalMs': 0,
+      'statusIntervalMs': 0,
+      'pingIntervalMs': 150,
+    });
 
-      final states = <DeviceConnectionState>[];
+    final states = <DeviceConnectionState>[];
 
-      rig.link.connectionStates.listen(states.add);
+    rig.link.connectionStates.listen(states.add);
 
-      await waitUntil(
-        () => rig.server.acceptedConnections >= 2 && rig.count('handshake_ok') >= 2,
-        what: 'drop and reconnect',
-      );
+    await waitUntil(
+      () =>
+          rig.server.acceptedConnections >= 2 && rig.count('handshake_ok') >= 2,
+      what: 'drop and reconnect',
+    );
 
-      expect(
-        states,
-        contains(DeviceConnectionState.listening),
-        reason: 'the phone declared the connection lost',
-      );
-      expect(
-        rig.events.where((e) => e == 'idle_timeout' || e == 'silent'),
-        isEmpty,
-        reason: 'the simulator saw nothing wrong: the transport was answering pings',
-      );
-    },
-  );
+    expect(
+      states,
+      contains(DeviceConnectionState.listening),
+      reason: 'the phone declared the connection lost',
+    );
+    expect(
+      rig.events.where((e) => e == 'idle_timeout' || e == 'silent'),
+      isEmpty,
+      reason:
+          'the simulator saw nothing wrong: the transport was answering pings',
+    );
+  });
 
   test(
     'characterization: documents current behaviour, not a requirement - '
@@ -102,17 +105,14 @@ void main() {
     },
   );
 
-  test(
-    'characterization: documents current behaviour, not a requirement - '
-    'the production limit is 12 s',
-    () {
-      // Constant only, no waiting. The 5 s dart:io ping is set inside
-      // connectDartIoWebSocket (ws_channel.dart) and cannot be read back here.
-      final link = WebSocketClientLink(connector: connectDartIoWebSocket);
+  test('characterization: documents current behaviour, not a requirement - '
+      'the production limit is 12 s', () {
+    // Constant only, no waiting. The 5 s dart:io ping is set inside
+    // connectDartIoWebSocket (ws_channel.dart) and cannot be read back here.
+    final link = WebSocketClientLink(connector: connectDartIoWebSocket);
 
-      addTearDown(link.dispose);
+    addTearDown(link.dispose);
 
-      expect(link.livenessTimeout, const Duration(seconds: 12));
-    },
-  );
+    expect(link.livenessTimeout, const Duration(seconds: 12));
+  });
 }

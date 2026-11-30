@@ -10,15 +10,16 @@ import '../../app/app_environment.dart';
 import '../widgets/activity_cards.dart';
 import '../widgets/analysis_card.dart';
 import '../widgets/read_text_section.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Pure: the status line under the title (null = nothing to say yet).
 String? textBarcodeStatus(TextReadingState state) {
-  if (state.isBusy) return 'Okunuyor…';
+  if (state.isBusy) return tr('Okunuyor…', 'Reading…');
 
   if (state.phase == TextReadingPhase.done && state.text.isNotEmpty) {
     return state.kind == RecognitionKind.barcode
-        ? 'Barkod bulundu'
-        : 'Basılı metin bulundu';
+        ? tr('Barkod bulundu', 'Barcode found')
+        : tr('Basılı metin bulundu', 'Printed text found');
   }
 
   return null;
@@ -92,7 +93,7 @@ class TextBarcodePage extends ConsumerWidget {
         : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Metin ve barkod')),
+      appBar: AppBar(title: Text(tr('Metin ve barkod', 'Text and barcode'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -130,14 +131,20 @@ class TextBarcodePage extends ConsumerWidget {
               else if (!reading.isBusy)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text('Henüz okuma yok.', style: theme.bodyLarge),
+                  child: Text(
+                    tr('Henüz okuma yok.', 'Nothing read yet.'),
+                    style: theme.bodyLarge,
+                  ),
                 ),
               if (!isDevice &&
                   reading.text.isEmpty &&
                   reading.message == null &&
                   !reading.isBusy)
                 Text(
-                  "Asistanı başlatıp Metin oku'ya basın.",
+                  tr(
+                    "Asistanı başlatıp Metin oku'ya basın.",
+                    'Start the assistant, then press Read text.',
+                  ),
                   style: theme.bodyLarge,
                 ),
               if (speaking && reading.text.isNotEmpty)
@@ -145,7 +152,10 @@ class TextBarcodePage extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: Text(
-                      'Sesli okunuyor · %${(progress * 100).round()}',
+                      tr(
+                        'Sesli okunuyor · %${(progress * 100).round()}',
+                        'Reading aloud · ${(progress * 100).round()}%',
+                      ),
                       style: theme.bodyLarge,
                     ),
                   ),

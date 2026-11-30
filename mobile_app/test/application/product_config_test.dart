@@ -29,7 +29,9 @@ void main() {
 
   test('the default contact define is the placeholder (build without it)', () {
     final container = ProviderContainer(
-      overrides: [appEnvironmentProvider.overrideWithValue(AppEnvironment.phone)],
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
+      ],
     );
     addTearDown(container.dispose);
 
@@ -45,7 +47,9 @@ void main() {
       ],
     );
     final mock = ProviderContainer(
-      overrides: [appEnvironmentProvider.overrideWithValue(AppEnvironment.mock)],
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+      ],
     );
     addTearDown(withContact.dispose);
     addTearDown(mock.dispose);
@@ -55,7 +59,10 @@ void main() {
   });
 
   test('user agent carries the configured contact', () {
-    expect(eyeconUserAgent('1.0.0', 'team@example.org'), 'EyeCon/1.0.0 (team@example.org)');
+    expect(
+      eyeconUserAgent('1.0.0', 'team@example.org'),
+      'EyeCon/1.0.0 (team@example.org)',
+    );
   });
 
   test('not configured: switch on but the port is never called', () async {
@@ -80,7 +87,10 @@ void main() {
     );
 
     expect(controller.isActive, isTrue);
-    expect(await controller.speechFor('8690000000011'), 'Ürün veritabanında yok.');
+    expect(
+      await controller.speechFor('8690000000011'),
+      'Ürün veritabanında yok.',
+    );
     expect(port.calls, 1);
   });
 }

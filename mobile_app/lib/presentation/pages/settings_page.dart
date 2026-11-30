@@ -121,7 +121,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final pairing = ref.watch(devicePairingControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ayarlar')),
+      appBar: AppBar(title: Text(tr('Ayarlar', 'Settings'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -133,15 +133,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle(context, 'Ses ve titreşim'),
+                  _sectionTitle(
+                    context,
+                    tr('Ses ve titreşim', 'Sound and vibration'),
+                  ),
                   _SliderTile(
-                    label: 'Konuşma hızı',
+                    label: tr('Konuşma hızı', 'Speech speed'),
                     value: _rate ?? settings.ttsRate,
                     min: UserSettingsController.minRate,
                     max: UserSettingsController.maxRate,
                     divisions: 14,
-                    display: (v) => '%${(v * 100).round()}',
-                    spoken: (v) => 'yüzde ${(v * 100).round()}',
+                    display: (v) => percentText((v * 100).round()),
+                    spoken: (v) => tr(
+                      'yüzde ${(v * 100).round()}',
+                      '${(v * 100).round()} percent',
+                    ),
                     onChanged: (v) => setState(() => _rate = v),
                     onChangeEnd: (v) async {
                       await _controller.setSpeechRate(v);
@@ -152,13 +158,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
             _SliderTile(
-              label: 'Ses düzeyi',
+              label: tr('Ses düzeyi', 'Volume'),
               value: _volume ?? settings.ttsVolume,
               min: 0,
               max: 1,
               divisions: 10,
-              display: (v) => '%${(v * 100).round()}',
-              spoken: (v) => 'yüzde ${(v * 100).round()}',
+              display: (v) => percentText((v * 100).round()),
+              spoken: (v) => tr(
+                'yüzde ${(v * 100).round()}',
+                '${(v * 100).round()} percent',
+              ),
               onChanged: (v) => setState(() => _volume = v),
               onChangeEnd: (v) async {
                 await _controller.setVolume(v);
@@ -166,13 +175,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               },
             ),
             _SliderTile(
-              label: 'Titreşim şiddeti',
+              label: tr('Titreşim şiddeti', 'Vibration strength'),
               value: _haptic ?? settings.hapticIntensity.toDouble(),
               min: UserSettingsController.minHaptic.toDouble(),
               max: UserSettingsController.maxHaptic.toDouble(),
               divisions: 9,
-              display: (v) => '%${v.round()}',
-              spoken: (v) => 'yüzde ${v.round()}',
+              display: (v) => percentText(v.round()),
+              spoken: (v) => tr('yüzde ${v.round()}', '${v.round()} percent'),
               onChanged: (v) => setState(() => _haptic = v),
               onChangeEnd: (v) async {
                 await _controller.setHapticIntensity(v.round());
@@ -183,20 +192,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             OutlinedButton.icon(
               onPressed: _controller.previewSpeech,
               icon: const Icon(Icons.volume_up),
-              label: const Text('Örnek konuş'),
+              label: Text(tr('Örnek konuş', 'Play sample')),
             ),
             const SizedBox(height: 24),
             MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle(context, 'Görünüm'),
+                  _sectionTitle(context, tr('Görünüm', 'Appearance')),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Yüksek karşıtlık'),
-                    subtitle: const Text(
-                      'Renkleri daha belirgin yapar. Kapalıyken telefonun '
-                      'yüksek karşıtlık ayarını izler.',
+                    title: Text(tr('Yüksek karşıtlık', 'High contrast')),
+                    subtitle: Text(
+                      tr(
+                        'Renkleri daha belirgin yapar. Kapalıyken telefonun '
+                            'yüksek karşıtlık ayarını izler.',
+                        'Makes colors stronger. When off, follows the phone\'s high contrast setting.',
+                      ),
                     ),
                     // Kullanıcı seçmediyse sistem ayarı gösterilir.
                     value:
@@ -208,18 +220,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
             const SizedBox(height: 24),
-            _sectionTitle(context, 'Çalışma modu'),
+            _sectionTitle(context, tr('Çalışma modu', 'Operating mode')),
             const ModeSelector(),
             const SizedBox(height: 16),
             MergeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle(context, 'Gözlük'),
+                  _sectionTitle(context, tr('Gözlük', 'Glasses')),
                   Text(
-                    'Gözlüğün Wi-Fi ağ adı (EyeCon-XXXX) ve parolası. Gözlüğün '
-                    'üzerindeki etikette yazar. Parola yalnızca telefonun güvenli '
-                    'deposunda saklanır.',
+                    tr(
+                      'Gözlüğün Wi-Fi ağ adı (EyeCon-XXXX) ve parolası. Gözlüğün '
+                          'üzerindeki etikette yazar. Parola yalnızca telefonun güvenli '
+                          'deposunda saklanır.',
+                      'The Wi-Fi name (EyeCon-XXXX) and password of the glasses. They are on the label on the glasses. The password is kept only in the phone\'s secure storage.',
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -231,7 +246,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               textInputAction: TextInputAction.next,
               autocorrect: false,
               decoration: InputDecoration(
-                labelText: 'Gözlük ağ adı (SSID)',
+                labelText: tr(
+                  'Gözlük ağ adı (SSID)',
+                  'Glasses network name (SSID)',
+                ),
                 hintText: 'EyeCon-A1B2',
                 errorText: _ssidError,
                 border: const OutlineInputBorder(),
@@ -247,9 +265,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               autocorrect: false,
               enableSuggestions: false,
               decoration: InputDecoration(
-                labelText: 'Gözlük Wi-Fi parolası',
+                labelText: tr(
+                  'Gözlük Wi-Fi parolası',
+                  'Glasses Wi-Fi password',
+                ),
                 helperText: pairing.hasPassphrase
-                    ? 'Kayıtlı parola gizli tutuluyor.'
+                    ? tr(
+                        'Kayıtlı parola gizli tutuluyor.',
+                        'The saved password is hidden.',
+                      )
                     : null,
                 errorText: _passphraseError,
                 border: const OutlineInputBorder(),
@@ -265,8 +289,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               liveRegion: true,
               child: Text(
                 pairing.isPaired
-                    ? 'Kayıtlı gözlük: ${pairing.ssid}'
-                    : 'Gözlük tanımlı değil. Gözlükle bağlanmak için bilgileri girin.',
+                    ? tr(
+                        'Kayıtlı gözlük: ${pairing.ssid}',
+                        'Saved glasses: ${pairing.ssid}',
+                      )
+                    : tr(
+                        'Gözlük tanımlı değil. Gözlükle bağlanmak için bilgileri girin.',
+                        'No glasses set up. Enter the details to connect to your glasses.',
+                      ),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
@@ -277,10 +307,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             const SizedBox(height: 12),
             BigButton(
-              label: 'Gözlüğü kaydet',
+              label: tr('Gözlüğü kaydet', 'Save glasses'),
               icon: Icons.wifi,
-              semanticsLabel:
-                  'Gözlüğün ağ adını ve parolasını kaydet. Başlat\'a basınca bu ağa bağlanılır.',
+              semanticsLabel: tr(
+                'Gözlüğün ağ adını ve parolasını kaydet. Başlat\'a basınca bu ağa bağlanılır.',
+                'Save the network name and password of the glasses. The phone joins this network when you press Start.',
+              ),
               onPressed: _savePairing,
             ),
             if (pairing.isPaired) ...[
@@ -288,7 +320,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               OutlinedButton.icon(
                 onPressed: _deletePairing,
                 icon: const Icon(Icons.link_off),
-                label: const Text('Gözlüğü sil'),
+                label: Text(tr('Gözlüğü sil', 'Delete glasses')),
               ),
             ],
             const SizedBox(height: 24),
@@ -296,10 +328,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle(context, 'Acil durum kişisi'),
+                  _sectionTitle(
+                    context,
+                    tr('Acil durum kişisi', 'Emergency contact'),
+                  ),
                   Text(
-                    'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
-                    'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
+                    tr(
+                      'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
+                          'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
+                      'SOS (hold for 5 seconds) calls this person. On Android the call starts without confirmation; on iPhone you confirm it on the call screen.',
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -309,8 +347,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             TextField(
               controller: _name,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Kişi adı',
+              decoration: InputDecoration(
+                labelText: tr('Kişi adı', 'Contact name'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -319,7 +357,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               controller: _number,
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
-                labelText: 'Telefon numarası',
+                labelText: tr('Telefon numarası', 'Phone number'),
                 hintText: '+90 555 111 22 33',
                 errorText: _numberError,
                 border: const OutlineInputBorder(),
@@ -338,20 +376,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     liveRegion: true,
                     child: Text(
                       settings.hasVerifiedContact
-                          ? 'Onaylandı: '
-                                '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
-                                ', ${settings.emergencyNumber}'
-                          : 'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
+                          ? tr(
+                              'Onaylandı: '
+                                  '${settings.emergencyName.isEmpty ? 'Acil durum kişisi' : settings.emergencyName}'
+                                  ', ${settings.emergencyNumber}',
+                              'Confirmed: ${settings.emergencyName.isEmpty ? 'Emergency contact' : settings.emergencyName}, ${settings.emergencyNumber}',
+                            )
+                          : tr(
+                              'Acil durum kişisi tanımlı değil. SOS arama yapamaz.',
+                              'No emergency contact set. SOS cannot call.',
+                            ),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
                   const _CallPermissionNotice(),
                   const SizedBox(height: 12),
                   BigButton(
-                    label: 'Kaydet ve onayla',
+                    label: tr('Kaydet ve onayla', 'Save and confirm'),
                     icon: Icons.verified_user,
-                    semanticsLabel:
-                        'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
+                    semanticsLabel: tr(
+                      'Acil durum kişisini kaydet ve onayla. SOS bu numarayı arar.',
+                      'Save and confirm the emergency contact. SOS calls this number.',
+                    ),
                     onPressed: _saveContact,
                   ),
                 ],
@@ -362,13 +408,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               OutlinedButton.icon(
                 onPressed: _deleteContact,
                 icon: const Icon(Icons.delete_outline),
-                label: const Text('Kişiyi sil'),
+                label: Text(tr('Kişiyi sil', 'Delete contact')),
               ),
             ],
             const SizedBox(height: 24),
             // Wireframe UI-05 footer.
-            const Text(
-              'Bir kez ayarlanır; ekran okuyuculu kullanıcı ya da bir yardımcı tarafından.',
+            Text(
+              tr(
+                'Bir kez ayarlanır; ekran okuyuculu kullanıcı ya da bir yardımcı tarafından.',
+                'Set up once, by a screen reader user or a helper.',
+              ),
             ),
             const SizedBox(height: 24),
             _productSection(context, settings),
@@ -380,10 +429,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle(context, 'Kurulum'),
+                  _sectionTitle(context, tr('Kurulum', 'Setup')),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.replay),
-                    label: const Text('Kurulumu yeniden çalıştır'),
+                    label: Text(
+                      tr('Kurulumu yeniden çalıştır', 'Run setup again'),
+                    ),
                     onPressed: () async {
                       final navigator = Navigator.of(context);
 
@@ -415,17 +466,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sectionTitle(context, 'Ürün bilgisi'),
+              _sectionTitle(context, tr('Ürün bilgisi', 'Product information')),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Ürün bilgisi sorgusu'),
+                title: Text(
+                  tr('Ürün bilgisi sorgusu', 'Product information lookup'),
+                ),
                 subtitle: Text(
                   configured
-                      ? 'Barkod okununca ürün adını ve alerjen bilgisini '
-                            'söyler. İnternet gerekir; barkod numarası Open '
-                            'Food Facts\'e gönderilir.'
-                      : 'İletişim adresi yapılandırılmadı. Bu özellik '
-                            'kullanılamıyor.',
+                      ? tr(
+                          'Barkod okununca ürün adını ve alerjen bilgisini '
+                              'söyler. İnternet gerekir; barkod numarası Open '
+                              'Food Facts\'e gönderilir.',
+                          'When a barcode is read, says the product name and allergen information. Needs internet; the barcode number is sent to Open Food Facts.',
+                        )
+                      : tr(
+                          'İletişim adresi yapılandırılmadı. Bu özellik '
+                              'kullanılamıyor.',
+                          'No contact address is configured. This feature cannot be used.',
+                        ),
                 ),
                 value: configured && settings.productLookupEnabled,
                 onChanged: configured ? _toggleProductLookup : null,
@@ -436,11 +495,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           minVerticalPadding: 12,
-          title: const Text('Alerjenlerim'),
+          title: Text(tr('Alerjenlerim', 'My allergens')),
           subtitle: Text(
             settings.allergenProfile.isEmpty
-                ? 'Seçili alerjen yok'
-                : '${settings.allergenProfile.length} alerjen seçili',
+                ? tr('Seçili alerjen yok', 'No allergens selected')
+                : tr(
+                    '${settings.allergenProfile.length} alerjen seçili',
+                    '${settings.allergenProfile.length} allergens selected',
+                  ),
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
@@ -452,8 +514,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
-            'Ürün verisi: Open Food Facts (openfoodfacts.org), ODbL '
-            'lisansı; içerik CC BY-SA. Veri topluluk kaynaklıdır.',
+            tr(
+              'Ürün verisi: Open Food Facts (openfoodfacts.org), ODbL '
+                  'lisansı; içerik CC BY-SA. Veri topluluk kaynaklıdır.',
+              'Product data: Open Food Facts (openfoodfacts.org), ODbL license; content CC BY-SA. The data is community sourced.',
+            ),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
@@ -472,20 +537,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Ürün bilgisi sorgusu'),
-        content: const Text(
-          'Barkod numarası Open Food Facts\'e gönderilir. Kişisel veri '
-          'gönderilmez. İnternet gerekir. Veri topluluk kaynaklıdır.',
+        title: Text(tr('Ürün bilgisi sorgusu', 'Product information lookup')),
+        content: Text(
+          tr(
+            'Barkod numarası Open Food Facts\'e gönderilir. Kişisel veri '
+                'gönderilmez. İnternet gerekir. Veri topluluk kaynaklıdır.',
+            'The barcode number is sent to Open Food Facts. No personal data is sent. Needs internet. The data is community sourced.',
+          ),
         ),
         actions: [
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(tr('Vazgeç', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Aç'),
+            child: Text(tr('Aç', 'Turn on')),
           ),
         ],
       ),
@@ -508,7 +576,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
-            'Sürüm $appVersion',
+            tr('Sürüm $appVersion', 'Version $appVersion'),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
@@ -522,7 +590,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         if (visible)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Geliştirici seçenekleri'),
+            title: Text(tr('Geliştirici seçenekleri', 'Developer options')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const DiagnosticsPage()),
@@ -583,7 +651,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               height: 24,
               margin: const EdgeInsets.only(right: 10),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
+                color: theme.colorScheme.primary,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -604,10 +672,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Future<void> _deleteContact() async {
     final ok = await confirmDelete(
       context,
-      title: 'Acil durum kişisi silinsin mi?',
-      message:
-          'Kişi silinirse SOS arama yapamaz. Yeni bir kişi kaydedene kadar '
-          'acil durum araması çalışmaz.',
+      title: tr(
+        'Acil durum kişisi silinsin mi?',
+        'Delete the emergency contact?',
+      ),
+      message: tr(
+        'Kişi silinirse SOS arama yapamaz. Yeni bir kişi kaydedene kadar '
+            'acil durum araması çalışmaz.',
+        'If you delete the contact, SOS cannot call. Emergency calling stays off until you save a new contact.',
+      ),
     );
 
     if (ok) await _controller.clearEmergencyContact();
@@ -616,10 +689,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Future<void> _deletePairing() async {
     final ok = await confirmDelete(
       context,
-      title: 'Gözlük silinsin mi?',
-      message:
-          'Kayıtlı gözlük ağı ve parolası bu telefondan silinir. Yeniden '
-          'bağlanmak için ağ adını ve parolayı tekrar girmeniz gerekir.',
+      title: tr('Gözlük silinsin mi?', 'Delete the glasses?'),
+      message: tr(
+        'Kayıtlı gözlük ağı ve parolası bu telefondan silinir. Yeniden '
+            'bağlanmak için ağ adını ve parolayı tekrar girmeniz gerekir.',
+        'The saved glasses network and password are removed from this phone. To reconnect you must enter both again.',
+      ),
     );
 
     if (!ok) return;
@@ -639,15 +714,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     setState(() {
       _ssidError = switch (errors.ssid) {
-        WifiCredentialError.emptySsid => 'Gözlüğün ağ adını girin.',
-        WifiCredentialError.ssidTooLong => 'Ağ adı en fazla 32 bayt olabilir.',
+        WifiCredentialError.emptySsid => tr(
+          'Gözlüğün ağ adını girin.',
+          'Enter the network name of the glasses.',
+        ),
+        WifiCredentialError.ssidTooLong => tr(
+          'Ağ adı en fazla 32 bayt olabilir.',
+          'The network name can be at most 32 bytes.',
+        ),
         _ => null,
       };
       _passphraseError = switch (errors.passphrase) {
-        WifiCredentialError.passphraseLength =>
+        WifiCredentialError.passphraseLength => tr(
           'Parola 8 ile 63 karakter arasında olmalı.',
-        WifiCredentialError.passphraseCharacters =>
+          'The password must be 8 to 63 characters.',
+        ),
+        WifiCredentialError.passphraseCharacters => tr(
           'Parola yalnızca ASCII karakterler içerebilir.',
+          'The password can contain ASCII characters only.',
+        ),
         _ => null,
       };
     });
@@ -665,11 +750,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       builder: (context) => AlertDialog(
         // Names the dialog route, so a screen reader announces the title when
         // it opens (the default is a generic "Alert").
-        semanticLabel: 'Kişi kaydedilsin mi?',
-        title: const Text('Kişi kaydedilsin mi?'),
+        semanticLabel: tr('Kişi kaydedilsin mi?', 'Save this contact?'),
+        title: Text(tr('Kişi kaydedilsin mi?', 'Save this contact?')),
         content: Text(
-          '${name.isEmpty ? 'Bu numara' : name} ($number) acil durum kişisi '
-          'olarak kaydedilecek. SOS gönderildiğinde aranacak.',
+          tr(
+            '${name.isEmpty ? 'Bu numara' : name} ($number) acil durum kişisi '
+                'olarak kaydedilecek. SOS gönderildiğinde aranacak.',
+            '${name.isEmpty ? 'This number' : name} ($number) will be saved as the emergency contact and called when SOS is sent.',
+          ),
         ),
         actions: [
           // Saving a person is persistent and privacy sensitive: the safe
@@ -677,11 +765,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Vazgeç'),
+            child: Text(tr('Vazgeç', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Evet, kaydet'),
+            child: Text(tr('Evet, kaydet', 'Yes, save')),
           ),
         ],
       ),
@@ -698,8 +786,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     setState(() {
       _numberError = switch (result) {
-        ContactSaveResult.invalidNumber =>
+        ContactSaveResult.invalidNumber => tr(
           'Geçerli bir telefon numarası girin.',
+          'Enter a valid phone number.',
+        ),
         ContactSaveResult.failed => UserSettingsController.saveFailedMessage,
         ContactSaveResult.saved => null,
       };
@@ -805,13 +895,20 @@ class _BackgroundSectionState extends ConsumerState<_BackgroundSection> {
   Widget build(BuildContext context) {
     final status = _status;
     final text = switch (status) {
-      BatteryOptimization.exempt =>
+      BatteryOptimization.exempt => tr(
         'Pil kısıtlaması kapalı. Ekran kapalıyken de çalışır.',
-      BatteryOptimization.notRequired => 'Bu telefonda ek pil ayarı gerekmez.',
-      BatteryOptimization.restricted =>
+        'Battery restriction is off. The app also works with the screen off.',
+      ),
+      BatteryOptimization.notRequired => tr(
+        'Bu telefonda ek pil ayarı gerekmez.',
+        'This phone needs no extra battery setting.',
+      ),
+      BatteryOptimization.restricted => tr(
         'Pil kısıtlaması açık. Ekran kapalıyken uygulama durabilir; '
             'kısıtlamayı kaldırmanız önerilir.',
-      null => 'Pil durumu okunuyor.',
+        'Battery restriction is on. The app may stop with the screen off; removing the restriction is recommended.',
+      ),
+      null => tr('Pil durumu okunuyor.', 'Reading battery status.'),
     };
 
     return Column(
@@ -822,7 +919,7 @@ class _BackgroundSectionState extends ConsumerState<_BackgroundSection> {
           child: Semantics(
             header: true,
             child: Text(
-              'Arka planda çalışma',
+              tr('Arka planda çalışma', 'Running in the background'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
@@ -833,7 +930,7 @@ class _BackgroundSectionState extends ConsumerState<_BackgroundSection> {
           OutlinedButton.icon(
             onPressed: _open,
             icon: const Icon(Icons.battery_saver),
-            label: const Text('Pil ayarını aç'),
+            label: Text(tr('Pil ayarını aç', 'Open battery setting')),
           ),
       ],
     );
@@ -854,7 +951,10 @@ class _CallPermissionNotice extends ConsumerStatefulWidget {
 
 class _CallPermissionNoticeState extends ConsumerState<_CallPermissionNotice>
     with WidgetsBindingObserver {
-  static const String warning = 'Acil durum araması için telefon izni gerekli.';
+  static String get warning => tr(
+    'Acil durum araması için telefon izni gerekli.',
+    'Phone permission is needed for emergency calls.',
+  );
 
   bool? _hasPermission;
   bool _permanent = false;
@@ -961,7 +1061,9 @@ class _CallPermissionNoticeState extends ConsumerState<_CallPermissionNotice>
 
     if (!verified || _hasPermission != false) return const SizedBox.shrink();
 
-    final action = _permanent ? 'Ayarları aç' : 'İzin ver';
+    final action = _permanent
+        ? tr('Ayarları aç', 'Open settings')
+        : tr('İzin ver', 'Allow');
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -985,8 +1087,11 @@ class _CallPermissionNoticeState extends ConsumerState<_CallPermissionNotice>
             onPressed: _fix,
             child: Semantics(
               label: _permanent
-                  ? 'Ayarları aç. Telefon iznini uygulama ayarlarından verin.'
-                  : 'Telefon iznini ver',
+                  ? tr(
+                      'Ayarları aç. Telefon iznini uygulama ayarlarından verin.',
+                      'Open settings. Grant the phone permission in the app settings.',
+                    )
+                  : tr('Telefon iznini ver', 'Grant phone permission'),
               excludeSemantics: true,
               child: Text(action),
             ),

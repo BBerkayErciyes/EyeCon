@@ -6,6 +6,7 @@ import '../../application/assistant/assistant_controller.dart';
 import '../../application/pipeline/obstacle_report.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 import 'section_header.dart';
+import '../../domain/localization/app_language.dart';
 
 const ObstacleAnnouncementFormatter _formatter =
     ObstacleAnnouncementFormatter();
@@ -27,8 +28,8 @@ List<({String text, int? percent})> _analysisRows(ObstacleReport? report) {
 }
 
 String _analysisText(ObstacleReport? report) {
-  if (report == null) return 'Henüz analiz yok.';
-  if (report.obstacles.isEmpty) return 'Engel yok.';
+  if (report == null) return tr('Henüz analiz yok.', 'No analysis yet.');
+  if (report.obstacles.isEmpty) return tr('Engel yok.', 'No obstacles.');
 
   return report.obstacles
       .map((obstacle) => _formatter.format(obstacle)?.text ?? '')
@@ -52,7 +53,7 @@ class AnalysisCard extends ConsumerWidget {
     return Semantics(
       container: true,
       header: true,
-      label: 'Son analiz. $text',
+      label: tr('Son analiz. $text', 'Latest analysis. $text'),
       child: ExcludeSemantics(
         child: Card(
           child: Padding(
@@ -60,7 +61,10 @@ class AnalysisCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeader(icon: Icons.radar, title: 'Son analiz'),
+                SectionHeader(
+                  icon: Icons.radar,
+                  title: tr('Son analiz', 'Latest analysis'),
+                ),
                 // Visual only (the whole card is excluded from semantics): the
                 // screen reader already hears the spoken text itself.
                 if (speaking)
@@ -71,7 +75,7 @@ class AnalysisCard extends ConsumerWidget {
                         const Icon(Icons.volume_up, size: 20),
                         const SizedBox(width: 6),
                         Text(
-                          'Konuşuyor…',
+                          tr('Konuşuyor…', 'Speaking…'),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
@@ -97,7 +101,10 @@ class AnalysisCard extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(left: 8),
                             child: Text(
-                              'Güven %${row.percent}',
+                              tr(
+                                'Güven %${row.percent}',
+                                'Confidence ${row.percent}%',
+                              ),
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ),

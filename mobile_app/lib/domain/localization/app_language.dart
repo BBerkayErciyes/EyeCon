@@ -30,3 +30,6 @@ abstract final class L10n {
 /// Picks the text for the current language. Both texts sit side by side at the
 /// call site so a change to one is not forgotten in the other.
 String tr(String turkish, String english) => L10n.isEnglish ? english : turkish;
+
+/// "%65" in Turkish, "65%" in English.
+String percentText(Object value) => L10n.isEnglish ? '$value%' : '%$value';

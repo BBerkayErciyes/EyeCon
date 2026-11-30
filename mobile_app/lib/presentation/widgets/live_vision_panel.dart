@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers/phone_providers.dart';
 import '../../app/providers/search_providers.dart';
 import '../../app/providers/vision_providers.dart';
+import '../../app/app_theme.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
 import 'detection_overlay.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Canlı Vision Debugger: telefon kamerasının görüntüsü ve üzerine çizilen YOLO
 /// tespitleri (nesne adı, güven ve kaba mesafe). Önizleme yalnızca telefon
@@ -35,20 +37,33 @@ class LiveVisionPanel extends ConsumerWidget {
         child: ColoredBox(
           color: Colors.black,
           child: preview == null
-              ? const _Placeholder(
-                  'Canlı görüntü yalnızca telefon modunda kullanılabilir.',
+              ? _Placeholder(
+                  tr(
+                    'Canlı görüntü yalnızca telefon modunda kullanılabilir.',
+                    'Live view is available in phone mode only.',
+                  ),
                 )
               : ValueListenableBuilder<CameraController?>(
                   valueListenable: preview,
                   builder: (context, controller, _) {
                     if (controller == null || !controller.value.isInitialized) {
                       return _Placeholder(switch (phase) {
-                        AssistantPhase.starting => 'Kamera açılıyor…',
-                        AssistantPhase.running =>
+                        AssistantPhase.starting => tr(
+                          'Kamera açılıyor…',
+                          'Opening the camera…',
+                        ),
+                        AssistantPhase.running => tr(
                           'Kamera hazırlanıyor… Görüntü gelmezse asistanı durdurup yeniden başlatın.',
-                        AssistantPhase.failed =>
+                          'Getting the camera ready… If no image appears, stop and restart the assistant.',
+                        ),
+                        AssistantPhase.failed => tr(
                           'Kamera açılamadı. Asistanı yeniden başlatmayı deneyin.',
-                        _ => 'Kamera kapalı. Görüntü için asistanı başlatın.',
+                          'The camera could not open. Try restarting the assistant.',
+                        ),
+                        _ => tr(
+                          'Kamera kapalı. Görüntü için asistanı başlatın.',
+                          'Camera off. Start the assistant to see the image.',
+                        ),
                       });
                     }
 
@@ -64,7 +79,10 @@ class LiveVisionPanel extends ConsumerWidget {
                             : width * 9 / 16;
 
                         return Semantics(
-                          label: 'Canlı kamera görüntüsü.',
+                          label: tr(
+                            'Canlı kamera görüntüsü.',
+                            'Live camera view.',
+                          ),
                           excludeSemantics: true,
                           child: SizedBox(
                             width: width,
@@ -133,8 +151,8 @@ class _Placeholder extends StatelessWidget {
   }
 }
 
-/// Beacon amber on the always-black camera panel.
-const Color _viewfinderColor = Color(0xFFFFC53D);
+/// Sunshine yellow on the always-black camera panel.
+const Color _viewfinderColor = EyeConColors.sunshine;
 
 /// Four corner brackets, like a camera viewfinder.
 class _ViewfinderPainter extends CustomPainter {

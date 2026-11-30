@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/mode_providers.dart';
+import '../../app/app_theme.dart';
 import '../../application/sos/sos_controller.dart';
 import '../../domain/localization/app_language.dart';
 
@@ -181,7 +182,6 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
       status,
       elapsed: _counting ? Duration(seconds: _seconds) : null,
     );
-    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context).textTheme;
     final lines = [text.status, ?text.contact, ?text.counter];
 
@@ -192,7 +192,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
         label: 'SOS. ${lines.join('. ')}',
         child: ExcludeSemantics(
           child: Card(
-            color: scheme.errorContainer,
+            color: EyeConColors.sos,
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -201,7 +201,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
                   Text(
                     'SOS',
                     style: theme.displaySmall?.copyWith(
-                      color: scheme.onErrorContainer,
+                      color: EyeConColors.onSos,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -212,7 +212,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
                       child: Text(
                         line,
                         style: theme.titleLarge?.copyWith(
-                          color: scheme.onErrorContainer,
+                          color: EyeConColors.onSos,
                         ),
                       ),
                     ),

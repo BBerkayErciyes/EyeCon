@@ -17,11 +17,11 @@ class SectionHeader extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: Container(
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
               color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 20, color: scheme.onSecondaryContainer),
           ),

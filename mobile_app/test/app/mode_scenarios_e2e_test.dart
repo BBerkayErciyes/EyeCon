@@ -374,9 +374,7 @@ void main() {
         SosOutcome.failed,
       ]);
       expect(
-        h.tts.spoken.any(
-          (t) => t.contains('onaylanmış acil durum kişisi yok'),
-        ),
+        h.tts.spoken.any((t) => t.contains('onaylanmış acil durum kişisi yok')),
         isTrue,
       );
     });

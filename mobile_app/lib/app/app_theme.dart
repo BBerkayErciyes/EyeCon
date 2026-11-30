@@ -2,9 +2,22 @@ import 'package:flutter/material.dart';
 
 /// Corner radii shared by every theme.
 abstract final class EyeConShapes {
-  static const double card = 24;
-  static const double control = 20;
-  static const double field = 16;
+  static const double card = 16;
+  static const double control = 14;
+  static const double field = 12;
+}
+
+/// Brand colours that are not Material roles.
+abstract final class EyeConColors {
+  /// The call-to-action yellow. Always used as a FILL under near-black text:
+  /// on white it is far below 3:1, so it never carries an icon or a line alone.
+  static const Color sunshine = Color(0xFFFFEB4D);
+  static const Color onSunshine = Color(0xFF121212);
+
+  /// Pure red, reserved for SOS. Small text on it must be black (5.3:1);
+  /// white on it is only 4.0:1 (large text).
+  static const Color sos = Color(0xFFFF0000);
+  static const Color onSos = Color(0xFF000000);
 }
 
 /// The four themes of the app: normal and high contrast, light and dark.
@@ -43,7 +56,7 @@ class AppThemes {
   }
 
   static ThemeData normalTheme(Brightness brightness) =>
-      _compose(beaconScheme(brightness));
+      _compose(careScheme(brightness), brandButtons: true);
 
   static ThemeData highContrastTheme(Brightness brightness) {
     final scheme = highContrastScheme(brightness);
@@ -64,9 +77,30 @@ class AppThemes {
         side: side,
       );
 
+  /// The yellow call to action. The navy edge (light theme) keeps the button's
+  /// shape visible for low vision, since yellow on white barely contrasts.
+  static ButtonStyle _sunshineButton(ColorScheme scheme) => ButtonStyle(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.disabled) ? null : EyeConColors.sunshine,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled)
+          ? null
+          : EyeConColors.onSunshine,
+    ),
+    side: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.disabled) ||
+              scheme.brightness == Brightness.dark
+          ? null
+          : BorderSide(color: scheme.primary, width: 1.5),
+    ),
+  );
+
   /// Shared component shapes: every theme (normal and high contrast) uses them,
   /// only the colour scheme differs.
-  static ThemeData _compose(ColorScheme scheme) {
+  static ThemeData _compose(ColorScheme scheme, {bool brandButtons = false}) {
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
     final control = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(EyeConShapes.control),
@@ -86,7 +120,7 @@ class AppThemes {
         titleSpacing: 20,
         titleTextStyle: base.textTheme.titleLarge?.copyWith(
           color: scheme.onSurface,
-          fontSize: 26,
+          fontSize: 24,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
         ),
@@ -99,7 +133,10 @@ class AppThemes {
         shape: _cardShape(BorderSide(color: scheme.outlineVariant)),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(shape: control),
+        style: FilledButton.styleFrom(
+          shape: control,
+          minimumSize: const Size(64, 52),
+        ).merge(brandButtons ? _sunshineButton(scheme) : null),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -138,76 +175,76 @@ class AppThemes {
     );
   }
 
-  /// "Gece Feneri": deep night navy with a beacon amber. Amber means "the
-  /// assistant is on / this is selected"; red is kept for stop, errors and SOS.
-  /// WCAG AA checked in `app_theme_test.dart`.
-  static ColorScheme beaconScheme(Brightness brightness) {
+  /// "Care": white and sky blue with a sunshine yellow for the main action and
+  /// navy for icons, links and focus. Red is for stop and errors; SOS uses
+  /// [EyeConColors.sos]. WCAG AA checked in `app_theme_test.dart`.
+  static ColorScheme careScheme(Brightness brightness) {
     if (brightness == Brightness.light) {
       return const ColorScheme(
         brightness: Brightness.light,
-        primary: Color(0xFF16213E),
+        primary: Color(0xFF0B2A55),
         onPrimary: Color(0xFFFFFFFF),
-        primaryContainer: Color(0xFFFFC53D),
-        onPrimaryContainer: Color(0xFF14100A),
-        secondary: Color(0xFF3D4A6B),
+        primaryContainer: EyeConColors.sunshine,
+        onPrimaryContainer: EyeConColors.onSunshine,
+        secondary: Color(0xFF1E4E8C),
         onSecondary: Color(0xFFFFFFFF),
-        secondaryContainer: Color(0xFFFFE6A8),
-        onSecondaryContainer: Color(0xFF231A00),
-        tertiary: Color(0xFF8A3F00),
+        secondaryContainer: Color(0xFFD6E6FD),
+        onSecondaryContainer: Color(0xFF0B2A55),
+        tertiary: Color(0xFF7A4100),
         onTertiary: Color(0xFFFFFFFF),
-        tertiaryContainer: Color(0xFFFFDDC2),
-        onTertiaryContainer: Color(0xFF331400),
-        error: Color(0xFFB3151B),
+        tertiaryContainer: Color(0xFFFFE7CC),
+        onTertiaryContainer: Color(0xFF331C00),
+        error: Color(0xFFB80000),
         onError: Color(0xFFFFFFFF),
-        errorContainer: Color(0xFFFFD9D4),
-        onErrorContainer: Color(0xFF410004),
-        surface: Color(0xFFF6F3EC),
-        onSurface: Color(0xFF111627),
-        onSurfaceVariant: Color(0xFF434A5E),
+        errorContainer: Color(0xFFFFDDD9),
+        onErrorContainer: Color(0xFF410000),
+        surface: Color(0xFFF7F9FC),
+        onSurface: Color(0xFF1A1C20),
+        onSurfaceVariant: Color(0xFF444B58),
         surfaceContainerLowest: Color(0xFFFFFFFF),
         surfaceContainerLow: Color(0xFFFFFFFF),
         surfaceContainer: Color(0xFFFFFFFF),
-        surfaceContainerHigh: Color(0xFFF0ECE2),
-        surfaceContainerHighest: Color(0xFFE9E4D8),
-        outline: Color(0xFF6B7186),
-        outlineVariant: Color(0xFFDDD7C8),
-        inverseSurface: Color(0xFF1B2236),
-        onInverseSurface: Color(0xFFF6F3EC),
-        inversePrimary: Color(0xFFFFC53D),
+        surfaceContainerHigh: Color(0xFFEEF3FA),
+        surfaceContainerHighest: Color(0xFFD6E6FD),
+        outline: Color(0xFF6A7383),
+        outlineVariant: Color(0xFFDDE2EA),
+        inverseSurface: Color(0xFF1A1C20),
+        onInverseSurface: Color(0xFFF7F9FC),
+        inversePrimary: EyeConColors.sunshine,
       );
     }
 
     return const ColorScheme(
       brightness: Brightness.dark,
-      primary: Color(0xFFFFC53D),
-      onPrimary: Color(0xFF14100A),
-      primaryContainer: Color(0xFFF2B632),
-      onPrimaryContainer: Color(0xFF14100A),
-      secondary: Color(0xFFB7C4EA),
-      onSecondary: Color(0xFF16213E),
-      secondaryContainer: Color(0xFF3B3114),
-      onSecondaryContainer: Color(0xFFFFE6A8),
-      tertiary: Color(0xFFFFB783),
-      onTertiary: Color(0xFF4D2200),
-      tertiaryContainer: Color(0xFF52290A),
-      onTertiaryContainer: Color(0xFFFFE2CF),
-      error: Color(0xFFFF8F85),
-      onError: Color(0xFF3C0003),
-      errorContainer: Color(0xFF5F1216),
-      onErrorContainer: Color(0xFFFFE2DE),
-      surface: Color(0xFF090D18),
-      onSurface: Color(0xFFF2F0EA),
-      onSurfaceVariant: Color(0xFFBFC4D4),
-      surfaceContainerLowest: Color(0xFF05080F),
-      surfaceContainerLow: Color(0xFF121829),
-      surfaceContainer: Color(0xFF0F1524),
-      surfaceContainerHigh: Color(0xFF1A2136),
-      surfaceContainerHighest: Color(0xFF222A42),
-      outline: Color(0xFF8B92A8),
-      outlineVariant: Color(0xFF2A3350),
-      inverseSurface: Color(0xFFF2F0EA),
-      onInverseSurface: Color(0xFF111627),
-      inversePrimary: Color(0xFF6E5100),
+      primary: EyeConColors.sunshine,
+      onPrimary: EyeConColors.onSunshine,
+      primaryContainer: EyeConColors.sunshine,
+      onPrimaryContainer: EyeConColors.onSunshine,
+      secondary: Color(0xFFAECBFA),
+      onSecondary: Color(0xFF06213F),
+      secondaryContainer: Color(0xFF1F3A63),
+      onSecondaryContainer: Color(0xFFE2EDFF),
+      tertiary: Color(0xFFFFC183),
+      onTertiary: Color(0xFF462400),
+      tertiaryContainer: Color(0xFF563100),
+      onTertiaryContainer: Color(0xFFFFE7CC),
+      error: Color(0xFFFF9187),
+      onError: Color(0xFF3C0000),
+      errorContainer: Color(0xFF6B0A0A),
+      onErrorContainer: Color(0xFFFFE3DF),
+      surface: Color(0xFF0D131D),
+      onSurface: Color(0xFFF1F3F8),
+      onSurfaceVariant: Color(0xFFC2C9D6),
+      surfaceContainerLowest: Color(0xFF080D15),
+      surfaceContainerLow: Color(0xFF161E2C),
+      surfaceContainer: Color(0xFF131A27),
+      surfaceContainerHigh: Color(0xFF1E2839),
+      surfaceContainerHighest: Color(0xFF1B3052),
+      outline: Color(0xFF8D97A9),
+      outlineVariant: Color(0xFF2B3649),
+      inverseSurface: Color(0xFFF1F3F8),
+      onInverseSurface: Color(0xFF1A1C20),
+      inversePrimary: Color(0xFF6B5E00),
     );
   }
 

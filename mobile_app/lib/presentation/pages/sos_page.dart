@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/mode_providers.dart';
 import '../../application/sos/sos_controller.dart';
+import '../../app/app_theme.dart';
 import '../widgets/sos_status_card.dart';
+import '../../domain/localization/app_language.dart';
 
 /// UI-02 "SOS etkin": full screen shown by the navigation coordinator while an
 /// SOS runs. There is no cancel button (open firmware question #31).
@@ -52,10 +54,10 @@ class _SosPageState extends ConsumerState<SosPage> {
   }
 
   static String _headline(SosStatus status) => switch (status.phase) {
-    SosPhase.received || SosPhase.calling => 'aranıyor…',
-    SosPhase.placed => status.dryRun ? 'deneme' : 'arandı',
-    SosPhase.awaitingUser => 'onay bekliyor',
-    SosPhase.failed => 'başarısız',
+    SosPhase.received || SosPhase.calling => tr('aranıyor…', 'calling…'),
+    SosPhase.placed => status.dryRun ? 'deneme' : tr('arandı', 'called'),
+    SosPhase.awaitingUser => tr('onay bekliyor', 'waiting for confirmation'),
+    SosPhase.failed => tr('başarısız', 'failed'),
     SosPhase.idle => '',
   };
 
@@ -66,7 +68,6 @@ class _SosPageState extends ConsumerState<SosPage> {
 
     _track(status);
 
-    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context).textTheme;
     final counting = status.phase == SosPhase.placed && !status.dryRun;
     final text = describeSosStatus(
@@ -75,30 +76,43 @@ class _SosPageState extends ConsumerState<SosPage> {
     );
     final headline = _headline(status);
     final lines = <String>[
-      'Gözlükten başlatıldı',
+      tr('Gözlükten başlatıldı', 'Started from the glasses'),
       text.status,
       ?text.contact,
-      if (counting) 'Görüşme telefonun arama ekranında sürer',
+      if (counting)
+        tr(
+          'Görüşme telefonun arama ekranında sürer',
+          'The call continues on the phone\'s call screen',
+        ),
       ?text.counter,
     ];
-    const footer =
-        'Bu ekran bir dakika sonra kapanır; görüşme sürerse telefonun arama '
-        'ekranından devam eder.';
+    final footer = tr(
+      'Bu ekran bir dakika sonra kapanır; görüşme sürerse telefonun arama '
+          'ekranından devam eder.',
+      'This screen closes after one minute; if the call continues, use the phone\'s call screen.',
+    );
 
     return Scaffold(
-      backgroundColor: scheme.errorContainer,
+      backgroundColor: EyeConColors.sos,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('SOS etkin'),
-        backgroundColor: scheme.errorContainer,
-        foregroundColor: scheme.onErrorContainer,
+        title: Text(tr('SOS etkin', 'SOS active')),
+        backgroundColor: EyeConColors.sos,
+        foregroundColor: EyeConColors.onSos,
+        titleTextStyle: theme.headlineSmall?.copyWith(
+          color: EyeConColors.onSos,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Semantics(
             container: true,
-            label: 'SOS etkin. $headline. ${lines.join('. ')}. $footer',
+            label: tr(
+              'SOS etkin. $headline. ${lines.join('. ')}. $footer',
+              'SOS active. $headline. ${lines.join('. ')}. $footer',
+            ),
             child: ExcludeSemantics(
               child: Column(
                 children: [
@@ -108,7 +122,7 @@ class _SosPageState extends ConsumerState<SosPage> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: scheme.error.withValues(alpha: 0.35),
+                        color: Colors.white.withValues(alpha: 0.7),
                         width: 4,
                       ),
                     ),
@@ -118,7 +132,7 @@ class _SosPageState extends ConsumerState<SosPage> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: scheme.error,
+                        color: Colors.white,
                       ),
                       // Large text scales shrink inside the circle instead of
                       // overflowing it.
@@ -132,7 +146,7 @@ class _SosPageState extends ConsumerState<SosPage> {
                               Text(
                                 'SOS',
                                 style: theme.displayMedium?.copyWith(
-                                  color: scheme.onError,
+                                  color: EyeConColors.onSos,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -140,7 +154,7 @@ class _SosPageState extends ConsumerState<SosPage> {
                                 Text(
                                   headline,
                                   style: theme.titleMedium?.copyWith(
-                                    color: scheme.onError,
+                                    color: EyeConColors.onSos,
                                   ),
                                 ),
                             ],
@@ -150,23 +164,33 @@ class _SosPageState extends ConsumerState<SosPage> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  for (final line in lines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        line,
-                        textAlign: TextAlign.center,
-                        style: theme.titleLarge?.copyWith(
-                          color: scheme.onErrorContainer,
-                        ),
-                      ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(EyeConShapes.card),
                     ),
-                  const SizedBox(height: 16),
-                  Text(
-                    footer,
-                    textAlign: TextAlign.center,
-                    style: theme.bodyLarge?.copyWith(
-                      color: scheme.onErrorContainer,
+                    child: Column(
+                      children: [
+                        for (final line in lines)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              line,
+                              textAlign: TextAlign.center,
+                              style: theme.titleLarge?.copyWith(
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 16),
+                        Text(
+                          footer,
+                          textAlign: TextAlign.center,
+                          style: theme.bodyLarge?.copyWith(color: Colors.black),
+                        ),
+                      ],
                     ),
                   ),
                 ],

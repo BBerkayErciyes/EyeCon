@@ -10,6 +10,7 @@ import '../../domain/entities/persistence.dart';
 import '../pages/object_recognition_page.dart';
 import '../pages/sos_page.dart';
 import '../pages/text_barcode_page.dart';
+import '../../domain/localization/app_language.dart';
 
 class _PreviewText extends TextReadingController {
   final TextReadingState initial;
@@ -39,7 +40,7 @@ final RecognitionRecord _sampleObjects = RecognitionRecord(
   at: _sampleTime,
   kind: RecognitionKind.object,
   trigger: RecognitionTrigger.buttonSingle,
-  summary: 'Görüntüde: sandalye.',
+  summary: tr('Görüntüde: sandalye.', 'In view: chair.'),
   payload: {
     'detections': [
       {'class': 'chair', 'confidence': 0.92},
@@ -52,7 +53,7 @@ RecognitionRecord _sampleRead(RecognitionKind kind) => RecognitionRecord(
   at: _sampleTime,
   kind: kind,
   trigger: RecognitionTrigger.buttonDouble,
-  summary: 'örnek',
+  summary: tr('örnek', 'sample'),
 );
 
 /// Sample-data provider overrides shared by the developer "Ekran önizleme"
@@ -60,10 +61,10 @@ RecognitionRecord _sampleRead(RecognitionKind kind) => RecognitionRecord(
 List<Override> sosPreviewOverrides() => [
   sosStatusProvider.overrideWith(
     (ref) => Stream<SosStatus>.value(
-      const SosStatus(
+      SosStatus(
         phase: SosPhase.calling,
         episode: 1,
-        contactName: 'Örnek Kişi',
+        contactName: tr('Örnek Kişi', 'Sample Person'),
       ),
     ),
   ),
@@ -87,9 +88,12 @@ List<Override> textPreviewOverrides(
 ];
 
 /// Sample text reading used when there is no real reading to show.
-const TextReadingState sampleTextReading = TextReadingState(
+TextReadingState get sampleTextReading => TextReadingState(
   phase: TextReadingPhase.done,
-  text: 'Sütlü çikolata. İçindekiler: şeker, süt tozu, kakao.',
+  text: tr(
+    'Sütlü çikolata. İçindekiler: şeker, süt tozu, kakao.',
+    'Milk chocolate. Ingredients: sugar, milk powder, cocoa.',
+  ),
   kind: RecognitionKind.text,
 );
 
@@ -100,13 +104,15 @@ void openScreenPreview(
   BuildContext context,
   Widget page,
   List<Override> overrides, {
-  String label = 'ÖNİZLEME · örnek veri',
+  String? label,
 }) {
+  final band = label ?? tr('ÖNİZLEME · örnek veri', 'PREVIEW · sample data');
+
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ProviderScope(
         overrides: overrides,
-        child: PreviewFrame(label: label, child: page),
+        child: PreviewFrame(label: band, child: page),
       ),
     ),
   );
@@ -145,7 +151,7 @@ class ScreenPreviewSection extends StatelessWidget {
           () => _open(context, const SosPage(), sosPreviewOverrides()),
         ),
         button(
-          'Nesne tanıma (UI-03)',
+          tr('Nesne tanıma (UI-03)', 'Object recognition (UI-03)'),
           () => _open(
             context,
             const ObjectRecognitionPage(),
@@ -153,7 +159,10 @@ class ScreenPreviewSection extends StatelessWidget {
           ),
         ),
         button(
-          'Metin ve barkod (UI-04): örnek metin',
+          tr(
+            'Metin ve barkod (UI-04): örnek metin',
+            'Text and barcode (UI-04): sample text',
+          ),
           () => _open(
             context,
             const TextBarcodePage(),
@@ -161,7 +170,10 @@ class ScreenPreviewSection extends StatelessWidget {
           ),
         ),
         button(
-          'Metin ve barkod (UI-04): barkod bulundu',
+          tr(
+            'Metin ve barkod (UI-04): barkod bulundu',
+            'Text and barcode (UI-04): barcode found',
+          ),
           () => _open(
             context,
             const TextBarcodePage(),
@@ -176,14 +188,17 @@ class ScreenPreviewSection extends StatelessWidget {
           ),
         ),
         button(
-          'Metin ve barkod (UI-04): barkod yok',
+          tr(
+            'Metin ve barkod (UI-04): barkod yok',
+            'Text and barcode (UI-04): no barcode',
+          ),
           () => _open(
             context,
             const TextBarcodePage(),
             _text(
-              const TextReadingState(
+              TextReadingState(
                 phase: TextReadingPhase.failed,
-                message: 'Metin bulunamadı.',
+                message: tr('Metin bulunamadı.', 'No text found.'),
               ),
               RecognitionKind.text,
             ),
@@ -245,7 +260,7 @@ class PreviewFrame extends StatelessWidget {
                         minimumSize: const Size(48, 56),
                       ),
                       onPressed: () => Navigator.of(context).maybePop(),
-                      child: const Text('Kapat'),
+                      child: Text(tr('Kapat', 'Close')),
                     ),
                 ],
               ),
