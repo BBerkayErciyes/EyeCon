@@ -1,5 +1,6 @@
 import '../../domain/ports/device_ports.dart';
 import '../pipeline/obstacle_report.dart';
+import '../../domain/localization/app_language.dart';
 
 enum AssistantPhase {
   idle,
@@ -33,21 +34,36 @@ enum AssistantIssue {
   String get message {
     switch (this) {
       case AssistantIssue.ttsEngineMissing:
-        return 'Cihazda metin okuma (TTS) motoru bulunamadı. '
-            'Sesli uyarılar kapalı; yalnızca titreşim çalışıyor.';
+        return tr(
+          'Cihazda metin okuma (TTS) motoru bulunamadı. '
+              'Sesli uyarılar kapalı; yalnızca titreşim çalışıyor.',
+          'No text-to-speech engine was found on this device. Spoken warnings are off; only vibration works.',
+        );
       case AssistantIssue.ttsLanguageMissing:
-        return 'Türkçe ses paketi yüklü değil. Ayarlar > Metin okuma '
-            'bölümünden Türkçe sesi indirin. Sesli uyarılar kapalı; '
-            'yalnızca titreşim çalışıyor.';
+        return tr(
+          'Türkçe ses paketi yüklü değil. Ayarlar > Metin okuma '
+              'bölümünden Türkçe sesi indirin. Sesli uyarılar kapalı; '
+              'yalnızca titreşim çalışıyor.',
+          'The English voice is not installed. Download it in Settings > Text-to-speech. Spoken warnings are off; only vibration works.',
+        );
       case AssistantIssue.ttsUnavailable:
-        return 'Metin okuma motoru başlatılamadı. Sesli uyarılar kapalı; '
-            'yalnızca titreşim çalışıyor.';
+        return tr(
+          'Metin okuma motoru başlatılamadı. Sesli uyarılar kapalı; '
+              'yalnızca titreşim çalışıyor.',
+          'The text-to-speech engine could not start. Spoken warnings are off; only vibration works.',
+        );
       case AssistantIssue.visionModelUnavailable:
-        return 'Görüntü analiz modeli yüklenemedi. Mesafe sensörüne dayalı '
-            'titreşim uyarıları çalışıyor; nesne adı söylenmeyecek.';
+        return tr(
+          'Görüntü analiz modeli yüklenemedi. Mesafe sensörüne dayalı '
+              'titreşim uyarıları çalışıyor; nesne adı söylenmeyecek.',
+          'The vision model could not be loaded. Vibration warnings from the distance sensor still work; object names will not be spoken.',
+        );
       case AssistantIssue.persistenceUnavailable:
-        return 'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor; '
-            'geçmiş kaydedilmeyecek.';
+        return tr(
+          'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor; '
+              'geçmiş kaydedilmeyecek.',
+          'Saved data could not be opened. Settings use default values; history will not be saved.',
+        );
     }
   }
 }

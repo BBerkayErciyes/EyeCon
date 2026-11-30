@@ -4,6 +4,7 @@ import '../../app/providers/search_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/entities/search_target.dart';
+import '../../domain/localization/app_language.dart';
 
 /// "Eşya bul" modunu açar/kapatır ve değişikliği sesli bildirir. Seçili hedef
 /// `searchTargetProvider`'da tutulur; engel yönlendirmesini `ObstacleReporter` yapar.
@@ -21,8 +22,14 @@ class SearchModeController {
     _ref.read(searchTargetProvider.notifier).state = target;
 
     final text = target == null
-        ? 'Arama modu kapatıldı. Engel uyarıları açık.'
-        : 'Arama modu: ${target.label} aranıyor. Diğer engel uyarıları kapalı.';
+        ? tr(
+            'Arama modu kapatıldı. Engel uyarıları açık.',
+            'Search mode off. Obstacle warnings are on.',
+          )
+        : tr(
+            'Arama modu: ${target.label} aranıyor. Diğer engel uyarıları kapalı.',
+            'Search mode: looking for ${target.label}. Other obstacle warnings are off.',
+          );
 
     _ref
         .read(announcementQueueProvider)

@@ -8,6 +8,7 @@ import '../../application/status/device_status_controller.dart';
 import '../../domain/entities/thermal_level.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Gözlük durumu: bağlantı, pil yüzdesi (şarj) ve Wi-Fi sinyal kalitesi.
 /// Telefon modunda (gözlük yok) görünmez. Tek bir okunabilir etiketle
@@ -37,9 +38,9 @@ class DeviceStatusCard extends ConsumerWidget {
         container: true,
         header: true,
         label:
-            'Gözlük durumu. ${summary.spoken}'
+            '${tr('Gözlük durumu', 'Glasses status')}. ${summary.spoken}'
             '. ${thermal.spoken}'
-            '${ssid == null ? '' : '. Gözlük ağı: $ssid'}',
+            '${ssid == null ? '' : '. ${tr('Gözlük ağı', 'Glasses network')}: $ssid'}',
         child: ExcludeSemantics(
           child: Card(
             color: low ? scheme.errorContainer : null,
@@ -92,17 +93,20 @@ bool isDeviceBatteryLow(DeviceStatusState status) =>
 }) {
   final level = status.thermalLevel;
   final word = switch (level) {
-    ThermalLevel.normal => 'Normal',
-    ThermalLevel.warming => 'Isınıyor',
-    ThermalLevel.hot => 'Sıcak',
-    ThermalLevel.critical => 'Kritik',
-    null => 'bilinmiyor',
+    ThermalLevel.normal => tr('Normal', 'Normal'),
+    ThermalLevel.warming => tr('Isınıyor', 'Warming'),
+    ThermalLevel.hot => tr('Sıcak', 'Hot'),
+    ThermalLevel.critical => tr('Kritik', 'Critical'),
+    null => tr('bilinmiyor', 'unknown'),
   };
   final temp = status.chipTempC;
   final value = showValue && level != null && temp != null ? '$temp °C, ' : '';
-  final text = 'Gözlük sıcaklığı: $value$word';
+  final text = '${tr('Gözlük sıcaklığı', 'Glasses temperature')}: $value$word';
 
-  return (text: text, spoken: text.replaceAll(' °C', ' derece'));
+  return (
+    text: text,
+    spoken: text.replaceAll(' °C', tr(' derece', ' degrees')),
+  );
 }
 
 /// Ekranda ve ekran okuyucuda gösterilen özet (saf; test edilir). Düşük pil
@@ -111,29 +115,37 @@ bool isDeviceBatteryLow(DeviceStatusState status) =>
   DeviceStatusState status,
 ) {
   final link = switch (status.link) {
-    DeviceConnectionState.connected => 'Bağlı',
-    DeviceConnectionState.incompatible => 'Uyumsuz yazılım',
-    _ => 'Bağlı değil',
+    DeviceConnectionState.connected => tr('Bağlı', 'Connected'),
+    DeviceConnectionState.incompatible => tr(
+      'Uyumsuz yazılım',
+      'Incompatible software',
+    ),
+    _ => tr('Bağlı değil', 'Not connected'),
   };
   final note = status.charging
-      ? ' (şarj oluyor)'
+      ? tr(' (şarj oluyor)', ' (charging)')
       : isDeviceBatteryLow(status)
-      ? ' (düşük)'
+      ? tr(' (düşük)', ' (low)')
       : '';
   final battery = status.batteryPercent == null
-      ? 'Pil bilinmiyor'
-      : 'Pil %${status.batteryPercent}$note';
+      ? tr('Pil bilinmiyor', 'Battery unknown')
+      : tr(
+          'Pil %${status.batteryPercent}$note',
+          'Battery ${status.batteryPercent}%$note',
+        );
   final signal = switch (status.signal) {
-    SignalQuality.good => 'Sinyal iyi',
-    SignalQuality.fair => 'Sinyal orta',
-    SignalQuality.weak => 'Sinyal zayıf',
-    SignalQuality.unknown => 'Sinyal bilinmiyor',
+    SignalQuality.good => tr('Sinyal iyi', 'Signal good'),
+    SignalQuality.fair => tr('Sinyal orta', 'Signal fair'),
+    SignalQuality.weak => tr('Sinyal zayıf', 'Signal weak'),
+    SignalQuality.unknown => tr('Sinyal bilinmiyor', 'Signal unknown'),
   };
   final text = '$link · $battery · $signal';
 
   return (
     text: text,
-    spoken: text.replaceAll('%', 'yüzde ').replaceAll(' · ', '. '),
+    spoken: text
+        .replaceAll('%', L10n.isEnglish ? ' percent' : 'yüzde ')
+        .replaceAll(' · ', '. '),
     icon: status.link == DeviceConnectionState.connected
         ? Icons.wifi
         : Icons.wifi_off,

@@ -11,6 +11,7 @@ import '../../domain/entities/announcement.dart';
 import '../../domain/services/activity_text.dart';
 import 'big_button.dart';
 import 'section_header.dart';
+import '../../domain/localization/app_language.dart';
 
 /// "Son sonuç": son nesne / metin / barkod sonucu, büyük bir "Tekrar oku"
 /// düğmesiyle. Sonuç yokken kart gizlidir.
@@ -30,7 +31,7 @@ class LastResultCard extends ConsumerWidget {
     if (record == null) return const SizedBox.shrink();
 
     final title =
-        'Son sonuç · ${recognitionKindLabel(record.kind)} · ${clockText(record.at)}';
+        '${tr('Son sonuç', 'Last result')} · ${recognitionKindLabel(record.kind)} · ${clockText(record.at)}';
     final source = recognitionSourceLabel(record.trigger);
 
     return Padding(
@@ -104,8 +105,14 @@ class RecentActivityCard extends ConsumerWidget {
         container: true,
         header: true,
         label: lines.isEmpty
-            ? 'Son etkinlikler. Henüz etkinlik yok.'
-            : 'Son etkinlikler. ${lines.join('. ')}',
+            ? tr(
+                'Son etkinlikler. Henüz etkinlik yok.',
+                'Recent activity. Nothing yet.',
+              )
+            : tr(
+                'Son etkinlikler. ${lines.join('. ')}',
+                'Recent activity. ${lines.join('. ')}',
+              ),
         child: ExcludeSemantics(
           child: Card(
             child: Padding(
@@ -113,11 +120,14 @@ class RecentActivityCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SectionHeader(icon: Icons.history, title: 'Son etkinlikler'),
+                  SectionHeader(
+                    icon: Icons.history,
+                    title: tr('Son etkinlikler', 'Recent activity'),
+                  ),
                   const SizedBox(height: 8),
                   if (lines.isEmpty)
                     Text(
-                      'Henüz etkinlik yok.',
+                      tr('Henüz etkinlik yok.', 'No activity yet.'),
                       style: Theme.of(context).textTheme.bodyLarge,
                     )
                   else
@@ -181,12 +191,15 @@ class ReplayButton extends ConsumerWidget {
     final spoken = text;
 
     return BigButton(
-      label: 'Tekrar oku',
+      label: tr('Tekrar oku', 'Read again'),
       secondary: true,
       icon: Icons.replay,
       semanticsLabel: spoken == null
-          ? 'Tekrar oku. Henüz okuma yok.'
-          : 'Son sonucu tekrar sesli oku.',
+          ? tr('Tekrar oku. Henüz okuma yok.', 'Read again. Nothing read yet.')
+          : tr(
+              'Son sonucu tekrar sesli oku.',
+              'Read the last result aloud again.',
+            ),
       onPressed: spoken == null
           ? null
           : () => ref
@@ -225,11 +238,19 @@ class StartAssistantButton extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: BigButton(
-        label: canStart ? 'Asistanı başlat' : 'Başlatılıyor…',
+        label: canStart
+            ? tr('Asistanı başlat', 'Start assistant')
+            : tr('Başlatılıyor…', 'Starting…'),
         icon: Icons.play_arrow,
         semanticsLabel: canStart
-            ? 'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.'
-            : 'Asistan başlatılıyor, lütfen bekleyin.',
+            ? tr(
+                'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
+                'Start the assistant. Turns on spoken and vibration obstacle warnings.',
+              )
+            : tr(
+                'Asistan başlatılıyor, lütfen bekleyin.',
+                'The assistant is starting, please wait.',
+              ),
         onPressed: canStart
             ? ref.read(assistantControllerProvider.notifier).start
             : null,

@@ -28,6 +28,7 @@ import '../../app/providers/device_ui_providers.dart'
 import 'assistant_state.dart';
 import 'connection_announcer.dart';
 import 'reconnect_guidance.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Tüm sistemi ayağa kaldıran orkestratör: TTS sağlık kontrolü, pipeline,
 /// reporter ve sinyal kaynağı (senaryo motoru ya da WebSocket sunucusu).
@@ -216,7 +217,10 @@ class AssistantController extends Notifier<AssistantState> {
 
       state = AssistantState(
         phase: AssistantPhase.failed,
-        errorMessage: 'Asistan başlatılamadı: $error',
+        errorMessage: tr(
+          'Asistan başlatılamadı: $error',
+          'The assistant could not start: $error',
+        ),
       );
     }
   }
@@ -374,7 +378,10 @@ class AssistantController extends Notifier<AssistantState> {
     ref.read(metricsLogProvider)('[BACKGROUND] ön plan servisi başlatılamadı');
     _say(
       'system:background_failed',
-      'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.',
+      tr(
+        'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.',
+        'The background service could not start. The connection may drop when the screen turns off.',
+      ),
       AnnouncementPriority.high,
     );
   }
@@ -387,8 +394,11 @@ class AssistantController extends Notifier<AssistantState> {
         connection.state != DeviceConnectionState.connected;
 
     return waitingForGlasses
-        ? 'Asistan başlatıldı. Gözlüğe bağlanılıyor.'
-        : 'Asistan hazır.';
+        ? tr(
+            'Asistan başlatıldı. Gözlüğe bağlanılıyor.',
+            'Assistant started. Connecting to the glasses.',
+          )
+        : tr('Asistan hazır.', 'Assistant ready.');
   }
 
   /// Device environment only: the glasses must reach `connected` in time.
@@ -451,7 +461,7 @@ class AssistantController extends Notifier<AssistantState> {
         if (_announcer.onDropped() == DropVerdict.normal) {
           _say(
             'system:disconnected',
-            'Gözlük bağlantısı koptu.',
+            tr('Gözlük bağlantısı koptu.', 'Glasses disconnected.'),
             AnnouncementPriority.critical,
           );
         }
@@ -462,8 +472,11 @@ class AssistantController extends Notifier<AssistantState> {
         logger.log(EventType.handshakeFail, severity: EventSeverity.critical);
         _say(
           'system:incompatible',
-          'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
-              'gözlük yazılımını güncelleyin.',
+          tr(
+            'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
+                'gözlük yazılımını güncelleyin.',
+            'The glasses software does not work with this app. Update the app or the glasses software.',
+          ),
           AnnouncementPriority.critical,
         );
       case DeviceConnectionState.networkFailed:
@@ -479,8 +492,11 @@ class AssistantController extends Notifier<AssistantState> {
         );
         _say(
           'system:network_failed',
-          'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
-              'parolasını kontrol edin.',
+          tr(
+            'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+                'parolasını kontrol edin.',
+            'Could not join the glasses network. Check that the glasses are on and the Wi-Fi password is correct.',
+          ),
           AnnouncementPriority.critical,
         );
     }

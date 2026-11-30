@@ -136,7 +136,8 @@ void main() {
 
     // Ölçüm: önce 29, sonra 20, şimdi 22. Ürün bilgisi bölümü +2 durak ekledi
     // (anahtar+açıklama tek durak, Alerjenlerim, Open Food Facts atfı); sınır 24.
-    expect(screenReaderStops(tester).length, lessThanOrEqualTo(24));
+    // Dil satırı +1 durak (tek satır; seçenekler ayrı pencerede); sınır 25.
+    expect(screenReaderStops(tester).length, lessThanOrEqualTo(25));
 
     handle.dispose();
   });

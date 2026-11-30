@@ -80,7 +80,8 @@ void main() {
       hasLength(1),
       reason: 'switch + explanation merged',
     );
-    expect(stops.length, lessThanOrEqualTo(24));
+    // 24 + 1 for the language row.
+    expect(stops.length, lessThanOrEqualTo(25));
 
     handle.dispose();
   });

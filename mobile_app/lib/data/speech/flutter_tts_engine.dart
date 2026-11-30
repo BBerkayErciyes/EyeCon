@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../../domain/localization/app_language.dart';
 import '../../domain/ports/tts_port.dart';
 
 class TtsConfig {
-  final String language;
+  /// A fixed speech language; null follows the app language ([L10n]).
+  final String? language;
 
   /// Android'de 0.5 normal hızdır (eklenti değeri 2 ile çarpar); 0.65 ≈ 1.3×.
   final double speechRate;
@@ -13,7 +15,7 @@ class TtsConfig {
   final double pitch;
 
   const TtsConfig({
-    this.language = 'tr-TR',
+    this.language,
     this.speechRate = 0.65,
     this.volume = 1.0,
     this.pitch = 1.0,
@@ -31,6 +33,11 @@ class FlutterTtsEngine implements TtsPort {
   late double _volume = _config.volume;
 
   Future<void>? _configuring;
+
+  /// The language last given to the engine.
+  String? _appliedLanguage;
+
+  String get _language => _config.language ?? L10n.current.tag;
   Completer<void>? _utterance;
   final StreamController<TtsEvent> _events = StreamController.broadcast();
 
@@ -66,7 +73,7 @@ class FlutterTtsEngine implements TtsPort {
 
       if (engines is List && engines.isEmpty) return TtsStatus.engineMissing;
 
-      final available = await _tts.isLanguageAvailable(_config.language);
+      final available = await _tts.isLanguageAvailable(_language);
 
       return _isTrue(available) ? TtsStatus.ready : TtsStatus.languageMissing;
     } catch (_) {
@@ -90,23 +97,30 @@ class FlutterTtsEngine implements TtsPort {
       ..setCancelHandler(_nativeFinished)
       ..setErrorHandler((Object? _) => _nativeFinished());
 
-    final available = await _tts.isLanguageAvailable(_config.language);
-
-    if (!_isTrue(available)) {
-      throw StateError(
-        '${_config.language} metin okuma sesi cihazda yüklü değil.',
-      );
-    }
-
-    await _tts.setLanguage(_config.language);
+    await _applyLanguage();
     await _tts.setSpeechRate(_rate);
     await _tts.setVolume(_volume);
     await _tts.setPitch(_config.pitch);
   }
 
+  Future<void> _applyLanguage() async {
+    final language = _language;
+    final available = await _tts.isLanguageAvailable(language);
+
+    if (!_isTrue(available)) {
+      throw StateError('$language metin okuma sesi cihazda yüklü değil.');
+    }
+
+    await _tts.setLanguage(language);
+    _appliedLanguage = language;
+  }
+
   @override
   Future<void> speak(String text) async {
     await initialize();
+
+    // The user may have switched the language since the last utterance.
+    if (_appliedLanguage != _language) await _applyLanguage();
 
     // Önceki konuşma bitmediyse onu serbest bırak.
     _finishUtterance();

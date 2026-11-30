@@ -9,6 +9,7 @@ import 'object_recognition_page.dart';
 import 'settings_page.dart';
 import 'sos_page.dart';
 import 'text_barcode_page.dart';
+import '../../domain/localization/app_language.dart';
 
 /// The app's top-level frame.
 ///
@@ -76,16 +77,28 @@ class ShellBar extends StatelessWidget {
 
   const ShellBar({super.key, required this.selected, required this.onSelected});
 
-  static const List<({ShellTab tab, String label, IconData icon})> items = [
-    (tab: ShellTab.home, label: 'Ana ekran', icon: Icons.home_outlined),
+  static List<({ShellTab tab, String label, IconData icon})> get items => [
+    (
+      tab: ShellTab.home,
+      label: tr('Ana ekran', 'Home'),
+      icon: Icons.home_outlined,
+    ),
     (
       tab: ShellTab.objects,
-      label: 'Nesne tanıma',
+      label: tr('Nesne tanıma', 'Objects'),
       icon: Icons.center_focus_strong_outlined,
     ),
-    (tab: ShellTab.text, label: 'Metin ve barkod', icon: Icons.qr_code_scanner),
+    (
+      tab: ShellTab.text,
+      label: tr('Metin ve barkod', 'Text and barcode'),
+      icon: Icons.qr_code_scanner,
+    ),
     (tab: ShellTab.sos, label: 'SOS', icon: Icons.sos),
-    (tab: ShellTab.settings, label: 'Ayarlar', icon: Icons.settings_outlined),
+    (
+      tab: ShellTab.settings,
+      label: tr('Ayarlar', 'Settings'),
+      icon: Icons.settings_outlined,
+    ),
   ];
 
   @override

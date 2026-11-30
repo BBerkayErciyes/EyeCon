@@ -21,6 +21,7 @@ import '../widgets/confirm_delete_dialog.dart';
 import '../widgets/connection_test_button.dart';
 import 'allergen_profile_page.dart';
 import 'diagnostics_page.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Konuşma hızı, ses düzeyi, titreşim şiddeti ve acil durum kişisi.
 /// Her denetim ekran okuyucu için etiketlidir; kaydırıcılar bırakıldığında
@@ -125,6 +126,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _languageTile(context, settings),
+            const SizedBox(height: 16),
             // Başlık ilk kaydırıcıyla tek durak.
             MergeSemantics(
               child: Column(
@@ -527,6 +530,43 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
       ],
     );
+  }
+
+  /// One screen-reader stop. The title is in both languages so it can be found
+  /// from either one; each language is listed by its own name.
+  Widget _languageTile(BuildContext context, UserSettings settings) {
+    return MergeSemantics(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.language),
+        title: const Text('Dil / Language'),
+        subtitle: Text(settings.language.nativeName),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _chooseLanguage(settings.language),
+      ),
+    );
+  }
+
+  Future<void> _chooseLanguage(AppLanguage current) async {
+    final chosen = await showDialog<AppLanguage>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Dil / Language'),
+        children: [
+          for (final language in AppLanguage.values)
+            Semantics(
+              selected: language == current,
+              child: ListTile(
+                title: Text(language.nativeName),
+                trailing: language == current ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.of(context).pop(language),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    if (chosen != null) await _controller.setLanguage(chosen);
   }
 
   Widget _sectionTitle(BuildContext context, String text) {
