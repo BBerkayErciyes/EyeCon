@@ -5,6 +5,7 @@ import '../../app/providers/speech_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/pipeline/obstacle_report.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
+import 'section_header.dart';
 
 const ObstacleAnnouncementFormatter _formatter =
     ObstacleAnnouncementFormatter();
@@ -59,12 +60,7 @@ class AnalysisCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Son analiz',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                SectionHeader(icon: Icons.radar, title: 'Son analiz'),
                 // Visual only (the whole card is excluded from semantics): the
                 // screen reader already hears the spoken text itself.
                 if (speaking)

@@ -11,6 +11,9 @@ class BigButton extends StatelessWidget {
   /// Smaller icon, text and height for side-by-side buttons (status card).
   final bool compact;
 
+  /// Quieter outlined look for the second choice (replay, skip).
+  final bool secondary;
+
   const BigButton({
     super.key,
     required this.label,
@@ -19,6 +22,7 @@ class BigButton extends StatelessWidget {
     required this.onPressed,
     this.destructive = false,
     this.compact = false,
+    this.secondary = false,
   });
 
   @override
@@ -42,8 +46,19 @@ class BigButton extends StatelessWidget {
                       ? Theme.of(context).textTheme.titleLarge
                       : Theme.of(context).textTheme.headlineSmall)
                   ?.copyWith(fontWeight: FontWeight.bold),
-          backgroundColor: destructive ? scheme.error : null,
-          foregroundColor: destructive ? scheme.onError : null,
+          backgroundColor: destructive
+              ? scheme.error
+              : secondary
+              ? scheme.surfaceContainerLow
+              : null,
+          foregroundColor: destructive
+              ? scheme.onError
+              : secondary
+              ? scheme.onSurface
+              : null,
+          side: secondary && onPressed != null
+              ? BorderSide(color: scheme.outline, width: 1.5)
+              : null,
         ),
       ),
     );

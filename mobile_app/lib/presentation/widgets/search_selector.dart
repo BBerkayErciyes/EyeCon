@@ -5,6 +5,7 @@ import '../../app/providers/search_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/search/search_mode_controller.dart';
 import '../../domain/entities/search_target.dart';
+import 'section_header.dart';
 
 /// "Eşya Bul": açılır listeden bir nesne seçilince arama moduna geçilir. Bu
 /// modda diğer tüm engel uyarıları kapanır; yalnızca aranan nesne bildirilir.
@@ -27,12 +28,7 @@ class SearchSelector extends ConsumerWidget {
           children: [
             // The dropdown's own label already says "Eşya bul": visual only.
             ExcludeSemantics(
-              child: Text(
-                'Eşya Bul',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
+              child: SectionHeader(icon: Icons.search, title: 'Eşya Bul'),
             ),
             const SizedBox(height: 8),
             Semantics(

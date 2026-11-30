@@ -99,6 +99,61 @@ void main() {
     });
   });
 
+  group('normal tema "Gece Feneri" renkleri (WCAG AA)', () {
+    for (final brightness in Brightness.values) {
+      test('${brightness.name}: metin >= 4.5:1, bileşen >= 3:1', () {
+        final s = AppThemes.beaconScheme(brightness);
+        final textPairs = <String, (Color, Color)>{
+          'onSurface/surface': (s.onSurface, s.surface),
+          'onSurface/surfaceContainerLow': (s.onSurface, s.surfaceContainerLow),
+          'onSurface/surfaceContainerHighest': (
+            s.onSurface,
+            s.surfaceContainerHighest,
+          ),
+          'onSurfaceVariant/surfaceContainer': (
+            s.onSurfaceVariant,
+            s.surfaceContainer,
+          ),
+          'onPrimary/primary': (s.onPrimary, s.primary),
+          'onPrimaryContainer/primaryContainer': (
+            s.onPrimaryContainer,
+            s.primaryContainer,
+          ),
+          'onSecondary/secondary': (s.onSecondary, s.secondary),
+          'onSecondaryContainer/secondaryContainer': (
+            s.onSecondaryContainer,
+            s.secondaryContainer,
+          ),
+          'onTertiary/tertiary': (s.onTertiary, s.tertiary),
+          'onTertiaryContainer/tertiaryContainer': (
+            s.onTertiaryContainer,
+            s.tertiaryContainer,
+          ),
+          'onError/error': (s.onError, s.error),
+          'onErrorContainer/errorContainer': (
+            s.onErrorContainer,
+            s.errorContainer,
+          ),
+          'primary/surface': (s.primary, s.surface),
+          'error/surface': (s.error, s.surface),
+          'error/surfaceContainerLow': (s.error, s.surfaceContainerLow),
+        };
+
+        textPairs.forEach((name, pair) {
+          expect(
+            contrast(pair.$1, pair.$2),
+            greaterThanOrEqualTo(4.5),
+            reason: '$name ${contrast(pair.$1, pair.$2).toStringAsFixed(2)}',
+          );
+        });
+
+        for (final background in [s.surface, s.surfaceContainerLow]) {
+          expect(contrast(s.outline, background), greaterThanOrEqualTo(3.0));
+        }
+      });
+    }
+  });
+
   group('tema seçimi', () {
     test('varsayılan (null): normal tema, sistem bayrağı yüksek karşıtlık', () {
       final t = AppThemes.resolve(null);

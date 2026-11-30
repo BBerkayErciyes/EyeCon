@@ -17,6 +17,7 @@ import '../widgets/device_status_card.dart';
 import '../widgets/device_extras.dart';
 import '../widgets/last_frame_card.dart';
 import '../widgets/sos_status_card.dart';
+import '../widgets/beacon_emblem.dart';
 
 enum _HomeStatus {
   idle,
@@ -244,36 +245,37 @@ class _StatusCard extends StatelessWidget {
               liveRegion: true,
               label: '${look.title}. $subtitle',
               child: ExcludeSemantics(
-                child: Row(
+                child: Column(
                   children: [
-                    Icon(look.icon, size: 48, color: look.foreground),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            look.title,
-                            style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(
-                                  color: look.foreground,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                    BeaconEmblem(
+                      icon: look.icon,
+                      color: look.foreground,
+                      onColor: look.background,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      look.title,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineLarge
+                          ?.copyWith(
+                            color: look.foreground,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(color: look.foreground),
-                          ),
-                        ],
-                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyLarge?.copyWith(color: look.foreground),
                     ),
                   ],
                 ),
               ),
             ),
-            if (footer != null) ...[const SizedBox(height: 16), footer!],
+            if (footer != null) ...[const SizedBox(height: 20), footer!],
           ],
         ),
       ),

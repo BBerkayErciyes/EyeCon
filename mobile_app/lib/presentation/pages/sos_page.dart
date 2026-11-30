@@ -102,38 +102,49 @@ class _SosPageState extends ConsumerState<SosPage> {
             child: ExcludeSemantics(
               child: Column(
                 children: [
+                  // A faint outer ring around the disc (decorative).
                   Container(
-                    width: 200,
-                    height: 200,
-                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: scheme.error,
+                      border: Border.all(
+                        color: scheme.error.withValues(alpha: 0.35),
+                        width: 4,
+                      ),
                     ),
-                    // Large text scales shrink inside the circle instead of
-                    // overflowing it.
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'SOS',
-                              style: theme.displayMedium?.copyWith(
-                                color: scheme.onError,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            if (headline.isNotEmpty)
+                    child: Container(
+                      width: 200,
+                      height: 200,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.error,
+                      ),
+                      // Large text scales shrink inside the circle instead of
+                      // overflowing it.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Text(
-                                headline,
-                                style: theme.titleMedium?.copyWith(
+                                'SOS',
+                                style: theme.displayMedium?.copyWith(
                                   color: scheme.onError,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                          ],
+                              if (headline.isNotEmpty)
+                                Text(
+                                  headline,
+                                  style: theme.titleMedium?.copyWith(
+                                    color: scheme.onError,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
