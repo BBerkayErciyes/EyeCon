@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/onboarding/onboarding_controller.dart';
 import '../widgets/big_button.dart';
 import '../widgets/connection_test_button.dart';
+import '../widgets/beacon_emblem.dart';
 
 /// İlk açılış kurulumu. Her adımın açıklaması hem sesli okunur hem ekranda
 /// görünür; her adımda büyük "Devam" ve "Atla" düğmeleri vardır.
@@ -69,6 +70,35 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Visual only: the app bar title already says the step number.
+            ExcludeSemantics(
+              child: Row(
+                children: [
+                  for (var i = 0; i < total; i++)
+                    Expanded(
+                      child: Container(
+                        height: 6,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        decoration: BoxDecoration(
+                          color: i < index
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: BeaconEmblem(
+                icon: _stepIcon(state.step),
+                color: Theme.of(context).colorScheme.primary,
+                onColor: Theme.of(context).colorScheme.onPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
             Semantics(
               liveRegion: true,
               container: true,
@@ -115,6 +145,14 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     );
   }
 
+  static IconData _stepIcon(OnboardingStep step) => switch (step) {
+    OnboardingStep.welcome => Icons.visibility,
+    OnboardingStep.permissions => Icons.verified_user,
+    OnboardingStep.battery => Icons.battery_charging_full,
+    OnboardingStep.glasses => Icons.wifi,
+    OnboardingStep.finish => Icons.done_all,
+  };
+
   List<Widget> _glassesFields() {
     return [
       const SizedBox(height: 16),
@@ -156,6 +194,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           const SizedBox(height: 12),
           BigButton(
             label: 'Kurulumu atla',
+            secondary: true,
             icon: Icons.skip_next,
             semanticsLabel: 'Kurulumu atla ve ana ekrana geç.',
             onPressed: busy ? null : _finish,
@@ -172,6 +211,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           const SizedBox(height: 12),
           BigButton(
             label: 'Atla',
+            secondary: true,
             icon: Icons.skip_next,
             semanticsLabel: 'Bu adımı atla.',
             onPressed: busy ? null : _controller.skip,
@@ -189,6 +229,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           const SizedBox(height: 12),
           BigButton(
             label: 'Atla',
+            secondary: true,
             icon: Icons.skip_next,
             semanticsLabel: 'Bu adımı atla.',
             onPressed: busy ? null : _controller.skip,
@@ -210,6 +251,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
           const SizedBox(height: 12),
           BigButton(
             label: 'Atla',
+            secondary: true,
             icon: Icons.skip_next,
             semanticsLabel:
                 'Gözlük eşleştirmeyi atla; sonra Ayarlar bölümünden yapılır.',

@@ -10,6 +10,7 @@ import '../../application/speech/announcement_keys.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/services/activity_text.dart';
 import 'big_button.dart';
+import 'section_header.dart';
 
 /// "Son sonuç": son nesne / metin / barkod sonucu, büyük bir "Tekrar oku"
 /// düğmesiyle. Sonuç yokken kart gizlidir.
@@ -49,11 +50,7 @@ class LastResultCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
+                      SectionHeader(icon: Icons.auto_awesome, title: title),
                       Text(
                         relativeTimeText(DateTime.now(), record.at),
                         style: Theme.of(context).textTheme.bodyMedium,
@@ -116,12 +113,7 @@ class RecentActivityCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Son etkinlikler',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  SectionHeader(icon: Icons.history, title: 'Son etkinlikler'),
                   const SizedBox(height: 8),
                   if (lines.isEmpty)
                     Text(
@@ -129,12 +121,20 @@ class RecentActivityCard extends ConsumerWidget {
                       style: Theme.of(context).textTheme.bodyLarge,
                     )
                   else
-                    for (final line in lines)
+                    for (final (index, line) in lines.indexed)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          line,
-                          style: Theme.of(context).textTheme.bodyLarge,
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _TimelineDot(latest: index == 0),
+                            Expanded(
+                              child: Text(
+                                line,
+                                style: Theme.of(context).textTheme.bodyLarge,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                 ],
@@ -142,6 +142,29 @@ class RecentActivityCard extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Marker before an activity line; the newest one is filled. Decorative.
+class _TimelineDot extends StatelessWidget {
+  final bool latest;
+
+  const _TimelineDot({required this.latest});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      width: 10,
+      height: 10,
+      margin: const EdgeInsets.only(top: 7, right: 12),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: latest ? color : null,
+        border: Border.all(color: color, width: 2),
       ),
     );
   }
@@ -159,6 +182,7 @@ class ReplayButton extends ConsumerWidget {
 
     return BigButton(
       label: 'Tekrar oku',
+      secondary: true,
       icon: Icons.replay,
       semanticsLabel: spoken == null
           ? 'Tekrar oku. Henüz okuma yok.'

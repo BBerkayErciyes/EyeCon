@@ -94,7 +94,7 @@ class ShellBar extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainer,
-      elevation: 3,
+      shape: Border(top: BorderSide(color: scheme.outlineVariant)),
       child: SafeArea(
         top: false,
         child: MediaQuery.withClampedTextScaling(
@@ -141,7 +141,7 @@ class _BarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.onSecondaryContainer : scheme.onSurface;
+    final labelColor = selected ? scheme.onSurface : scheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
@@ -159,13 +159,17 @@ class _BarItem extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 48,
-                  height: 28,
+                  width: 56,
+                  height: 32,
                   decoration: BoxDecoration(
-                    color: selected ? scheme.secondaryContainer : null,
-                    borderRadius: BorderRadius.circular(14),
+                    color: selected ? scheme.primary : null,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(icon, color: color, size: 24),
+                  child: Icon(
+                    icon,
+                    color: selected ? scheme.onPrimary : labelColor,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -173,8 +177,8 @@ class _BarItem extends StatelessWidget {
                   textAlign: TextAlign.center,
                   softWrap: true,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: color,
-                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                    color: labelColor,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                   ),
                 ),
               ],

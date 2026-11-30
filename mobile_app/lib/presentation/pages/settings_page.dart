@@ -530,11 +530,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _sectionTitle(BuildContext context, String text) {
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
         header: true,
-        child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+        child: Row(
+          children: [
+            Container(
+              width: 6,
+              height: 24,
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                text,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -17,6 +17,7 @@ import '../widgets/big_button.dart';
 import '../widgets/search_selector.dart';
 import '../widgets/device_extras.dart';
 import '../widgets/live_vision_panel.dart';
+import '../widgets/section_header.dart';
 
 /// One row of the result list: name and confidence. Direction is not in the
 /// recognition record (only the glasses' ToF sides are), so it is not shown.
@@ -160,11 +161,9 @@ class ObjectRecognitionPage extends ConsumerWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Sonuçlar',
-                            style: theme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                          SectionHeader(
+                            icon: Icons.checklist,
+                            title: 'Sonuçlar',
                           ),
                           const SizedBox(height: 8),
                           if (rows.isEmpty)
@@ -192,6 +191,7 @@ class ObjectRecognitionPage extends ConsumerWidget {
               const SizedBox(height: 16),
               BigButton(
                 label: 'SON SONUCU TEKRARLA',
+                secondary: true,
                 icon: Icons.replay,
                 semanticsLabel: 'Son sonucu tekrarla.',
                 onPressed: object == null

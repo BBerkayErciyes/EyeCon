@@ -31,7 +31,7 @@ class LiveVisionPanel extends ConsumerWidget {
     return Semantics(
       container: true,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         child: ColoredBox(
           color: Colors.black,
           child: preview == null
@@ -96,17 +96,78 @@ class _Placeholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, fontSize: 16),
+    // The icon is decoration: it is left out when the panel is small or the
+    // text is large, so the message always has the room.
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 21;
+
+    return CustomPaint(
+      painter: const _ViewfinderPainter(),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!largeText && constraints.maxHeight >= 200) ...[
+                  const Icon(
+                    Icons.videocam_off_outlined,
+                    size: 44,
+                    color: _viewfinderColor,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Flexible(
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// Beacon amber on the always-black camera panel.
+const Color _viewfinderColor = Color(0xFFFFC53D);
+
+/// Four corner brackets, like a camera viewfinder.
+class _ViewfinderPainter extends CustomPainter {
+  const _ViewfinderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = 14.0;
+    const arm = 28.0;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..color = _viewfinderColor;
+
+    for (final right in [false, true]) {
+      for (final bottom in [false, true]) {
+        final x = right ? size.width - inset : inset;
+        final y = bottom ? size.height - inset : inset;
+
+        canvas.drawPath(
+          Path()
+            ..moveTo(x + (right ? -arm : arm), y)
+            ..lineTo(x, y)
+            ..lineTo(x, y + (bottom ? -arm : arm)),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ViewfinderPainter oldDelegate) => false;
 }
 
 /// Kutu katmanı: her karede değişen rapor yalnızca bu widget'ı yeniden çizer;
