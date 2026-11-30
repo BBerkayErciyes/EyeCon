@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_theme.dart';
 import '../../domain/entities/detection.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 
@@ -136,6 +137,7 @@ class DetectionOverlayPainter extends CustomPainter {
         text: TextSpan(
           text: box.label,
           style: TextStyle(
+            fontFamily: EyeConFonts.body,
             color: box.faint ? Colors.white : onBox,
             fontSize: 14,
             fontWeight: FontWeight.bold,

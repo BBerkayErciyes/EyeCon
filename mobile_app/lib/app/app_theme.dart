@@ -1,5 +1,21 @@
 import 'package:flutter/material.dart';
 
+/// Playfair Display for headings, Inter for everything else (body text,
+/// buttons, warnings: Playfair's thin strokes are harder at small sizes).
+abstract final class EyeConFonts {
+  static const String body = 'Inter';
+  static const String heading = 'PlayfairDisplay';
+
+  /// [base] as a heading. Lining figures: Playfair's default old-style digits
+  /// are harder to read in times and step numbers.
+  static TextStyle? asHeading(TextStyle? base) => base?.copyWith(
+    fontFamily: heading,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0,
+    fontFeatures: const [FontFeature.liningFigures()],
+  );
+}
+
 /// Corner radii shared by every theme.
 abstract final class EyeConShapes {
   static const double card = 16;
@@ -101,7 +117,11 @@ class AppThemes {
   /// Shared component shapes: every theme (normal and high contrast) uses them,
   /// only the colour scheme differs.
   static ThemeData _compose(ColorScheme scheme, {bool brandButtons = false}) {
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      fontFamily: EyeConFonts.body,
+    );
     final control = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(EyeConShapes.control),
     );
@@ -118,11 +138,11 @@ class AppThemes {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 20,
-        titleTextStyle: base.textTheme.titleLarge?.copyWith(
-          color: scheme.onSurface,
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
+        titleTextStyle: EyeConFonts.asHeading(
+          base.textTheme.titleLarge?.copyWith(
+            color: scheme.onSurface,
+            fontSize: 26,
+          ),
         ),
       ),
       cardTheme: CardThemeData(
@@ -165,6 +185,9 @@ class AppThemes {
         side: BorderSide(color: scheme.outlineVariant),
       ),
       dialogTheme: DialogThemeData(
+        titleTextStyle: EyeConFonts.asHeading(
+          base.textTheme.headlineSmall?.copyWith(color: scheme.onSurface),
+        ),
         shape: _cardShape(BorderSide(color: scheme.outlineVariant)),
       ),
       snackBarTheme: SnackBarThemeData(

@@ -76,7 +76,18 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  # Bundled so the app looks the same offline. SIL Open Font License; the
+  # licence texts are shown on the licences page (see `main.dart`).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay.ttf
   assets:
+    - assets/fonts/OFL-Inter.txt
+    - assets/fonts/OFL-PlayfairDisplay.txt
     - assets/config/detection_policy.json
     - assets/models/variants/
     - assets/benchmark/bus_640x480.jpg
