@@ -275,10 +275,8 @@ class _StatusCard extends StatelessWidget {
                       const SizedBox(height: 12),
                       Text(
                         look.title,
-                        style: theme.headlineLarge?.copyWith(
-                          color: look.foreground,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
+                        style: EyeConFonts.asHeading(
+                          theme.headlineLarge?.copyWith(color: look.foreground),
                         ),
                       ),
                       const SizedBox(height: 4),

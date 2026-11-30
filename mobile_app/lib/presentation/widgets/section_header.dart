@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_theme.dart';
+
 /// Card heading: an amber icon badge and the section title. The icon is
 /// decorative; screen readers get the title only.
 class SectionHeader extends StatelessWidget {
@@ -30,8 +32,8 @@ class SectionHeader extends StatelessWidget {
         Flexible(
           child: Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
+            style: EyeConFonts.asHeading(
+              theme.textTheme.titleMedium?.copyWith(fontSize: 18),
             ),
           ),
         ),

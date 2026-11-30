@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../app/app_theme.dart';
 import '../../app/app_version.dart';
 import '../../app/providers/background_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
@@ -658,9 +659,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Expanded(
               child: Text(
                 text,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: EyeConFonts.asHeading(theme.textTheme.titleLarge),
               ),
             ),
           ],

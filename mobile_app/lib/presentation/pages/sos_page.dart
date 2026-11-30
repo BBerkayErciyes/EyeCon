@@ -99,9 +99,8 @@ class _SosPageState extends ConsumerState<SosPage> {
         title: Text(tr('SOS etkin', 'SOS active')),
         backgroundColor: EyeConColors.sos,
         foregroundColor: EyeConColors.onSos,
-        titleTextStyle: theme.headlineSmall?.copyWith(
-          color: EyeConColors.onSos,
-          fontWeight: FontWeight.w800,
+        titleTextStyle: EyeConFonts.asHeading(
+          theme.headlineSmall?.copyWith(color: EyeConColors.onSos),
         ),
       ),
       body: SafeArea(

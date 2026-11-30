@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'app/providers/vision_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _registerFontLicenses();
 
   // Dikey kilit: telefon elde ya da cepte kullanılır. Kamera karelerinin yönü
   // `PhoneCameraAdapter` içinde dik hale getirilir (bkz. jpeg_normalizer.dart).
@@ -29,4 +31,14 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(container: container, child: const EyeConApp()),
   );
+}
+
+void _registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final family in ['Inter', 'PlayfairDisplay']) {
+      yield LicenseEntryWithLineBreaks([
+        family,
+      ], await rootBundle.loadString('assets/fonts/OFL-$family.txt'));
+    }
+  });
 }

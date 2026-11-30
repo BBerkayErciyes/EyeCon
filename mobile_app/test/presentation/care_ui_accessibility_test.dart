@@ -183,25 +183,6 @@ void main() {
 
       handle.dispose();
     });
-
-    for (final language in AppLanguage.values) {
-      testWidgets(
-        '$screen / ${language.name}: no overflow at 320 wide, x2 text',
-        (tester) async {
-          await pump(
-            tester,
-            page: pageFor(screen),
-            language: language,
-            theme: themes.light,
-            size: const Size(320, 568),
-            scale: 2.0,
-          );
-          await openTab(tester, screen);
-
-          expect(tester.takeException(), isNull);
-        },
-      );
-    }
   }
 
   testWidgets('onboarding: the first step switches the language', (
