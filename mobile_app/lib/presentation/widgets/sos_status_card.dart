@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/mode_providers.dart';
 import '../../application/sos/sos_controller.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Card text for an SOS status (pure; tested). [elapsed] is the app-side
 /// counter since the call was placed (null = no counter).
@@ -14,15 +15,32 @@ import '../../application/sos/sos_controller.dart';
 }) {
   final text = switch (status.phase) {
     SosPhase.idle => '',
-    SosPhase.received => 'SOS alındı',
-    SosPhase.calling => status.dryRun ? 'Deneme modu: aranmıyor' : 'Aranıyor',
+    SosPhase.received => tr('SOS alındı', 'SOS received'),
+    SosPhase.calling =>
+      status.dryRun
+          ? tr('Deneme modu: aranmıyor', 'Test mode: not calling')
+          : tr('Aranıyor', 'Calling'),
     SosPhase.placed =>
-      status.dryRun ? 'Deneme modu: arama yapılmadı' : 'Arandı',
-    SosPhase.awaitingUser => 'Onay bekleniyor (iOS)',
+      status.dryRun
+          ? tr('Deneme modu: arama yapılmadı', 'Test mode: no call was made')
+          : tr('Arandı', 'Call placed'),
+    SosPhase.awaitingUser => tr(
+      'Onay bekleniyor (iOS)',
+      'Waiting for confirmation (iOS)',
+    ),
     SosPhase.failed => switch (status.failure) {
-      SosFailure.noContact => 'Başarısız: onaylanmış acil kişi yok',
-      SosFailure.noCallPermission => 'Başarısız: arama izni yok',
-      _ => 'Başarısız: arama yapılamadı',
+      SosFailure.noContact => tr(
+        'Başarısız: onaylanmış acil kişi yok',
+        'Failed: no confirmed emergency contact',
+      ),
+      SosFailure.noCallPermission => tr(
+        'Başarısız: arama izni yok',
+        'Failed: no permission to call',
+      ),
+      _ => tr(
+        'Başarısız: arama yapılamadı',
+        'Failed: the call could not be made',
+      ),
     },
   };
 
@@ -36,7 +54,7 @@ import '../../application/sos/sos_controller.dart';
           status.phase == SosPhase.awaitingUser ||
           status.phase == SosPhase.failed);
   final name = status.contactName.trim().isEmpty
-      ? 'acil durum kişisi'
+      ? tr('acil durum kişisi', 'emergency contact')
       : status.contactName.trim();
 
   String? counter;
@@ -45,12 +63,17 @@ import '../../application/sos/sos_controller.dart';
     final minutes = elapsed.inMinutes;
     final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
 
-    counter = 'Yaklaşık $minutes:$seconds';
+    counter = tr('Yaklaşık $minutes:$seconds', 'About $minutes:$seconds');
   }
 
   return (
     status: text,
-    contact: showContact ? 'Acil kişi: $name (onaylandı)' : null,
+    contact: showContact
+        ? tr(
+            'Acil kişi: $name (onaylandı)',
+            'Emergency contact: $name (confirmed)',
+          )
+        : null,
     counter: counter,
   );
 }

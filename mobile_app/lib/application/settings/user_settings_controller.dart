@@ -11,6 +11,7 @@ import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 import '../../domain/services/allergen_labels.dart';
+import '../../domain/localization/app_language.dart';
 
 enum ContactSaveResult { saved, invalidNumber, failed }
 
@@ -25,7 +26,8 @@ class UserSettingsController extends Notifier<UserSettings> {
   static const int maxHaptic = 100;
 
   /// Spoken when a settings write fails (same text on screen).
-  static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
+  static String get saveFailedMessage =>
+      tr('Kaydedilemedi. Tekrar deneyin.', 'Could not save. Please try again.');
 
   /// A failed write is announced at most once per window (burst guard, like
   /// the global error handler); the failure itself is always handled.
@@ -51,6 +53,8 @@ class UserSettingsController extends Notifier<UserSettings> {
     try {
       final stored = await ref.read(settingsRepositoryProvider).load();
 
+      // Set before the state changes, so listeners already see it.
+      L10n.current = stored.language;
       state = stored;
 
       await _applyAudio(stored);
@@ -58,6 +62,10 @@ class UserSettingsController extends Notifier<UserSettings> {
       // Okunamazsa varsayılanlarla devam edilir.
     }
   }
+
+  /// Changes the text on screen and the spoken language together.
+  Future<void> setLanguage(AppLanguage language) =>
+      _update((s) => s.copyWith(language: language));
 
   Future<void> setSpeechRate(double rate) =>
       _update((s) => s.copyWith(ttsRate: rate.clamp(minRate, maxRate)));
@@ -149,7 +157,10 @@ class UserSettingsController extends Notifier<UserSettings> {
         .enqueue(
           Announcement(
             key: AnnouncementKeyFactory.shared.next('settings:preview'),
-            text: 'Bu, konuşma hızı ve ses düzeyi örneğidir.',
+            text: tr(
+              'Bu, konuşma hızı ve ses düzeyi örneğidir.',
+              'This is a sample of the speech speed and volume.',
+            ),
             priority: AnnouncementPriority.high,
           ),
         );
@@ -165,6 +176,7 @@ class UserSettingsController extends Notifier<UserSettings> {
 
       await repository.save(next);
 
+      L10n.current = next.language;
       state = next;
 
       await _applyAudio(next);

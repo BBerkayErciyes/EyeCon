@@ -9,7 +9,7 @@ import 'navigation/navigation_host.dart';
 import '../presentation/pages/onboarding_page.dart';
 import 'app_theme.dart';
 
-/// App language. The resolved locale is sent to the engine, and Android
+/// Default app language (the user can switch it in Settings). The resolved locale is sent to the engine, and Android
 /// TalkBack reads every label with it (`LocaleSpan`). Without an explicit
 /// Turkish locale Flutter resolves to en_US and TalkBack reads Turkish UI text
 /// with an English voice.
@@ -32,6 +32,28 @@ class _EyeConAppState extends ConsumerState<EyeConApp> {
       ref.watch(userSettingsControllerProvider.select((s) => s.highContrast)),
     );
 
+    final language = ref.watch(
+      userSettingsControllerProvider.select((s) => s.language),
+    );
+
+    // `tr()` texts are not inherited widgets: rebuild every element once the
+    // language changes. State and open screens are kept.
+    ref.listen(userSettingsControllerProvider.select((s) => s.language), (
+      _,
+      _,
+    ) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        void rebuild(Element element) {
+          element.markNeedsBuild();
+          element.visitChildren(rebuild);
+        }
+
+        (context as Element).visitChildren(rebuild);
+      });
+    });
+
     return MaterialApp(
       title: 'EyeCon',
       navigatorKey: _navigatorKey,
@@ -39,7 +61,8 @@ class _EyeConAppState extends ConsumerState<EyeConApp> {
         navigatorKey: _navigatorKey,
         child: child ?? const SizedBox.shrink(),
       ),
-      locale: eyeconLocale,
+      // TalkBack reads the labels with this locale.
+      locale: Locale(language.name),
       supportedLocales: eyeconSupportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,

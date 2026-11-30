@@ -1,3 +1,4 @@
+import '../localization/app_language.dart';
 import 'model_profile.dart';
 import 'operating_mode.dart';
 
@@ -57,7 +58,11 @@ class UserSettings {
   /// (`en:milk`). No screen yet.
   final List<String> allergenProfile;
 
+  /// App and speech language.
+  final AppLanguage language;
+
   const UserSettings({
+    this.language = AppLanguage.tr,
     this.ttsRate = 0.65,
     this.ttsVolume = 1.0,
     this.hapticIntensity = 100,
@@ -81,6 +86,7 @@ class UserSettings {
       emergencyNumber.isNotEmpty && emergencyVerifiedAt != null;
 
   UserSettings copyWith({
+    AppLanguage? language,
     double? ttsRate,
     double? ttsVolume,
     int? hapticIntensity,
@@ -102,6 +108,7 @@ class UserSettings {
     List<String>? allergenProfile,
   }) {
     return UserSettings(
+      language: language ?? this.language,
       ttsRate: ttsRate ?? this.ttsRate,
       ttsVolume: ttsVolume ?? this.ttsVolume,
       hapticIntensity: hapticIntensity ?? this.hapticIntensity,
@@ -129,6 +136,7 @@ class UserSettings {
   @override
   bool operator ==(Object other) =>
       other is UserSettings &&
+      other.language == language &&
       other.ttsRate == ttsRate &&
       other.ttsVolume == ttsVolume &&
       other.hapticIntensity == hapticIntensity &&
@@ -149,6 +157,7 @@ class UserSettings {
 
   @override
   int get hashCode => Object.hash(
+    language,
     ttsRate,
     ttsVolume,
     hapticIntensity,

@@ -18,6 +18,7 @@ import '../widgets/device_extras.dart';
 import '../widgets/last_frame_card.dart';
 import '../widgets/sos_status_card.dart';
 import '../widgets/beacon_emblem.dart';
+import '../../domain/localization/app_language.dart';
 
 enum _HomeStatus {
   idle,
@@ -62,9 +63,12 @@ _HomeStatus _statusOf(AssistantState state) {
 }
 
 /// Persistent banner while the app runs on in-memory stores (SQLite failed).
-const String persistenceDegradedBannerText =
-    'Kayıtlar açılamadı. Acil durum kişisi ve gözlük eşleşmesi '
-    'kaydedilmeyecek.';
+String get persistenceDegradedBannerText => tr(
+  'Kayıtlar açılamadı. Acil durum kişisi ve gözlük eşleşmesi '
+      'kaydedilmeyecek.',
+  'Saved data could not be opened. The emergency contact and glasses '
+      'pairing will not be saved.',
+);
 
 /// UI-01 Ana ekran / Durum: asistan durumu (Başlat / Durdur içinde), uyarılar,
 /// son etkinlikler ve son sonuç. Başka kart ya da düğme yok.
@@ -119,21 +123,26 @@ class HomePage extends ConsumerWidget {
             children: [
               Expanded(
                 child: BigButton(
-                  label: 'Başlat',
+                  label: tr('Başlat', 'Start'),
                   compact: true,
                   icon: Icons.play_arrow,
-                  semanticsLabel:
-                      'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
+                  semanticsLabel: tr(
+                    'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
+                    'Start the assistant. Turns on spoken and vibration obstacle warnings.',
+                  ),
                   onPressed: canStart ? controller.start : null,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: BigButton(
-                  label: 'Durdur',
+                  label: tr('Durdur', 'Stop'),
                   compact: true,
                   icon: Icons.stop,
-                  semanticsLabel: 'Asistanı durdur. Tüm uyarıları kapatır.',
+                  semanticsLabel: tr(
+                    'Asistanı durdur. Tüm uyarıları kapatır.',
+                    'Stop the assistant. Turns off all warnings.',
+                  ),
                   onPressed: canStop ? controller.stop : null,
                   destructive: true,
                 ),
@@ -153,7 +162,7 @@ class HomePage extends ConsumerWidget {
         // could not be opened, so contact and pairing will not be saved.
         // Silent live region; the spoken notice still comes with Start.
         if (ref.watch(persistenceDegradedProvider))
-          const _IssueBanner(text: persistenceDegradedBannerText),
+          _IssueBanner(text: persistenceDegradedBannerText),
         for (final issue in state.issues) _IssueBanner(text: issue.message),
         // Runtime loss of a component (e.g. detector failing on every frame);
         // the startup case is already covered by the issue banners above.
@@ -179,9 +188,14 @@ class HomePage extends ConsumerWidget {
             children: [
               const RecentActivityCard(),
               if (environment == AppEnvironment.device)
-                const Padding(
-                  padding: EdgeInsets.only(top: 12),
-                  child: Text('Tüm işlemler gözlükten başlar'),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    tr(
+                      'Tüm işlemler gözlükten başlar',
+                      'All actions start from the glasses',
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -200,7 +214,7 @@ class HomePage extends ConsumerWidget {
           if (environment == AppEnvironment.device)
             IconButton(
               icon: const Icon(Icons.settings),
-              tooltip: 'Ayarlar',
+              tooltip: tr('Ayarlar', 'Settings'),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
               ),
@@ -285,30 +299,48 @@ class _StatusCard extends StatelessWidget {
   String _subtitle(_HomeStatus status) {
     switch (status) {
       case _HomeStatus.idle:
-        return 'Başlat düğmesiyle asistanı açın.';
+        return tr(
+          'Başlat düğmesiyle asistanı açın.',
+          'Press Start to turn on the assistant.',
+        );
       case _HomeStatus.starting:
-        return 'Model yükleniyor ve sistem hazırlanıyor.';
+        return tr(
+          'Model yükleniyor ve sistem hazırlanıyor.',
+          'Loading the model and getting ready.',
+        );
       case _HomeStatus.running:
-        return 'Engel uyarıları açık.';
+        return tr('Engel uyarıları açık.', 'Obstacle warnings are on.');
       case _HomeStatus.disconnected:
-        return 'Gözlük bağlı değil; gözlükten gelen uyarılar alınamıyor.';
+        return tr(
+          'Gözlük bağlı değil; gözlükten gelen uyarılar alınamıyor.',
+          'The glasses are not connected; warnings from them cannot be received.',
+        );
       case _HomeStatus.unreachable:
         return kGlassesUnreachableText;
       case _HomeStatus.networkFailed:
-        return 'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
-            'parolasını kontrol edip Yeniden dene düğmesine basın.';
+        return tr(
+          'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+              'parolasını kontrol edip Yeniden dene düğmesine basın.',
+          'Could not join the glasses network. Check that the glasses are on and the Wi-Fi password is correct, then press Retry.',
+        );
       case _HomeStatus.incompatible:
-        return 'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
-            'gözlük yazılımını güncelleyin.';
+        return tr(
+          'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
+              'gözlük yazılımını güncelleyin.',
+          'The glasses software does not work with this app. Update the app or the glasses software.',
+        );
       case _HomeStatus.stopping:
-        return 'Sistem kapatılıyor.';
+        return tr('Sistem kapatılıyor.', 'Shutting down.');
       case _HomeStatus.stopped:
         return state.stopReason == AssistantStopReason.sourceFinished
-            ? 'Senaryo tamamlandı.'
-            : 'Asistan durduruldu.';
+            ? tr('Senaryo tamamlandı.', 'Scenario finished.')
+            : tr('Asistan durduruldu.', 'Assistant stopped.');
       case _HomeStatus.failed:
         // Raw error text is for the developer screen only.
-        return 'Asistan başlatılamadı. Lütfen tekrar deneyin.';
+        return tr(
+          'Asistan başlatılamadı. Lütfen tekrar deneyin.',
+          'The assistant could not start. Please try again.',
+        );
     }
   }
 
@@ -319,21 +351,21 @@ class _StatusCard extends StatelessWidget {
     switch (status) {
       case _HomeStatus.idle:
         return (
-          title: 'Beklemede',
+          title: tr('Beklemede', 'Standing by'),
           icon: Icons.pause_circle_outline,
           background: scheme.surfaceContainerHighest,
           foreground: scheme.onSurface,
         );
       case _HomeStatus.starting:
         return (
-          title: 'Başlatılıyor…',
+          title: tr('Başlatılıyor…', 'Starting…'),
           icon: Icons.hourglass_top,
           background: scheme.secondaryContainer,
           foreground: scheme.onSecondaryContainer,
         );
       case _HomeStatus.running:
         return (
-          title: 'Çalışıyor',
+          title: tr('Çalışıyor', 'Running'),
           icon: Icons.visibility,
           background: scheme.primaryContainer,
           foreground: scheme.onPrimaryContainer,
@@ -342,35 +374,35 @@ class _StatusCard extends StatelessWidget {
       case _HomeStatus.unreachable:
       case _HomeStatus.networkFailed:
         return (
-          title: 'Bağlantı hatası',
+          title: tr('Bağlantı hatası', 'Connection error'),
           icon: Icons.wifi_off,
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
         );
       case _HomeStatus.incompatible:
         return (
-          title: 'Uyumsuz gözlük',
+          title: tr('Uyumsuz gözlük', 'Incompatible glasses'),
           icon: Icons.system_update,
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
         );
       case _HomeStatus.stopping:
         return (
-          title: 'Durduruluyor…',
+          title: tr('Durduruluyor…', 'Stopping…'),
           icon: Icons.hourglass_bottom,
           background: scheme.secondaryContainer,
           foreground: scheme.onSecondaryContainer,
         );
       case _HomeStatus.stopped:
         return (
-          title: 'Durduruldu',
+          title: tr('Durduruldu', 'Stopped'),
           icon: Icons.stop_circle_outlined,
           background: scheme.surfaceContainerHighest,
           foreground: scheme.onSurface,
         );
       case _HomeStatus.failed:
         return (
-          title: 'Başlatılamadı',
+          title: tr('Başlatılamadı', 'Could not start'),
           icon: Icons.error_outline,
           background: scheme.errorContainer,
           foreground: scheme.onErrorContainer,
@@ -391,7 +423,7 @@ class _IssueBanner extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: 'Uyarı. $text',
+      label: tr('Uyarı. $text', 'Warning. $text'),
       child: ExcludeSemantics(
         child: Card(
           color: scheme.tertiaryContainer,

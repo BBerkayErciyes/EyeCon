@@ -4,6 +4,7 @@ import '../entities/distance_band.dart';
 import '../entities/fused_obstacle.dart';
 import '../entities/threat_level.dart';
 import 'item_finder.dart';
+import '../localization/app_language.dart';
 
 const Map<String, String> _turkishLabels = {
   'person': 'insan',
@@ -41,7 +42,7 @@ const Map<String, String> _turkishLabels = {
 /// Saf iş mantığı: TTS veya kuyruk bilmez.
 class ObstacleAnnouncementFormatter {
   /// Sınıfı bilinmeyen (yalnız ToF) engellerin adı.
-  static const String unknownLabel = 'engel';
+  static String get unknownLabel => tr('engel', 'obstacle');
 
   const ObstacleAnnouncementFormatter();
 
@@ -53,7 +54,10 @@ class ObstacleAnnouncementFormatter {
 
     final label = labelOf(obstacle);
     final parts = [
-      '${_directionPhrase(obstacle.direction)} $label',
+      // Word order differs: "Solda sandalye" / "Chair on the left".
+      L10n.isEnglish
+          ? '${_capitalized(label)} ${_directionWord(obstacle.direction)}'
+          : '${_directionPhrase(obstacle.direction)} $label',
       if (obstacle.distanceMm != null)
         distanceText(obstacle.distanceMm!)
       else if (obstacle.estimatedBand != null)
@@ -64,7 +68,7 @@ class ObstacleAnnouncementFormatter {
     return Announcement(
       key: '${obstacle.direction.name}:$label',
       text: obstacle.level == ThreatLevel.danger
-          ? 'Dikkat! $sentence'
+          ? tr('Dikkat! $sentence', 'Watch out! $sentence')
           : sentence,
       priority: priority,
       urgent: obstacle.level == ThreatLevel.danger,
@@ -83,13 +87,13 @@ class ObstacleAnnouncementFormatter {
         ? null
         : distances.reduce((a, b) => a < b ? a : b);
     final sentence = [
-      'Solda ve sağda $unknownLabel',
+      tr('Solda ve sağda $unknownLabel', 'Obstacles on the left and right'),
       if (nearest != null) distanceText(nearest),
     ].join(', ');
 
     return Announcement(
       key: 'left+right:$unknownLabel',
-      text: 'Dikkat! $sentence',
+      text: tr('Dikkat! $sentence', 'Watch out! $sentence'),
       priority: AnnouncementPriority.critical,
       urgent: true,
     );
@@ -99,13 +103,16 @@ class ObstacleAnnouncementFormatter {
     final label = labelForClass(obstacle.className);
 
     return obstacle.hedged && obstacle.className != null
-        ? 'muhtemelen $label'
+        ? tr('muhtemelen $label', 'probably $label')
         : label;
   }
 
   /// COCO sınıf adının Türkçesi; bilinmeyen sınıf olduğu gibi, null "engel".
   String labelForClass(String? className) {
     if (className == null) return unknownLabel;
+
+    // COCO class names are already English.
+    if (L10n.isEnglish) return className;
 
     return _turkishLabels[className] ?? className;
   }
@@ -115,7 +122,10 @@ class ObstacleAnnouncementFormatter {
   Announcement formatFound(FoundItem item) {
     final label = labelForClass(item.className);
     final parts = [
-      'Aranan $label ${_directionWord(item.direction)}',
+      tr(
+        'Aranan $label ${_directionWord(item.direction)}',
+        '${_capitalized(label)} found ${_directionWord(item.direction)}',
+      ),
       if (item.distanceMm != null) distanceText(item.distanceMm!),
     ];
 
@@ -129,11 +139,11 @@ class ObstacleAnnouncementFormatter {
   String _directionWord(Direction direction) {
     switch (direction) {
       case Direction.left:
-        return 'solda';
+        return tr('solda', 'on the left');
       case Direction.right:
-        return 'sağda';
+        return tr('sağda', 'on the right');
       case Direction.center:
-        return 'önde';
+        return tr('önde', 'ahead');
     }
   }
 
@@ -141,13 +151,13 @@ class ObstacleAnnouncementFormatter {
   String bandText(DistanceBand band) {
     switch (band) {
       case DistanceBand.veryClose:
-        return 'yaklaşık 1 metreden yakın';
+        return tr('yaklaşık 1 metreden yakın', 'closer than about 1 meter');
       case DistanceBand.close:
-        return 'yaklaşık 1 ile 2 metre';
+        return tr('yaklaşık 1 ile 2 metre', 'about 1 to 2 meters');
       case DistanceBand.medium:
-        return 'yaklaşık 2 ile 4 metre';
+        return tr('yaklaşık 2 ile 4 metre', 'about 2 to 4 meters');
       case DistanceBand.far:
-        return 'yaklaşık 4 metreden uzak';
+        return tr('yaklaşık 4 metreden uzak', 'farther than about 4 meters');
     }
   }
 
@@ -156,11 +166,19 @@ class ObstacleAnnouncementFormatter {
     if (mm < 1000) {
       final cm = ((mm / 100).round() * 10).clamp(10, 100);
 
-      return cm >= 100 ? '1 metre' : '$cm santim';
+      return cm >= 100
+          ? tr('1 metre', '1 meter')
+          : tr('$cm santim', '$cm centimeters');
     }
 
     final meters = (mm / 500).round() / 2;
     final whole = meters == meters.truncate();
+
+    if (L10n.isEnglish) {
+      final value = whole ? '${meters.truncate()}' : '$meters';
+
+      return value == '1' ? '1 meter' : '$value meters';
+    }
 
     return '${whole ? meters.truncate() : meters.toString().replaceAll('.', ',')} metre';
   }
@@ -168,13 +186,16 @@ class ObstacleAnnouncementFormatter {
   String _directionPhrase(Direction direction) {
     switch (direction) {
       case Direction.left:
-        return 'Solda';
+        return tr('Solda', 'On the left');
       case Direction.right:
-        return 'Sağda';
+        return tr('Sağda', 'On the right');
       case Direction.center:
-        return 'Önde';
+        return tr('Önde', 'Ahead');
     }
   }
+
+  static String _capitalized(String text) =>
+      text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
 
   AnnouncementPriority? _priorityOf(ThreatLevel level) {
     switch (level) {

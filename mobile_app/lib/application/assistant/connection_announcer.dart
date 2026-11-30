@@ -1,14 +1,17 @@
 import 'dart:async';
 
 import '../../domain/entities/announcement.dart';
+import '../../domain/localization/app_language.dart';
 
 /// How long the glasses get to reach `connected` after Start (device
 /// environment) before the user is told once that the connection failed.
 const Duration kGlassesConnectGiveUpAfter = Duration(seconds: 20);
 
 /// Spoken once (critical) and shown in the status area.
-const String kGlassesUnreachableText =
-    'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin.';
+String get kGlassesUnreachableText => tr(
+  'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin.',
+  'Could not connect to the glasses. Check that they are on and nearby.',
+);
 
 /// Drops counted inside [kFlapWindow]; MORE than [kFlapMaxDrops] make the link
 /// "unstable".
@@ -19,8 +22,10 @@ const int kFlapMaxDrops = 3;
 /// before normal drop/connect sentences come back.
 const Duration kFlapStableFor = Duration(seconds: 30);
 
-const String kGlassesUnstableText = 'Gözlük bağlantısı kararsız.';
-const String kGlassesConnectedText = 'Gözlük bağlandı.';
+String get kGlassesUnstableText =>
+    tr('Gözlük bağlantısı kararsız.', 'The glasses connection is unstable.');
+String get kGlassesConnectedText =>
+    tr('Gözlük bağlandı.', 'Glasses connected.');
 
 /// What to do with a drop of an established connection.
 enum DropVerdict {

@@ -4,17 +4,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../domain/ports/mode_ports.dart';
+import '../../domain/localization/app_language.dart';
 
 String modeLabel(OperatingMode mode) => switch (mode) {
-  OperatingMode.home => 'Ev',
-  OperatingMode.saver => 'Tasarruf',
-  OperatingMode.full => 'Tam',
+  OperatingMode.home => tr('Ev', 'Home'),
+  OperatingMode.saver => tr('Tasarruf', 'Saver'),
+  OperatingMode.full => tr('Tam', 'Full'),
 };
 
 String modeDescription(OperatingMode mode) => switch (mode) {
-  OperatingMode.home => 'Kamera kapalı; yalnızca mesafe sensörü uyarır.',
-  OperatingMode.saver => 'Yakın engelde görüntü alınır.',
-  OperatingMode.full => 'Kamera sürekli açık; en çok pil harcar.',
+  OperatingMode.home => tr(
+    'Kamera kapalı; yalnızca mesafe sensörü uyarır.',
+    'Camera off; only the distance sensor warns.',
+  ),
+  OperatingMode.saver => tr(
+    'Yakın engelde görüntü alınır.',
+    'An image is taken when an obstacle is close.',
+  ),
+  OperatingMode.full => tr(
+    'Kamera sürekli açık; en çok pil harcar.',
+    'Camera always on; uses the most battery.',
+  ),
 };
 
 /// Ayarlar'daki çalışma modu seçici. Seçim mevcut `ModePort` üzerinden gider
@@ -74,7 +84,10 @@ class ModeSelector extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Şu an geçerli: ${modeLabel(state.effective)} (otomatik sınırlandı).',
+                  tr(
+                    'Şu an geçerli: ${modeLabel(state.effective)} (otomatik sınırlandı).',
+                    'In effect now: ${modeLabel(state.effective)} (limited automatically).',
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.error,
                   ),
@@ -101,8 +114,11 @@ class ModeSelector extends ConsumerWidget {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            '${modeLabel(mode)} modu şu an seçilemiyor. Gözlük bağlı olmalı; '
-            'pil düşükse Tam mod kullanılamaz.',
+            tr(
+              '${modeLabel(mode)} modu şu an seçilemiyor. Gözlük bağlı olmalı; '
+                  'pil düşükse Tam mod kullanılamaz.',
+              '${modeLabel(mode)} mode cannot be selected now. The glasses must be connected; Full mode is not available on low battery.',
+            ),
           ),
         ),
       );
