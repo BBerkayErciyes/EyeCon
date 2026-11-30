@@ -45,7 +45,21 @@ constexpr uint32_t kHelloAckTimeoutMs = 3000;
 constexpr uint32_t kPingMs = 5000;
 constexpr uint32_t kIdleMs = 12000;
 constexpr uint32_t kStatusMs = 5000;
-constexpr uint32_t kStatMs = 10000;
+constexpr uint32_t kStatMs = 5000;  // 5 s so the thermal experiment CSV has 5 s rows
+
+// --- Thermal experiment (build flags, see platformio.ini) ---
+// STREAM_MAX_FPS: compile-time cap on the stream rate. 15 = the protocol clamp = no extra cap.
+// THERMAL_CUTOFF=1: the old HOT/CRITICAL/WARMING actions are NOT applied (lvl is still computed and
+// reported); instead the stream and camera stop at >= 75 C and resume after <= 65 C for 30 s.
+#ifndef STREAM_MAX_FPS
+#define STREAM_MAX_FPS 15
+#endif
+#ifndef THERMAL_CUTOFF
+#define THERMAL_CUTOFF 0
+#endif
+constexpr int kCutoffStopC = 75;
+constexpr int kCutoffResumeC = 65;
+constexpr uint32_t kCutoffResumeHoldMs = 30000;
 
 // --- Camera ---
 // Sensor-level orientation, chosen at build time (-DCAM_HMIRROR=1 / -DCAM_VFLIP=1).
@@ -103,6 +117,10 @@ int tempHist[3] = {0, 0, 0};
 uint8_t tempSamples = 0;
 int chipTempC = 0;        // median of the last 3 one-second samples (0 until the first sample)
 bool cameraOn = false;
+bool streamStopped = false;      // THERMAL_CUTOFF: stream + camera stopped by the hard cutoff
+uint32_t cutoffBelowSince = 0;   // THERMAL_CUTOFF: when the temperature first stayed <= resume level
+uint8_t fpsLast = 0;             // frames sent in the last ~1 s
+uint32_t nStreamSnap = 0;
 bool curHMirror = CAM_HMIRROR != 0, curVFlip = CAM_VFLIP != 0;
 
 volatile bool apJoined = false, apLeft = false;
@@ -138,15 +156,20 @@ void sendModeState(uint8_t cause) {
 }
 
 // Rates really used: WARMING caps the stream at 5 fps and lowers the JPEG quality.
-uint8_t effFps() { return therm.level == thermal::kWarming ? min<uint8_t>(streamFps, thermal::kWarmingFps) : streamFps; }
+uint8_t effFps() {
+  const uint8_t f = (!THERMAL_CUTOFF && therm.level == thermal::kWarming) ? min<uint8_t>(streamFps, thermal::kWarmingFps)
+                                                                           : streamFps;
+  return min<uint8_t>(f, STREAM_MAX_FPS);
+}
 uint8_t effQuality() {
-  return therm.level == thermal::kWarming ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd)
+  return (!THERMAL_CUTOFF && therm.level == thermal::kWarming) ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd)
                                           : streamQuality;
 }
 
 // HOT and CRITICAL stop the continuous stream (CAPTURE_REQUEST still works in HOT).
 bool streamActive() {
-  return handshaken && effectiveMode() == 2 && !streamPaused && cameraOn && therm.level < thermal::kHot;
+  return handshaken && effectiveMode() == 2 && !streamPaused && cameraOn &&
+         (THERMAL_CUTOFF ? !streamStopped : therm.level < thermal::kHot);
 }
 
 void sendStreamState() {
@@ -410,11 +433,11 @@ void housekeeping() {
   if (now - lastStat >= kStatMs) {
     lastStat = now;
     Serial.printf("[stat] lvl=%u up=%lus heap=%u psram=%u temp=%.1fC client=%d mode=%u cap=%lu capfail=%lu "
-                  "stream=%lu dropped=%lu framedone=%lu haptic=%lu unknown=%lu\n",
+                  "stream=%lu dropped=%lu framedone=%lu haptic=%lu unknown=%lu fps=%u stream_stopped=%d\n",
                   (unsigned)therm.level, (unsigned long)(now / 1000), ESP.getFreeHeap(), ESP.getFreePsram(), temperatureRead(),
                   handshaken ? 1 : 0, userMode, (unsigned long)nCapture, (unsigned long)nCaptureFail,
                   (unsigned long)nStream, (unsigned long)framesDropped, (unsigned long)nFrameDone,
-                  (unsigned long)nHaptic, (unsigned long)nUnknown);
+                  (unsigned long)nHaptic, (unsigned long)nUnknown, (unsigned)fpsLast, streamStopped ? 1 : 0);
   }
 }
 
@@ -473,6 +496,32 @@ void thermalTick() {
   if (tempSamples < 255) tempSamples++;
   chipTempC = thermal::median3(tempHist[0], tempHist[1], tempHist[2]);
 
+  fpsLast = (uint8_t)min<uint32_t>(255, nStream - nStreamSnap);
+  nStreamSnap = nStream;
+
+  bool cutoffChanged = false;
+  if (THERMAL_CUTOFF) {
+    if (!streamStopped && chipTempC >= kCutoffStopC) {
+      streamStopped = true;
+      cutoffBelowSince = 0;
+      cutoffChanged = true;
+      cameraOff();
+      Serial.printf("[cutoff] stream stopped at %dC\n", chipTempC);
+    } else if (streamStopped) {
+      if (chipTempC > kCutoffResumeC) {
+        cutoffBelowSince = 0;
+      } else if (cutoffBelowSince == 0) {
+        cutoffBelowSince = now ? now : 1;
+      } else if (now - cutoffBelowSince >= kCutoffResumeHoldMs) {
+        streamStopped = false;
+        cutoffBelowSince = 0;
+        cutoffChanged = true;
+        nextStreamAt = millis();
+        Serial.printf("[cutoff] stream resumed at %dC\n", chipTempC);
+      }
+    }
+  }
+
   const thermal::State next = thermal::step(therm, chipTempC, now);
   const bool changed = next.level != therm.level;
   const thermal::Level before = therm.level;
@@ -480,13 +529,14 @@ void thermalTick() {
   Serial.printf("[temp] %dC median level=%s\n", chipTempC, levelName(therm.level));
   if (changed) {
     Serial.printf("[thermal] %s -> %s at %dC\n", levelName(before), levelName(therm.level), chipTempC);
-    if (therm.level == thermal::kCritical) cameraOff();
+    if (!THERMAL_CUTOFF && therm.level == thermal::kCritical) cameraOff();
     nextStreamAt = millis();
   }
-  if (!cameraOn && therm.level != thermal::kCritical) {  // left CRITICAL: bring the camera back
+  // left CRITICAL (or the cutoff resumed): bring the camera back
+  if (!cameraOn && (THERMAL_CUTOFF ? !streamStopped : therm.level != thermal::kCritical)) {
     if (!initCamera()) Serial.println("[thermal] camera re-init failed, retrying");
   }
-  if (changed) {
+  if (changed || cutoffChanged) {
     sendStreamState();
     sendStatus(); lastStatus = millis();
   }
