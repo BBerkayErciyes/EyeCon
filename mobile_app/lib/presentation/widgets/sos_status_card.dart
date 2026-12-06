@@ -22,6 +22,7 @@ import '../../application/sos/sos_controller.dart';
     SosPhase.failed => switch (status.failure) {
       SosFailure.noContact => 'Başarısız: onaylanmış acil kişi yok',
       SosFailure.noCallPermission => 'Başarısız: arama izni yok',
+      SosFailure.dryRun => 'Deneme modu: arama yapılmadı',
       _ => 'Başarısız: arama yapılamadı',
     },
   };

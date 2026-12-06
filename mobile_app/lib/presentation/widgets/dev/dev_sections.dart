@@ -10,6 +10,7 @@ import '../../../app/providers/mode_providers.dart';
 import '../../../application/assistant/assistant_controller.dart';
 import '../../../application/assistant/assistant_state.dart';
 import '../../../application/dev/button_log.dart';
+import '../../../app/providers/ui_mode_provider.dart';
 import '../../../application/dev/session_csv.dart';
 import '../../../domain/entities/device_events.dart';
 import '../../../domain/entities/haptic_command.dart';
@@ -76,7 +77,6 @@ class _DevControlsState extends ConsumerState<DevControls> {
     final phase = ref.watch(assistantControllerProvider.select((s) => s.phase));
     final retry = ref.watch(deviceRetryProvider);
     final mode = ref.watch(modePortProvider).state.userMode;
-    final dryRun = ref.watch(sosDryRunProvider);
     final theme = Theme.of(context);
     final canStart =
         phase == AssistantPhase.idle ||
@@ -264,16 +264,7 @@ class _DevControlsState extends ConsumerState<DevControls> {
           child: const Text('Titreşim gönder'),
         ),
         const Divider(height: 24),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('SOS kuru çalıştırma (zorunlu)'),
-          subtitle: Text(
-            'Bu ekran hiçbir arama yapmaz; yalnız SOS durumunu gösterir. '
-            'Bu derleme: ${dryRun ? 'kuru çalıştırma AÇIK' : 'kuru çalıştırma KAPALI, gerçek SOS araması mümkün olabilir'}.',
-          ),
-          value: true,
-          onChanged: null,
-        ),
+        const DevSosPanel(),
         const SosStatusCard(),
       ],
     );
@@ -547,6 +538,92 @@ class DevRecording extends ConsumerWidget {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// SOS dry-run switch plus the live SOS state (counts and the SOS_ACK that went out).
+class DevSosPanel extends ConsumerWidget {
+  const DevSosPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = ref.watch(devSnapshotProvider).valueOrNull; // 4 Hz refresh
+    final offered = ref.watch(debugOrProfileBuildProvider);
+    final dryRun = ref.watch(devSosDryRunProvider) && offered;
+    final compileDryRun = ref.watch(sosDryRunProvider);
+    final stats = ref.watch(sosControllerProvider).stats;
+    final now = snapshot?.at ?? DateTime.now();
+
+    String since(DateTime? at) => at == null
+        ? 'veri yok'
+        : '${(now.difference(at).inMilliseconds / 1000).toStringAsFixed(1)} sn önce';
+
+    String outcome(SosOutcome? o) => switch (o) {
+      null => 'veri yok',
+      SosOutcome.callPlaced => 'arama yapıldı (0)',
+      SosOutcome.awaitingUser => 'kullanıcı onayı bekleniyor (1)',
+      SosOutcome.failed => 'başarısız / arama yapılmadı (2)',
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('SOS kuru çalıştırma'),
+          subtitle: Text(
+            offered
+                ? (dryRun
+                      ? 'AÇIK (yalnız Geliştirici ekranı açıkken geçerli): SOS_EVENT gelince arama YAPILMAZ; gözlüğe SOS_ACK "başarısız" (2) gider. '
+                            'Şartnamede kuru çalıştırma için ayrı bir kod yok; "arama yapılmadı" en yakın kod 2.'
+                      : 'KAPALI: doğrulanmış acil kişi varsa GERÇEK arama yapılabilir.')
+                : 'Bu derlemede kullanılamaz (release).',
+          ),
+          value: dryRun,
+          onChanged: !offered
+              ? null
+              : (on) async {
+                  if (!on) {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Gerçek arama açılsın mı?'),
+                        content: const Text(
+                          'Kapatırsan gözlükten SOS gelince doğrulanmış acil kişi aranabilir.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(c, false),
+                            child: const Text('Vazgeç'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(c, true),
+                            child: const Text('Kapat'),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    if (ok != true) return;
+                  }
+
+                  ref.read(devSosDryRunProvider.notifier).state = on;
+                },
+        ),
+        if (compileDryRun)
+          const Text(
+            'Bu derleme ayrıca EYECON_SOS_DRY_RUN ile derlenmiş: o kip "arama yapıldı" (0) diye ACK verir.',
+          ),
+        const SizedBox(height: 4),
+        Text('Alınan SOS_EVENT: ${stats.eventsReceived} (tekrarlar dahil)'),
+        Text('Son SOS_EVENT: ${since(stats.lastEventAt)}'),
+        Text('Gönderilen SOS_ACK: ${stats.acksSent}'),
+        Text(
+          'Son SOS_ACK: ${since(stats.lastAckAt)}, sonuç: ${outcome(stats.lastAckOutcome)}',
+        ),
+        const SizedBox(height: 4),
       ],
     );
   }

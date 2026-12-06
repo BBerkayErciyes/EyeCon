@@ -20,9 +20,11 @@ import '../../domain/ports/mode_ports.dart';
 import '../../domain/services/mode_controller.dart';
 import '../app_environment.dart';
 import 'device_providers.dart';
+import 'diagnostics_providers.dart';
 import 'mock_providers.dart';
 import 'persistence_providers.dart';
 import 'speech_providers.dart';
+import 'ui_mode_provider.dart';
 import 'vision_providers.dart';
 
 final modeControllerProvider = Provider<ModeController>((ref) {
@@ -184,5 +186,11 @@ final sosControllerProvider = Provider<SosController>((ref) {
     mode: ref.watch(modePortProvider),
     connection: ref.watch(deviceConnectionProvider),
     dryRun: ref.watch(sosDryRunProvider),
+    // Read at each new SOS (not watched): flipping the switch never rebuilds the controller.
+    // Only while the Developer screen is the active face: User mode keeps the real SOS flow.
+    devDryRun: () =>
+        ref.read(debugOrProfileBuildProvider) &&
+        ref.read(uiModeProvider) == UiMode.developer &&
+        ref.read(devSosDryRunProvider),
   );
 });
