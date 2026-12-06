@@ -48,6 +48,9 @@ final StreamProvider<bool> recognitionBusyProvider = StreamProvider<bool>(
 /// objects > home. It only listens; it changes no controller.
 class NavigationCoordinator extends Notifier<AppScreen> {
   bool _sos = false;
+  // The SOS episode the screen shows now, and the one the user closed (hidden, never cancelled).
+  int _sosEpisode = 0;
+  int _dismissedSosEpisode = -1;
   bool _text = false;
   bool _objects = false;
   Timer? _sosTimer;
@@ -62,6 +65,12 @@ class NavigationCoordinator extends Notifier<AppScreen> {
       final status = next.valueOrNull;
 
       if (status == null || status.phase == SosPhase.idle) return;
+
+      _sosEpisode = status.episode;
+
+      // The user closed this episode's screen: later phases of the SAME SOS stay hidden. A new
+      // SOS (new episode) shows it again. The SOS itself is untouched either way.
+      if (status.episode == _dismissedSosEpisode) return;
 
       _sosTimer?.cancel();
       _sos = true;
@@ -118,7 +127,16 @@ class NavigationCoordinator extends Notifier<AppScreen> {
     return AppScreen.home;
   }
 
-  /// The user closed a text/object screen by hand. SOS cannot be dismissed.
+  /// The user closed the SOS screen (button or back). UI only: it hides the screen for the
+  /// current episode and touches no controller, no SOS_EVENT/SOS_ACK and no retry. The 60 s
+  /// auto-close timer is left as it was.
+  void dismissSos() {
+    _dismissedSosEpisode = _sosEpisode;
+    _sos = false;
+    _recompute();
+  }
+
+  /// The user closed a text/object screen by hand (SOS has its own [dismissSos]).
   void dismiss() {
     _objectsTimer?.cancel();
     _textTimer?.cancel();
