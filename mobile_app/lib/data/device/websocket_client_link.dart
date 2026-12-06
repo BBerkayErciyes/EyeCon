@@ -108,6 +108,14 @@ class WebSocketClientLink {
   /// Gönderilen FRAME_DONE sayısı (salt gözlem: geliştirici ekranı).
   int frameDoneSent = 0;
 
+  int? _lastCloseCode;
+
+  /// Reconnect attempts since the last successful HELLO (read-only, developer screen).
+  int get reconnectAttempts => _attempt;
+
+  /// WebSocket close code of the last closed channel, `null` = none seen (read-only).
+  int? get lastCloseCode => _lastCloseCode;
+
   WebSocketClientLink({
     required WsConnector connector,
     Uri? uri,
@@ -316,6 +324,8 @@ class WebSocketClientLink {
   void _onClosed(int generation, WsChannel channel) {
     if (generation != _generation) return;
 
+    _lastCloseCode = channel.closeCode;
+
     // Gözlük uyumsuzluğu kendisi tespit etti (§3): HELLO_ACK(status=1) ile aynı
     // sonuç, yeniden bağlanma döngüsü yok. Diğer kodlar (1001, 1006, ...) ve
     // kodsuz kopma normal geri çekilmeye gider.
@@ -363,6 +373,8 @@ class WebSocketClientLink {
   /// Kapatmayı beklemez: `dart:io` kapanış el sıkışması saniyeler sürebilir ve
   /// durum güncellemesi/yeniden bağlanma bunu beklememelidir.
   void _dropChannel({int? closeCode, String? closeReason}) {
+    if (closeCode != null) _lastCloseCode = closeCode;
+
     final channel = _channel;
     final subscription = _subscription;
 
