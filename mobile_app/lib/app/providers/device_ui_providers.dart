@@ -9,6 +9,7 @@ import 'diagnostics_providers.dart';
 import 'persistence_providers.dart';
 import 'device_providers.dart';
 import 'mode_providers.dart';
+import 'ui_mode_provider.dart';
 
 /// Mode as the glasses report it (MODE_STATE), device mode only. Emits nothing until the first
 /// MODE_STATE of a connection arrives: the UI never shows an app-side guess.
@@ -66,9 +67,11 @@ final Provider<bool> framePreviewEnabledProvider = Provider<bool>(
   (ref) =>
       ref.watch(appEnvironmentProvider) == AppEnvironment.device &&
       ref.watch(debugOrProfileBuildProvider) &&
-      ref.watch(
-        userSettingsControllerProvider.select((s) => s.framePreviewEnabled),
-      ),
+      // The developer screen always shows the glasses frame, whatever the saved switch says.
+      (ref.watch(uiModeProvider) == UiMode.developer ||
+          ref.watch(
+            userSettingsControllerProvider.select((s) => s.framePreviewEnabled),
+          )),
 );
 
 /// Raw frames from the glasses (no acknowledgement side effects).

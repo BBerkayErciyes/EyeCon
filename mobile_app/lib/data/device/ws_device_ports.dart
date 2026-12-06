@@ -127,3 +127,34 @@ class WsDeviceStatus implements DeviceStatusPort {
   @override
   Stream<DeviceStatus> get statuses => _link.statuses;
 }
+
+class WsStreamControl implements StreamControlPort {
+  final WebSocketClientLink _link;
+
+  WsStreamControl(this._link);
+
+  @override
+  bool setStream({
+    required bool paused,
+    required int fpsMax,
+    required int jpegQuality,
+  }) {
+    return _link.sendStreamControl(
+      paused: paused,
+      fpsMax: fpsMax,
+      jpegQuality: jpegQuality,
+    );
+  }
+}
+
+/// Phone camera and mock sources have no STREAM_CONTROL: nothing is sent.
+class NoStreamControl implements StreamControlPort {
+  const NoStreamControl();
+
+  @override
+  bool setStream({
+    required bool paused,
+    required int fpsMax,
+    required int jpegQuality,
+  }) => false;
+}
