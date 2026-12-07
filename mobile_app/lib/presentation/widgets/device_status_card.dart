@@ -15,10 +15,11 @@ import '../../domain/services/battery_warning_policy.dart';
 /// Telefon modunda (gözlük yok) görünmez. Tek bir okunabilir etiketle
 /// ekran okuyucuya verilir.
 class DeviceStatusCard extends ConsumerWidget {
-  /// Developer screen: also show whether the camera stream is running.
-  final bool showStream;
+  /// Developer screen: also show whether the camera stream is running, and
+  /// "—" for signal and temperature while there is no connection.
+  final bool developerView;
 
-  const DeviceStatusCard({super.key, this.showStream = false});
+  const DeviceStatusCard({super.key, this.developerView = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,7 +33,9 @@ class DeviceStatusCard extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final low = isDeviceBatteryLow(status);
     final thermal = describeGlassesThermal(status, showValue: !kReleaseMode);
-    final stream = showStream
+    final dash =
+        developerView && status.link != DeviceConnectionState.connected;
+    final stream = developerView
         ? describeGlassesStream(
             status,
             mode: ref.watch(modePortProvider).state.effective,
@@ -66,11 +69,19 @@ class DeviceStatusCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          summary.text,
+                          // Screen readers keep the spoken word "bilinmiyor".
+                          dash
+                              ? summary.text.replaceFirst(
+                                  'Sinyal bilinmiyor',
+                                  'Sinyal —',
+                                )
+                              : summary.text,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          thermal.text,
+                          dash
+                              ? thermal.text.replaceFirst('bilinmiyor', '—')
+                              : thermal.text,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         if (stream != null)
