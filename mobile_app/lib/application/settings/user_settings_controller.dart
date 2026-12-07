@@ -11,6 +11,7 @@ import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 import '../../domain/services/allergen_labels.dart';
+import '../../domain/services/haptic_strength.dart';
 
 enum ContactSaveResult { saved, invalidNumber, failed }
 
@@ -21,8 +22,8 @@ enum ContactSaveResult { saved, invalidNumber, failed }
 class UserSettingsController extends Notifier<UserSettings> {
   static const double minRate = 0.3;
   static const double maxRate = 1.0;
-  static const int minHaptic = 10;
-  static const int maxHaptic = 100;
+  static const int minHaptic = kMinHapticLevel;
+  static const int maxHaptic = kMaxHapticLevel;
 
   /// Spoken when a settings write fails (same text on screen).
   static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
