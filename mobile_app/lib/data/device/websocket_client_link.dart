@@ -511,6 +511,8 @@ class WebSocketClientLink {
                 : BatteryFlag.normal,
             chipTempC: message.chipTempC,
             thermalLevel: message.thermalLevel,
+            tofLeftOk: message.tofLeftOk,
+            tofRightOk: message.tofRightOk,
           ),
         );
       case V2ModeState():

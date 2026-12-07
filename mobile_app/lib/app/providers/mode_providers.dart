@@ -15,6 +15,7 @@ import '../../data/mocks/mock_emergency_call.dart';
 import '../../data/phone/dry_run_emergency_call.dart';
 import '../../data/phone/emergency_call_adapters.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/emergency_call_port.dart';
 import '../../domain/ports/mode_ports.dart';
 import '../../domain/services/mode_controller.dart';
@@ -63,6 +64,15 @@ final Provider<DeviceStatusPort> deviceStatusPortProvider =
         case AppEnvironment.phone:
           return const NoDeviceStatus();
       }
+    });
+
+final Provider<StreamStatePort> streamStatePortProvider =
+    Provider<StreamStatePort>((ref) {
+      if (ref.watch(appEnvironmentProvider) == AppEnvironment.device) {
+        return WsStreamState(ref.watch(webSocketClientLinkProvider));
+      }
+
+      return const NoStreamState();
     });
 
 /// Yerel simülasyon (`phone`/`mock`); başlatma/durdurma `AssistantController`'ın işidir.

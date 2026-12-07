@@ -128,6 +128,25 @@ class WsDeviceStatus implements DeviceStatusPort {
   Stream<DeviceStatus> get statuses => _link.statuses;
 }
 
+class WsStreamState implements StreamStatePort {
+  final WebSocketClientLink _link;
+
+  WsStreamState(this._link);
+
+  @override
+  Stream<DeviceStreamState> get streamStates => _link.streamStates.map(
+    (s) => DeviceStreamState(active: s.active, fpsMax: s.fpsMax),
+  );
+}
+
+/// Phone camera and mock sources have no STREAM_STATE.
+class NoStreamState implements StreamStatePort {
+  const NoStreamState();
+
+  @override
+  Stream<DeviceStreamState> get streamStates => const Stream.empty();
+}
+
 class WsStreamControl implements StreamControlPort {
   final WebSocketClientLink _link;
 
