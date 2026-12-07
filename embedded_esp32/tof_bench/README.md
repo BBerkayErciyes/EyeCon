@@ -67,3 +67,9 @@ Flat, matte target (white paper on a wall), sensor facing it squarely. Note a fe
 3. 1 m
 4. 2 m
 5. Nothing in front (open space, nothing within ~4 m): one reading.
+
+## Live viewer
+
+`../../.venv/Scripts/python.exe live_view.py` (optional `--port COM5`) shows the latest
+distance, a 0-3000 mm bar and min/max/avg of the last 20 valid readings. Ctrl+C exits.
+Close any serial monitor first; only one program can hold COM5.
