@@ -23,6 +23,7 @@
 #include <freertos/task.h>
 #include <math.h>
 
+#include "p01_trace.h"
 #include "thermal_policy.h"
 
 #if __has_include("bench_secrets.h")
@@ -252,10 +253,14 @@ uint32_t wantedPwm(int i, uint32_t now) {
 void applyMotors(uint32_t now) {
   for (int i = 0; i < 2; i++) {
     const uint32_t v = wantedPwm(i, now);
+    P01(p01::motorBefore(i, lastPwm[i]);)
     if (v != lastPwm[i]) {
       lastPwm[i] = v;
       ledcWrite(kLedc[i], v);
     }
+    // `active` stays set while the reflex runs, so a command counts only within its duration.
+    P01(p01::motorAfter(i, duty[i] > 0 && v > 0, haptic[i].active && now - haptic[i].startMs < haptic[i].durationMs,
+                        dieC, (uint8_t)therm.level);)
   }
 }
 
@@ -287,6 +292,7 @@ void onI2cError(int i, const char* what) {
   if (errSinceMs[i] == 0) {
     errSinceMs[i] = now;
     haltMotors();  // FIRST error: both motor pins LOW at once
+    P01(p01::fault(p01::kI2cError, (uint8_t)i);)
   }
   if (outageStartMs == 0) outageStartMs = now;
   lastErrAnyMs = now;
@@ -342,6 +348,7 @@ void powerLost(const char* which) {
     publish(i, kTofInvalid, kNoDistance);
   }
   sensorsUp = false;
+  P01(p01::fault(p01::kPowerLoss, p01::kNoSensor);)
   const uint32_t now = millis();
   lossMs = lastRetryMs = now;
   if (outageStartMs == 0) outageStartMs = now;
@@ -367,6 +374,7 @@ void tryRecover() {
   sensorsUp = true;
   recoveredMs = now;
   awaitFirstValid = true;
+  P01(p01::fault(p01::kPowerBack, p01::kNoSensor);)
   Serial.printf("[tof] power back t=%.3f: both sensors re-addressed %.3f s after the loss line\n", now / 1000.0f,
                 (now - lossMs) / 1000.0f);
 }
@@ -386,7 +394,9 @@ void sensorsStep() {
       onI2cError(i, "probe");
     } else {
       sensorAnswerMs[i] = millis();
+      P01(const uint32_t askUs = micros();)
       const bool ready = tof[i].dataReady();
+      P01(const uint32_t readyUs = micros(); if (!ready && tof[i].last_status == 0) p01::notReady(i, askUs);)
       beat();
       if (tof[i].last_status != 0) {
         onI2cError(i, "dataReady");
@@ -404,6 +414,7 @@ void sensorsStep() {
           lastReadMs[i] = now;
           const uint8_t st = tofStatusOf(tof[i].ranging_data.range_status);
           valid[i] = st == kTofValid;
+          P01(const int dutyBefore = duty[i];)
           if (valid[i]) {
             meters[i] = tof[i].ranging_data.range_mm / 1000.0f;
             duty[i] = nextDuty(meters[i], duty[i]);
@@ -418,6 +429,8 @@ void sensorsStep() {
             duty[i] = 0;  // not a valid range: motor off
             publish(i, st, kNoDistance);
           }
+          P01(p01::sample(i, readyUs, st, valid[i] ? (uint16_t)tof[i].ranging_data.range_mm : kNoDistance, dutyBefore,
+                          duty[i], (uint16_t)(kDOff * 1000));)
           any = true;
         }
       }
@@ -491,6 +504,7 @@ void dieTick() {
   if (!tripped && t >= kTripTempC) {
     tripped = true;
     haltMotors();
+    P01(p01::fault(p01::kTrip, p01::kNoSensor);)
     Serial.printf("[safety] die temperature %.1f C reached %.0f C: both motors off until restart\n", t, kTripTempC);
   }
 }
@@ -525,6 +539,7 @@ void safetyTask(void*) {
       stalled = false;
       nStall = nStall + 1;
       haltMotors();
+      P01(p01::fault(p01::kStall, p01::kNoSensor);)
       Serial.printf("[safety] stall guard fired (an I2C call blocked > %lu ms): motors were forced off\n",
                     (unsigned long)kStallMs);
     }
@@ -1044,6 +1059,15 @@ void serialTick() {
         else if (strcmp(arg, "hv") == 0) applyFlip(true, true);
         else Serial.println("[cmd] usage: flip none|h|v|hv");
       }
+#if P01_TRACE
+      else if (strcmp(line, "p01 st") == 0) {
+        Serial.printf("P01S,%lu,%lu,%d,%u,%u,%lu,%d,%d\n", (unsigned long)p01::head, (unsigned long)micros(),
+                      handshaken ? 1 : 0, userMode, (unsigned)therm.level, (unsigned long)nStream,
+                      isnan(dieC) ? -1 : (int)lroundf(dieC * 10), sensorsUp ? 1 : 0);
+      } else if (strncmp(line, "p01 dump ", 9) == 0) {
+        p01::dump(strtoul(line + 9, nullptr, 10));
+      }
+#endif
       n = 0;
     } else if (n < sizeof line - 1) {
       line[n++] = c;
