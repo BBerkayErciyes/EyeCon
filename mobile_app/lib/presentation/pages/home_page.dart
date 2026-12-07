@@ -10,6 +10,7 @@ import '../../application/assistant/connection_announcer.dart';
 import '../../application/resilience/failure_reporter.dart';
 import '../../domain/entities/failure.dart';
 import '../../domain/ports/device_ports.dart';
+import '../widgets/dev/dev_mode_switch.dart';
 import '../widgets/activity_cards.dart';
 import '../widgets/big_button.dart';
 import 'settings_page.dart';
@@ -196,6 +197,7 @@ class HomePage extends ConsumerWidget {
         title: const Text('EyeCon'),
         // Phone/mock: Settings is a tab of the bottom bar (no second way in).
         actions: [
+          const DevModeSwitch(),
           if (environment == AppEnvironment.device)
             IconButton(
               icon: const Icon(Icons.settings),

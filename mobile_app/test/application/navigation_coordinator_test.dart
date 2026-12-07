@@ -160,6 +160,26 @@ void main() {
     expect(screen(), AppScreen.sos);
   });
 
+  test(
+    'dismissSos hides the current SOS only; a new episode shows it again',
+    () async {
+      sos.add(const SosStatus(phase: SosPhase.calling, episode: 1));
+      await settle();
+      expect(screen(), AppScreen.sos);
+
+      container.read(navigationCoordinatorProvider.notifier).dismissSos();
+      expect(screen(), AppScreen.home);
+
+      sos.add(const SosStatus(phase: SosPhase.failed, episode: 1));
+      await settle();
+      expect(screen(), AppScreen.home, reason: 'same episode stays hidden');
+
+      sos.add(const SosStatus(phase: SosPhase.calling, episode: 2));
+      await settle();
+      expect(screen(), AppScreen.sos);
+    },
+  );
+
   test('idle SOS status does not open the SOS screen', () async {
     sos.add(const SosStatus());
     await settle();
@@ -167,48 +187,66 @@ void main() {
     expect(screen(), AppScreen.home);
   });
 
-  testWidgets('host: SOS route opens and the back key does not close it', (
-    tester,
-  ) async {
-    final key = GlobalKey<NavigatorState>();
+  testWidgets(
+    'host: SOS route opens, back closes it, the same SOS stays hidden',
+    (tester) async {
+      final key = GlobalKey<NavigatorState>();
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          navigatorKey: key,
-          builder: (context, child) =>
-              NavigationHost(navigatorKey: key, child: child!),
-          home: const Scaffold(body: Text('ana')),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            navigatorKey: key,
+            builder: (context, child) =>
+                NavigationHost(navigatorKey: key, child: child!),
+            home: const Scaffold(body: Text('ana')),
+          ),
         ),
-      ),
-    );
+      );
 
-    sos.add(const SosStatus(phase: SosPhase.calling, episode: 1));
-    await tester.pump();
-    await tester.pump();
-    await tester.pumpAndSettle();
+      sos.add(const SosStatus(phase: SosPhase.calling, episode: 1));
+      await tester.pump();
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-    expect(find.text('SOS etkin'), findsOneWidget);
+      expect(find.text('SOS etkin'), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+      // Back only HIDES the screen (UI only; the SOS itself is untouched).
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
 
-    expect(find.text('SOS etkin'), findsOneWidget, reason: 'back is blocked');
+      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.text('ana'), findsOneWidget);
 
-    // The SOS ends: the route is removed.
-    sos.add(const SosStatus(phase: SosPhase.placed, episode: 1));
-    await tester.pump();
-    // The coordinator's timer runs in the real zone (container built in setUp).
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
+      // Later phases of the SAME SOS do not bring it back ...
+      sos.add(const SosStatus(phase: SosPhase.placed, episode: 1));
+      await tester.pump();
+      await tester.pumpAndSettle();
 
-    expect(find.text('SOS etkin'), findsNothing);
-    expect(find.text('ana'), findsOneWidget);
-  });
+      expect(find.text('SOS etkin'), findsNothing);
+
+      // ... a NEW SOS does.
+      sos.add(const SosStatus(phase: SosPhase.calling, episode: 2));
+      await tester.pump();
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('SOS etkin'), findsOneWidget);
+
+      // The SOS ends: the route is removed by the auto-close timer.
+      sos.add(const SosStatus(phase: SosPhase.placed, episode: 2));
+      await tester.pump();
+      // The coordinator's timer runs in the real zone (container built in setUp).
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.text('ana'), findsOneWidget);
+    },
+  );
 
   testWidgets('host: text route closes with back and does not come back', (
     tester,

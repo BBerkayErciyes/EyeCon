@@ -195,6 +195,13 @@ void main() {
     tester,
   ) async {
     await pump(tester, scale: 2.0);
+    // At this scale the row is below the fold of the lazy list.
+    await tester.scrollUntilVisible(
+      find.text('Alerjenlerim'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Alerjenlerim'));
     await tester.pumpAndSettle();
 
