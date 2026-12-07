@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
+import '../../domain/entities/haptic_command.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/persistence.dart';
@@ -24,6 +26,11 @@ class UserSettingsController extends Notifier<UserSettings> {
   static const double maxRate = 1.0;
   static const int minHaptic = kMinHapticLevel;
   static const int maxHaptic = kMaxHapticLevel;
+
+  static const String hapticNotConnectedMessage =
+      'Ayar kaydedildi. Gözlük bağlı değil, örnek titreşim gönderilemedi.';
+  static const String hapticFailedMessage =
+      'Ayar kaydedildi. Örnek titreşim çalınamadı.';
 
   /// Spoken when a settings write fails (same text on screen).
   static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
@@ -107,9 +114,39 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));
 
-  Future<void> setHapticIntensity(int percent) => _update(
+  /// Returns false when the write failed (already announced).
+  Future<bool> setHapticIntensity(int percent) => _update(
     (s) => s.copyWith(hapticIntensity: percent.clamp(minHaptic, maxHaptic)),
   );
+
+  /// Sample vibration at the stored strength, so the user can feel the choice. In
+  /// device mode it goes to the glasses; when it cannot be sent the user is told.
+  Future<void> previewHaptic() async {
+    try {
+      await ref
+          .read(scaledHapticProvider)
+          .send(
+            const HapticCommand(
+              side: HapticSide.both,
+              pattern: HapticPattern.doublePulse,
+              intensity: kMaxHapticIntensity,
+              duration: Duration(milliseconds: 400),
+            ),
+          );
+    } catch (_) {
+      final glasses = ref.read(appEnvironmentProvider) == AppEnvironment.device;
+
+      ref
+          .read(announcementQueueProvider)
+          .enqueue(
+            Announcement(
+              key: AnnouncementKeyFactory.shared.next('settings:haptic'),
+              text: glasses ? hapticNotConnectedMessage : hapticFailedMessage,
+              priority: AnnouncementPriority.high,
+            ),
+          );
+    }
+  }
 
   /// Numarayı doğrular, arama iznini şimdiden ister ve kişiyi kaydeder.
   /// Çağıran, kullanıcıdan onay aldıktan sonra çağırmalıdır: kaydedilen kişi
