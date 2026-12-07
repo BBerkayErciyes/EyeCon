@@ -1,4 +1,5 @@
 import '../entities/camera_frame.dart';
+import '../entities/device_events.dart';
 import '../entities/distance_reading.dart';
 import '../entities/haptic_command.dart';
 
@@ -57,4 +58,9 @@ abstract class StreamControlPort {
     required int fpsMax,
     required int jpegQuality,
   });
+}
+
+/// STREAM_STATE from the glasses; sources without it never emit.
+abstract class StreamStatePort {
+  Stream<DeviceStreamState> get streamStates;
 }

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers/dev_providers.dart';
 import '../../../application/dev/tof_tracker.dart';
+import '../../../domain/entities/dev_feed.dart';
+import '../../../domain/entities/device_events.dart';
 import '../../../domain/entities/distance_reading.dart';
 
 const double _barMaxMeters = 3.0;
@@ -33,9 +35,17 @@ class DevTofPanel extends ConsumerWidget {
             if (snapshot == null)
               const Text('Veri bekleniyor')
             else ...[
-              _TofRow(label: 'ToF A (sağ?)', view: snapshot.tofA),
+              _TofRow(
+                label: 'ToF A (sağ?)',
+                view: snapshot.tofA,
+                sensorOk: _sensorOk(snapshot.status, kTofASide),
+              ),
               const Divider(height: 24),
-              _TofRow(label: 'ToF B (sol?)', view: snapshot.tofB),
+              _TofRow(
+                label: 'ToF B (sol?)',
+                view: snapshot.tofB,
+                sensorOk: _sensorOk(snapshot.status, kTofBSide),
+              ),
             ],
           ],
         ),
@@ -44,11 +54,35 @@ class DevTofPanel extends ConsumerWidget {
   }
 }
 
+bool? _sensorOk(DeviceStatus? status, TofSide side) =>
+    side == TofSide.left ? status?.tofLeftOk : status?.tofRightOk;
+
+/// Why a fresh reading is invalid, as far as the glasses told us: the STATUS flag
+/// says whether the sensor answers, never why it does not. `null` when there is
+/// nothing to explain.
+String? tofInvalidReason(ToFView view, {required bool? sensorOk}) {
+  if (view.stale || view.status != RangeStatus.invalid) return null;
+
+  return switch (sensorOk) {
+    false => 'ToF geçersiz: gözlük sensörün yanıt vermediğini bildiriyor.',
+    true =>
+      'ToF geçersiz: sensör yanıt veriyor; okumanın nedeni gönderilmiyor.',
+    null => 'ToF geçersiz: gözlük neden bildirmiyor.',
+  };
+}
+
 class _TofRow extends StatelessWidget {
   final String label;
   final ToFView view;
 
-  const _TofRow({required this.label, required this.view});
+  /// STATUS flag for this sensor; `null` = not reported.
+  final bool? sensorOk;
+
+  const _TofRow({
+    required this.label,
+    required this.view,
+    required this.sensorOk,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -59,12 +93,14 @@ class _TofRow extends StatelessWidget {
         : '-- m';
     final status = view.hasData ? _statusText(view.status!) : 'veri yok';
     final age = view.age == null ? '--' : '${view.age!.inMilliseconds} ms';
+    final reason = tofInvalidReason(view, sensorOk: sensorOk);
 
     return Semantics(
       container: true,
       label:
           '$label. ${view.valid ? 'Mesafe ${meters!.toStringAsFixed(3)} metre' : 'Geçerli okuma yok'}. '
-          'Durum: $status.${view.stale ? ' Veri bayat.' : ''}',
+          'Durum: $status.${view.stale ? ' Veri bayat.' : ''}'
+          '${reason == null ? '' : ' $reason'}',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,6 +124,7 @@ class _TofRow extends StatelessWidget {
               ),
             ),
             Text('Durum: $status  ·  yaş: $age'),
+            if (reason != null) Text(reason, style: theme.textTheme.bodyMedium),
             const SizedBox(height: 6),
             _DistanceBar(meters: view.valid ? meters : null),
             const SizedBox(height: 6),

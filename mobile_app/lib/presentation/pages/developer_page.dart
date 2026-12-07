@@ -33,7 +33,7 @@ class DeveloperPage extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(12),
           children: [
-            const DeviceStatusCard(),
+            const DeviceStatusCard(showStream: true),
             const SizedBox(height: 8),
             const DevCameraPanel(),
             const DevTofPanel(),
