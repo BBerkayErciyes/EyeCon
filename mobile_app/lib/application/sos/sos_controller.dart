@@ -32,7 +32,28 @@ enum SosPhase {
   failed,
 }
 
-enum SosFailure { noContact, callFailed, noCallPermission }
+/// [dryRun]: the developer dry-run switch answered the SOS without calling anybody.
+enum SosFailure { noContact, callFailed, noCallPermission, dryRun }
+
+/// Live counters for the developer screen. Real events only; nothing is estimated.
+class SosStats {
+  /// SOS_EVENT messages received, retransmissions included.
+  final int eventsReceived;
+  final DateTime? lastEventAt;
+
+  /// SOS_ACK messages handed to the link (repeated ACKs included).
+  final int acksSent;
+  final DateTime? lastAckAt;
+  final SosOutcome? lastAckOutcome;
+
+  const SosStats({
+    this.eventsReceived = 0,
+    this.lastEventAt,
+    this.acksSent = 0,
+    this.lastAckAt,
+    this.lastAckOutcome,
+  });
+}
 
 /// What the SOS card shows. [episode] grows with every new SOS (not with
 /// duplicates), so the UI can restart its own timers. No wall-clock time.
@@ -97,6 +118,11 @@ class SosController {
   final AnnouncementKeyFactory _keys;
   final bool dryRun;
 
+  /// Developer dry-run switch, read at every new SOS. When it returns true the call port is
+  /// never used and the glasses get SOS_ACK `failed` (spec outcome 2, "no call placed").
+  /// Null (user build) = off: the user flow is unchanged.
+  final bool Function()? devDryRun;
+
   static const String dryRunMessage = 'SOS deneme modu, arama yapılmadı';
 
   StreamSubscription<SosEvent>? _subscription;
@@ -118,6 +144,13 @@ class SosController {
   final StreamController<SosStatus> _statuses =
       StreamController<SosStatus>.broadcast();
   SosStatus _status = const SosStatus();
+  SosStats _stats = const SosStats();
+  final StreamController<SosStats> _statsController =
+      StreamController<SosStats>.broadcast();
+
+  SosStats get stats => _stats;
+
+  Stream<SosStats> get statsStream => _statsController.stream;
 
   SosStatus get status => _status;
 
@@ -136,6 +169,7 @@ class SosController {
     this.duplicateAckWindow = const Duration(seconds: 3),
     DeviceConnectionPort? connection,
     this.dryRun = false,
+    this.devDryRun,
   }) : _events = events,
        _device = device,
        _call = call,
@@ -176,6 +210,16 @@ class SosController {
 
   Future<void> _onEvent(SosEvent event) async {
     final now = _clock();
+
+    _setStats(
+      SosStats(
+        eventsReceived: _stats.eventsReceived + 1,
+        lastEventAt: now,
+        acksSent: _stats.acksSent,
+        lastAckAt: _stats.lastAckAt,
+        lastAckOutcome: _stats.lastAckOutcome,
+      ),
+    );
 
     if (_isDuplicate(now)) {
       // Call still being placed: no second call, the ACK follows its result.
@@ -221,6 +265,22 @@ class SosController {
       settings = await _settings.load();
     } catch (_) {
       settings = const UserSettings();
+    }
+
+    if (devDryRun?.call() ?? false) {
+      // Developer dry-run: no contact check, no call port. Honest outcome: no call was placed.
+      _say(dryRunMessage);
+      _log(SosOutcome.failed, event, reason: 'dev_dry_run');
+      _publish(
+        SosStatus(
+          phase: SosPhase.failed,
+          episode: episode,
+          failure: SosFailure.dryRun,
+          dryRun: true,
+        ),
+      );
+
+      return SosOutcome.failed;
     }
 
     if (dryRun) {
@@ -329,6 +389,12 @@ class SosController {
     }
   }
 
+  void _setStats(SosStats next) {
+    _stats = next;
+
+    if (!_statsController.isClosed) _statsController.add(next);
+  }
+
   void _publish(SosStatus next) {
     _status = next;
 
@@ -338,6 +404,15 @@ class SosController {
   Future<void> _acknowledge(SosOutcome outcome) async {
     try {
       await _device.ackSos(outcome);
+      _setStats(
+        SosStats(
+          eventsReceived: _stats.eventsReceived,
+          lastEventAt: _stats.lastEventAt,
+          acksSent: _stats.acksSent + 1,
+          lastAckAt: _clock(),
+          lastAckOutcome: outcome,
+        ),
+      );
 
       // Only an ACK that really left on a live connection starts the 3 s window.
       if (_connected) _ackSentAt = _clock();

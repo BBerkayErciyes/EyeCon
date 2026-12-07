@@ -28,6 +28,10 @@ import 'diagnostics_page.dart';
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
+  static const String hapticHint =
+      'Uyarı titreşimlerinin gücünü ayarlar. Gözlüğün mesafe sensörü '
+      'titreşimi bundan etkilenmez. Bazı telefonlarda güç değişmez.';
+
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
@@ -142,7 +146,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     onChanged: (v) => setState(() => _rate = v),
                     onChangeEnd: (v) async {
                       await _controller.setSpeechRate(v);
-                      setState(() => _rate = null);
+                      if (mounted) setState(() => _rate = null);
                     },
                   ),
                 ],
@@ -159,7 +163,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               onChanged: (v) => setState(() => _volume = v),
               onChangeEnd: (v) async {
                 await _controller.setVolume(v);
-                setState(() => _volume = null);
+                if (mounted) setState(() => _volume = null);
               },
             ),
             _SliderTile(
@@ -171,9 +175,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               display: (v) => '%${v.round()}',
               spoken: (v) => 'yüzde ${v.round()}',
               onChanged: (v) => setState(() => _haptic = v),
+              hint: SettingsPage.hapticHint,
               onChangeEnd: (v) async {
-                await _controller.setHapticIntensity(v.round());
-                setState(() => _haptic = null);
+                // Read before the await: the page may be gone afterwards.
+                final controller = _controller;
+                final saved = await controller.setHapticIntensity(v.round());
+
+                if (saved) await controller.previewHaptic();
+                if (mounted) setState(() => _haptic = null);
               },
             ),
             const SizedBox(height: 8),
@@ -655,6 +664,9 @@ class _SliderTile extends StatelessWidget {
 
   /// How a screen reader says the value (yüzde 80).
   final String Function(double value) spoken;
+
+  /// Explanation under the slider; read with the slider, not as its own stop.
+  final String? hint;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
 
@@ -668,6 +680,7 @@ class _SliderTile extends StatelessWidget {
     required this.spoken,
     required this.onChanged,
     required this.onChangeEnd,
+    this.hint,
   });
 
   @override
@@ -688,6 +701,7 @@ class _SliderTile extends StatelessWidget {
           MergeSemantics(
             child: Semantics(
               label: label,
+              hint: hint,
               child: Slider(
                 value: value.clamp(min, max),
                 min: min,
@@ -701,6 +715,10 @@ class _SliderTile extends StatelessWidget {
               ),
             ),
           ),
+          if (hint != null)
+            ExcludeSemantics(
+              child: Text(hint!, style: Theme.of(context).textTheme.bodyMedium),
+            ),
         ],
       ),
     );

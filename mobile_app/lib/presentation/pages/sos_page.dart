@@ -8,14 +8,18 @@ import '../../application/sos/sos_controller.dart';
 import '../widgets/sos_status_card.dart';
 
 /// UI-02 "SOS etkin": full screen shown by the navigation coordinator while an
-/// SOS runs. There is no cancel button (open firmware question #31).
+/// SOS runs. There is no cancel button (open firmware question #31). [onClose] adds a close
+/// button (top right) that only HIDES this screen; it does not cancel the SOS. Null = no
+/// button (the SOS tab preview).
 ///
 /// Data comes only from [sosStatusProvider]. The app has no call-state or
 /// speaker access, so the wireframe's "call in progress" and "speaker on"
 /// lines are not shown; the counter is the same approximate app-side counter
 /// as the home SOS card. No animation: the state is calm, static text.
 class SosPage extends ConsumerStatefulWidget {
-  const SosPage({super.key});
+  final VoidCallback? onClose;
+
+  const SosPage({super.key, this.onClose});
 
   @override
   ConsumerState<SosPage> createState() => _SosPageState();
@@ -83,7 +87,7 @@ class _SosPageState extends ConsumerState<SosPage> {
     ];
     const footer =
         'Bu ekran bir dakika sonra kapanır; görüşme sürerse telefonun arama '
-        'ekranından devam eder.';
+        'ekranından devam eder. Sağ üstteki düğme yalnız bu ekranı kapatır, SOS iptal olmaz.';
 
     return Scaffold(
       backgroundColor: scheme.errorContainer,
@@ -92,6 +96,24 @@ class _SosPageState extends ConsumerState<SosPage> {
         title: const Text('SOS etkin'),
         backgroundColor: scheme.errorContainer,
         foregroundColor: scheme.onErrorContainer,
+        actions: [
+          if (widget.onClose != null)
+            // One explicit label (no double reading with the tooltip text).
+            Semantics(
+              button: true,
+              label: 'SOS ekranını kapat',
+              onTap: widget.onClose,
+              excludeSemantics: true,
+              child: IconButton(
+                icon: const Icon(Icons.close),
+                iconSize: 28,
+                // 48 dp minimum touch target.
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: 'SOS ekranını kapat',
+                onPressed: widget.onClose,
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(

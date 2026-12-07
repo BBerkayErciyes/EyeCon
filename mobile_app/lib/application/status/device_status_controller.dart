@@ -30,6 +30,9 @@ class DeviceStatusState {
   final int? chipTempC;
   final ThermalLevel? thermalLevel;
 
+  /// Last STREAM_STATE of this connection; `null` = none received.
+  final DeviceStreamState? stream;
+
   const DeviceStatusState({
     this.batteryPercent,
     this.charging = false,
@@ -37,6 +40,7 @@ class DeviceStatusState {
     this.link,
     this.chipTempC,
     this.thermalLevel,
+    this.stream,
   });
 
   SignalQuality get signal => signalQualityOf(rssiDbm);
@@ -45,21 +49,25 @@ class DeviceStatusState {
     int? batteryPercent,
     bool? charging,
     int? rssiDbm,
+    bool clearRssi = false,
     DeviceConnectionState? link,
     bool clearLink = false,
     int? chipTempC,
     ThermalLevel? thermalLevel,
     bool setThermal = false,
+    DeviceStreamState? stream,
+    bool clearStream = false,
   }) {
     return DeviceStatusState(
       batteryPercent: batteryPercent ?? this.batteryPercent,
       charging: charging ?? this.charging,
-      rssiDbm: rssiDbm ?? this.rssiDbm,
+      rssiDbm: clearRssi ? null : (rssiDbm ?? this.rssiDbm),
       link: clearLink ? null : (link ?? this.link),
       // A STATUS replaces the thermal fields as a pair: one without the extension
       // makes them unknown instead of keeping a stale reading.
       chipTempC: setThermal ? chipTempC : this.chipTempC,
       thermalLevel: setThermal ? thermalLevel : this.thermalLevel,
+      stream: clearStream ? null : (stream ?? this.stream),
     );
   }
 
@@ -71,7 +79,8 @@ class DeviceStatusState {
       other.rssiDbm == rssiDbm &&
       other.link == link &&
       other.chipTempC == chipTempC &&
-      other.thermalLevel == thermalLevel;
+      other.thermalLevel == thermalLevel &&
+      other.stream == stream;
 
   @override
   int get hashCode => Object.hash(
@@ -81,6 +90,7 @@ class DeviceStatusState {
     link,
     chipTempC,
     thermalLevel,
+    stream,
   );
 }
 
@@ -106,6 +116,7 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
   StreamSubscription<DeviceStatus>? _statusSubscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
   StreamSubscription<ModeState>? _modeSubscription;
+  StreamSubscription<DeviceStreamState>? _streamSubscription;
 
   @override
   DeviceStatusState build() {
@@ -113,6 +124,7 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
       unawaited(_statusSubscription?.cancel());
       unawaited(_connectionSubscription?.cancel());
       unawaited(_modeSubscription?.cancel());
+      unawaited(_streamSubscription?.cancel());
     });
 
     return const DeviceStatusState();
@@ -144,13 +156,19 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
         .read(deviceConnectionProvider)
         .states
         .listen(_onConnection);
+    _streamSubscription = ref
+        .read(streamStatePortProvider)
+        .streamStates
+        .listen((stream) => state = state.copyWith(stream: stream));
   }
 
   Future<void> stop() async {
     final status = _statusSubscription;
     final connection = _connectionSubscription;
     final mode = _modeSubscription;
+    final stream = _streamSubscription;
 
+    _streamSubscription = null;
     _statusSubscription = null;
     _connectionSubscription = null;
     _modeSubscription = null;
@@ -159,10 +177,23 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     unawaited(status?.cancel());
     unawaited(connection?.cancel());
     unawaited(mode?.cancel());
+    unawaited(stream?.cancel());
+
+    // Nothing is observed any more (phone mode has no glasses: link stays null).
+    if (state.link != null) _onConnection(DeviceConnectionState.listening);
   }
 
+  /// Signal, temperature and stream state belong to a live connection: without
+  /// one they become unknown instead of showing the last values.
   void _onConnection(DeviceConnectionState link) {
-    state = state.copyWith(link: link);
+    final lost = link != DeviceConnectionState.connected;
+
+    state = state.copyWith(
+      link: link,
+      clearRssi: lost,
+      setThermal: lost,
+      clearStream: lost,
+    );
   }
 
   void _onStatus(DeviceStatus status) {

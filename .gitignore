@@ -70,6 +70,8 @@ Thumbs.db
 # ESP32 firmware
 embedded_esp32/.pio/
 embedded_esp32/src/secrets.h
+# Any bench Wi-Fi password header (only *.example.h is tracked)
+embedded_esp32/**/bench_secrets.h
 
 # Model karsilastirma
 ai_vision_models/weights/variants/

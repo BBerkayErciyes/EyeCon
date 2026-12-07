@@ -52,6 +52,11 @@ class DeviceStatus {
   final int? chipTempC;
   final ThermalLevel? thermalLevel;
 
+  /// STATUS flags: did this ToF sensor answer the glasses recently. `null` = the
+  /// source does not report it. The reason a sensor is silent is not sent.
+  final bool? tofLeftOk;
+  final bool? tofRightOk;
+
   const DeviceStatus({
     this.batteryPercent,
     this.charging = false,
@@ -59,5 +64,25 @@ class DeviceStatus {
     this.batteryFlag,
     this.chipTempC,
     this.thermalLevel,
+    this.tofLeftOk,
+    this.tofRightOk,
   });
+}
+
+/// STREAM_STATE: is the continuous camera stream running. The message carries no
+/// reason for a stopped stream.
+class DeviceStreamState {
+  final bool active;
+  final int fpsMax;
+
+  const DeviceStreamState({required this.active, required this.fpsMax});
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeviceStreamState &&
+      other.active == active &&
+      other.fpsMax == fpsMax;
+
+  @override
+  int get hashCode => Object.hash(active, fpsMax);
 }

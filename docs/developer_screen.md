@@ -81,3 +81,60 @@ farkı gösterir). Olay günlüğü silinmez, "sayaçlar sıfırlandı" satırı
 
 Sınırlamalar: TTS "bitti" olayı artık var (`TtsPort.events`, ana ekranda "Konuşuyor…" ve okuma çubuğu), ancak toplam konuşma süresi hâlâ ölçülmüyor ve bu ekranda gösterilmiyor; uçtan uca gecikme yok; çıkarım süresi yalnız asistan görüntü raporu üretiyorsa dolar.
 Bu istatistik düzeni **donanımda doğrulanmadı**.
+
+---
+
+# Geliştirici ekranı v2 (Kullanıcı / Geliştirici modu) — tasarım
+
+> Durum: tasarım + uygulama dalı `berkay/dev-screen` (taban `feat/hw-bench`; `mobile_app` açısından `dev-next` ile aynı).
+> Bu bölüm yukarıdaki "yalnızca gözlem" ilkesini **bilerek genişletir**: v2 ekranı gözlükle konuşan **kontroller** de içerir
+> (MODE_SET, STREAM_CONTROL, HAPTIC, CAPTURE_REQUEST). Eski Ayarlar > Geliştirici seçenekleri tanılama sayfası **olduğu gibi kalır**.
+> Kullanıcı ekranı (Ana ekran ve sekmeler) değişmez; yeniden tasarımı ayrıca yapılacak.
+
+## Gezinme
+- `UiMode { user, developer }`, bellekte (`StateProvider`), varsayılan `user`. Şema değişmez (Drift sürüm 6 kalır).
+- Geçiş denetimi (SegmentedButton "Kullanıcı | Geliştirici") yalnız `developerOptionsVisibleProvider` doğruyken görünür
+  (debug/profile derlemelerinde her zaman; release'te mevcut `developerMode` ayarı). `developerMode` ayarı yeniden kullanılır.
+- Ayarlar iki modda da uygulama çubuğundan açılır. `AppShell` yalnız gövdeyi seçer: `developer` iken `DeveloperPage`.
+
+## Ekran (yukarıdan aşağı, kaydırılır, dikey)
+1. **Durum bloğu:** mevcut `device_status_card.dart` ve `activity_cards.dart` widget'ları (UI-01 Durum), gerçek veriyle.
+2. **Canlı kamera + YOLO:** `DetectionOverlay` + asistanın son raporu (`lastReport`: kutular, güven, `timings.inference`).
+   fps ölçümü telefonda yeni `FpsMeter` ile (FRAME akışı ve FRAME_DONE gönderimi). Kare kaynağı seçici: Gözlük / Telefon kamerası / Mock
+   (mevcut `FrameSourcePort` bağdaştırıcıları). `DetectionPolicy` eşikleri (overlay 0,40, yüksek 0,60) ile "geçer / duyurulur" işareti.
+3. **ToF A / ToF B:** `DistanceReading` (taraf, durum, mm), yaş, 0,5 sn sonra "bayat", 2,0 / 2,5 m işaretleri,
+   "beklenen duty" = telefonda **hesaplanan** `40 + 60 (2,0 − d) / 1,8` (%40 @ 2,0 m, %100 @ ≤ 0,2 m): "beklenen, ölçülmedi".
+   ToF A = sağ / Motor A eşlemesi **doğrulanmadı** etiketi.
+4. **Açılır bölümler:** Kontroller, Telemetri, Düğme olayları (son 30 + sayaçlar), Olay günlüğü (CSV dışa aktarma), Oturum kaydı (CSV).
+
+## Veri akışı ve katmanlar (mimari bozulmaz)
+`Widget -> provider -> controller -> port -> adapter`. Widget'lar WebSocket'e dokunmaz.
+- Saf mantık (`application/dev/`, Flutter importu yok): `FpsMeter`, `ToFTracker` (+ `expectedDutyPercent`), `ButtonLog`, `CsvRedactor`/`SessionCsv`.
+- Yeni port: `StreamControlPort` (STREAM_CONTROL) — `WsStreamControl` (gerçek), mock/telefon için işlevsiz uygulama.
+- `WebSocketClientLink` yalnız **okuma getter'ları** kazanır: `reconnectAttempts`, `lastCloseCode`.
+- Sağlayıcılar `app/providers/dev_providers.dart`: akışlar tek `DevScreenController`'da birleşir; durum **sınırlı sıklıkla** yayınlanır
+  (kutular ≤ 10/sn, sayısal metin ≤ 4/sn). Kare görüntüsü yalnız bellekte tutulur, diske ya da veritabanına yazılmaz.
+
+## Mevcut olanlar (yeniden kullanılır)
+| İstenen | Durum | Yer |
+|---|---|---|
+| TOF (0x02) ayrıştırma | VAR | `device_protocol_v2.dart` → `DistanceReading` (`readings`) |
+| BUTTON_EVENT (0x06) | VAR (taraf + tek/çift/üçlü; **süre alanı yok**) | `V2ButtonEvent` → `ButtonEvent` (`buttons`) |
+| 5 sn basılı tutma | AYRI olay: SOS_EVENT (0x07) | `SosEvent`; basış süresi mesajda yok |
+| HAPTIC (0x81) gönderme | VAR | `HapticPort` / `WsHapticDriver` (şiddet 0..255, süre) |
+| STREAM_CONTROL (0x85) | KISMEN: `link.sendStreamControl` var, **port ve çağıran yok** | yeni `StreamControlPort` |
+| CAPTURE_REQUEST (0x82) | VAR | `FrameSourcePort.requestCapture` |
+| FRAME (0x03) / FRAME_DONE (0x83) | VAR | `V2Frame`, `link.frameDoneSent` |
+| MODE_SET (0x84) | VAR | `ModePort.setMode` |
+| Çip sıcaklığı / termal seviye | AYRIŞTIRMA VAR (STATUS uzantısı, **PROPOSAL**) | `DeviceStatus.chipTempC/thermalLevel`; gözlük göndermezse "veri yok" |
+| Ping RTT | **YOK** (`dart:io` ping'i RTT vermez) | "veri yok" gösterilir |
+| Son kapanış kodu / yeniden bağlanma sayısı | link içinde özel alan | getter eklenir |
+
+## Eksikler ve dürüstlük kuralları
+- Her değer gerçek mesajdan gelir ya da "hesaplanan" / "beklenen" diye etiketlenir; olmayan veri "veri yok".
+- Düğme "uzun" türü ve basılı tutma süresi protokolde **yok**; SOS_EVENT ayrı satır olarak gösterilir, süre "veri yok".
+- "Düğmeden başlatılan eylem" **kod eşlemesinden** (tek → tanı, çift → metin okuma, üçlü → mod döngüsü) gösterilir: "beklenen eylem".
+- SOS yalnız kuru çalıştırma (DRY-RUN); gerçek arama yapılamaz. Hiçbir yerde "güvenli" gibi bir ifade kullanılmaz.
+- CSV ve olay günlüğü: SSID, parola, IP yazılmaz (`CsvRedactor`). Ekranda yalnız ağ adı görünür.
+- Paylaşma: `share_plus` paketi eklenmedi (yeni paket kuralı). "Dışa aktar" CSV'yi uygulamaya özel klasöre yazar ve panoya kopyalar.
+- Mock: gözlük yokken açıkça "MOCK" işaretli kaynak mevcut senaryo motorundan benzetilmiş ToF, düğme ve kare üretir.

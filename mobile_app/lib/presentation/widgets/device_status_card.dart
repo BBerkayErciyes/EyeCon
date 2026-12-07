@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/providers/device_ui_providers.dart';
+import '../../app/providers/mode_providers.dart';
 import '../../application/status/device_status_controller.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/thermal_level.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
@@ -13,7 +15,11 @@ import '../../domain/services/battery_warning_policy.dart';
 /// Telefon modunda (gözlük yok) görünmez. Tek bir okunabilir etiketle
 /// ekran okuyucuya verilir.
 class DeviceStatusCard extends ConsumerWidget {
-  const DeviceStatusCard({super.key});
+  /// Developer screen: also show whether the camera stream is running, and
+  /// "—" for signal and temperature while there is no connection.
+  final bool developerView;
+
+  const DeviceStatusCard({super.key, this.developerView = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,6 +33,14 @@ class DeviceStatusCard extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final low = isDeviceBatteryLow(status);
     final thermal = describeGlassesThermal(status, showValue: !kReleaseMode);
+    final dash =
+        developerView && status.link != DeviceConnectionState.connected;
+    final stream = developerView
+        ? describeGlassesStream(
+            status,
+            mode: ref.watch(modePortProvider).state.effective,
+          )
+        : null;
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -39,6 +53,7 @@ class DeviceStatusCard extends ConsumerWidget {
         label:
             'Gözlük durumu. ${summary.spoken}'
             '. ${thermal.spoken}'
+            '${stream == null ? '' : '. $stream'}'
             '${ssid == null ? '' : '. Gözlük ağı: $ssid'}',
         child: ExcludeSemantics(
           child: Card(
@@ -54,13 +69,26 @@ class DeviceStatusCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          summary.text,
+                          // Screen readers keep the spoken word "bilinmiyor".
+                          dash
+                              ? summary.text.replaceFirst(
+                                  'Sinyal bilinmiyor',
+                                  'Sinyal —',
+                                )
+                              : summary.text,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
-                          thermal.text,
+                          dash
+                              ? thermal.text.replaceFirst('bilinmiyor', '—')
+                              : thermal.text,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
+                        if (stream != null)
+                          Text(
+                            stream,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         if (ssid != null)
                           Text(
                             'Wi-Fi: $ssid',
@@ -103,6 +131,29 @@ bool isDeviceBatteryLow(DeviceStatusState status) =>
   final text = 'Gözlük sıcaklığı: $value$word';
 
   return (text: text, spoken: text.replaceAll(' °C', ' derece'));
+}
+
+/// Camera stream line (developer screen). STREAM_STATE carries only on/off, so
+/// the reason is derived from the thermal level and the mode; when neither
+/// explains a stopped stream it says that no reason was reported. Pure; tested.
+String describeGlassesStream(
+  DeviceStatusState status, {
+  required OperatingMode mode,
+}) {
+  final stream = status.stream;
+
+  if (status.link != DeviceConnectionState.connected || stream == null) {
+    return 'Akış: bilinmiyor';
+  }
+
+  if (stream.active) return 'Akış: çalışıyor';
+
+  return switch (status.thermalLevel) {
+    ThermalLevel.critical => 'Akış: kapalı (kamera kapalı, kritik sıcaklık)',
+    ThermalLevel.hot => 'Akış: duraklatıldı (gözlük sıcak)',
+    _ when mode != OperatingMode.full => 'Akış: kapalı (Tam mod değil)',
+    _ => 'Akış: durdu (neden bildirilmedi)',
+  };
 }
 
 /// Ekranda ve ekran okuyucuda gösterilen özet (saf; test edilir). Düşük pil
