@@ -70,6 +70,8 @@ Thumbs.db
 # ESP32 firmware
 embedded_esp32/.pio/
 embedded_esp32/src/secrets.h
+# Any bench Wi-Fi password header (only *.example.h is tracked)
+embedded_esp32/**/bench_secrets.h
 
 # Model karsilastirma
 ai_vision_models/weights/variants/
@@ -88,3 +90,6 @@ mobile_app/assets/models/variants/*
 # v2 SoftAP bench: AP password stays local (placeholder is tracked in bench_secrets.example.h)
 embedded_esp32/v2_softap_bench/src/bench_secrets.h
 scratch/
+
+# glasses_v2_bridge: AP password stays local
+embedded_esp32/hw_bench/glasses_v2_bridge/src/bench_secrets.h
