@@ -95,6 +95,18 @@ class DevMonitor {
       }),
       feed.statuses.listen((s) => _status = s),
     ]);
+
+    // A STATUS describes the connection it arrived on: telemetry and the CSV must
+    // not repeat it after the link is lost.
+    final connectionStates = feed.connectionStates;
+
+    if (connectionStates != null) {
+      _subs.add(
+        connectionStates.listen((state) {
+          if (state != DeviceConnectionState.connected) _status = null;
+        }),
+      );
+    }
   }
 
   /// Emits every new button-log entry (the session recorder joins them into CSV rows).

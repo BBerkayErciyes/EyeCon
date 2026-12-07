@@ -49,6 +49,7 @@ class DeviceStatusState {
     int? batteryPercent,
     bool? charging,
     int? rssiDbm,
+    bool clearRssi = false,
     DeviceConnectionState? link,
     bool clearLink = false,
     int? chipTempC,
@@ -60,7 +61,7 @@ class DeviceStatusState {
     return DeviceStatusState(
       batteryPercent: batteryPercent ?? this.batteryPercent,
       charging: charging ?? this.charging,
-      rssiDbm: rssiDbm ?? this.rssiDbm,
+      rssiDbm: clearRssi ? null : (rssiDbm ?? this.rssiDbm),
       link: clearLink ? null : (link ?? this.link),
       // A STATUS replaces the thermal fields as a pair: one without the extension
       // makes them unknown instead of keeping a stale reading.
@@ -177,13 +178,21 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     unawaited(connection?.cancel());
     unawaited(mode?.cancel());
     unawaited(stream?.cancel());
+
+    // Nothing is observed any more (phone mode has no glasses: link stays null).
+    if (state.link != null) _onConnection(DeviceConnectionState.listening);
   }
 
+  /// Signal, temperature and stream state belong to a live connection: without
+  /// one they become unknown instead of showing the last values.
   void _onConnection(DeviceConnectionState link) {
-    // A stream state belongs to one connection.
+    final lost = link != DeviceConnectionState.connected;
+
     state = state.copyWith(
       link: link,
-      clearStream: link != DeviceConnectionState.connected,
+      clearRssi: lost,
+      setThermal: lost,
+      clearStream: lost,
     );
   }
 
