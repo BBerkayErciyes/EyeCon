@@ -10,6 +10,7 @@ import '../../domain/entities/announcement.dart';
 import '../../domain/entities/haptic_command.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/model_profile.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 import '../../domain/services/allergen_labels.dart';
@@ -72,6 +73,18 @@ class UserSettingsController extends Notifier<UserSettings> {
 
   Future<void> setVolume(double volume) =>
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
+
+  /// A mode the user picked on screen. Saved here, not only by `ModeObserver`:
+  /// the observer runs only while the assistant does, and at the next start it
+  /// would restore the previous mode over this choice. Returns false (nothing
+  /// saved) when the mode port rejects it.
+  Future<bool> selectMode(OperatingMode mode) async {
+    final accepted = await ref.read(modePortProvider).setMode(mode);
+
+    if (accepted) await _update((s) => s.copyWith(lastUserMode: mode));
+
+    return accepted;
+  }
 
   /// Profili ELLE sabitler (otomatik seçimi kapatır). `accurate` yalnızca böyle seçilir.
   Future<void> setModelProfile(ModelProfile profile) => _update(

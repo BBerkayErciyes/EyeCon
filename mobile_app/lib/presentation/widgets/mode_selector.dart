@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/mode_providers.dart';
+import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/operating_mode.dart';
-import '../../domain/ports/mode_ports.dart';
 
 String modeLabel(OperatingMode mode) => switch (mode) {
   OperatingMode.home => 'Ev',
@@ -59,7 +59,7 @@ class ModeSelector extends ConsumerWidget {
                 selected: {state.userMode},
                 showSelectedIcon: false,
                 onSelectionChanged: (selection) =>
-                    _select(context, port, selection.single),
+                    _select(context, ref, selection.single),
               ),
             ),
             const SizedBox(height: 8),
@@ -88,11 +88,13 @@ class ModeSelector extends ConsumerWidget {
 
   Future<void> _select(
     BuildContext context,
-    ModePort port,
+    WidgetRef ref,
     OperatingMode mode,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    final accepted = await port.setMode(mode);
+    final accepted = await ref
+        .read(userSettingsControllerProvider.notifier)
+        .selectMode(mode);
 
     if (accepted) return;
 

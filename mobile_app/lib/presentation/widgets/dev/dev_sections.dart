@@ -7,6 +7,7 @@ import '../../../app/providers/device_providers.dart';
 import '../../../app/providers/device_ui_providers.dart';
 import '../../../app/providers/diagnostics_providers.dart';
 import '../../../app/providers/mode_providers.dart';
+import '../../../application/settings/user_settings_controller.dart';
 import '../../../application/assistant/assistant_controller.dart';
 import '../../../application/assistant/assistant_state.dart';
 import '../../../application/dev/button_log.dart';
@@ -121,8 +122,8 @@ class _DevControlsState extends ConsumerState<DevControls> {
           selected: {mode},
           onSelectionChanged: (next) async {
             final accepted = await ref
-                .read(modePortProvider)
-                .setMode(next.first);
+                .read(userSettingsControllerProvider.notifier)
+                .selectMode(next.first);
 
             if (!context.mounted) return;
             _snack(
