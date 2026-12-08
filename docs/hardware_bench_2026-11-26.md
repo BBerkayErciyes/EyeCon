@@ -104,3 +104,38 @@ Kullanıcı doğrulaması (cihazda DENENMEDİ):
 Bulgu: eşikler (60/66/71) bu kartta normal kullanımda 5 dk içinde CRITICAL'e varıyor; ayrıntı ve öneri çerçevesi `docs/thermal_calibration.md`.
 
 Cihazda yapılmadı: sol/sağ (flip), mesafe bantları, çift ve üçlü basış, SOS deneme modu (bench'te SOS ve gerçek düğmeler yok), mod değişimi gözlükten, ayarlar menüsü turu, gerçek arama (kural gereği hiç denenmedi), Trello için gereken testler (`trello_checks` dosyası yok, hangi kart olduğu sorulacak).
+
+## glasses_v2_bridge: tek firmware tasarımı (v2 protokol + ToF + motor + düğme)
+
+Klasör: `embedded_esp32/hw_bench/glasses_v2_bridge/` (`v2_softap_bench` ve `tof_motor_simple` kopyalanıp birleştirildi, ikisi değiştirilmedi). Amaç: telefondaki Geliştirici ekranı gerçek ToF, düğme olayı ve HAPTIC görsün.
+
+**Görevler (FreeRTOS, ESP32-S3 iki çekirdek).** Wi-Fi/lwIP sistem görevleri çekirdek 0'da. Uygulama görevleri çekirdek 1'de:
+
+| Görev | Öncelik | Ne yapar |
+|---|---|---|
+| `safety` (ToF + refleks + düğme + motor PWM + die sıcaklığı) | 5 | I2C'nin ve motor pinlerinin TEK sahibi. Ağa HİÇ dokunmaz. ~66 ms'de bir okur, refleks duty'sini hesaplar, düğmeleri örnekler, `temperatureRead()` çağıran tek yer. |
+| `guard` (bekçi) | 6 | 10 ms'de bir `safety` görevinin kalp atışına bakar. 100 ms'den uzun sessizlik (bloke I2C çağrısı) = iki motor PWM'i hemen 0. |
+| `loopTask` (Arduino loop) | 1 | WebSocket, ping, kamera/akış, STATUS, TOF gönderimi, düğme olaylarını gönderme, HAPTIC/MODE_SET işleme. |
+
+**Mesaj akışı.** `safety` → `loop`: son ToF örnekleri paylaşılan yapıda (kısa kritik bölge), düğme olayları 16 girişli kuyrukta (kilitsiz gönderim, dolarsa atılır). `loop` → `safety`: HAPTIC isteği (kısa kritik bölge). `loop` ağ gönderimini yapar: her 100 ms'de her taraf için TOF (0x02, §7.7 Q15), el sıkışma sonrası. ToF okuması ağdan bağımsız hızda (66 ms) döner, ağ yolu hiçbir zaman I2C beklemez.
+
+**Hata davranışı.**
+- İlk I2C hatasında iki motor pini hemen LOW. Motor, yalnız kendi tarafından gelen TAZE geçerli okumayla yeniden başlar (eski duty ya da histerezis durumu taşınmaz).
+- I2C çağrısı bloke olursa (önceki ölçüm: tek çağrı ~1 s ve ~3 s) `guard` motorları 100 ms içinde kapatır; çağrı dönünce `safety` durumu sıfırlar. Bu, bloke süresini KISALTMAZ, yalnız motorun açık kalmasını sınırlar. Bloke süresinin kök nedeni hâlâ KANITLANMADI.
+- Rayın kesilmesi ve toparlanma `tof_motor_simple` mantığıyla (1 s aralıkla yeniden adresleme).
+- Die sıcaklığı ≥ 70 °C: iki motor kapanır, yeniden başlatmaya kadar kilitli. HAPTIC de bastırılır.
+- Wi-Fi/WebSocket kopması refleksi etkilemez; kopunca bekleyen HAPTIC iptal.
+- Refleks HAPTIC'e üstündür: bir tarafın refleks duty'si > 0 ise HAPTIC o tarafta çalmaz.
+
+**Protokolden bilinçli sapma / eksik tanım.** Spec'te "5 sn basılı tutma" için BUTTON_EVENT gesture'ı yok (yalnız SOS_EVENT). Bu firmware 5 sn tutmayı yalnız seri log'a yazar; `SEND_SOS_EVENT=1` derleme bayrağı olmadan SOS_EVENT gönderilmez (varsayılan 0). Spec §5'teki refleks eşikleri (0,5 m / 0,6 m) bu firmware'de yok: ekran sahibinin istediği doğrusal duty formülü (40 + 60·(2,0−d)/1,8; 2,0–2,5 m histerezis) kullanılır; ikisi çelişir, spec güncellenmeli. ToF A/B, Motor A/B ve Düğme 1/2 için sağ/sol eşlemesi DOĞRULANMADI; `kSideOfTof`, `kSideOfMotor`, `kSideOfButton` sabitlerinde tek yerde durur.
+
+### glasses_v2_bridge: bench sonuçları (2026-12-06, telefon + seri; ölçülen / gözlenen)
+
+- Boot: iki ToF 0x30 / 0x31 adreslerinde ACK verdi, kamera pid 0x3660, AP açıldı (SSID ve parola log'a yazılmaz).
+- Sağ/sol eşlemesi (elle, kullanıcı gözlemi): elini SOL sensöre tutunca ToF B cevap verdi ve Motor B titredi; yani ToF A = sağ, ToF B = sol, Motor A = sağ, Motor B = sol. Koddaki sabitlerle (`kSideOfTof`, `kSideOfMotor`) aynı. Düğme eşlemesi doğrulanmadı.
+- Uygulama (profile, device): Bağlı, HELLO v2, Full modda kare fps 4,8 (termal seviye WARMING, 57 °C: 5 fps sınırı), ToF A/B gerçek mesafe, çip sıcaklığı ve termal seviye geldi.
+- Button 2: tek / çift / üçlü ve 5 sn SOS uygulamada doğru ve saatli göründü. SOS: SOS_EVENT attempt 1, ~0,4 sn sonra uygulamanın SOS_ACK `failed` (2) cevabı, gözlük tekrarı durdurdu (seri log: `sosTx=1 sosAck=1`). Uygulama kuru çalıştırmada, arama yapılmadı.
+- Telefon yokken SOS (seri `sos` komutu): 5,0 sn bekleyip "failed" titreşimi, bekleyen SOS kalmadı.
+- Ana ağ döngüsü (loopTask) en kötü aralığı: Full akışta 134–574 ms (`loopMax`, kamera karesi gönderimi sırasında). ToF görevi döngüsü (`safetyCycleMax`) normalde 7,6–8,8 ms; I2C kurtarma çağrısı ~3,04 s bloke etti (kök neden hâlâ kanıtlanmadı), bu sırada ağ döngüsü etkilenmedi (6,5–12,1 ms).
+- **Button 1 (D10 / GPIO9) ÇALIŞMIYOR, kök neden bulunamadı.** GPIO9'u XIAO GND'sine doğrudan değdirmek `L` okudu: pin ve firmware sağlam. Breadboard'daki yol (jumper → kablo → buton → GND rayı) sınanmadı; GND rayına değdirme `L` vermedi, ama ray testi tekrarlanmadı. Firmware'de iki düğme aynı koddan geçer.
+- Spec'te açık: 5 sn basma için BUTTON_EVENT gesture'ı yok; SOS_ACK sonuç titreşim desenleri tanımsız (firmware seçimi: 0 sürekli 600 ms, 1 çift darbe 400 ms, 2 hızlı 1200 ms); tek/çift basışın firmware tarafında bir eylemi yok (yalnız bildirilir), üçlü basış kullanıcı modunu Home→Saver→Full döndürür; spec §5 refleks eşikleri (0,5/0,6 m) ile istenen doğrusal duty formülü çelişir.

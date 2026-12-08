@@ -207,37 +207,38 @@ void main() {
     expect(find.textContaining('Ayşe'), findsNothing);
   });
 
-  testWidgets('back is blocked while calling, closes after the outcome', (
-    tester,
-  ) async {
-    await pumpHost(tester, AppEnvironment.device);
-    await emit(tester, _calling);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(SosPage), findsOneWidget);
+  testWidgets(
+    'back hides the screen while calling; the outcome keeps it hidden',
+    (tester) async {
+      await pumpHost(tester, AppEnvironment.device);
+      await emit(tester, _calling);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(SosPage), findsNothing);
 
-    await emit(tester, _noPermission);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(SosPage), findsNothing);
-    expect(find.text('ana'), findsOneWidget);
-  });
+      await emit(tester, _noPermission);
+      expect(find.byType(SosPage), findsNothing);
+      expect(find.text('ana'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Kapat closes; a new SOS opens again and is blocked again', (
-    tester,
-  ) async {
-    await pumpHost(tester, AppEnvironment.device);
-    await emit(tester, _noPermission);
-    await tester.tap(find.text('Kapat'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SosPage), findsNothing);
+  testWidgets(
+    'Kapat closes; a new SOS opens again and Kapat is there at once',
+    (tester) async {
+      await pumpHost(tester, AppEnvironment.device);
+      await emit(tester, _noPermission);
+      await tester.tap(find.text('Kapat'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SosPage), findsNothing);
 
-    await emit(tester, const SosStatus(phase: SosPhase.calling, episode: 2));
-    expect(find.byType(SosPage), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(SosPage), findsOneWidget);
-  });
+      await emit(tester, const SosStatus(phase: SosPhase.calling, episode: 2));
+      expect(find.byType(SosPage), findsOneWidget);
+      await tester.tap(find.text('Kapat'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SosPage), findsNothing);
+      expect(call.calls, isEmpty);
+    },
+  );
 
   testWidgets('closes by itself 60 s after the outcome', (tester) async {
     await pumpHost(tester, AppEnvironment.device);

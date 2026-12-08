@@ -1,4 +1,5 @@
 import '../entities/camera_frame.dart';
+import '../entities/device_events.dart';
 import '../entities/distance_reading.dart';
 import '../entities/haptic_command.dart';
 
@@ -46,4 +47,20 @@ abstract class FrameSourcePort {
 abstract class HapticPort {
   /// Cihaz bağlı değilse `StateError` fırlatır.
   Future<void> send(HapticCommand command);
+}
+
+/// STREAM_CONTROL (Full-mode stream throttle). Developer-screen tool only: the app itself
+/// does not throttle the stream (decision D10, docs/device_protocol_v2.md §7.8).
+abstract class StreamControlPort {
+  /// `false` when nothing was sent (not connected, or this source has no such message).
+  bool setStream({
+    required bool paused,
+    required int fpsMax,
+    required int jpegQuality,
+  });
+}
+
+/// STREAM_STATE from the glasses; sources without it never emit.
+abstract class StreamStatePort {
+  Stream<DeviceStreamState> get streamStates;
 }

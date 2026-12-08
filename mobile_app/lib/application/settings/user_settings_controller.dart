@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
+import '../../domain/entities/haptic_command.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/entities/model_profile.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 import '../../domain/services/allergen_labels.dart';
 import '../../domain/localization/app_language.dart';
+import '../../domain/services/haptic_strength.dart';
 
 enum ContactSaveResult { saved, invalidNumber, failed }
 
@@ -22,8 +26,17 @@ enum ContactSaveResult { saved, invalidNumber, failed }
 class UserSettingsController extends Notifier<UserSettings> {
   static const double minRate = 0.3;
   static const double maxRate = 1.0;
-  static const int minHaptic = 10;
-  static const int maxHaptic = 100;
+  static const int minHaptic = kMinHapticLevel;
+  static const int maxHaptic = kMaxHapticLevel;
+
+  static String get hapticNotConnectedMessage => tr(
+    'Ayar kaydedildi. Gözlük bağlı değil, örnek titreşim gönderilemedi.',
+    'Setting saved. Glasses not connected, the sample was not sent.',
+  );
+  static String get hapticFailedMessage => tr(
+    'Ayar kaydedildi. Örnek titreşim çalınamadı.',
+    'Setting saved. The sample vibration could not be played.',
+  );
 
   /// Spoken when a settings write fails (same text on screen).
   static String get saveFailedMessage =>
@@ -92,6 +105,18 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setVolume(double volume) =>
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
 
+  /// A mode the user picked on screen. Saved here, not only by `ModeObserver`:
+  /// the observer runs only while the assistant does, and at the next start it
+  /// would restore the previous mode over this choice. Returns false (nothing
+  /// saved) when the mode port rejects it.
+  Future<bool> selectMode(OperatingMode mode) async {
+    final accepted = await ref.read(modePortProvider).setMode(mode);
+
+    if (accepted) await _update((s) => s.copyWith(lastUserMode: mode));
+
+    return accepted;
+  }
+
   /// Profili ELLE sabitler (otomatik seçimi kapatır). `accurate` yalnızca böyle seçilir.
   Future<void> setModelProfile(ModelProfile profile) => _update(
     (s) => s.copyWith(modelProfile: profile, modelProfileAuto: false),
@@ -133,9 +158,39 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setOnboardingDone(bool done) =>
       _update((s) => s.copyWith(onboardingDone: done));
 
-  Future<void> setHapticIntensity(int percent) => _update(
+  /// Returns false when the write failed (already announced).
+  Future<bool> setHapticIntensity(int percent) => _update(
     (s) => s.copyWith(hapticIntensity: percent.clamp(minHaptic, maxHaptic)),
   );
+
+  /// Sample vibration at the stored strength, so the user can feel the choice. In
+  /// device mode it goes to the glasses; when it cannot be sent the user is told.
+  Future<void> previewHaptic() async {
+    try {
+      await ref
+          .read(scaledHapticProvider)
+          .send(
+            const HapticCommand(
+              side: HapticSide.both,
+              pattern: HapticPattern.doublePulse,
+              intensity: kMaxHapticIntensity,
+              duration: Duration(milliseconds: 400),
+            ),
+          );
+    } catch (_) {
+      final glasses = ref.read(appEnvironmentProvider) == AppEnvironment.device;
+
+      ref
+          .read(announcementQueueProvider)
+          .enqueue(
+            Announcement(
+              key: AnnouncementKeyFactory.shared.next('settings:haptic'),
+              text: glasses ? hapticNotConnectedMessage : hapticFailedMessage,
+              priority: AnnouncementPriority.high,
+            ),
+          );
+    }
+  }
 
   /// Numarayı doğrular, arama iznini şimdiden ister ve kişiyi kaydeder.
   /// Çağıran, kullanıcıdan onay aldıktan sonra çağırmalıdır: kaydedilen kişi

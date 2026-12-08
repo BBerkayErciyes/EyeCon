@@ -7,11 +7,11 @@ import '../../application/settings/user_settings_controller.dart';
 import '../../application/speech/announcement_hold.dart';
 import '../../application/speech/announcement_queue.dart';
 import '../../application/speech/speech_activity.dart';
+import '../../domain/ports/device_ports.dart';
 import '../../domain/services/obstacle_announcement_policy.dart';
 import '../app_environment.dart';
 import '../../data/speech/flutter_tts_engine.dart';
 import '../../domain/entities/haptic_command.dart';
-import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/tts_port.dart';
 import 'device_providers.dart';
 import 'phone_providers.dart';
@@ -107,15 +107,20 @@ final ttsVoicesProvider = FutureProvider.autoDispose<List<String>>((ref) {
   return ref.watch(ttsProvider).voices();
 });
 
+/// The haptic port with the user's vibration strength and switch applied.
+final scaledHapticProvider = Provider<HapticPort>(
+  (ref) => ScaledHapticPort(
+    ref.watch(hapticProvider),
+    () => ref.read(userSettingsControllerProvider).hapticIntensity,
+    enabled: () => ref.read(userSettingsControllerProvider).vibrationEnabled,
+  ),
+);
+
 /// Başlatma (`start()`) uygulama açılışındaki kontrolcünün işidir.
 final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
   final reporter = ObstacleReporter(
     reports: ref.watch(obstaclePipelineProvider).reports,
-    haptic: ScaledHapticPort(
-      ref.watch(hapticProvider),
-      () => ref.read(userSettingsControllerProvider).hapticIntensity,
-      enabled: () => ref.read(userSettingsControllerProvider).vibrationEnabled,
-    ),
+    haptic: ref.watch(scaledHapticProvider),
     logger: ref.watch(eventLoggerProvider),
     debugLog: kDebugMode ? debugPrint : null,
     // Glasses and phone: unchanged obstacles are not repeated on every report.

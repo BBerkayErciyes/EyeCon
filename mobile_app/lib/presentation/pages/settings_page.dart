@@ -7,6 +7,7 @@ import '../../app/app_theme.dart';
 import '../../app/app_version.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/product_providers.dart';
+import '../../app/providers/ui_mode_provider.dart';
 import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/persistence.dart';
@@ -173,6 +174,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         visible ? version : ExcludeSemantics(child: version),
+        if (visible)
+          EyeConNavRow(
+            icon: Icons.monitor_heart,
+            title: tr('Geliştirici görünümü', 'Developer view'),
+            onTap: () {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              ref.read(uiModeProvider.notifier).state = UiMode.developer;
+            },
+          ),
         if (visible)
           EyeConNavRow(
             icon: Icons.developer_mode,

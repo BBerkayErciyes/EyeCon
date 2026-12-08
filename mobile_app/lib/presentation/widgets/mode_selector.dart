@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/mode_providers.dart';
+import '../../application/settings/user_settings_controller.dart';
 import '../../domain/entities/operating_mode.dart';
-import '../../domain/ports/mode_ports.dart';
 import '../../domain/localization/app_language.dart';
 import 'eyecon_components.dart';
 import 'phone_actions.dart';
@@ -65,7 +65,7 @@ class _ModeSelectorState extends ConsumerState<ModeSelector> {
           children: [
             EyeConChoiceGroup<OperatingMode>(
               selected: state.userMode,
-              onChanged: (mode) => _select(port, mode),
+              onChanged: (mode) => _select(mode),
               choices: [
                 for (final mode in OperatingMode.values)
                   EyeConChoice(
@@ -91,8 +91,10 @@ class _ModeSelectorState extends ConsumerState<ModeSelector> {
     );
   }
 
-  Future<void> _select(ModePort port, OperatingMode mode) async {
-    final accepted = await port.setMode(mode);
+  Future<void> _select(OperatingMode mode) async {
+    final accepted = await ref
+        .read(userSettingsControllerProvider.notifier)
+        .selectMode(mode);
 
     if (!mounted) return;
 

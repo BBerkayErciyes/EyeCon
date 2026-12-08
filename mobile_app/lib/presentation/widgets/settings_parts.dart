@@ -98,6 +98,9 @@ class SettingsSlider extends StatelessWidget {
 
   /// How a screen reader says the value (yüzde 80).
   final String Function(double value) spoken;
+
+  /// Explanation under the slider; read with the slider, not as its own stop.
+  final String? hint;
   final ValueChanged<double> onChanged;
   final ValueChanged<double> onChangeEnd;
 
@@ -112,6 +115,7 @@ class SettingsSlider extends StatelessWidget {
     required this.spoken,
     required this.onChanged,
     required this.onChangeEnd,
+    this.hint,
   });
 
   @override
@@ -132,6 +136,7 @@ class SettingsSlider extends StatelessWidget {
           MergeSemantics(
             child: Semantics(
               label: label,
+              hint: hint,
               child: Slider(
                 value: value.clamp(min, max),
                 min: min,
@@ -145,6 +150,10 @@ class SettingsSlider extends StatelessWidget {
               ),
             ),
           ),
+          if (hint != null)
+            ExcludeSemantics(
+              child: Text(hint!, style: Theme.of(context).textTheme.bodyMedium),
+            ),
         ],
       ),
     );

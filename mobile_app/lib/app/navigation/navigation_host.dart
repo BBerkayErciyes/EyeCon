@@ -65,20 +65,29 @@ class _NavigationHostState extends ConsumerState<NavigationHost> {
     final route = MaterialPageRoute<void>(
       settings: RouteSettings(name: screen.name),
       builder: (_) => PopScope(
-        // SOS: the back key goes through the coordinator, which ignores it
-        // while the SOS is still running.
+        // SOS: back (key or gesture) closes the screen through the coordinator, which hides it
+        // for this episode only. It never cancels the SOS.
         canPop: screen != AppScreen.sos,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && screen == AppScreen.sos) {
-            ref.read(navigationCoordinatorProvider.notifier).closeSos();
+          if (screen == AppScreen.sos) {
+            if (!didPop) {
+              ref.read(navigationCoordinatorProvider.notifier).dismissSos();
+            }
+
+            return;
           }
-          if (didPop && screen != AppScreen.sos) {
+
+          if (didPop) {
             _route = null;
             _shown = AppScreen.home;
             ref.read(navigationCoordinatorProvider.notifier).dismiss();
           }
         },
-        child: screenFor(screen),
+        child: screenFor(
+          screen,
+          onCloseSos: () =>
+              ref.read(navigationCoordinatorProvider.notifier).dismissSos(),
+        ),
       ),
     );
 

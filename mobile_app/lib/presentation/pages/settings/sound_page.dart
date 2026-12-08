@@ -13,6 +13,11 @@ import '../../widgets/settings_parts.dart';
 class SoundPage extends ConsumerStatefulWidget {
   const SoundPage({super.key});
 
+  static String get hapticHint => tr(
+    'Uyarı titreşimlerinin gücünü ayarlar. Bazı telefonlarda güç değişmez.',
+    'Sets how strong warning vibrations are. Some phones cannot change it.',
+  );
+
   @override
   ConsumerState<SoundPage> createState() => _SoundPageState();
 }
@@ -109,9 +114,14 @@ class _SoundPageState extends ConsumerState<SoundPage> {
           divisions: 9,
           display: (v) => percentText(v.round()),
           spoken: (v) => _percent(v / 100),
+          hint: SoundPage.hapticHint,
           onChanged: (v) => setState(() => _haptic = v),
           onChangeEnd: (v) async {
-            await _controller.setHapticIntensity(v.round());
+            // Read before the await: the page may be gone afterwards.
+            final controller = _controller;
+            final saved = await controller.setHapticIntensity(v.round());
+
+            if (saved) await controller.previewHaptic();
             if (mounted) setState(() => _haptic = null);
           },
         ),
