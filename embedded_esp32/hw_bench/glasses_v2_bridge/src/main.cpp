@@ -66,9 +66,10 @@ constexpr uint8_t kLeft = 0, kRight = 1;
 constexpr uint8_t kTofValid = 0, kTofOutOfRange = 1, kTofInvalid = 2;
 constexpr uint16_t kNoDistance = 0xFFFF;
 
-// ===== UNVERIFIED side mapping: the ONLY place to change it =====
-// Index 0 = "A", index 1 = "B". Which physical sensor/motor/button is left or right was not
-// checked. The app's developer screen also assumes ToF A = right.
+// ===== Side mapping (as the wearer sees it): the ONLY place to change it =====
+// Index 0 = "A", index 1 = "B". ToF and motor sides were checked on the bench on 2026-12-07
+// with labelled parts (A = right, B = left); mounting them the other way round breaks it.
+// The button sides were NOT checked. The app's developer screen assumes the same ToF sides.
 constexpr uint8_t kSideOfTof[2] = {kRight, kLeft};     // ToF A, ToF B
 constexpr uint8_t kSideOfMotor[2] = {kRight, kLeft};   // Motor A, Motor B
 constexpr uint8_t kSideOfButton[2] = {kLeft, kRight};  // Button 1 (D10), Button 2 (D9)
