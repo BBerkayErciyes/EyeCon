@@ -9,6 +9,7 @@ import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/haptic_command.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/services/haptic_strength.dart';
 
 import '../fakes/fakes.dart';
 
@@ -147,26 +148,28 @@ void main() {
       duration: const Duration(milliseconds: 300),
     );
 
-    test('yüzdeyi şiddete uygular, diğer alanları korur', () async {
-      percent = 50;
+    test(
+      'seçilen seviyenin şiddetini gönderir, diğer alanları korur',
+      () async {
+        percent = 50;
 
-      await ScaledHapticPort(inner, () => percent).send(command(200));
+        await ScaledHapticPort(inner, () => percent).send(command(200));
 
-      expect(inner.sent.single.intensity, 100);
-      expect(inner.sent.single.side, HapticSide.left);
-      expect(inner.sent.single.pattern, HapticPattern.rapid);
-      expect(inner.sent.single.duration, const Duration(milliseconds: 300));
-    });
+        expect(inner.sent.single.intensity, hapticIntensityForLevel(50));
+        expect(inner.sent.single.side, HapticSide.left);
+        expect(inner.sent.single.pattern, HapticPattern.rapid);
+        expect(inner.sent.single.duration, const Duration(milliseconds: 300));
+      },
+    );
 
-    test('%100 değiştirmez; çok düşük ayarda en az 1 kalır', () async {
+    test('komutun kendi şiddeti ne olursa olsun seviye belirler', () async {
       final port = ScaledHapticPort(inner, () => percent);
 
-      await port.send(command(255));
+      await port.send(command(140));
       percent = 10;
       await port.send(command(3));
 
-      expect(inner.sent.first.intensity, 255);
-      expect(inner.sent.last.intensity, 1);
+      expect(inner.sent.map((c) => c.intensity), [255, 128]);
     });
 
     test('ayar her gönderimde güncel okunur', () async {
@@ -176,7 +179,7 @@ void main() {
       percent = 20;
       await port.send(command(100));
 
-      expect(inner.sent.map((c) => c.intensity), [100, 20]);
+      expect(inner.sent.map((c) => c.intensity), [255, 142]);
     });
   });
 }

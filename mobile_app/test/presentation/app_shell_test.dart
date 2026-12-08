@@ -251,7 +251,7 @@ void main() {
       expect(find.byType(ShellBar), findsOneWidget);
     });
 
-    testWidgets('$env: a real SOS covers every tab, back is blocked', (
+    testWidgets('$env: a real SOS covers every tab, back closes it (UI only)', (
       tester,
     ) async {
       final container = await pump(tester, env);
@@ -274,20 +274,11 @@ void main() {
       expect(find.textContaining('Acil kişi: Gerçek Kişi'), findsOneWidget);
       expect(find.text('ÖNİZLEME · gerçek arama yapılmaz'), findsNothing);
 
+      // Back hides the SOS screen (it does not cancel the SOS); the user's tab is still there.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Acil kişi: Gerçek Kişi'), findsOneWidget);
-
-      // The SOS ends; the tab the user was on is still there.
-      sos.add(
-        const SosStatus(phase: SosPhase.placed, episode: 1, contactName: 'G'),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Acil kişi: Gerçek Kişi'), findsNothing);
+      expect(find.textContaining('Gerçek Kişi'), findsNothing);
       expect(find.byType(TextBarcodePage).hitTestable(), findsOneWidget);
     });
   }

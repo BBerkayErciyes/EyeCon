@@ -38,6 +38,10 @@ import '../../domain/localization/app_language.dart';
         'Başarısız: arama izni yok',
         'Failed: no permission to call',
       ),
+      SosFailure.dryRun => tr(
+        'Deneme modu: arama yapılmadı',
+        'Test mode: no call was made',
+      ),
       _ => tr(
         'Başarısız: arama yapılamadı',
         'Failed: the call could not be made',

@@ -15,14 +15,17 @@ import '../widgets/settings_parts.dart';
 import 'settings/contact_page.dart';
 
 /// UI-02 SOS (E4): full screen shown by the navigation coordinator while an SOS
-/// runs. There is no cancel button (open firmware question #31); "Kapat" only
-/// appears once the outcome is known and closes the screen, not the call.
+/// runs. There is no cancel button (open firmware question #31). "Kapat" only
+/// HIDES this screen; it does not cancel the SOS. It is there from the start when
+/// [onClose] is given, otherwise (preview) once the outcome is known.
 ///
 /// Data comes only from [sosStatusProvider]. The app has no call-state access,
 /// so the duration is an approximate app-side counter. Nothing is a live
 /// region: the app's own speech says what happens.
 class SosPage extends ConsumerStatefulWidget {
-  const SosPage({super.key});
+  final VoidCallback? onClose;
+
+  const SosPage({super.key, this.onClose});
 
   @override
   ConsumerState<SosPage> createState() => _SosPageState();
@@ -94,9 +97,12 @@ class _SosPageState extends ConsumerState<SosPage> {
       'Arama başlatılamadı.',
       'The call could not be started.',
     ),
+    SosFailure.dryRun => null, // the headline says it
   };
 
-  void _close() => ref.read(navigationCoordinatorProvider.notifier).closeSos();
+  void _close() =>
+      (widget.onClose ??
+      ref.read(navigationCoordinatorProvider.notifier).dismissSos)();
 
   void _addContact() {
     // Above the SOS route, which the coordinator then removes from under it.
@@ -212,14 +218,14 @@ class _SosPageState extends ConsumerState<SosPage> {
                   onPressed: _addContact,
                 ),
               ],
-              if (status.isFinal) ...[
+              if (active && (widget.onClose != null || status.isFinal)) ...[
                 const SizedBox(height: EyeConSpace.m),
                 EyeConButton(
                   label: tr('Kapat', 'Close'),
                   icon: Icons.close,
                   hint: tr(
-                    'Yalnızca bu ekranı kapatır',
-                    'Closes this screen only',
+                    'Yalnızca bu ekranı kapatır, SOS iptal olmaz',
+                    'Closes this screen only, SOS is not cancelled',
                   ),
                   onPressed: _close,
                 ),

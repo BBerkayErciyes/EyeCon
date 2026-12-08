@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/navigation/navigation_coordinator.dart';
+import '../../app/providers/ui_mode_provider.dart';
 import '../widgets/screen_preview.dart';
+import 'developer_page.dart';
 import 'home_page.dart';
 import 'object_recognition_page.dart';
 import 'settings_page.dart';
@@ -22,7 +24,14 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(appEnvironmentProvider) == AppEnvironment.device) {
+    final developer = ref.watch(uiModeProvider) == UiMode.developer;
+    final isDevice = ref.watch(appEnvironmentProvider) == AppEnvironment.device;
+
+    // The developer face replaces the user face while selected; the user face is rebuilt
+    // from scratch when switching back (its controllers live in providers, not here).
+    if (developer) return const DeveloperPage();
+
+    if (isDevice) {
       return const HomePage();
     }
 

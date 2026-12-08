@@ -83,3 +83,15 @@ Each row is the safest minimal choice the app made; the firmware owner confirms 
 | 29 | Letter case of the SSID hex | §1: SSID `EyeCon-<last 2 MAC bytes hex>`. Case not stated. | Uses the typed SSID as is (no case change). | both | Karar (D11, 2026-11-08): Hex digits are upper case (`EyeCon-A1B2`). The app uses a typed SSID as is; when a join fails it should remind the user that case matters (documented only; not implemented yet). |
 | 30 | Which MODE_STATE answers a MODE_SET | §2.2: "The glasses answer with MODE_STATE." §2.1 causes: 0 boot, 1 phone, 2 button, 3 override, 4 sync (Q1: reply to an invalid MODE_SET). Cause of the reply to a MODE_SET for the current mode: not stated. | Only `cause=1` (phone) or `cause=4` (sync) counts as the reply; boot, button and override MODE_STATE are state updates. Fails after 2 s without a reply or when the connection drops while waiting. The mock replies `cause=phone` to every valid MODE_SET. `WsModePort.setMode`. | both | Karar (D12, 2026-11-08): as described. Firmware owner: please reply to a valid MODE_SET with `cause=1`, also when the mode does not change. |
 | 31 | SOS cancel / confirm | Protocol: SOS_EVENT is retransmitted every 1 s until SOS_ACK (at most 10 per connection); SOS_ACK outcomes are only 0 call placed, 1 awaiting user confirmation (iOS), 2 failed / no verified contact. No cancel message. | No cancel and no countdown: the phone calls at once and sends SOS_ACK with the call result. The SOS card only shows the state. | both | Karar (2026-11-08): A phone-side countdown + cancel was tried and **postponed**: (a) SOS_ACK goes with the call result today, a 5 s countdown would delay it and use 6-7 of the glasses' 10 retransmissions; (b) a cancel has no SOS_ACK outcome to tell the glasses; (c) cancelling on the screen is not practical for a blind user. Proposal: prevent false SOS on the glasses (hold, confirmation haptic, cancel with a second press) and, if needed, an `SOS_CANCEL` message; to be designed with the firmware owner (hardware time). |
+
+## D. Proposal for after the demo: user strength for the ToF reflex (NOT implemented)
+
+Known limitation: "Titreşim şiddeti" scales only the HAPTIC commands the phone sends. The ToF reflex duty is computed in the firmware (40-100 % linear) and cannot see the setting. To be decided with Cem.
+
+| Item | Proposal |
+|---|---|
+| Message (phone → glasses) | `0x87 HAPTIC_CONFIG`: `u8 reflexPercent`. Sent after HELLO_ACK and when the setting changes |
+| Capability | New HELLO `caps` bit5 "reflexScale"; the phone sends the message only when it is set |
+| Firmware | Multiply the reflex duty by `reflexPercent`, then apply a floor: the result for a non-zero duty is never below 50 % (bench: 30 % not felt, 40 % felt). Not stored; 100 % until the phone sends a value |
+| Work | Firmware duty path, spec table, app encoder, mock glasses, tests on both sides |
+| Risk | A weaker reflex can make the wearer miss an obstacle (the floor limits it). The strength differs between "phone connected" and "just rebooted". With a 50 % floor the reflex loses most of its distance feedback (50-100 % instead of 40-100 %) |

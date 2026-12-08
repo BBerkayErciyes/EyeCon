@@ -1,8 +1,12 @@
 import '../../domain/entities/haptic_command.dart';
 import '../../domain/ports/device_ports.dart';
+import '../../domain/services/haptic_strength.dart';
 
-/// Kullanıcının titreşim şiddeti ayarını (yüzde) komutlara uygular. Çok düşük
-/// ayarda bile titreşim tamamen sönmez (en az 1).
+/// Kullanıcının titreşim şiddeti ayarını (yüzde) komutlara uygular.
+///
+/// The user's level alone decides the intensity (see [hapticIntensityForLevel]):
+/// warning and danger commands are told apart by pattern and duration, because a
+/// weaker intensity would fall below what the motors can be felt at.
 class ScaledHapticPort implements HapticPort {
   final HapticPort _inner;
   final int Function() _percent;
@@ -17,13 +21,11 @@ class ScaledHapticPort implements HapticPort {
   Future<void> send(HapticCommand command) async {
     if (_enabled?.call() == false) return;
 
-    final scaled = (command.intensity * _percent() / 100).round().clamp(1, 255);
-
     return _inner.send(
       HapticCommand(
         side: command.side,
         pattern: command.pattern,
-        intensity: scaled,
+        intensity: hapticIntensityForLevel(_percent()),
         duration: command.duration,
       ),
     );
