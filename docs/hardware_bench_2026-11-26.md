@@ -139,3 +139,22 @@ Klasör: `embedded_esp32/hw_bench/glasses_v2_bridge/` (`v2_softap_bench` ve `tof
 - Ana ağ döngüsü (loopTask) en kötü aralığı: Full akışta 134–574 ms (`loopMax`, kamera karesi gönderimi sırasında). ToF görevi döngüsü (`safetyCycleMax`) normalde 7,6–8,8 ms; I2C kurtarma çağrısı ~3,04 s bloke etti (kök neden hâlâ kanıtlanmadı), bu sırada ağ döngüsü etkilenmedi (6,5–12,1 ms).
 - **Button 1 (D10 / GPIO9) ÇALIŞMIYOR, kök neden bulunamadı.** GPIO9'u XIAO GND'sine doğrudan değdirmek `L` okudu: pin ve firmware sağlam. Breadboard'daki yol (jumper → kablo → buton → GND rayı) sınanmadı; GND rayına değdirme `L` vermedi, ama ray testi tekrarlanmadı. Firmware'de iki düğme aynı koddan geçer.
 - Spec'te açık: 5 sn basma için BUTTON_EVENT gesture'ı yok; SOS_ACK sonuç titreşim desenleri tanımsız (firmware seçimi: 0 sürekli 600 ms, 1 çift darbe 400 ms, 2 hızlı 1200 ms); tek/çift basışın firmware tarafında bir eylemi yok (yalnız bildirilir), üçlü basış kullanıcı modunu Home→Saver→Full döndürür; spec §5 refleks eşikleri (0,5/0,6 m) ile istenen doğrusal duty formülü çelişir.
+
+### glasses_v2_bridge: düğmeler I2C'den ayrıldı (2026-12-08, branch `berkay/safety-availability`)
+
+- Gözlenen (2026-12-08, seri log): I2C takılıyken (`i2cRead Error 263`, ~3,04 s'de bir stall guard, `safetyCycleMax=3037 ms`) Button 2'ye 6 basış hiç `[button]` satırı üretmedi. Neden: düğmeler I2C ile aynı görevde (safety) okunuyordu; görev ~3 s bloke olunca örnekleme ~3 s'de bire düştü, kısa basış kayboldu, SOS hold'u ancak ~6–9 s'de tetiklenebilirdi.
+- Değişiklik: düğmeler kendi görevinde (`buttons`, core 1, öncelik 6 = safety'nin üstünde, guard ile eşit, 5 ms, I2C yok, aynı kuyruk). Debounce/tap/hold mantığı saf header'a taşındı (`src/button_logic.h`, davranış aynı); host testi `test_host/button_logic_test.cpp`. guardTask değişmedi.
+- Tanı (varsayılan KAPALI, `-DSAFETY_DIAG=1`): `tryRecover()` içinde SDA/SCL seviyesi ve `Wire.end` / `Wire.begin` / `bringUp` süreleri (µs), `bringUp` içinde sensör başına `init` / `setAddress` / yapılandırma süreleri, `sensorsStep` içinde 5 ms'den uzun tek I2C çağrısı, seri komut `cyc` (safety döngüsü pencere/ömür maksimumu ve çağrı başına maksimumlar). Amaç: ~3 s'lik bloklamanın hangi çağrıda olduğunu ölçmek (kod okumasıyla kanıtlanamadı).
+- Doğrulama: yalnız build (normal env ve `SAFETY_DIAG=1 BTN_DIAG=1` ile). Karta yüklenmedi, cihazda denenmedi.
+
+Sonraki flash oturumu için fault-injection testleri (die < 55 °C, tüm telefonların Wi-Fi'ı kapalı):
+
+1. **SOS hold sırasında slide switch KAPALI:** düğmeye basılı tutarken (≈1 s sonra) switch'i kapat, `kHoldMs` kadar tut (bu branch `main`'den: 5 s; `berkay/sos-timing` ile birleşince 3 s). Beklenen: `[button] ... held` ve `[sos] ... hold complete` `kHoldMs` ± 50 ms'de, I2C hataları ve stall guard sürerken; motorlar kapalı; switch açılınca `[tof] power back`.
+2. **Switch KAPALI iken 10 karışık basış** (ör. 4 tek, 3 çift, 3 üçlü): 10 `[button]` satırının hepsi doğru gesture ile gelmeli; `btnTx` (telefon yoksa 0) değil seri satır sayılır.
+
+Ertelenen: 3 (SDA kablosunu çıkarma) ve 4 (bir XSHUT'u GND'ye bağlama), sensör başına izolasyon (D) ve arıza nedeni raporlama (E) ile birlikte.
+
+### glasses_v2_bridge: backlog (2026-12-08, kod yok)
+
+- **(a) Telefon bağlıyken loop görevi 2,4–2,6 s bloke oldu** (`loopMax=2381.6 / 2641.4 ms`, istemci RSSI −81 dBm, Full mod, `dropped` hızla arttı). Aynı anda I2C de çökmüştü; ağ gönderiminin (WebSocket, zayıf sinyal) mi yoksa başka bir şeyin mi bloke ettiği ölçülmedi. Etkisi: STATUS, SOS tekrarı ve düğme olaylarının telefona gönderimi loop görevinde.
+- **(b) İstemci yokken (`client=0`) temiz boşta ısınma eğimi, kamera açık / standby karşılaştırması.** 2026-12-08'de `client=0` ve akış yokken die 44 → 60 °C yaklaşık 3,5 dk'da çıktı (~0,08 °C/s), ama ölçümün bir kısmında I2C kurtarma döngüsü ve sonra bir telefon bağlantısı vardı; temiz değil. Ayrıntı: `docs/thermal_calibration.md` "Backlog".
