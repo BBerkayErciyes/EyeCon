@@ -16,7 +16,7 @@ sequenceDiagram
   participant A as UserSettings (ayar deposu)
   participant C as EmergencyCallPort
   participant K as SosStatusCard
-  G->>L: SOS_EVENT (attempt n, 5 sn basış)
+  G->>L: SOS_EVENT (attempt n, 3 sn basış)
   L->>S: SosEvent (sosEvents akışı)
   alt yinelenen (arama sürüyor, ACK henüz gitmedi veya ACK'ten sonra < 3 sn)
     S->>L: aynı SOS_ACK sonucunu yeniden gönder (arama yok)

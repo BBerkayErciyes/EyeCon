@@ -299,6 +299,33 @@ void main() {
     );
   });
 
+  group('dry-run log never carries the phone number', () {
+    test('the log line keeps at most the last 2 digits', () async {
+      final logs = <String>[];
+      final dryRun = DryRunEmergencyCall(log: logs.add);
+
+      await dryRun.call('+905551112233');
+
+      expect(logs, hasLength(1));
+      expect(logs.single, contains('DRY RUN'));
+      expect(logs.single, contains('***33'));
+      expect(logs.single, isNot(contains('905551112233')));
+      expect(logs.single, isNot(contains('5551112233')));
+      // No run of 3 or more digits from the number survives.
+      expect(logs.single, isNot(contains('233')));
+      // The real number still reaches the port's record (tests only).
+      expect(dryRun.requested, ['+905551112233']);
+    });
+
+    test('mask: formatting is stripped, short and empty numbers hide all', () {
+      expect(maskPhoneNumber('+90 555 111 22 33'), '***33');
+      expect(maskPhoneNumber('0555-111-2233'), '***33');
+      expect(maskPhoneNumber('1234'), '***');
+      expect(maskPhoneNumber('12'), '***');
+      expect(maskPhoneNumber(''), 'none');
+    });
+  });
+
   test('dry-run flag: only with the define, never in release', () {
     expect(sosDryRunEnabled(define: true, isRelease: false), isTrue);
     expect(sosDryRunEnabled(define: true, isRelease: true), isFalse);
@@ -356,7 +383,7 @@ void main() {
         );
         expect(_acksOn(second), [0]);
 
-        // A new 5 s hold on this connection, 5 s after the re-ACK, is a new SOS.
+        // A new 3 s hold on this connection, 5 s after the re-ACK, is a new SOS.
         async.elapse(const Duration(seconds: 5));
         second.receive(sosBytes(1));
         async.flushMicrotasks();

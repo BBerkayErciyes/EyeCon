@@ -120,7 +120,7 @@ Bu istatistik düzeni **donanımda doğrulanmadı**.
 |---|---|---|
 | TOF (0x02) ayrıştırma | VAR | `device_protocol_v2.dart` → `DistanceReading` (`readings`) |
 | BUTTON_EVENT (0x06) | VAR (taraf + tek/çift/üçlü; **süre alanı yok**) | `V2ButtonEvent` → `ButtonEvent` (`buttons`) |
-| 5 sn basılı tutma | AYRI olay: SOS_EVENT (0x07) | `SosEvent`; basış süresi mesajda yok |
+| 3 sn basılı tutma | AYRI olay: SOS_EVENT (0x07) | `SosEvent`; basış süresi mesajda yok |
 | HAPTIC (0x81) gönderme | VAR | `HapticPort` / `WsHapticDriver` (şiddet 0..255, süre) |
 | STREAM_CONTROL (0x85) | KISMEN: `link.sendStreamControl` var, **port ve çağıran yok** | yeni `StreamControlPort` |
 | CAPTURE_REQUEST (0x82) | VAR | `FrameSourcePort.requestCapture` |

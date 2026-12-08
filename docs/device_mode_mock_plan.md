@@ -385,7 +385,7 @@ flutter run --dart-define=EYECON_ENV=device
 - Real throughput: FRAME size (~40 KB), fps in Full, `framesDropped` behaviour, TCP backpressure, heap.
 - Single-client replacement with a half-open old socket after a Wi-Fi drop.
 - Actual HELLO timing at boot, `cause=boot` vs `sync` semantics, caps bits.
-- Real button debounce / 5 s hold → SOS_EVENT retransmit timing; per-outcome haptic patterns.
+- Real button debounce / 3 s hold → SOS_EVENT retransmit timing; per-outcome haptic patterns.
 - Battery thresholds and hysteresis on the real ADC; Critical AP-off and SOS window wake; 2-minute Offline-Reflex.
 - Reflex/motor independence from Wi-Fi (firmware safety invariants §5 of the spec).
 - Android background/OEM kill behaviour with a live socket (`manual_test_sos_background.md`).
