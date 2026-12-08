@@ -602,10 +602,11 @@ void sendModeState(uint8_t cause) {
   sendMsg(b, sizeof b);
 }
 
-uint8_t effFps() { return therm.level == thermal::kWarming ? min<uint8_t>(streamFps, thermal::kWarmingFps) : streamFps; }
+// WARMING throttles only when thermal::kWarmingThrottles is true (off since 2026-12-08).
+bool warmingThrottles() { return thermal::kWarmingThrottles && therm.level == thermal::kWarming; }
+uint8_t effFps() { return warmingThrottles() ? min<uint8_t>(streamFps, thermal::kWarmingFps) : streamFps; }
 uint8_t effQuality() {
-  return therm.level == thermal::kWarming ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd)
-                                          : streamQuality;
+  return warmingThrottles() ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd) : streamQuality;
 }
 bool streamActive() {
   return handshaken && effectiveMode() == 2 && !streamPaused && cameraOn && therm.level < thermal::kHot;

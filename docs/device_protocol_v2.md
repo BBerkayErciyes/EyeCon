@@ -237,7 +237,7 @@ Rules:
 - Decoders MUST accept a STATUS of 8 or more bytes and ignore bytes they do not know; the phone decoder already does (`device_protocol_v2.dart`, `_require` checks only a minimum length). A decoder that knows the extension treats a missing byte as "unknown".
 - Glasses with the extension send STATUS immediately when `thermalLevel` changes (in addition to the 5 s cadence and the `flags` rule of Q16).
 - Levels: the firmware owns the thresholds and hysteresis (`thermal_policy.h`); the phone MUST NOT recompute a level from the temperature.
-- Level actions (bench firmware): warming = 5 fps and lower JPEG quality; hot = no continuous stream, `CAPTURE_REQUEST` still answered; critical = camera off, AP and WebSocket up, STATUS continues, `CAPTURE_REQUEST` ignored without reply. STREAM_STATE reports the rate and quality really used.
+- Level actions (bench firmware): warming = no action since 2026-12-08 (level reported only; before: 5 fps and lower JPEG quality, `kWarmingThrottles` in `thermal_policy.h`); hot = no continuous stream, `CAPTURE_REQUEST` still answered; critical = camera off, AP and WebSocket up, STATUS continues, `CAPTURE_REQUEST` ignored without reply. STREAM_STATE reports the rate and quality really used.
 - `flags` bit3 `cameraReady` is 0 while the camera is off.
 
 Open for Cem: byte offsets, whether `thermalLevel` should be carried in `flags` instead, and whether the extension belongs in `protocol_vectors.json` (not added; the shared vector file is unchanged).
