@@ -97,21 +97,24 @@ void main() {
 
     setUp(() => policy = ThermalAnnouncementPolicy());
 
-    test('speaks once on each rise and never repeats a level', () {
-      expect(policy.update(ThermalLevel.normal), isNull);
-      expect(
-        policy.update(ThermalLevel.warming),
-        'Gözlük ısındı, görüntü akışı yavaşlatıldı.',
-      );
-      expect(policy.update(ThermalLevel.warming), isNull);
-      expect(policy.update(ThermalLevel.hot), isNotNull);
-      expect(policy.update(ThermalLevel.hot), isNull);
-      expect(
-        policy.update(ThermalLevel.critical),
-        'Gözlük çok ısındı, kamera kapatıldı.',
-      );
-      expect(policy.update(ThermalLevel.critical), isNull);
-    });
+    test(
+      'speaks once on each rise to hot/critical and never repeats a level',
+      () {
+        expect(policy.update(ThermalLevel.normal), isNull);
+        expect(policy.update(ThermalLevel.warming), isNull);
+        expect(policy.update(ThermalLevel.warming), isNull);
+        expect(
+          policy.update(ThermalLevel.hot),
+          'Gözlük çok ısındı, sürekli görüntü akışı durduruldu.',
+        );
+        expect(policy.update(ThermalLevel.hot), isNull);
+        expect(
+          policy.update(ThermalLevel.critical),
+          'Gözlük çok ısındı, kamera kapatıldı.',
+        );
+        expect(policy.update(ThermalLevel.critical), isNull);
+      },
+    );
 
     test('falling levels are silent; a new rise speaks again', () {
       policy
@@ -121,7 +124,22 @@ void main() {
       expect(policy.update(ThermalLevel.hot), isNull);
       expect(policy.update(ThermalLevel.warming), isNull);
       expect(policy.update(ThermalLevel.normal), isNull);
-      expect(policy.update(ThermalLevel.warming), isNotNull);
+      expect(policy.update(ThermalLevel.hot), isNotNull);
+    });
+
+    // Decision 2026-12-08: the firmware keeps fps and quality at warming
+    // (kWarmingThrottles = false), so "akış yavaşlatıldı" would be false.
+    test('warming is silent on every path, even as the first STATUS', () {
+      expect(policy.update(ThermalLevel.warming), isNull);
+      expect(policy.update(ThermalLevel.normal), isNull);
+      expect(policy.update(ThermalLevel.warming), isNull);
+      expect(ThermalAnnouncementPolicy().update(ThermalLevel.warming), isNull);
+    });
+
+    test('a rise from warming to hot is still spoken', () {
+      policy.update(ThermalLevel.warming);
+
+      expect(policy.update(ThermalLevel.hot), isNotNull);
     });
 
     test('a first STATUS that is already hot is spoken', () {
@@ -142,6 +160,7 @@ void main() {
       ].join(' ').toLowerCase();
 
       expect(words, isNot(contains('güvenli')));
+      expect(words, isNot(contains('yavaşlatıldı')));
     });
   });
 
@@ -252,18 +271,18 @@ void main() {
 
       await push(temp: 62, level: ThermalLevel.warming);
       await push(temp: 63, level: ThermalLevel.warming);
-      expect(count(), 1);
+      expect(count(), 0, reason: 'warming is silent (stream not slowed)');
 
       await push(temp: 67, level: ThermalLevel.hot);
       await push(temp: 68, level: ThermalLevel.hot);
-      expect(count(), 2);
+      expect(count(), 1);
 
       await push(temp: 72, level: ThermalLevel.critical);
       await push(temp: 73, level: ThermalLevel.critical);
-      expect(count(), 3);
+      expect(count(), 2);
 
       await push(temp: 60, level: ThermalLevel.hot);
-      expect(count(), 3, reason: 'falling is silent');
+      expect(count(), 2, reason: 'falling is silent');
     });
   });
 }
