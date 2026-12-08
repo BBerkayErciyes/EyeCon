@@ -1,6 +1,6 @@
 import '../../domain/entities/device_events.dart';
 
-/// BUTTON_EVENT gestures plus the separate SOS_EVENT (5 s hold). The protocol carries NO hold
+/// BUTTON_EVENT gestures plus the separate SOS_EVENT (3 s hold). The protocol carries NO hold
 /// time: [ButtonLogEntry.holdSeconds] is always `null` ("no data").
 enum ButtonKind { single, double, triple, sosHold }
 

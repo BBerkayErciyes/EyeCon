@@ -88,7 +88,7 @@ class SosStatus {
 /// been sent yet on the CURRENT connection OR fewer than [duplicateAckWindow] (3 s)
 /// have passed since it was sent). A duplicate places no second call and is
 /// answered with the same SOS_ACK outcome again. Any other SOS_EVENT is a NEW SOS
-/// and places a new call (SRS UC-02 4a: another 5 s hold calls again). A call that
+/// and places a new call (SRS UC-02 4a: another 3 s hold calls again). A call that
 /// is still being placed counts as "ACK not sent yet". The attempt number is NOT
 /// used: a pending SOS restarts at attempt 1 after a reconnect.
 ///

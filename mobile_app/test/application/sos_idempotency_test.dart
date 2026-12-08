@@ -383,7 +383,7 @@ void main() {
         );
         expect(_acksOn(second), [0]);
 
-        // A new 5 s hold on this connection, 5 s after the re-ACK, is a new SOS.
+        // A new 3 s hold on this connection, 5 s after the re-ACK, is a new SOS.
         async.elapse(const Duration(seconds: 5));
         second.receive(sosBytes(1));
         async.flushMicrotasks();

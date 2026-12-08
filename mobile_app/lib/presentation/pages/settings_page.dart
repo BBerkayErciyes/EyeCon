@@ -304,7 +304,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 children: [
                   _sectionTitle(context, 'Acil durum kişisi'),
                   Text(
-                    'SOS (5 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
+                    'SOS (3 saniye basılı tutma) bu kişiyi arar. Android\'de arama '
                     'onaysız başlar; iPhone\'da arama ekranında onaylamanız gerekir.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
