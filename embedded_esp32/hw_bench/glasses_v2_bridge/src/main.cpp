@@ -49,6 +49,27 @@
 #define CAM_VFLIP 0
 #endif
 
+// THERMAL BENCH build (env:glasses_v2_bridge_thermalbench only; 0 in the normal build).
+// The thermal level is still computed and reported in STATUS, but the WARMING/HOT actions
+// (5 fps cap, quality +8, stream off) are NOT applied, so the stream can stay at 10 fps.
+// Replacement safety: at a raw die reading >= kBenchFailSafeC the stream stops and the camera
+// is turned off, latched until restart. The 70 C motor trip and the CRITICAL camera-off stay.
+// Levers: serial commands q/fps/res/tx (see benchCommand) and build flags BENCH_XCLK_HZ,
+// BENCH_CPU_MHZ. One "[TH]," CSV line per second (numbers only).
+#ifndef THERMAL_BENCH
+#define THERMAL_BENCH 0
+#endif
+#if THERMAL_BENCH
+#ifndef BENCH_XCLK_HZ
+#define BENCH_XCLK_HZ 20000000
+#endif
+#ifndef BENCH_CPU_MHZ
+#define BENCH_CPU_MHZ 240
+#endif
+static_assert(BENCH_CPU_MHZ == 240 || BENCH_CPU_MHZ == 160 || BENCH_CPU_MHZ == 80,
+              "BENCH_CPU_MHZ must be 240, 160 or 80");
+#endif
+
 namespace {
 
 // ===== Protocol constants (v2) =====
@@ -85,6 +106,16 @@ constexpr uint32_t kTofSendMs = 100;  // spec Q15: each side every 100 ms
 constexpr int kQualityDefault = 12;
 constexpr int kDiscardOnCapture = 3;
 constexpr size_t kTxBytes = 21 + 160 * 1024;
+#if THERMAL_BENCH
+constexpr int kXclkHz = BENCH_XCLK_HZ;
+constexpr bool kThermalActions = false;
+constexpr float kBenchFailSafeC = 62.0f;  // raw die reading; stream + camera off, latched
+constexpr uint32_t kBenchCsvMs = 1000;
+constexpr uint32_t kBenchFailSafeRepeatMs = 10000;
+#else
+constexpr int kXclkHz = 20000000;
+constexpr bool kThermalActions = true;
+#endif
 
 // ===== Pins =====
 constexpr int kSdaPin = 5, kSclPin = 6;           // D4, D5
@@ -174,6 +205,9 @@ uint32_t connectedAt = 0, lastRx = 0, lastPing = 0, lastStatus = 0, lastStat = 0
 uint8_t userMode = 0;  // 0 Home, 1 Saver, 2 Full. RAM only (spec Q8 flash persistence not done)
 uint8_t streamFps = 10, streamQuality = kQualityDefault;
 bool streamPaused = false;
+uint8_t streamRes = 1;  // 0 QVGA, 1 VGA, 2 SVGA (same codes as CAPTURE); only the bench changes it
+bool benchFailSafe = false;  // thermal bench: latched at kBenchFailSafeC
+uint32_t nStreamBytes = 0;
 uint32_t seq = 0, nextStreamAt = 0, framesDropped = 0;
 uint32_t nCapture = 0, nCaptureFail = 0, nStream = 0, nFrameDone = 0, nHaptic = 0, nUnknown = 0;
 uint32_t nTofSent = 0, nBtnSent = 0, loopMaxUs = 0;
@@ -602,13 +636,14 @@ void sendModeState(uint8_t cause) {
   sendMsg(b, sizeof b);
 }
 
-uint8_t effFps() { return therm.level == thermal::kWarming ? min<uint8_t>(streamFps, thermal::kWarmingFps) : streamFps; }
+bool warmingActs() { return kThermalActions && therm.level == thermal::kWarming; }
+uint8_t effFps() { return warmingActs() ? min<uint8_t>(streamFps, thermal::kWarmingFps) : streamFps; }
 uint8_t effQuality() {
-  return therm.level == thermal::kWarming ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd)
-                                          : streamQuality;
+  return warmingActs() ? (uint8_t)min(63, streamQuality + thermal::kWarmingQualityAdd) : streamQuality;
 }
 bool streamActive() {
-  return handshaken && effectiveMode() == 2 && !streamPaused && cameraOn && therm.level < thermal::kHot;
+  return handshaken && effectiveMode() == 2 && !streamPaused && cameraOn && !benchFailSafe &&
+         (!kThermalActions || therm.level < thermal::kHot);
 }
 
 void sendStreamState() {
@@ -778,7 +813,7 @@ bool initCamera() {
   c.pin_xclk = 10; c.pin_pclk = 13; c.pin_vsync = 38; c.pin_href = 47;
   c.pin_sccb_sda = 40; c.pin_sccb_scl = 39; c.sccb_i2c_port = 1;
   c.pin_pwdn = -1; c.pin_reset = -1;
-  c.xclk_freq_hz = 20000000;
+  c.xclk_freq_hz = kXclkHz;
   c.pixel_format = PIXFORMAT_JPEG;
   c.frame_size = FRAMESIZE_SVGA;
   c.jpeg_quality = kQualityDefault;
@@ -880,11 +915,11 @@ void streamTick() {
     framesDropped += (now - nextStreamAt) / period;
     nextStreamAt = now + period;
   }
-  setSize(1);
+  setSize(streamRes);
   setQuality(effQuality());
   camera_fb_t* f = grab(0);
   if (!f) { framesDropped++; return; }
-  if (sendFrame(f, 1, 0)) nStream++; else framesDropped++;
+  if (sendFrame(f, 1, 0)) { nStream++; nStreamBytes += f->len; } else { framesDropped++; }
   esp_camera_fb_return(f);
 }
 
@@ -1025,6 +1060,93 @@ void housekeeping() {
   }
 }
 
+#if THERMAL_BENCH
+const char* resName(uint8_t r) { return r == 0 ? "qvga" : r == 2 ? "svga" : "vga"; }
+
+int8_t txPowerQdbm() {
+  int8_t p = 0;
+  return esp_wifi_get_max_tx_power(&p) == ESP_OK ? p : -1;
+}
+
+void benchPrintConfig() {
+  Serial.printf("[bench] cfg fps=%u q=%u res=%s tx=%d (x0.25 dBm) cpu=%lu MHz xclk=%d Hz failsafe=%d at %.0f C\n",
+                streamFps, streamQuality, resName(streamRes), txPowerQdbm(), (unsigned long)getCpuFrequencyMhz(),
+                kXclkHz, benchFailSafe ? 1 : 0, (double)kBenchFailSafeC);
+}
+
+// Serial levers. Values out of range are refused, nothing is clamped silently.
+//   q <0..63>          stream JPEG quality number (lower = better)
+//   fps <1..15>        stream fps
+//   res qvga|vga|svga  stream resolution
+//   tx <8..84>         Wi-Fi max TX power in 0.25 dBm (34 = 8.5 dBm, 78 = 19.5 dBm)
+//   cfg                print the current settings
+bool benchCommand(const char* line) {
+  if (strcmp(line, "cfg") == 0) { benchPrintConfig(); return true; }
+  const bool isQ = strncmp(line, "q ", 2) == 0, isFps = strncmp(line, "fps ", 4) == 0;
+  if (isQ || isFps) {
+    const int v = atoi(line + (isQ ? 2 : 4));
+    if (isQ ? (v < 0 || v > 63) : (v < 1 || v > 15)) { Serial.println("[bench] value out of range"); return true; }
+    if (isQ) streamQuality = (uint8_t)v; else streamFps = (uint8_t)v;
+  } else if (strncmp(line, "res ", 4) == 0) {
+    const char* a = line + 4;
+    if (strcmp(a, "qvga") == 0) streamRes = 0;
+    else if (strcmp(a, "vga") == 0) streamRes = 1;
+    else if (strcmp(a, "svga") == 0) streamRes = 2;
+    else { Serial.println("[bench] usage: res qvga|vga|svga"); return true; }
+  } else if (strncmp(line, "tx ", 3) == 0) {
+    const int v = atoi(line + 3);
+    if (v < 8 || v > 84) { Serial.println("[bench] value out of range"); return true; }
+    const esp_err_t err = esp_wifi_set_max_tx_power((int8_t)v);
+    if (err != ESP_OK) Serial.printf("[bench] tx power not set (err=%d)\n", (int)err);
+  } else {
+    return false;
+  }
+  sendStreamState();
+  nextStreamAt = millis();
+  benchPrintConfig();
+  return true;
+}
+
+// Raw die reading at or above the limit: stop the stream and the camera, latched until restart.
+void benchFailSafeTick() {
+  static uint32_t lastWarnMs = 0;
+  const float t = dieC;
+  const uint32_t now = millis();
+  if (!benchFailSafe && !isnan(t) && t >= kBenchFailSafeC) {
+    benchFailSafe = true;
+    cameraOff();
+    sendStreamState();
+    lastWarnMs = 0;
+  }
+  if (benchFailSafe && (lastWarnMs == 0 || now - lastWarnMs >= kBenchFailSafeRepeatMs)) {
+    lastWarnMs = now ? now : 1;
+    Serial.printf("[bench] FAIL-SAFE die=%.1f C >= %.0f C: stream and camera OFF. UNPLUG THE BOARD.\n", (double)t,
+                  (double)kBenchFailSafeC);
+  }
+}
+
+// One CSV line per second. Counters are cumulative since boot; the host takes differences.
+uint32_t benchLoopMaxUs = 0;
+void benchCsvTick() {
+  static uint32_t lastMs = 0;
+  static bool headerDone = false;
+  const uint32_t now = millis();
+  if (now - lastMs < kBenchCsvMs) return;
+  lastMs = now;
+  if (!headerDone) {
+    headerDone = true;
+    Serial.println("[TH],t_ms,die_c,median_c,level,stream_on,fps_eff,q_eff,res,frames,bytes,dropped,rssi_dbm,"
+                   "loop_max_ms,cpu_mhz,xclk_mhz,tx_qdbm,failsafe");
+  }
+  Serial.printf("[TH],%lu,%.1f,%d,%u,%d,%u,%u,%s,%lu,%lu,%lu,%d,%.1f,%lu,%d,%d,%d\n", (unsigned long)now, (double)dieC,
+                chipTempC, (unsigned)therm.level, streamActive() ? 1 : 0, effFps(), effQuality(), resName(streamRes),
+                (unsigned long)nStream, (unsigned long)nStreamBytes, (unsigned long)framesDropped, stationRssi(),
+                benchLoopMaxUs / 1000.0f, (unsigned long)getCpuFrequencyMhz(), kXclkHz / 1000000, txPowerQdbm(),
+                benchFailSafe ? 1 : 0);
+  benchLoopMaxUs = 0;
+}
+#endif
+
 void serialTick() {
   static char line[24];
   static size_t n = 0;
@@ -1036,6 +1158,10 @@ void serialTick() {
         sosOnAck((uint8_t)atoi(line + 7), true);  // bench hook: simulates SOS_ACK without a phone
       } else if (strcmp(line, "sos") == 0) {
         sosStart(millis());  // bench hook: starts an SOS as if a 5 s hold completed
+#if THERMAL_BENCH
+      } else if (benchCommand(line)) {
+        // handled
+#endif
       } else if (strncmp(line, "flip ", 5) == 0) {
         const char* arg = line + 5;
         if (strcmp(arg, "none") == 0) applyFlip(false, false);
@@ -1079,7 +1205,7 @@ void thermalTick() {
     if (therm.level == thermal::kCritical) cameraOff();
     nextStreamAt = millis();
   }
-  if (!cameraOn && therm.level != thermal::kCritical) {
+  if (!cameraOn && therm.level != thermal::kCritical && !benchFailSafe) {
     if (!initCamera()) Serial.println("[thermal] camera re-init failed, retrying");
   }
   if (changed) {
@@ -1100,9 +1226,16 @@ void setup() {
     ledcWrite(kLedc[i], 0);
     pinMode(kButtonPin[i], INPUT_PULLUP);
   }
+#if THERMAL_BENCH
+  setCpuFrequencyMhz(BENCH_CPU_MHZ);  // before the camera and Wi-Fi start
+#endif
   Serial.begin(115200);
   delay(2500);
   Serial.println("==== GLASSES V2 BRIDGE ====");
+#if THERMAL_BENCH
+  Serial.printf("[bench] THERMAL BENCH build: WARMING/HOT actions OFF, fail-safe at %.0f C die, cpu=%lu MHz xclk=%d Hz\n",
+                (double)kBenchFailSafeC, (unsigned long)getCpuFrequencyMhz(), kXclkHz);
+#endif
   Serial.printf("[boot] heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
 
   btnQueue = xQueueCreate(16, sizeof(BtnEvt));
@@ -1141,6 +1274,9 @@ void loop() {
   static uint32_t lastUs = 0;
   const uint32_t us = micros();
   if (lastUs != 0 && us - lastUs > loopMaxUs) loopMaxUs = us - lastUs;
+#if THERMAL_BENCH
+  if (lastUs != 0 && us - lastUs > benchLoopMaxUs) benchLoopMaxUs = us - lastUs;
+#endif
   lastUs = us;
 
   ws.loop();
@@ -1153,4 +1289,8 @@ void loop() {
   housekeeping();
   serialTick();
   thermalTick();
+#if THERMAL_BENCH
+  benchFailSafeTick();
+  benchCsvTick();
+#endif
 }
