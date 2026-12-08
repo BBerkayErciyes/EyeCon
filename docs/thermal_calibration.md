@@ -9,9 +9,11 @@ Status: **the thresholds are TEMPORARY.** Nothing in this file is a measured res
 | Level | Die temp (entry) | Action |
 |---|---|---|
 | NORMAL (0) | < 60 | none |
-| ISINIYOR / WARMING (1) | 60 – 65 | stream capped at 5 fps, JPEG quality number +8 (lower quality) |
+| ISINIYOR / WARMING (1) | 60 – 65 | **none** since 2026-12-08: requested fps and JPEG quality are kept; the level is only reported in STATUS (before: 5 fps cap, quality number +8) |
 | SICAK / HOT (2) | 66 – 70 | continuous stream off; `CAPTURE_REQUEST` still answered |
 | KRİTİK / CRITICAL (3) | ≥ 71 | camera off (`esp_camera_deinit`); AP and WebSocket stay up; STATUS keeps going |
+
+WARMING switch (`glasses_v2_bridge/src/thermal_policy.h`, `kWarmingThrottles = false`): team decision 2026-12-08, die 55-60 °C is acceptable on this board, so WARMING no longer slows the stream. Set it to `true` to restore the old cap. The app no longer speaks a sentence at WARMING (it said "akış yavaşlatıldı", which would now be false); HOT and CRITICAL are still spoken. The measurements in §5 were taken with the old WARMING cap.
 
 Rising is immediate. Falling is one level at a time, only when the temperature is 4 °C below that level's entry threshold **and** the level has been held for at least 30 s.
 
