@@ -10,25 +10,25 @@ Her not: SRS referansı, sistemin şimdiki davranışı, önerilen SRS metni.
 
 ## 1. UC-02 4a: SOS tekrarında yeniden arama (30 sn "episode" kuralının yerine)
 
-- **SRS referansı:** UC-02 (SOS), alternatif akış 4a (aramanın ardından tekrar 5 sn basış).
+- **SRS referansı:** UC-02 (SOS), alternatif akış 4a (aramanın ardından tekrar basış; SRS'te 5 sn, sistemde 3 sn: bkz. §10).
 - **Sistem şimdi:** Gözlükten gelen SOS_EVENT, SOS_ACK'ı bu bağlantıda henüz gönderilmemişse (arama sürüyorsa dahil) ya da ACK gönderileli 3 sn dolmamışsa
   **yinelenendir**: ikinci arama yapılmaz, aynı SOS_ACK sonucu tekrar gönderilir. Başka her SOS_EVENT **yeni SOS**'tur ve yeniden arar. Yani ACK'tan en az
-  3 sn sonra yapılan yeni bir 5 sn basış her zaman yeni bir arama başlatır. Deneme numarası (`attempt`) yinelenenleri bulmak için kullanılmaz.
+  3 sn sonra yapılan yeni bir 3 sn basış her zaman yeni bir arama başlatır. Deneme numarası (`attempt`) yinelenenleri bulmak için kullanılmaz.
   (Daha önce önerilen "30 sn episode" kuralı kaldırıldı.)
-- **Önerilen SRS metni:** "4a. Kullanıcı aramadan sonra SOS düğmesini yeniden 5 sn basılı tutarsa sistem acil durum kişisini yeniden arar. Aynı basışın
+- **Önerilen SRS metni:** "4a. Kullanıcı aramadan sonra SOS düğmesini yeniden 3 sn basılı tutarsa sistem acil durum kişisini yeniden arar. Aynı basışın
   ağ üzerindeki tekrarları (yeniden iletim) ikinci arama başlatmaz."
 
 ## 2. UC-02 2a: Telefon bağlı değilken SOS, 5 sn bekleme ve kopma sonrası devam
 
 - **SRS referansı:** UC-02, alternatif akış 2a (telefona bağlantı yok).
 - **Sistem şimdi:**
-  - 5 sn basış tamamlandığında telefon bağlı değilse gözlük **en çok 5 sn** bağlantı bekler (el sıkışma sürüyor olabilir ya da kısa bir Wi-Fi kesintisi).
+  - 3 sn basış tamamlandığında telefon bağlı değilse gözlük **en çok 5 sn** bağlantı bekler (el sıkışma sürüyor olabilir ya da kısa bir Wi-Fi kesintisi).
     Gelmezse "başarısız" titreşimi çalar, arama yapılmaz, beklemede SOS kalmaz.
   - SOS_EVENT gönderildikten sonra ama SOS_ACK gelmeden bağlantı koparsa SOS beklemede kalır; yeniden bağlanınca (yeni HELLO_ACK) `attempt=1` ile ve yeni
-    10 denemelik bütçeyle sürer. Genel üst sınır, 5 sn basışın tamamlanmasından itibaren **60 sn**; süre dolunca ya da yeni bağlantıdaki 10 deneme ACK'sız biterse "başarısız" titreşimi çalar ve gözlük bırakır. Kopma olmadan 10 deneme ACK'sız biterse de aynı: titreşim, hiçbir şey beklemede kalmaz.
+    10 denemelik bütçeyle sürer. Genel üst sınır, 3 sn basışın tamamlanmasından itibaren **60 sn**; süre dolunca ya da yeni bağlantıdaki 10 deneme ACK'sız biterse "başarısız" titreşimi çalar ve gözlük bırakır. Kopma olmadan 10 deneme ACK'sız biterse de aynı: titreşim, hiçbir şey beklemede kalmaz.
   - Kritik pilde SOS penceresi açıkken telefon 2 sn'de bir, en çok 60 sn yeniden bağlanmayı dener.
 - **Önerilen SRS metni:** "2a. Telefonla bağlantı yoksa gözlük 5 sn bağlantı bekler; bağlantı kurulmazsa kullanıcıya başarısızlık titreşimi verir. Bağlantı
-  SOS iletildikten sonra kesilirse sistem, SOS'un ilk 5 sn basışından itibaren 60 sn boyunca iletmeyi sürdürür."
+  SOS iletildikten sonra kesilirse sistem, SOS'un ilk 3 sn basışından itibaren 60 sn boyunca iletmeyi sürdürür."
 
 ## 3. UC-03 2a / P-02: Çerçeve aktarım süresi (2 sn, nesne tanımada hizalandı; ölçülmedi)
 
@@ -119,3 +119,14 @@ SRS metni değiştirilmedi; aşağıdakiler uygulamanın wireframe'den bilerek a
   bilgilendirme penceresi, alerjen profili, kart ve sabit uyarı metni). Özellik `EYECON_CONTACT` derleme değişkeni tanımlı değilse kullanılamaz.
   Alerjen verisi yoksa "Alerjen bilgisi bulunamadı" denir; "alerjen içermiyor" ya da "güvenli" hiçbir koşulda söylenmez. Open Food Facts alan adları ve
   gözlükteyken internet **doğrulanmadı**. Öneri SRS metni değişmedi.
+
+## 10. SOS basılı tutma süresi: SRS 5 sn, sistem 3 sn (bilinçli değişiklik, 2026-12-08)
+
+- **SRS referansı:** UC-02 (SOS) ve düğme uzun basma metni: SOS için 5 sn basılı tutma (ekip bildirimi; SRS metni bu belgede okunmadı).
+- **Sistem şimdi:** basılı tutma süresi **3 sn** (`embedded_esp32/hw_bench/glasses_v2_bridge/src/main.cpp`, `kHoldMs = 3000`). Telefon bağlı
+  değilken bağlantı bekleme süresi değişmedi: 5 sn (`kSosNoPhoneWaitMs`, §2).
+- **Neden:** acil durumda kullanılabilirlik; 5 sn, panik anında kör bir kullanıcı için uzun.
+- **Risk:** cepte ya da çantada yanlışlıkla tetiklenme. Kontrol: cep/çanta taşıma testi (gözlük ve telefon günlük taşımada, SOS deneme
+  modunda), istenmeyen SOS_EVENT sayısı kaydedilir. **Henüz yapılmadı.**
+- **U-02 ile ilişkisi yok:** U-02 basılı tutma tamamlandıktan SONRAKİ süreyi tanımlar; bu değişiklik U-02'den türetilmedi.
+- **Önerilen SRS metni:** "SOS, gözlük düğmesinin 3 sn basılı tutulmasıyla başlar."

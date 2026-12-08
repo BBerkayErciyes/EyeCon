@@ -14,7 +14,7 @@ import '../speech/announcement_queue.dart';
 /// - üçlü basış: mod döngüsü (Home -> Saver -> Full -> Home); sesli bildirimi
 ///   `ModeObserver` yapar
 ///
-/// SOS (5 sn basılı tutma) ayrı olaydır: bkz. `SosController`.
+/// SOS (3 sn basılı tutma) ayrı olaydır: bkz. `SosController`.
 class ButtonActionController {
   final Stream<ButtonEvent> _buttons;
   final ModePort _mode;

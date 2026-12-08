@@ -47,7 +47,7 @@ Deviations from the plan: `DeviceTransport` / `LoopbackTransport` / `FakeFirmwar
 |---|---|---|
 | Network | Phone hotspot, phone WS server, ESP32 client | ESP32 SoftAP `192.168.4.1`, ESP32 WS server, phone client |
 | Modes | One behaviour: ToF < 2 m → frame | Home / Saver / Full + automatic overrides |
-| Input | None | 2 buttons: single / double / triple / 5 s hold |
+| Input | None | 2 buttons: single / double / triple / 3 s hold |
 | Battery | `255` = unknown | ADC (or fuel gauge) → STATUS, overrides |
 | Persistence | None | SQLite: UserSettings, Device, EventLog, RecognitionResult |
 | Emergency | None | SOS → phone calls one verified contact |
@@ -123,7 +123,7 @@ stateDiagram-v2
 | T5 | any→CriticalStandby | battery <5 % | – | `override=2`; **stop SoftAP at once**, close client, camera off; keep ToF + reflex; enter light sleep (§3.1); the phone sees a plain disconnect |
 | T6 | Active→Grace | WS closed / 2 missed pongs | – | clear in-flight frame, stop phone haptics (reflex stays), start 2-min timer |
 | T7 | Grace→OfflineReflex | timer expired | no client | **entry:** stop SoftAP, camera off, enable GPIO wake on both buttons, safety task uses light sleep between readings |
-| T8 | OfflineReflex→Grace | either button pressed (wake) | – | **exit:** leave sleep loop, SoftAP on, restart 2-min timer, effective = retained `userMode` (capped by battery). The waking press is consumed (not a single/double/triple); if it continues to 5 s, SOS still fires |
+| T8 | OfflineReflex→Grace | either button pressed (wake) | – | **exit:** leave sleep loop, SoftAP on, restart 2-min timer, effective = retained `userMode` (capped by battery). The waking press is consumed (not a single/double/triple); if it continues to 3 s, SOS still fires |
 | T9 | CriticalStandby→SosWindow | either button pressed (wake) | – | SoftAP on; camera stays off; SOS hold detection continues; SOS_EVENT retransmitted until SOS_ACK |
 | T10 | SosWindow→CriticalStandby | SOS_ACK + 30 s, or 2 min without client | – | stop SoftAP, back to light sleep |
 | T11 | CriticalStandby→Grace | battery ≥8 % | – | SoftAP on; `userMode` restored |
@@ -145,7 +145,7 @@ Wi-Fi/lwIP run on CPU0 and are not touched.
 
 | Task | Core / prio | Owns | Change |
 |---|---|---|---|
-| `safety` | 1 / 3, 10 ms | ToF, reflex, motors, **button debounce + gesture detection + 5 s hold** | + buttons only. Emits `UiEvent` into a queue (non-blocking `xQueueSend(0)`); no network, camera or heap allocation. In OfflineReflex / CriticalStandby it sleeps between ToF readings (§3.1) |
+| `safety` | 1 / 3, 10 ms | ToF, reflex, motors, **button debounce + gesture detection + 3 s hold** | + buttons only. Emits `UiEvent` into a queue (non-blocking `xQueueSend(0)`); no network, camera or heap allocation. In OfflineReflex / CriticalStandby it sleeps between ToF readings (§3.1) |
 | `net` (`loop()`) | 1 / 1 | SoftAP, `WebSocketsServer`, message dispatch, `ModeManager` tick, STATUS, battery sampling, Saver burst logic, **all socket writes** | SoftAP + server instead of station + client; consumes `UiEvent` queue |
 | `camera` (new) | 1 / 2 | `esp_camera_fb_get`, resolution switches | Fills a PSRAM single-slot mailbox (newest wins). Never touches the socket (WS lib is not thread-safe). Idle in Home/Critical |
 
@@ -339,7 +339,7 @@ Order is mock-first: protocol and app logic are proven against a Dart `FakeFirmw
 | 13 | UI: mode indicator, settings/contact verification, battery, a11y labels | Widget tests | 6, 10 |
 | F1 | Firmware `protocol` v2 + vectors check | Host test (or serial dump) matches Dart vectors | 1 |
 | F2 | `ModeManager` (pure, injectable clock) | Table-driven tests for §2.3: per-side hysteresis and 3 s cooldown, 1 s burst window, Low cap/restore, Critical entry/exit, 2-min Grace, wake restores `userMode`, SosWindow close | – |
-| F3 | `button_gestures` (pure) | Single/double/triple, debounce, 5 s hold, waking press consumed, release before 5 s | – |
+| F3 | `button_gestures` (pure) | Single/double/triple, debounce, 3 s hold, waking press consumed, release before 3 s | – |
 | F4 | SoftAP + `WebSocketsServer` + handshake, replacing the client; secrets → AP password | Dart `device` env (or laptop script) connects, handshake, TOF flows | F1, S1 |
 | F5 | Pin changes (after wiring confirmed) + buttons → BUTTON_EVENT / SOS_EVENT / SOS_ACK haptics | Bench test on board; boot check for GPIO3 strapping; left/right motor mapping | wiring confirmed, F3 |
 | F6 | Battery module (stub → ADC on GPIO1) + STATUS v2 + overrides | Bench supply sweep | F2, F5 |

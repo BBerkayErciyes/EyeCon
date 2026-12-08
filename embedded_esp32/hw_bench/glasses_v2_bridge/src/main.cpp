@@ -31,7 +31,7 @@
 #error "Copy src/bench_secrets.example.h to src/bench_secrets.h and set your own bench password."
 #endif
 
-// A 5 s hold sends SOS_EVENT only when this is 1. Bench default is 1 now; the phone app answers
+// An SOS hold (kHoldMs) sends SOS_EVENT only when this is 1. Bench default is 1 now; the phone app answers
 // with a dry-run SOS_ACK (developer switch), so no real call starts. Build with
 // -DSEND_SOS_EVENT=0 to disable.
 #ifndef SEND_SOS_EVENT
@@ -120,13 +120,13 @@ constexpr uint32_t kSafetyPeriodMs = 5;
 constexpr uint32_t kDebounceMs = 30;
 constexpr uint32_t kTapMaxMs = 500;     // a press longer than this is not a tap
 constexpr uint32_t kMultiTapMs = 400;   // gap that closes a tap sequence
-constexpr uint32_t kHoldMs = 5000;      // hold: serial log only (SOS_EVENT only with SEND_SOS_EVENT=1)
+constexpr uint32_t kHoldMs = 3000;      // SOS hold time (SRS said 5 s; see docs/srs_v1_1_notes.md)
 constexpr uint8_t kGestureHold = 3;     // internal: not a BUTTON_EVENT gesture
 
 // ===== SOS (spec §2.1 SOS_EVENT, §7.6 Q6/Q10) =====
 constexpr uint32_t kSosRetryMs = 1000;        // SOS_EVENT repeated every 1 s until SOS_ACK
 constexpr uint8_t kSosMaxAttempts = 10;       // budget per connection
-constexpr uint32_t kSosCapMs = 60000;         // overall cap from the 5 s hold
+constexpr uint32_t kSosCapMs = 60000;         // overall cap from the completed hold (kHoldMs)
 constexpr uint32_t kSosNoPhoneWaitMs = 5000;  // no connection at hold completion: wait this long
 // SOS_ACK outcome haptics: the spec says "a distinct pattern per outcome" but does not define
 // them. These are FIRMWARE CHOICES (open question), played on both motors; reflex still wins.
@@ -688,7 +688,7 @@ void sosStart(uint32_t holdAtMs) {
   sosHoldAtMs = millis();
   sosLastTxMs = 0;
   (void)holdAtMs;
-  Serial.println("[sos] 5 s hold complete: SOS started");
+  Serial.printf("[sos] %lu ms hold complete: SOS started\n", (unsigned long)kHoldMs);
 #else
   (void)holdAtMs;
   Serial.println("[sos] SOS_EVENT NOT sent (built with SEND_SOS_EVENT=0)");
@@ -731,8 +731,8 @@ void buttonTick() {
   while (xQueueReceive(btnQueue, &e, 0) == pdTRUE) {
     const uint8_t side = kSideOfButton[e.button];
     if (e.gesture == kGestureHold) {
-      Serial.printf("[button] button %u held 5 s -> SOS (spec has no BUTTON_EVENT gesture for a hold)\n",
-                    e.button + 1);
+      Serial.printf("[button] button %u held %lu ms -> SOS (spec has no BUTTON_EVENT gesture for a hold)\n",
+                    e.button + 1, (unsigned long)kHoldMs);
       sosStart(e.atMs);
       continue;
     }
@@ -1035,7 +1035,7 @@ void serialTick() {
       if (strncmp(line, "sosack ", 7) == 0) {
         sosOnAck((uint8_t)atoi(line + 7), true);  // bench hook: simulates SOS_ACK without a phone
       } else if (strcmp(line, "sos") == 0) {
-        sosStart(millis());  // bench hook: starts an SOS as if a 5 s hold completed
+        sosStart(millis());  // bench hook: starts an SOS as if a hold (kHoldMs) completed
       } else if (strncmp(line, "flip ", 5) == 0) {
         const char* arg = line + 5;
         if (strcmp(arg, "none") == 0) applyFlip(false, false);

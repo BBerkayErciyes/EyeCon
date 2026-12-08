@@ -1,6 +1,6 @@
 import 'thermal_level.dart';
 
-/// Protokol v2 BUTTON_EVENT hareketleri (5 sn basılı tutma SOS'tur; ayrı olay).
+/// Protokol v2 BUTTON_EVENT hareketleri (3 sn basılı tutma SOS'tur; ayrı olay).
 enum ButtonGesture { single, double, triple }
 
 enum ButtonSide { left, right }
@@ -17,7 +17,7 @@ class ButtonEvent {
   });
 }
 
-/// SOS_EVENT: 5 sn basılı tutma. Firmware, onay gelene kadar `attempt`
+/// SOS_EVENT: 3 sn basılı tutma. Firmware, onay gelene kadar `attempt`
 /// artırarak yeniden gönderir.
 class SosEvent {
   final int attempt;

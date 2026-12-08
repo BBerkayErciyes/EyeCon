@@ -77,5 +77,5 @@ Report anything that differs; a few log lines are enough.
 ## 7. Glasses (only when firmware v2 exists)
 - [ ] Join the SoftAP, HELLO/HELLO_ACK, `MODE_STATE`, STATUS shown in the status card (battery %, signal).
 - [ ] Low battery (< 15 %) and critical (< 5 %) are spoken once each (hysteresis 18 % / 8 %).
-- [ ] Single / double / triple press and the 5 s SOS hold behave as in `device_mode_e2e_test.dart`.
+- [ ] Single / double / triple press and the 3 s SOS hold behave as in `device_mode_e2e_test.dart`.
 - [ ] Firmware v2, the S1 network spike and the SOS-on-hardware tests are still open (see `architecture_plan.md` §0).
