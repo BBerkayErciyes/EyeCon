@@ -71,9 +71,9 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
     } else if (running) {
       label = tr('Önce durdurun', 'Stop first');
       semantics = tr(
-        'Bağlantıyı dene kullanılamıyor. Asistan çalışıyor; önce '
+        'Bağlantıyı dene kullanılamıyor. EyeCon çalışıyor; önce '
             'ana ekranda Durdur düğmesine basın.',
-        'Test connection unavailable. The assistant is running; first press Stop on the home screen.',
+        'Test connection unavailable. EyeCon is running; first press Stop on the home screen.',
       );
     } else if (test.testing) {
       label = tr('Deneniyor…', 'Testing…');

@@ -110,8 +110,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final themes = AppThemes.resolve(false);
-  final byName = {'light': themes.light, 'dark': themes.dark};
+  final byName = {'light': AppThemes.light, 'dark': AppThemes.dark};
   const screens = [...tabs, 'onboarding', 'allergens', 'sos active'];
 
   for (final screen in screens) {
@@ -154,7 +153,7 @@ void main() {
         tester,
         page: pageFor(screen),
         language: AppLanguage.en,
-        theme: themes.light,
+        theme: AppThemes.light,
         // Tall, so lazy lists build everything.
         size: const Size(411, 4000),
       );
@@ -192,7 +191,7 @@ void main() {
       tester,
       page: OnboardingPage(onFinished: () {}),
       language: AppLanguage.tr,
-      theme: themes.light,
+      theme: AppThemes.light,
     );
 
     await tester.tap(find.text('English'));

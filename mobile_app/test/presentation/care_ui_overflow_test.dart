@@ -25,19 +25,22 @@ import 'package:mobile_app/presentation/pages/sos_page.dart';
 
 import '../fakes/fakes.dart';
 
-/// Overflow checks with the REAL fonts (Inter, Playfair Display), so text widths
+/// Overflow checks with the REAL font (Atkinson Hyperlegible Next), so text widths
 /// are the ones a phone shows. Kept apart from the guideline checks: the
 /// contrast guideline samples pixels, and anti-aliased glyph edges make it read
 /// far lower than the actual colours.
 void main() {
   setUpAll(() async {
-    for (final family in ['Inter', 'PlayfairDisplay']) {
-      final bytes = File('assets/fonts/$family.ttf').readAsBytesSync();
+    final loader = FontLoader(EyeConFonts.family);
 
-      await (FontLoader(
-        family,
-      )..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
+    for (final weight in ['Regular', 'SemiBold', 'Bold', 'ExtraBold']) {
+      final bytes = File(
+        'assets/fonts/AtkinsonHyperlegibleNext-$weight.ttf',
+      ).readAsBytesSync();
+
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
     }
+    await loader.load();
   });
 
   tearDown(() => L10n.current = AppLanguage.tr);
@@ -124,7 +127,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  final themes = AppThemes.resolve(false);
   const screens = [...tabs, 'onboarding', 'allergens', 'sos active'];
 
   for (final screen in screens) {
@@ -137,7 +139,7 @@ void main() {
             tester,
             page: pageFor(screen),
             language: language,
-            theme: themes.light,
+            theme: AppThemes.light,
             size: Size(width, 640),
             scale: scale,
           );

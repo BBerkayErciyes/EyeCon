@@ -1,25 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/app_theme.dart';
+import '../../app/providers/device_ui_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
+import '../../app/providers/mode_providers.dart';
 import '../../app/providers/resilience_providers.dart';
+import '../../application/activity/recent_activity_controller.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/assistant/assistant_state.dart';
 import '../../application/assistant/connection_announcer.dart';
 import '../../application/resilience/failure_reporter.dart';
+import '../../application/settings/user_settings_controller.dart';
+import '../../application/status/device_status_controller.dart';
+import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/failure.dart';
-import '../../domain/ports/device_ports.dart';
-import '../widgets/activity_cards.dart';
-import '../widgets/big_button.dart';
-import 'settings_page.dart';
-import '../widgets/device_status_card.dart';
-import '../widgets/device_extras.dart';
-import '../widgets/last_frame_card.dart';
-import '../widgets/sos_status_card.dart';
-import '../widgets/beacon_emblem.dart';
+import '../../domain/entities/operating_mode.dart';
+import '../../domain/entities/persistence.dart';
+import '../../domain/entities/thermal_level.dart';
 import '../../domain/localization/app_language.dart';
+import '../../domain/ports/device_ports.dart';
+import '../../domain/services/battery_warning_policy.dart';
+import '../widgets/activity_cards.dart';
+import '../widgets/device_extras.dart';
+import '../widgets/device_status_card.dart';
+import '../widgets/eyecon_components.dart';
+import '../widgets/last_frame_card.dart';
+import '../widgets/mode_selector.dart' show modeLabel;
+import '../widgets/phone_actions.dart';
+import '../widgets/settings_parts.dart';
+import '../widgets/sos_status_card.dart';
+import '../widgets/voice_command_button.dart';
+
+import 'settings/contact_page.dart';
+import 'settings/help_page.dart';
+import 'settings_page.dart';
+
+export '../widgets/phone_actions.dart' show phoneActionButtonsProvider;
 
 enum _HomeStatus {
   idle,
@@ -71,22 +90,22 @@ String get persistenceDegradedBannerText => tr(
       'pairing will not be saved.',
 );
 
-/// UI-01 Ana ekran / Durum: asistan durumu (Başlat / Durdur içinde), uyarılar,
-/// son etkinlikler ve son sonuç. Başka kart ya da düğme yok.
+/// UI-01 Ana ekran. Top to bottom (also the screen-reader order): title, status,
+/// warnings, Başlat/Durdur, actions, last result, recent activity; Settings
+/// (device environment only, elsewhere it is a tab) is read last.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // `lastReport` her karede değişir; sayfa yalnızca durumu gösteren alanları
-    // izler, son analiz kartı kendi başına dinler (kare başına yeniden çizim yok).
+    // `lastReport` changes with every frame; the page watches only the fields
+    // it shows.
     final view = ref.watch(
       assistantControllerProvider.select(
         (s) => (
           phase: s.phase,
           issues: s.issues,
           connection: s.connection,
-          errorMessage: s.errorMessage,
           stopReason: s.stopReason,
           glassesUnreachable: s.glassesUnreachable,
         ),
@@ -96,367 +115,132 @@ class HomePage extends ConsumerWidget {
       phase: view.phase,
       issues: view.issues,
       connection: view.connection,
-      errorMessage: view.errorMessage,
       stopReason: view.stopReason,
       glassesUnreachable: view.glassesUnreachable,
     );
-    final controller = ref.read(assistantControllerProvider.notifier);
     // Read-only developer diagnostics observer (starts listening; no behaviour).
     ref.read(diagnosticsCollectorProvider);
-    final environment = ref.watch(appEnvironmentProvider);
-
-    final canStart =
-        state.phase == AssistantPhase.idle ||
-        state.phase == AssistantPhase.stopped ||
-        state.phase == AssistantPhase.failed;
-    final canStop = state.phase == AssistantPhase.running;
-
-    // UI-01 and nothing else: status card (with Başlat / Durdur), warnings,
-    // recent activity, last result (and, on device, the glasses note). Object,
-    // text and search actions live on their own screens.
-    final controls = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SosStatusCard(),
-        _StatusCard(
-          state: state,
-          footer: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              BigButton(
-                label: tr('Başlat', 'Start'),
-                compact: true,
-                icon: Icons.play_arrow,
-                semanticsLabel: tr(
-                  'Asistanı başlat. Sesli ve titreşimli engel uyarılarını açar.',
-                  'Start the assistant. Turns on spoken and vibration obstacle warnings.',
-                ),
-                onPressed: canStart ? controller.start : null,
-              ),
-              const SizedBox(height: 12),
-              BigButton(
-                label: tr('Durdur', 'Stop'),
-                compact: true,
-                icon: Icons.stop,
-                semanticsLabel: tr(
-                  'Asistanı durdur. Tüm uyarıları kapatır.',
-                  'Stop the assistant. Turns off all warnings.',
-                ),
-                onPressed: canStop ? controller.stop : null,
-                destructive: true,
-              ),
-            ],
-          ),
-        ),
-        if (environment == AppEnvironment.device &&
-            (_statusOf(state) == _HomeStatus.disconnected ||
-                _statusOf(state) == _HomeStatus.unreachable ||
-                _statusOf(state) == _HomeStatus.networkFailed ||
-                _statusOf(state) == _HomeStatus.incompatible))
-          const ConnectionRetryButton(),
-        const DeviceStatusCard(),
-        const DeviceModeIndicator(),
-        // Shown from the first frame (not only after Start): the database
-        // could not be opened, so contact and pairing will not be saved.
-        // Silent live region; the spoken notice still comes with Start.
-        if (ref.watch(persistenceDegradedProvider))
-          _IssueBanner(text: persistenceDegradedBannerText),
-        for (final issue in state.issues) _IssueBanner(text: issue.message),
-        // Runtime loss of a component (e.g. detector failing on every frame);
-        // the startup case is already covered by the issue banners above.
-        if (ref
-                .watch(unavailableComponentsProvider)
-                .valueOrNull
-                ?.contains(FailureComponent.detector) ??
-            false)
-          if (!state.issues.contains(AssistantIssue.visionModelUnavailable))
-            _IssueBanner(
-              text: FailureReporter.unavailableMessage(
-                FailureComponent.detector,
-                glasses:
-                    environment == AppEnvironment.device &&
-                    state.connection == DeviceConnectionState.connected,
-              ),
-            ),
-        // Recent activity (and, in the device environment, the glasses note) is
-        // one screen-reader stop.
-        MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const RecentActivityCard(),
-              if (environment == AppEnvironment.device)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    tr(
-                      'Tüm işlemler gözlükten başlar',
-                      'All actions start from the glasses',
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const LastResultCard(showReplay: false),
-        // Developer aid (debug/profile + switch); builds nothing otherwise.
-        if (environment == AppEnvironment.device) const LastFrameCard(),
-      ],
+    ref.listen<AssistantState>(
+      assistantControllerProvider,
+      (previous, next) => _announceChange(context, ref, previous, next),
     );
+
+    final environment = ref.watch(appEnvironmentProvider);
+    final isDevice = environment == AppEnvironment.device;
+    final status = _statusOf(state);
+    final linkError =
+        status == _HomeStatus.disconnected ||
+        status == _HomeStatus.unreachable ||
+        status == _HomeStatus.networkFailed ||
+        status == _HomeStatus.incompatible;
+    // The phone environment has no SOS source, so a contact changes nothing.
+    final noContact =
+        environment != AppEnvironment.phone &&
+        !ref.watch(
+          userSettingsControllerProvider.select((s) => s.hasVerifiedContact),
+        );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('EyeCon'),
-        // Phone/mock: Settings is a tab of the bottom bar (no second way in).
-        actions: [
-          if (environment == AppEnvironment.device)
-            IconButton(
-              icon: const Icon(Icons.settings),
-              tooltip: tr('Ayarlar', 'Settings'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
-              ),
+      appBar: _HomeHeader(showSettings: isDevice),
+      // One group between the title and the Settings button of the header.
+      body: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        sortKey: const OrdinalSortKey(1),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              EyeConSpace.screen,
+              EyeConSpace.xs,
+              EyeConSpace.screen,
+              EyeConSpace.l,
             ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: controls,
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusCard extends StatelessWidget {
-  final AssistantState state;
-
-  /// Session buttons shown inside the card (kept outside the excluded
-  /// semantics so they stay reachable).
-  final Widget? footer;
-
-  const _StatusCard({required this.state, this.footer});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final status = _statusOf(state);
-    final look = _look(status, scheme);
-    final subtitle = _subtitle(status);
-
-    final theme = Theme.of(context).textTheme;
-
-    // A tinted band with a left-aligned headline, and the session buttons on a
-    // white panel inside it: one glance for the state, one place to act.
-    return Card(
-      color: look.background,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              container: true,
-              liveRegion: true,
-              label: '${look.title}. $subtitle',
-              child: ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      BeaconEmblem(
-                        icon: look.icon,
-                        color: look.foreground,
-                        onColor: look.background,
-                        size: 72,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        look.title,
-                        style: EyeConFonts.asHeading(
-                          theme.headlineLarge?.copyWith(color: look.foreground),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: theme.titleMedium?.copyWith(
-                          color: look.foreground,
-                          fontWeight: FontWeight.w500,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (footer != null) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(EyeConShapes.control),
-                ),
-                child: footer,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _subtitle(_HomeStatus status) {
-    switch (status) {
-      case _HomeStatus.idle:
-        return tr(
-          'Başlat düğmesiyle asistanı açın.',
-          'Press Start to turn on the assistant.',
-        );
-      case _HomeStatus.starting:
-        return tr(
-          'Model yükleniyor ve sistem hazırlanıyor.',
-          'Loading the model and getting ready.',
-        );
-      case _HomeStatus.running:
-        return tr('Engel uyarıları açık.', 'Obstacle warnings are on.');
-      case _HomeStatus.disconnected:
-        return tr(
-          'Gözlük bağlı değil; gözlükten gelen uyarılar alınamıyor.',
-          'The glasses are not connected; warnings from them cannot be received.',
-        );
-      case _HomeStatus.unreachable:
-        return kGlassesUnreachableText;
-      case _HomeStatus.networkFailed:
-        return tr(
-          'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
-              'parolasını kontrol edip Yeniden dene düğmesine basın.',
-          'Could not join the glasses network. Check that the glasses are on and the Wi-Fi password is correct, then press Retry.',
-        );
-      case _HomeStatus.incompatible:
-        return tr(
-          'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
-              'gözlük yazılımını güncelleyin.',
-          'The glasses software does not work with this app. Update the app or the glasses software.',
-        );
-      case _HomeStatus.stopping:
-        return tr('Sistem kapatılıyor.', 'Shutting down.');
-      case _HomeStatus.stopped:
-        return state.stopReason == AssistantStopReason.sourceFinished
-            ? tr('Senaryo tamamlandı.', 'Scenario finished.')
-            : tr('Asistan durduruldu.', 'Assistant stopped.');
-      case _HomeStatus.failed:
-        // Raw error text is for the developer screen only.
-        return tr(
-          'Asistan başlatılamadı. Lütfen tekrar deneyin.',
-          'The assistant could not start. Please try again.',
-        );
-    }
-  }
-
-  ({String title, IconData icon, Color background, Color foreground}) _look(
-    _HomeStatus status,
-    ColorScheme scheme,
-  ) {
-    switch (status) {
-      case _HomeStatus.idle:
-        return (
-          title: tr('Beklemede', 'Standing by'),
-          icon: Icons.pause_circle_outline,
-          background: scheme.surfaceContainerHighest,
-          foreground: scheme.onSurface,
-        );
-      case _HomeStatus.starting:
-        return (
-          title: tr('Başlatılıyor…', 'Starting…'),
-          icon: Icons.hourglass_top,
-          background: scheme.secondaryContainer,
-          foreground: scheme.onSecondaryContainer,
-        );
-      case _HomeStatus.running:
-        return (
-          title: tr('Çalışıyor', 'Running'),
-          icon: Icons.visibility,
-          background: scheme.primaryContainer,
-          foreground: scheme.onPrimaryContainer,
-        );
-      case _HomeStatus.disconnected:
-      case _HomeStatus.unreachable:
-      case _HomeStatus.networkFailed:
-        return (
-          title: tr('Bağlantı hatası', 'Connection error'),
-          icon: Icons.wifi_off,
-          background: scheme.errorContainer,
-          foreground: scheme.onErrorContainer,
-        );
-      case _HomeStatus.incompatible:
-        return (
-          title: tr('Uyumsuz gözlük', 'Incompatible glasses'),
-          icon: Icons.system_update,
-          background: scheme.errorContainer,
-          foreground: scheme.onErrorContainer,
-        );
-      case _HomeStatus.stopping:
-        return (
-          title: tr('Durduruluyor…', 'Stopping…'),
-          icon: Icons.hourglass_bottom,
-          background: scheme.secondaryContainer,
-          foreground: scheme.onSecondaryContainer,
-        );
-      case _HomeStatus.stopped:
-        return (
-          title: tr('Durduruldu', 'Stopped'),
-          icon: Icons.stop_circle_outlined,
-          background: scheme.surfaceContainerHighest,
-          foreground: scheme.onSurface,
-        );
-      case _HomeStatus.failed:
-        return (
-          title: tr('Başlatılamadı', 'Could not start'),
-          icon: Icons.error_outline,
-          background: scheme.errorContainer,
-          foreground: scheme.onErrorContainer,
-        );
-    }
-  }
-}
-
-class _IssueBanner extends StatelessWidget {
-  final String text;
-
-  const _IssueBanner({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: tr('Uyarı. $text', 'Warning. $text'),
-      child: ExcludeSemantics(
-        child: Card(
-          color: scheme.tertiaryContainer,
-          margin: const EdgeInsets.only(top: 12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.warning_amber, color: scheme.onTertiaryContainer),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: scheme.onTertiaryContainer,
+                const SosStatusCard(),
+                _HomeStatusCard(status: status, stopReason: state.stopReason),
+                if (isDevice && linkError) ...const [
+                  ConnectionRetryButton(),
+                  SizedBox(height: EyeConSpace.xs),
+                ],
+                if (noContact)
+                  EyeConBanner(
+                    message: tr(
+                      'Acil kişi kayıtlı değil. SOS arama yapamaz.',
+                      'No emergency contact saved. SOS cannot call.',
+                    ),
+                    actionLabel: tr('Ekle', 'Add'),
+                    onAction: () => openPage(context, const ContactPage()),
+                  ),
+                // Shown from the first frame (not only after Start): contact and
+                // pairing will not be saved.
+                if (ref.watch(persistenceDegradedProvider))
+                  EyeConBanner(message: persistenceDegradedBannerText),
+                for (final issue in state.issues)
+                  EyeConBanner(message: issue.message),
+                // Runtime loss of the detector; the startup case is already one
+                // of the issues above.
+                if ((ref
+                            .watch(unavailableComponentsProvider)
+                            .valueOrNull
+                            ?.contains(FailureComponent.detector) ??
+                        false) &&
+                    !state.issues.contains(
+                      AssistantIssue.visionModelUnavailable,
+                    ))
+                  EyeConBanner(
+                    message: FailureReporter.unavailableMessage(
+                      FailureComponent.detector,
+                      glasses:
+                          isDevice &&
+                          state.connection == DeviceConnectionState.connected,
                     ),
                   ),
-                ),
+                const SizedBox(height: EyeConSpace.s),
+                _SessionButton(phase: state.phase),
+                if (ref.watch(phoneActionButtonsProvider)) ...[
+                  const SizedBox(height: EyeConSpace.betweenTargets),
+                  EyeConButton(
+                    label: tr('Nesne tanı', 'Recognize objects'),
+                    icon: Icons.center_focus_strong,
+                    hint: tr(
+                      'Gözlükteki tek basışla aynı işi yapar',
+                      'Does the same as a single press on the glasses',
+                    ),
+                    onPressed: () => runWhenReady(
+                      context,
+                      ref,
+                      () => ref
+                          .read(recognitionControllerProvider)
+                          .recognise(trigger: RecognitionTrigger.ui),
+                    ),
+                  ),
+                  const SizedBox(height: EyeConSpace.betweenTargets),
+                  EyeConButton(
+                    label: tr('Metin oku', 'Read text'),
+                    icon: Icons.text_fields,
+                    hint: tr(
+                      'Gözlükteki çift basışla aynı işi yapar',
+                      'Does the same as a double press on the glasses',
+                    ),
+                    onPressed: () => runWhenReady(
+                      context,
+                      ref,
+                      () => ref
+                          .read(textReadingControllerProvider.notifier)
+                          .readText(),
+                    ),
+                  ),
+                ],
+                _VoiceCommand(status: status, stopReason: state.stopReason),
+                const SizedBox(height: EyeConSpace.betweenTargets),
+                const _RepeatButton(),
+                const LastResultCard(),
+                const RecentActivityCard(),
+                // Developer aid (debug/profile + switch); builds nothing otherwise.
+                if (isDevice) const LastFrameCard(),
               ],
             ),
           ),
@@ -464,4 +248,397 @@ class _IssueBanner extends StatelessWidget {
       ),
     );
   }
+
+  /// State changes nothing else speaks. Start and connection changes are spoken
+  /// by the app itself, so they are not repeated here.
+  void _announceChange(
+    BuildContext context,
+    WidgetRef ref,
+    AssistantState? previous,
+    AssistantState next,
+  ) {
+    if (previous == null) return;
+
+    if (previous.phase != next.phase) {
+      switch (next.phase) {
+        case AssistantPhase.starting:
+          announceToScreenReader(context, tr('Başlatılıyor.', 'Starting.'));
+        case AssistantPhase.stopped:
+          announceToScreenReader(context, tr('Durduruldu.', 'Stopped.'));
+        case AssistantPhase.failed:
+          giveFeedback(
+            context,
+            ref,
+            tr(
+              'Başlatılamadı. Tekrar deneyin.',
+              'Could not start. Please try again.',
+            ),
+          );
+        case AssistantPhase.idle:
+        case AssistantPhase.running:
+        case AssistantPhase.stopping:
+          break;
+      }
+    }
+
+    // Without a speech engine the app cannot say this itself.
+    for (final issue in next.issues) {
+      final speechLost =
+          issue == AssistantIssue.ttsEngineMissing ||
+          issue == AssistantIssue.ttsLanguageMissing ||
+          issue == AssistantIssue.ttsUnavailable;
+
+      if (speechLost && !previous.issues.contains(issue)) {
+        announceToScreenReader(context, issue.message);
+      }
+    }
+  }
 }
+
+/// Title and, in the device environment, the Help and Settings buttons. Not an [AppBar]:
+/// that is one semantics group, and Settings has to be read after the body.
+/// Text grows up to 1.3x here, as in an AppBar, so the header keeps its height.
+class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
+  final bool showSettings;
+
+  const _HomeHeader({required this.showSettings});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(EyeConTargets.action);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: EyeConSpace.screen),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  namesRoute: true,
+                  sortKey: const OrdinalSortKey(0),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'EyeCon',
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                  ),
+                ),
+              ),
+              if (showSettings) ...[
+                _HeaderButton(
+                  label: tr('Yardım', 'Help'),
+                  icon: Icons.help_outline,
+                  order: 2,
+                  page: const HelpPage(),
+                ),
+                const SizedBox(width: EyeConSpace.s),
+                _HeaderButton(
+                  label: tr('Ayarlar', 'Settings'),
+                  icon: Icons.settings,
+                  order: 3,
+                  page: const SettingsPage(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final double order;
+  final Widget page;
+
+  const _HeaderButton({
+    required this.label,
+    required this.icon,
+    required this.order,
+    required this.page,
+  });
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    flex: 2,
+    child: Semantics(
+      sortKey: OrdinalSortKey(order),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: EyeConSpace.xs),
+          minimumSize: const Size.square(EyeConTargets.min),
+        ),
+        onPressed: () => openPage(context, page),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              // A narrow screen needs the room for the word.
+              if (MediaQuery.sizeOf(context).width >= 400) ...[
+                Icon(icon),
+                const SizedBox(width: EyeConSpace.xs),
+              ],
+              Text(label),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// One button for both: Başlat turns into Durdur in place, so the screen
+/// reader's focus stays on it.
+class _SessionButton extends ConsumerWidget {
+  final AssistantPhase phase;
+
+  const _SessionButton({required this.phase});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(assistantControllerProvider.notifier);
+    final (label, icon, onPressed) = switch (phase) {
+      AssistantPhase.idle || AssistantPhase.stopped || AssistantPhase.failed =>
+        (tr('Başlat', 'Start'), Icons.play_arrow, controller.start),
+      AssistantPhase.starting => (
+        tr('Başlatılıyor…', 'Starting…'),
+        Icons.hourglass_top,
+        null,
+      ),
+      AssistantPhase.running => (
+        tr('Durdur', 'Stop'),
+        Icons.stop,
+        controller.stop,
+      ),
+      AssistantPhase.stopping => (
+        tr('Durduruluyor…', 'Stopping…'),
+        Icons.hourglass_bottom,
+        null,
+      ),
+    };
+    final glasses = ref.watch(appEnvironmentProvider) != AppEnvironment.phone;
+
+    return EyeConButton(
+      label: label,
+      icon: icon,
+      kind: EyeConButtonKind.primary,
+      size: EyeConButtonSize.critical,
+      // Always a hint, so the widget keeps its shape (and focus) on a change.
+      hint: phase != AssistantPhase.running
+          ? tr('Engel uyarılarını açar', 'Turns on obstacle warnings')
+          : glasses
+          ? tr(
+              'Gözlüğün engel titreşimi çalışmaya devam eder',
+              'The obstacle vibration of the glasses keeps working',
+            )
+          : tr('Engel uyarılarını kapatır', 'Turns off obstacle warnings'),
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// "Son sonucu tekrar oku".
+class _RepeatButton extends ConsumerWidget {
+  const _RepeatButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summary = ref.watch(
+      recentActivityControllerProvider.select((s) => s.lastResult?.summary),
+    );
+
+    return EyeConButton(
+      label: tr('Son sonucu tekrar oku', 'Repeat the last result'),
+      icon: Icons.replay,
+      size: EyeConButtonSize.critical,
+      hint: summary == null
+          ? tr('Henüz sonuç yok', 'No result yet')
+          : tr('Sesli okur', 'Reads it aloud'),
+      onPressed: summary == null ? null : () => repeatResult(ref, summary),
+    );
+  }
+}
+
+/// Watches the status on its own, so the page is not rebuilt with every one.
+class _VoiceCommand extends ConsumerWidget {
+  final _HomeStatus status;
+  final AssistantStopReason? stopReason;
+
+  const _VoiceCommand({required this.status, required this.stopReason});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (title, lines, _) = _describeStatus(ref, status, stopReason);
+
+    return VoiceCommandButton(statusText: _spoken([title, ...lines]));
+  }
+}
+
+/// The status card: one screen-reader stop, never a live region.
+class _HomeStatusCard extends ConsumerWidget {
+  final _HomeStatus status;
+  final AssistantStopReason? stopReason;
+
+  const _HomeStatusCard({required this.status, required this.stopReason});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (title, lines, tone) = _describeStatus(ref, status, stopReason);
+
+    return EyeConStatusCard(
+      title: title,
+      lines: lines,
+      tone: tone,
+      semanticsLabel: _spoken([title, ...lines]),
+    );
+  }
+}
+
+(String, List<String>, EyeConTone) _describeStatus(
+  WidgetRef ref,
+  _HomeStatus status,
+  AssistantStopReason? stopReason,
+) {
+  final hasGlasses = ref.watch(appEnvironmentProvider) != AppEnvironment.phone;
+  return switch (status) {
+    _HomeStatus.idle => (
+      tr('Hazır değil', 'Not ready'),
+      [tr("Başlat'a basın.", 'Press Start.')],
+      EyeConTone.neutral,
+    ),
+    _HomeStatus.stopped => (
+      tr('Durduruldu', 'Stopped'),
+      [
+        if (stopReason == AssistantStopReason.sourceFinished)
+          tr('Senaryo tamamlandı.', 'Scenario finished.'),
+        tr("Başlat'a basın.", 'Press Start.'),
+      ],
+      EyeConTone.neutral,
+    ),
+    _HomeStatus.starting => (
+      tr('Başlatılıyor…', 'Starting…'),
+      [tr('Lütfen bekleyin.', 'Please wait.')],
+      EyeConTone.neutral,
+    ),
+    _HomeStatus.stopping => (
+      tr('Durduruluyor…', 'Stopping…'),
+      <String>[],
+      EyeConTone.neutral,
+    ),
+    _HomeStatus.running =>
+      hasGlasses
+          ? _describeGlasses(ref)
+          : (
+              tr('Çalışıyor', 'Running'),
+              [tr('Engel uyarısı açık', 'Obstacle warnings on')],
+              EyeConTone.ok,
+            ),
+    _HomeStatus.disconnected => (
+      tr('Bağlantı hatası', 'Connection error'),
+      [
+        tr(
+          'Gözlük bağlı değil. Gözlükten gelen uyarılar alınamıyor.',
+          'The glasses are not connected. Warnings from them cannot be '
+              'received.',
+        ),
+      ],
+      EyeConTone.error,
+    ),
+    _HomeStatus.unreachable => (
+      tr('Bağlantı hatası', 'Connection error'),
+      [kGlassesUnreachableText],
+      EyeConTone.error,
+    ),
+    _HomeStatus.networkFailed => (
+      tr('Bağlantı hatası', 'Connection error'),
+      [
+        tr(
+          'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+              'parolasını kontrol edip Yeniden dene düğmesine basın.',
+          'Could not join the glasses network. Check that the glasses are on '
+              'and the Wi-Fi password is correct, then press Retry.',
+        ),
+      ],
+      EyeConTone.error,
+    ),
+    _HomeStatus.incompatible => (
+      tr('Uyumsuz gözlük', 'Incompatible glasses'),
+      [
+        tr(
+          'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
+              'gözlük yazılımını güncelleyin.',
+          'The glasses software does not work with this app. Update the app '
+              'or the glasses software.',
+        ),
+      ],
+      EyeConTone.error,
+    ),
+    _HomeStatus.failed => (
+      tr('Başlatılamadı', 'Could not start'),
+      // Raw error text is for the developer screen only.
+      [tr('Lütfen tekrar deneyin.', 'Please try again.')],
+      EyeConTone.error,
+    ),
+  };
+}
+
+/// "Gözlük bağlı / Pil %72 / Tasarruf modu / Engel uyarısı açık"; signal and
+/// temperature only when they are a problem.
+(String, List<String>, EyeConTone) _describeGlasses(WidgetRef ref) {
+  final device = ref.watch(deviceStatusControllerProvider);
+  final mode = ref.watch(deviceModeStateProvider).valueOrNull;
+  final low = isDeviceBatteryLow(device);
+  final hot =
+      device.thermalLevel == ThermalLevel.hot ||
+      device.thermalLevel == ThermalLevel.critical;
+  final percent = device.batteryPercent;
+  final note = device.charging
+      ? tr(', şarj oluyor', ', charging')
+      : low
+      ? tr(', düşük', ', low')
+      : '';
+
+  return (
+    tr('Gözlük bağlı', 'Glasses connected'),
+    [
+      percent == null
+          ? tr('Pil bilinmiyor', 'Battery unknown')
+          : tr('Pil %$percent$note', 'Battery $percent%$note'),
+      if (mode != null) _modeLine(mode),
+      if (device.signal == SignalQuality.weak)
+        tr('Sinyal zayıf', 'Signal weak'),
+      if (hot) describeGlassesThermal(device, showValue: false).text,
+      tr('Engel uyarısı açık', 'Obstacle warnings on'),
+    ],
+    low || hot ? EyeConTone.warning : EyeConTone.ok,
+  );
+}
+
+String _modeLine(ModeState mode) {
+  final name = modeLabel(mode.effective);
+  final reason = switch (mode.overrideKind) {
+    ModeOverride.none => '',
+    ModeOverride.lowBattery => tr(', pil düşük', ', low battery'),
+    ModeOverride.critical => tr(', pil çok düşük', ', battery very low'),
+    ModeOverride.offlineReflex => tr(', bağlantı yok', ', no connection'),
+  };
+
+  return tr('$name modu$reason', '$name mode$reason');
+}
+
+String _spoken(List<String> parts) => parts
+    .map((p) => p.replaceAll(RegExp(r'[.…]+$'), ''))
+    .join('. ')
+    .replaceAllMapped(RegExp(r'%(\d+)'), (m) => 'yüzde ${m[1]}')
+    .replaceAllMapped(RegExp(r'(\d+)%'), (m) => '${m[1]} percent');

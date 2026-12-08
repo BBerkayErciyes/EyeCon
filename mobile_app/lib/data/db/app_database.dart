@@ -20,6 +20,8 @@ final List<SchemaMigration> schemaMigrations = [
   SchemaMigration(6, _addDeveloperMode),
   SchemaMigration(7, _addProductLookup),
   SchemaMigration(8, _addFramePreview),
+  SchemaMigration(9, _addAppearance),
+  SchemaMigration(10, _addSoundSwitches),
 ];
 
 /// Sürüm 8: geliştirici "Son kare" önizlemesi (1 = açık; yalnız debug/profile'da etkili).
@@ -46,6 +48,24 @@ Future<void> _addProductLookup(DatabaseExecutor db) async {
       stored_at INTEGER NOT NULL
     )
   ''');
+}
+
+/// Version 10: speech and vibration switches (1 = on) and the chosen voice.
+Future<void> _addSoundSwitches(DatabaseExecutor db) async {
+  for (final column in [
+    'speech_enabled INTEGER NOT NULL DEFAULT 1',
+    'vibration_enabled INTEGER NOT NULL DEFAULT 1',
+    'tts_voice TEXT',
+  ]) {
+    await db.execute('ALTER TABLE UserSettings ADD COLUMN $column');
+  }
+}
+
+/// Version 9: screen appearance ('dark' / 'light'; NULL = dark). Replaces the
+/// version 5 `high_contrast` column, which is kept but no longer read: both
+/// themes are high contrast now.
+Future<void> _addAppearance(DatabaseExecutor db) async {
+  await db.execute('ALTER TABLE UserSettings ADD COLUMN appearance TEXT');
 }
 
 /// Sürüm 6: geliştirici modu (0 = kapalı).

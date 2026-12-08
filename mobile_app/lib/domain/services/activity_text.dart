@@ -117,19 +117,20 @@ String _errorText(Map<String, Object?> payload) {
   return kind.isEmpty ? 'Hata\n  $component' : 'Hata\n  $component: $kind';
 }
 
-/// "az önce" / "2 dk önce" / "1 sa önce" (display only; never read aloud).
+/// "az önce" / "2 dakika önce" / "1 saat önce". Whole words: the screen reader
+/// reads it too.
 String relativeTimeText(DateTime now, DateTime at) {
   final diff = now.difference(at);
 
   if (diff.inSeconds < 60) return tr('az önce', 'just now');
   if (diff.inMinutes < 60) {
-    return tr('${diff.inMinutes} dk önce', '${diff.inMinutes} min ago');
+    return tr('${diff.inMinutes} dakika önce', '${diff.inMinutes} minutes ago');
   }
   if (diff.inHours < 24) {
-    return tr('${diff.inHours} sa önce', '${diff.inHours} h ago');
+    return tr('${diff.inHours} saat önce', '${diff.inHours} hours ago');
   }
 
-  return tr('${diff.inDays} gün önce', '${diff.inDays} d ago');
+  return tr('${diff.inDays} gün önce', '${diff.inDays} days ago');
 }
 
 /// "14:05" biçimi.
@@ -140,18 +141,4 @@ String recognitionKindLabel(RecognitionKind kind) => switch (kind) {
   RecognitionKind.object => tr('Nesne', 'Object'),
   RecognitionKind.text => tr('Metin', 'Text'),
   RecognitionKind.barcode => tr('Barkod', 'Barcode'),
-};
-
-/// Where a recognition was started from; null when the trigger says nothing
-/// reliable (automatic mode triggers).
-String? recognitionSourceLabel(RecognitionTrigger trigger) => switch (trigger) {
-  RecognitionTrigger.buttonSingle || RecognitionTrigger.buttonDouble => tr(
-    'Gözlükten başlatıldı',
-    'Started from the glasses',
-  ),
-  RecognitionTrigger.ui => tr(
-    'Telefondan başlatıldı',
-    'Started from the phone',
-  ),
-  RecognitionTrigger.saver || RecognitionTrigger.full => null,
 };

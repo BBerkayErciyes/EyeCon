@@ -196,9 +196,20 @@ class FakeTts implements TtsPort {
   Stream<TtsEvent> get events => eventsController.stream;
 
   @override
-  Future<void> configure({required double rate, required double volume}) async {
+  Future<void> configure({
+    required double rate,
+    required double volume,
+    String? voice,
+  }) async {
     configured.add((rate, volume));
+    configuredVoice = voice;
   }
+
+  String? configuredVoice;
+  List<String> availableVoices = const [];
+
+  @override
+  Future<List<String>> voices() async => availableVoices;
 
   @override
   Future<TtsStatus> checkStatus() async => status;

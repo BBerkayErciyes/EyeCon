@@ -6,7 +6,6 @@ import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/app/providers/device_ui_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/ocr_providers.dart';
-import 'package:mobile_app/app/providers/search_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
@@ -98,34 +97,28 @@ void main() {
     );
   }
 
-  ProviderContainer containerOf(WidgetTester tester) =>
-      ProviderScope.containerOf(
-        tester.element(find.byType(HomePage, skipOffstage: false)),
-      );
-
-  testWidgets('açılışta Beklemede; Başlat açık, Durdur kapalı', (tester) async {
+  testWidgets('açılışta Hazır değil; yalnızca Başlat var', (tester) async {
     await pumpHome(tester);
 
-    expect(find.text('Beklemede'), findsOneWidget);
+    expect(find.text('Hazır değil'), findsOneWidget);
     expect(buttonLabeled(tester, 'Başlat').onPressed, isNotNull);
-    expect(buttonLabeled(tester, 'Durdur').onPressed, isNull);
+    expect(find.text('Durdur'), findsNothing);
   });
 
-  testWidgets('Başlat → Çalışıyor; Durdur → Durduruldu', (tester) async {
+  testWidgets('Başlat → Gözlük bağlı; Durdur → Durduruldu', (tester) async {
     await pumpHome(tester);
 
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Çalışıyor'), findsOneWidget);
-    expect(buttonLabeled(tester, 'Başlat').onPressed, isNull);
+    expect(find.text('Gözlük bağlı'), findsOneWidget);
+    expect(find.text('Başlat'), findsNothing);
     expect(buttonLabeled(tester, 'Durdur').onPressed, isNotNull);
 
     await tester.tap(find.text('Durdur'));
     await tester.pumpAndSettle();
 
     expect(find.text('Durduruldu'), findsOneWidget);
-    expect(find.text('Asistan durduruldu.'), findsOneWidget);
     expect(buttonLabeled(tester, 'Başlat').onPressed, isNotNull);
   });
 
@@ -138,7 +131,7 @@ void main() {
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Çalışıyor'), findsOneWidget);
+    expect(find.text('Gözlük bağlı'), findsOneWidget);
     expect(
       find.textContaining('Türkçe ses paketi yüklü değil'),
       findsOneWidget,
@@ -161,7 +154,7 @@ void main() {
     connection.emit(DeviceConnectionState.connected);
     await tester.pumpAndSettle();
 
-    expect(find.text('Çalışıyor'), findsOneWidget);
+    expect(find.text('Gözlük bağlı'), findsOneWidget);
   });
 
   testWidgets('gözlük modu: ağa katılınamadı → Bağlantı hatası ve Yeniden dene '
@@ -217,7 +210,7 @@ void main() {
 
     expect(find.text('Başlatılamadı'), findsOneWidget);
     expect(find.textContaining('port kullanımda'), findsNothing);
-    expect(find.textContaining('Asistan başlatılamadı'), findsWidgets);
+    expect(find.text('Lütfen tekrar deneyin.'), findsOneWidget);
     expect(buttonLabeled(tester, 'Başlat').onPressed, isNotNull);
   });
 
@@ -228,7 +221,7 @@ void main() {
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
 
-    tts.finishCurrent(); // "Asistan hazır." bitsin
+    tts.finishCurrent(); // "EyeCon hazır." bitsin
     source.finish();
     await tester.pumpAndSettle();
 
@@ -243,9 +236,11 @@ void main() {
 
     await pumpHome(tester, home: const AppShell());
 
-    expect(find.bySemanticsLabel(RegExp('^Asistanı başlat')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Asistanı durdur')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Beklemede\\.')), findsOneWidget);
+    expect(find.bySemanticsLabel('Başlat'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel("Hazır değil. Başlat'a basın"),
+      findsOneWidget,
+    );
 
     // "Metin oku" moved to the Metin ve barkod tab.
     await openTab(tester, 'Metin ve barkod');
@@ -264,20 +259,15 @@ void main() {
     },
   );
 
-  testWidgets('Metin Oku asistan çalışmıyorken kapalı, çalışırken açıktır', (
+  testWidgets('Metin oku çalışmıyorken neyin eksik olduğunu söyler', (
     tester,
   ) async {
     await pumpHome(tester, home: const AppShell());
     await openTab(tester, 'Metin ve barkod');
-
-    expect(buttonLabeled(tester, 'Metin Oku').onPressed, isNull);
-
-    await openTab(tester, 'Ana ekran');
-    await tester.tap(find.text('Başlat'));
+    await tester.tap(find.text('Metin oku').hitTestable());
     await tester.pumpAndSettle();
-    await openTab(tester, 'Metin ve barkod');
 
-    expect(buttonLabeled(tester, 'Metin Oku').onPressed, isNotNull);
+    expect(tts.spoken, ["Önce Başlat'a basın."]);
   });
 
   testWidgets('Metin Oku: okunan metin kartta görünür ve sesli okunur', (
@@ -292,47 +282,22 @@ void main() {
     await tester.pumpAndSettle();
 
     await openTab(tester, 'Metin ve barkod');
-    await tester.tap(find.text('Metin Oku'));
+    await tester.tap(find.text('Metin oku').hitTestable());
     await tester.pumpAndSettle();
 
-    expect(find.text('Okunan metin'), findsOneWidget);
+    expect(find.textContaining('Okunan metin, telefondan, '), findsOneWidget);
     // Okuma kartı Metin ve barkod sekmesinde, "Son sonuç" kartı Ana ekranda
     // aynı metni gösterir (önceden ikisi aynı sayfadaydı).
     expect(find.text('Merhaba dünya'), findsOneWidget);
     await openTab(tester, 'Ana ekran');
     expect(find.text('Merhaba dünya'), findsOneWidget);
-    expect(find.textContaining('Son sonuç · Metin'), findsOneWidget);
-    expect(tts.spoken.last, 'Merhaba dünya');
+    expect(find.textContaining('Metin, telefondan, '), findsOneWidget);
+    expect(tts.spoken.last, 'Metin: Merhaba dünya');
   });
 
-  testWidgets(
-    'Eşya Bul: seçim arama modunu açar, banner gösterir ve sesli bildirir',
-    (tester) async {
-      await pumpHome(tester, home: const AppShell());
-      await openTab(tester, 'Nesne tanıma');
-
-      // Prompt 55: "Eşya Bul" lives on the Nesne tanıma tab.
-      await tester.ensureVisible(find.text('Arama kapalı'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Arama kapalı'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('şişe').last);
-      await tester.pumpAndSettle();
-
-      expect(
-        containerOf(tester).read(searchTargetProvider)?.className,
-        'bottle',
-      );
-      expect(find.textContaining('Arama modu açık: şişe'), findsOneWidget);
-      expect(
-        tts.spoken,
-        contains('Arama modu: şişe aranıyor. Diğer engel uyarıları kapalı.'),
-      );
-    },
-  );
-
-  testWidgets('kare başına rapor güncellemesi HomePage yeniden kurulmaz; '
-      'son analiz kartı güncellenir', (tester) async {
+  testWidgets('kare başına rapor güncellemesi HomePage yeniden kurmaz', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -355,8 +320,6 @@ void main() {
         child: const MaterialApp(home: AppShell()),
       ),
     );
-    // "Son analiz" moved to the Metin ve barkod tab (Home stays the one under test).
-    await openTab(tester, 'Metin ve barkod');
 
     var pageRebuilds = 0;
 
@@ -371,8 +334,6 @@ void main() {
             ).read(assistantControllerProvider.notifier)
             as _PushAssistant;
 
-    expect(find.text('Henüz analiz yok.'), findsOneWidget);
-
     for (var i = 0; i < 5; i++) {
       assistant.push(
         const ObstacleReport(
@@ -384,7 +345,6 @@ void main() {
       await tester.pump();
     }
 
-    expect(find.text('Engel yok.'), findsOneWidget);
     expect(pageRebuilds, 0);
 
     // Kontrol: durum alanı değişince sayfa gerçekten yeniden kurulur (kanca çalışıyor).

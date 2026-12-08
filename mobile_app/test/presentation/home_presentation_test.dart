@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
-import 'package:mobile_app/app/providers/device_ui_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
@@ -29,7 +28,6 @@ void main() {
   Future<void> pumpHome(
     WidgetTester tester,
     AppEnvironment env, {
-    String? ssid,
     RecognitionRecord? last,
     Widget home = const HomePage(),
   }) async {
@@ -54,7 +52,6 @@ void main() {
           signalSourceProvider.overrideWithValue(FakeSignalSource()),
           textReaderProvider.overrideWithValue(FakeTextReader()),
           metricsLogProvider.overrideWithValue((_) {}),
-          pairedSsidProvider.overrideWith((ref) async => ssid),
           recognitionRepositoryProvider.overrideWithValue(recognitions),
         ],
         child: MaterialApp(home: home),
@@ -89,50 +86,9 @@ void main() {
       );
       expect(describeEvent(obstacle({'direction': 'center'})), 'Engel: önde');
     });
-
-    test('kaynak etiketi: gözlük / telefon / bilinmiyor', () {
-      expect(
-        recognitionSourceLabel(RecognitionTrigger.buttonSingle),
-        'Gözlükten başlatıldı',
-      );
-      expect(
-        recognitionSourceLabel(RecognitionTrigger.buttonDouble),
-        'Gözlükten başlatıldı',
-      );
-      expect(
-        recognitionSourceLabel(RecognitionTrigger.ui),
-        'Telefondan başlatıldı',
-      );
-      expect(recognitionSourceLabel(RecognitionTrigger.saver), isNull);
-    });
   });
 
   group('ana ekran', () {
-    testWidgets('gözlük durum kartında Wi-Fi adı görünür ve okunur', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-
-      await pumpHome(tester, AppEnvironment.device, ssid: 'EyeCon-01A4');
-
-      expect(find.text('Wi-Fi: EyeCon-01A4'), findsOneWidget);
-      expect(
-        screenReaderStops(tester).where((l) => l.startsWith('Gözlük durumu')),
-        [
-          'Gözlük durumu. Bağlı değil. Pil bilinmiyor. Sinyal bilinmiyor. '
-              'Gözlük sıcaklığı: bilinmiyor. Gözlük ağı: EyeCon-01A4',
-        ],
-      );
-
-      handle.dispose();
-    });
-
-    testWidgets('eşleşmiş gözlük yoksa Wi-Fi satırı yok', (tester) async {
-      await pumpHome(tester, AppEnvironment.device);
-
-      expect(find.textContaining('Wi-Fi:'), findsNothing);
-    });
-
     testWidgets('Son sonuç: kaynak etiketi gözlük', (tester) async {
       await pumpHome(
         tester,
@@ -140,7 +96,7 @@ void main() {
         last: _record(RecognitionTrigger.buttonSingle),
       );
 
-      expect(find.text('Gözlükten başlatıldı'), findsOneWidget);
+      expect(find.textContaining('Nesne, gözlükten, '), findsOneWidget);
     });
 
     testWidgets('Son sonuç: kaynak etiketi telefon', (tester) async {
@@ -150,7 +106,7 @@ void main() {
         last: _record(RecognitionTrigger.ui),
       );
 
-      expect(find.text('Telefondan başlatıldı'), findsOneWidget);
+      expect(find.textContaining('Nesne, telefondan, '), findsOneWidget);
     });
 
     testWidgets('Tekrar oku >= 56 dp (moved to the Nesne tanıma screen)', (
@@ -164,8 +120,8 @@ void main() {
       );
 
       final button = find.ancestor(
-        of: find.text('SON SONUCU TEKRARLA'),
-        matching: find.byType(FilledButton),
+        of: find.text('Tekrar oku'),
+        matching: find.bySubtype<ButtonStyleButton>(),
       );
 
       expect(button, findsOneWidget);
@@ -187,8 +143,7 @@ void main() {
           .map((n) => n.getSemanticsData().label)
           .toList();
 
-      expect(labels.any((l) => l.startsWith('Son sonuç')), isTrue);
-      expect(labels.any((l) => l.startsWith('Gözlük durumu')), isTrue);
+      expect(labels, ['EyeCon', 'Son sonuç', 'Son etkinlikler']);
 
       handle.dispose();
     });
@@ -199,7 +154,6 @@ void main() {
 
         await pumpHome(tester, env);
 
-        // Ölçüm (başlık ve, device'ta, Ayarlar düğmesi dahil): önce 13 / 12.
         expect(screenReaderStops(tester).length, lessThanOrEqualTo(11));
 
         handle.dispose();

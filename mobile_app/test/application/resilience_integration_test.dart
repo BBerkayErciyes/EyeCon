@@ -102,6 +102,6 @@ void main() {
     await pumpEventQueue();
 
     expect(container.read(failureReporterProvider).unavailable, isEmpty);
-    expect(tts.spoken, ['Asistan hazır.']);
+    expect(tts.spoken, ['EyeCon hazır.']);
   });
 }

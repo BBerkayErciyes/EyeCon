@@ -59,7 +59,7 @@ void main() {
 
     final loaded = await SqliteSettingsRepository(v8).load();
 
-    expect(await v8.getVersion(), 8);
+    expect(await v8.getVersion(), 10);
     expect(loaded.ttsRate, 0.8);
     expect(loaded.emergencyName, 'Test');
     expect(loaded.framePreviewEnabled, isTrue);

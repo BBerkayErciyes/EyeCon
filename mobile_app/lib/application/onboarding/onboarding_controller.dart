@@ -2,54 +2,92 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
 import '../../app/providers/background_providers.dart';
+import '../../app/providers/mode_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/ports/background_ports.dart';
-import '../../domain/services/wifi_credentials.dart';
-import '../settings/device_pairing_controller.dart';
 import '../settings/user_settings_controller.dart';
 import '../speech/announcement_keys.dart';
 import '../../domain/localization/app_language.dart';
 
-enum OnboardingStep { welcome, permissions, battery, glasses, finish }
+enum OnboardingStep {
+  language,
+  appearance,
+  permissions,
+  battery,
+  glasses,
+  contact,
+  finish;
 
-/// Her adımın girişte sesli okunan açıklaması (görme engelli kullanıcı için
-/// ekran okuyucudan bağımsız, aynı metin ekranda da gösterilir).
-Map<OnboardingStep, String> get onboardingExplanations => {
-  OnboardingStep.welcome: tr(
-    'EyeCon kurulumuna hoş geldiniz. Dört kısa adım var: izinler, pil ayarı, '
-        'gözlük eşleştirme ve bitiş. Her adımda Devam ya da Atla düğmesine '
-        'dokunabilirsiniz.',
-    'Welcome to EyeCon setup. There are four short steps: permissions, battery setting, pairing the glasses and finish. On each step you can tap Continue or Skip.',
-  ),
-  OnboardingStep.permissions: tr(
-    'Birinci adım: izinler. Kamera izni, çevrenizi görebilmek için gerekir. '
-        'Bildirim izni, ekran kapalıyken uygulamanın çalıştığını göstermek için '
-        'gerekir. Devam düğmesine dokununca sistem izin pencereleri açılır; her '
-        'birinde İzin ver düğmesine dokunun.',
-    'Step one: permissions. Camera permission is needed to see your surroundings. Notification permission shows that the app is running while the screen is off. When you tap Continue, system permission windows open; tap Allow in each one.',
-  ),
-  OnboardingStep.battery: tr(
-    'İkinci adım: pil ayarı. Telefon, uygulamayı arka planda durdurabilir; '
-        'bu durumda ekran kapalıyken engel uyarıları ve acil durum araması '
-        'çalışmaz. Devam düğmesine dokununca açılan pencerede İzin ver '
-        'seçeneğini seçerek pil kısıtlamasını kaldırın.',
-    'Step two: battery setting. The phone may stop the app in the background; then obstacle warnings and emergency calls do not work with the screen off. Tap Continue, then choose Allow in the window to remove the battery restriction.',
-  ),
-  OnboardingStep.glasses: tr(
-    'Üçüncü adım: gözlük eşleştirme. Gözlüğün Wi-Fi ağ adını ve parolasını '
-        'girin. Gözlüğünüz yoksa ya da şimdi eşleştirmek istemiyorsanız Atla '
-        'düğmesine dokunun; sonra Ayarlar bölümünden ekleyebilirsiniz.',
-    'Step three: pairing the glasses. Enter the Wi-Fi name and password of the glasses. If you have no glasses or do not want to pair now, tap Skip; you can add them later in Settings.',
-  ),
-  OnboardingStep.finish: tr(
-    'Kurulum tamamlandı. Asistanı başlatmak için ana ekrandaki Başlat '
-        'düğmesine dokunun.',
-    'Setup is complete. To start the assistant, tap Start on the home screen.',
-  ),
-};
+  bool get isFirst => index == 0;
+
+  String get title => switch (this) {
+    language => tr('Hoş geldiniz', 'Welcome'),
+    appearance => tr('Koyu ekran mı, açık ekran mı?', 'Dark or light screen?'),
+    permissions => tr('İzinler', 'Permissions'),
+    battery => tr('Pil ayarı', 'Battery setting'),
+    glasses => tr('Gözlüğü eşleştirin', 'Pair the glasses'),
+    contact => tr('Acil kişi', 'Emergency contact'),
+    finish => tr('Kurulum bitti', 'Setup is complete'),
+  };
+
+  /// Shown on the screen; also spoken when no screen reader is on.
+  String get explanation => switch (this) {
+    language => tr(
+      'Kurulum yedi kısa adımdan oluşur. Önce dilinizi seçin, sonra Devam '
+          'düğmesine basın.',
+      'Setup has seven short steps. Choose your language first, then press '
+          'Continue.',
+    ),
+    appearance => tr(
+      'Size rahat gelen görünümü seçin. Sonra Ayarlar bölümünden '
+          'değiştirebilirsiniz.',
+      'Choose the look that is comfortable for you. You can change it later '
+          'in Settings.',
+    ),
+    permissions => tr(
+      'Devam düğmesine basınca telefon izin pencerelerini gösterir. Her '
+          'birinde İzin ver seçeneğini seçin.',
+      'When you press Continue, the phone shows permission windows. Choose '
+          'Allow in each one.',
+    ),
+    battery => tr(
+      'Telefon, pil için uygulamayı durdurabilir. O zaman ekran kapalıyken '
+          'engel uyarıları ve SOS çalışmaz. Devam düğmesine basın ve açılan '
+          'pencerede İzin ver seçeneğini seçin.',
+      'The phone may stop the app to save battery. Then obstacle warnings and '
+          'SOS do not work with the screen off. Press Continue and choose '
+          'Allow in the window.',
+    ),
+    glasses => tr(
+      'Bu adımı bir yardımcıyla yapabilirsiniz. Gözlük yanınızda değilse '
+          'atlayın; sonra Ayarlar bölümünden eklenir.',
+      'You can do this step with a helper. If the glasses are not with you, '
+          'skip it and add them later in Settings.',
+    ),
+    contact => tr(
+      'Gözlüğün düğmesini 5 saniye basılı tutunca bu kişi aranır. Kişi '
+          'yoksa SOS arama yapamaz.',
+      'Holding the glasses button for 5 seconds calls this person. Without '
+          'a contact, SOS cannot call.',
+    ),
+    finish => tr(
+      'Gözlüğün nasıl kullanıldığını sesli tanıtımdan dinleyebilirsiniz. '
+          'Tanıtım, Yardım bölümünde de vardır.',
+      'Listen to the introduction to learn how to use the glasses. It is '
+          'also in Help.',
+    ),
+  };
+
+  /// "Adım 2 / 7".
+  String get counter => tr(
+    'Adım ${index + 1} / ${values.length}',
+    'Step ${index + 1} of ${values.length}',
+  );
+}
 
 class OnboardingState {
   final OnboardingStep step;
@@ -57,6 +95,9 @@ class OnboardingState {
 
   /// Son eylemin sonucu (ekranda ve sesli); yoksa null.
   final String? message;
+
+  /// [message] bir sorunu anlatıyor (uyarı olarak gösterilir).
+  final bool problem;
 
   /// Kurulum tamamlandı ve kalıcı işaretlendi.
   final bool completed;
@@ -66,9 +107,10 @@ class OnboardingState {
   final bool offerSettings;
 
   const OnboardingState({
-    this.step = OnboardingStep.welcome,
+    this.step = OnboardingStep.language,
     this.busy = false,
     this.message,
+    this.problem = false,
     this.completed = false,
     this.offerSettings = false,
   });
@@ -77,6 +119,7 @@ class OnboardingState {
     OnboardingStep? step,
     bool? busy,
     String? message,
+    bool? problem,
     bool clearMessage = false,
     bool? completed,
     bool? offerSettings,
@@ -85,6 +128,7 @@ class OnboardingState {
       step: step ?? this.step,
       busy: busy ?? this.busy,
       message: clearMessage ? null : (message ?? this.message),
+      problem: problem ?? this.problem,
       completed: completed ?? this.completed,
       offerSettings: offerSettings ?? this.offerSettings,
     );
@@ -96,20 +140,31 @@ class OnboardingState {
 /// işaretlenir; kurulum bir daha kendiliğinden açılmaz. Atlanan adımlar
 /// Ayarlar'dan sonra yapılabilir.
 class OnboardingController extends Notifier<OnboardingState> {
-  static String get saveFailedMessage =>
-      tr('Kaydedilemedi. Tekrar deneyin.', 'Could not save. Please try again.');
+  /// Set by the page: with a screen reader on, it reads the page and the app
+  /// stays silent (one channel).
+  bool screenReader = false;
 
   @override
   OnboardingState build() => const OnboardingState();
 
-  /// İlk adımın açıklamasını okutur (sayfa açılınca bir kez çağrılır).
-  void begin() => _speak(onboardingExplanations[OnboardingStep.welcome]!);
+  /// Reads the current step (when the page opens, after a language change).
+  void begin() => _speakStep(state.step);
 
-  /// Welcome/permissions/battery/glasses adımlarında sonraki adıma geçer.
-  void next() => _goTo(OnboardingStep.values[_nextIndex()]);
+  void next() {
+    if (!state.busy) _goTo(OnboardingStep.values[_nextIndex()]);
+  }
 
   /// Adımı yapmadan geçer (izin istenmez); `next` ile aynıdır, ayrı anlamlıdır.
   void skip() => next();
+
+  void back() {
+    if (!state.busy && !state.step.isFirst) {
+      _goTo(OnboardingStep.values[state.step.index - 1]);
+    }
+  }
+
+  /// The glasses or the contact of this step were saved.
+  void saved(String message) => _advance(message);
 
   int _nextIndex() {
     final index = state.step.index + 1;
@@ -119,7 +174,7 @@ class OnboardingController extends Notifier<OnboardingState> {
         : OnboardingStep.values.length - 1;
   }
 
-  /// Kamera ve bildirim izinlerini sırayla ister, sonucu söyler ve ilerler.
+  /// İzinleri sırayla ister, sonucu söyler ve ilerler.
   Future<void> grantPermissions() async {
     if (state.busy) return;
 
@@ -129,13 +184,18 @@ class OnboardingController extends Notifier<OnboardingState> {
       offerSettings: false,
     );
 
-    final camera = await ref.read(cameraPermissionProvider).request();
+    // With the glasses, their camera is used, not the phone's.
+    final camera =
+        ref.read(appEnvironmentProvider) == AppEnvironment.device ||
+        await ref.read(cameraPermissionProvider).request();
     var notifications = true;
 
     if (await ref.read(notificationPermissionProvider).status() ==
         NotificationPermission.denied) {
       notifications = await ref.read(notificationPermissionProvider).request();
     }
+
+    final call = await ref.read(emergencyCallPortProvider).prepare();
 
     final settings = ref.read(permissionSettingsProvider);
     final cameraBlocked =
@@ -151,20 +211,27 @@ class OnboardingController extends Notifier<OnboardingState> {
           assumeAsked: true,
         );
 
+    final callBlocked =
+        !call &&
+        await settings.isPermanentlyDenied(
+          AppPermission.callPhone,
+          assumeAsked: true,
+        );
+
     // When the system will not ask again, "try again" is wrong: only the
     // system settings can grant the permission.
     final problems = [
       if (!camera)
         cameraBlocked
             ? tr(
-                'Kamera izni verilmedi; asistan görüntü alamaz. Sistem artık '
+                'Kamera izni verilmedi; EyeCon görüntü alamaz. Sistem artık '
                     'izin sormayacak; Ayarları aç düğmesine dokunup izni verin.',
-                'Camera permission was not granted; the assistant cannot see. The system will not ask again; tap Open settings and grant it.',
+                'Camera permission was not granted; EyeCon cannot see. The system will not ask again; tap Open settings and grant it.',
               )
             : tr(
-                'Kamera izni verilmedi; asistan görüntü alamaz. İzni telefon '
+                'Kamera izni verilmedi; EyeCon görüntü alamaz. İzni telefon '
                     'ayarlarından açabilirsiniz.',
-                'Camera permission was not granted; the assistant cannot see. You can grant it in the phone settings.',
+                'Camera permission was not granted; EyeCon cannot see. You can grant it in the phone settings.',
               ),
       if (!notifications)
         notificationsBlocked
@@ -178,6 +245,17 @@ class OnboardingController extends Notifier<OnboardingState> {
                     'bildirim görünmez.',
                 'Notification permission was not granted; the app still works in the background but shows no notification.',
               ),
+      if (!call)
+        callBlocked
+            ? tr(
+                'Telefon izni verilmedi; SOS arama yapamaz. İzin için Ayarları '
+                    'aç düğmesine basın.',
+                'Phone permission was not granted; SOS cannot call. To allow it, press Open settings.',
+              )
+            : tr(
+                'Telefon izni verilmedi; SOS arama yapamaz.',
+                'Phone permission was not granted; SOS cannot call.',
+              ),
     ];
 
     state = state.copyWith(busy: false);
@@ -186,7 +264,8 @@ class OnboardingController extends Notifier<OnboardingState> {
       problems.isEmpty
           ? tr('İzinler tamam.', 'Permissions are set.')
           : problems.join(' '),
-      offerSettings: cameraBlocked || notificationsBlocked,
+      problem: problems.isNotEmpty,
+      offerSettings: cameraBlocked || notificationsBlocked || callBlocked,
     );
   }
 
@@ -219,47 +298,8 @@ class OnboardingController extends Notifier<OnboardingState> {
               'The battery restriction was not removed. The app may stop with the screen off; you can remove the restriction in the phone settings.',
             )
           : tr('Pil ayarı tamam.', 'Battery setting done.'),
+      problem: status == BatteryOptimization.restricted,
     );
-  }
-
-  /// Gözlük bilgilerini doğrular ve kaydeder; hata varsa null olmayan mesajı
-  /// döner (adım değişmez), başarıda null döner ve ilerler.
-  Future<String?> pairGlasses({
-    required String ssid,
-    required String passphrase,
-  }) async {
-    if (state.busy) return null;
-
-    state = state.copyWith(busy: true, clearMessage: true);
-
-    ({WifiCredentialError? ssid, WifiCredentialError? passphrase}) errors;
-
-    try {
-      errors = await ref
-          .read(devicePairingControllerProvider.notifier)
-          .save(ssid: ssid, passphrase: passphrase);
-    } catch (_) {
-      // A storage failure must not leave the step stuck on "busy".
-      state = state.copyWith(busy: false, message: saveFailedMessage);
-      _speak(saveFailedMessage);
-
-      return saveFailedMessage;
-    }
-
-    state = state.copyWith(busy: false);
-
-    final message = _credentialMessage(errors);
-
-    if (message != null) {
-      state = state.copyWith(message: message);
-      _speak(message);
-
-      return message;
-    }
-
-    _advance(tr('Gözlük kaydedildi.', 'Glasses saved.'));
-
-    return null;
   }
 
   /// Kurulumu bitirir ve bir daha açılmaması için kalıcı işaretler.
@@ -270,23 +310,27 @@ class OnboardingController extends Notifier<OnboardingState> {
         .read(userSettingsControllerProvider.notifier)
         .setOnboardingDone(true);
 
+    ref
+        .read(announcementQueueProvider)
+        .stopWhere((a) => a.key.startsWith('onboarding'));
     state = state.copyWith(completed: true);
   }
 
-  String? _credentialMessage(
-    ({WifiCredentialError? ssid, WifiCredentialError? passphrase}) errors,
-  ) => describeWifiCredentialErrors(errors);
-
-  /// Sonucu söyleyip gösterir, sonra sonraki adımın açıklamasını okutur.
-  void _advance(String result, {bool offerSettings = false}) {
+  /// Sonucu söyleyip gösterir, sonra sonraki adıma geçer.
+  void _advance(
+    String result, {
+    bool problem = false,
+    bool offerSettings = false,
+  }) {
     final next = OnboardingStep.values[_nextIndex()];
 
     state = state.copyWith(
       step: next,
       message: result,
+      problem: problem,
       offerSettings: offerSettings,
     );
-    _speak('$result ${onboardingExplanations[next]!}');
+    _speakStep(next, before: result);
   }
 
   void _goTo(OnboardingStep step) {
@@ -295,7 +339,22 @@ class OnboardingController extends Notifier<OnboardingState> {
       clearMessage: true,
       offerSettings: false,
     );
-    _speak(onboardingExplanations[step]!);
+    _speakStep(step);
+  }
+
+  void _speakStep(OnboardingStep step, {String? before}) {
+    if (screenReader) return;
+
+    final title = step.title;
+
+    _speak(
+      [
+        ?before,
+        tr('Adım ${step.index + 1}.', 'Step ${step.index + 1}.'),
+        title.endsWith('?') ? title : '$title.',
+        step.explanation,
+      ].join(' '),
+    );
   }
 
   void _speak(String text) {
@@ -309,6 +368,7 @@ class OnboardingController extends Notifier<OnboardingState> {
             key: AnnouncementKeyFactory.shared.next('onboarding'),
             text: text,
             priority: AnnouncementPriority.critical,
+            always: true,
           ),
         );
       }),

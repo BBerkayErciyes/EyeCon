@@ -77,8 +77,7 @@ void main() {
     test('1) found + allergens', () {
       expect(
         productSpeech(withAllergens),
-        'Çikolata. Alerjen: süt, gluten. '
-        'Veri topluluk kaynaklıdır, etiketi kontrol edin.',
+        'Ürün: Çikolata. Alerjen: süt, gluten. Etiketi kontrol edin.',
       );
     });
 
@@ -87,7 +86,7 @@ void main() {
       () {
         expect(
           productSpeech(noAllergenData),
-          'Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
+          'Ürün: Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
         );
       },
     );
@@ -106,7 +105,7 @@ void main() {
     test('5a) profile match comes first', () {
       expect(
         productSpeech(withAllergens, allergenProfile: ['en:milk']),
-        startsWith('Dikkat: süt var. Çikolata. Alerjen: süt, gluten.'),
+        startsWith('Dikkat: süt var. Ürün: Çikolata. Alerjen: süt, gluten.'),
       );
     });
 
@@ -114,7 +113,7 @@ void main() {
       expect(
         productSpeech(withAllergens, allergenProfile: ['en:nuts']),
         startsWith(
-          'Dikkat: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...) izi içerebilir. Çikolata.',
+          'Dikkat: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...) izi içerebilir. Ürün: Çikolata.',
         ),
       );
     });

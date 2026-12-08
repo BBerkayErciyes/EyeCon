@@ -2,10 +2,8 @@ import '../entities/product_info.dart';
 import 'allergen_labels.dart';
 import '../localization/app_language.dart';
 
-String get kProductDataDisclaimer => tr(
-  'Veri topluluk kaynaklıdır, etiketi kontrol edin.',
-  'The data is community sourced, check the label.',
-);
+String get kProductDataDisclaimer =>
+    tr('Etiketi kontrol edin.', 'Check the label.');
 
 /// The text spoken for one lookup outcome. Pure function.
 ///
@@ -84,7 +82,11 @@ String _found(ProductFound product, List<String> profile) {
     );
   }
 
-  parts.add('$name.');
+  parts.add(
+    product.name?.trim().isNotEmpty ?? false
+        ? tr('Ürün: $name.', 'Product: $name.')
+        : '$name.',
+  );
 
   if (product.hasAllergenInfo) {
     parts

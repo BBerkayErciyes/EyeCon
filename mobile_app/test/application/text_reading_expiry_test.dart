@@ -89,7 +89,7 @@ void main() {
       await start();
       await read();
 
-      expect(tts.spoken, ['Fındıklı bisküvi SKT 12.05.2027', _later]);
+      expect(tts.spoken, ['Metin: Fındıklı bisküvi SKT 12.05.2027', _later]);
     },
   );
 
@@ -104,7 +104,7 @@ void main() {
 
       // The reading is being spoken; the date sentence has not started and
       // nothing was stopped.
-      expect(tts.spoken, ['Fındıklı bisküvi SKT 12.05.2027']);
+      expect(tts.spoken, ['Metin: Fındıklı bisküvi SKT 12.05.2027']);
       expect(tts.stopCount, 0);
 
       tts.finishCurrent();
@@ -120,7 +120,7 @@ void main() {
     await start();
     await read();
 
-    expect(tts.spoken, ['Merhaba dünya']);
+    expect(tts.spoken, ['Metin: Merhaba dünya']);
     expect(logs.where((l) => l.startsWith('[EXPIRY]')), [
       predicate<String>(
         (l) => l.startsWith('[EXPIRY] sonuç=none sınıf=none süre='),
@@ -143,7 +143,7 @@ void main() {
     await read();
 
     expect(tts.spoken, [
-      'Deneme EXP 01.01.2020',
+      'Metin: Deneme EXP 01.01.2020',
       'Okunan tarih geçmiş görünüyor. Etiketi kontrol edin.',
     ]);
   });

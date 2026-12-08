@@ -8,7 +8,7 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/ports/background_ports.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/glasses_page.dart';
 
 import '../fakes/fakes.dart';
 
@@ -35,7 +35,7 @@ void main() {
           secretStoreProvider.overrideWithValue(InMemorySecretStore()),
           batteryOptimizationProvider.overrideWithValue(battery),
         ],
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(home: GlassesPage()),
       ),
     );
     await tester.pumpAndSettle();

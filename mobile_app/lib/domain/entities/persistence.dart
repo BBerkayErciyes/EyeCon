@@ -1,6 +1,9 @@
+import 'app_appearance.dart';
 import '../localization/app_language.dart';
 import 'model_profile.dart';
 import 'operating_mode.dart';
+
+export 'app_appearance.dart';
 
 /// `UserSettings` tablosunun tek satırı.
 class UserSettings {
@@ -39,9 +42,8 @@ class UserSettings {
   /// İlk açılış kurulumu tamamlandı mı (bir kez çalışır).
   final bool onboardingDone;
 
-  /// Yüksek karşıtlık: null = sistem ayarını izle (varsayılan: kapalı), true/false =
-  /// kullanıcı seçimi (sistem bayrağını ezer).
-  final bool? highContrast;
+  /// Screen appearance. Both choices are high contrast; dark is the default.
+  final AppAppearance appearance;
 
   /// Geliştirici modu (sürüm numarasına 7 dokunuşla açılır).
   final bool developerMode;
@@ -57,6 +59,17 @@ class UserSettings {
   /// Allergens the user wants warnings for: normalized Open Food Facts tags
   /// (`en:milk`). No screen yet.
   final List<String> allergenProfile;
+
+  /// Spoken announcements. Off: only SOS and a lost connection are spoken, and
+  /// what the user asks to hear.
+  final bool speechEnabled;
+
+  /// Vibration commands from the phone. The glasses' own obstacle reflex never
+  /// depends on it.
+  final bool vibrationEnabled;
+
+  /// Name of the chosen speech voice; null is the phone's default voice.
+  final String? ttsVoice;
 
   /// App and speech language.
   final AppLanguage language;
@@ -75,11 +88,14 @@ class UserSettings {
     this.capturePreset = CapturePreset.medium,
     this.modelVariant,
     this.onboardingDone = false,
-    this.highContrast,
+    this.appearance = AppAppearance.dark,
     this.developerMode = false,
     this.framePreviewEnabled = true,
     this.productLookupEnabled = false,
     this.allergenProfile = const [],
+    this.speechEnabled = true,
+    this.vibrationEnabled = true,
+    this.ttsVoice,
   });
 
   bool get hasVerifiedContact =>
@@ -101,11 +117,15 @@ class UserSettings {
     String? modelVariant,
     bool clearModelVariant = false,
     bool? onboardingDone,
-    bool? highContrast,
+    AppAppearance? appearance,
     bool? developerMode,
     bool? framePreviewEnabled,
     bool? productLookupEnabled,
     List<String>? allergenProfile,
+    bool? speechEnabled,
+    bool? vibrationEnabled,
+    String? ttsVoice,
+    bool clearTtsVoice = false,
   }) {
     return UserSettings(
       language: language ?? this.language,
@@ -125,11 +145,14 @@ class UserSettings {
           ? null
           : (modelVariant ?? this.modelVariant),
       onboardingDone: onboardingDone ?? this.onboardingDone,
-      highContrast: highContrast ?? this.highContrast,
+      appearance: appearance ?? this.appearance,
       developerMode: developerMode ?? this.developerMode,
       framePreviewEnabled: framePreviewEnabled ?? this.framePreviewEnabled,
       productLookupEnabled: productLookupEnabled ?? this.productLookupEnabled,
       allergenProfile: allergenProfile ?? this.allergenProfile,
+      speechEnabled: speechEnabled ?? this.speechEnabled,
+      vibrationEnabled: vibrationEnabled ?? this.vibrationEnabled,
+      ttsVoice: clearTtsVoice ? null : (ttsVoice ?? this.ttsVoice),
     );
   }
 
@@ -149,10 +172,13 @@ class UserSettings {
       other.capturePreset == capturePreset &&
       other.modelVariant == modelVariant &&
       other.onboardingDone == onboardingDone &&
-      other.highContrast == highContrast &&
+      other.appearance == appearance &&
       other.developerMode == developerMode &&
       other.framePreviewEnabled == framePreviewEnabled &&
       other.productLookupEnabled == productLookupEnabled &&
+      other.speechEnabled == speechEnabled &&
+      other.vibrationEnabled == vibrationEnabled &&
+      other.ttsVoice == ttsVoice &&
       other.allergenProfile.join(',') == allergenProfile.join(',');
 
   @override
@@ -170,10 +196,12 @@ class UserSettings {
     capturePreset,
     modelVariant,
     onboardingDone,
-    highContrast,
+    appearance,
     developerMode,
     framePreviewEnabled,
     productLookupEnabled,
+    speechEnabled,
+    Object.hash(vibrationEnabled, ttsVoice),
     Object.hashAll(allergenProfile),
   );
 }

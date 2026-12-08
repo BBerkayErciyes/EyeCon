@@ -74,7 +74,7 @@ void main() {
       expect(current().phase, TextReadingPhase.done);
       expect(current().text, 'Merhaba dünya');
       expect(reader.seen.single, [1]);
-      expect(tts.spoken, ['Merhaba dünya']);
+      expect(tts.spoken, ['Metin: Merhaba dünya']);
     },
   );
 
@@ -90,7 +90,7 @@ void main() {
     await pumpEventQueue();
 
     expect(tts.stopCount, 1);
-    expect(tts.spoken, ['Önde sandalye, 2 metre', 'Yazı']);
+    expect(tts.spoken, ['Önde sandalye, 2 metre', 'Metin: Yazı']);
   });
 
   test('metin yoksa "Metin bulunamadı." gösterilir ve okunur', () async {
@@ -125,8 +125,8 @@ void main() {
     await pumpEventQueue();
 
     expect(current().phase, TextReadingPhase.failed);
-    expect(current().message, 'Önce asistanı başlatın.');
-    expect(tts.spoken, ['Önce asistanı başlatın.']);
+    expect(current().message, "Önce Başlat'a basın.");
+    expect(tts.spoken, ["Önce Başlat'a basın."]);
     expect(reader.calls, 0);
   });
 
@@ -138,7 +138,7 @@ void main() {
     await pumpEventQueue();
 
     expect(current().phase, TextReadingPhase.failed);
-    expect(current().message, 'Kamera karesi alınamadı.');
+    expect(current().message, 'Görüntü alınamadı. Tekrar deneyin.');
   });
 
   test('OCR hatası "Metin okunamadı." olarak bildirilir', () async {
@@ -178,7 +178,7 @@ void main() {
     await controller().readText();
     await pumpEventQueue();
 
-    expect(tts.spoken, ['Yazı', 'Yazı']);
+    expect(tts.spoken, ['Metin: Yazı', 'Metin: Yazı']);
   });
 
   group('okuma sırasında engel anonsları', () {
@@ -224,7 +224,7 @@ void main() {
       tts.finishCurrent();
       await pumpEventQueue();
 
-      expect(tts.spoken, ['meşgul', 'Yazı']);
+      expect(tts.spoken, ['meşgul', 'Metin: Yazı']);
     });
 
     test('normal engel mesajı okumayı kesmez; Danger keser', () async {
@@ -256,7 +256,7 @@ void main() {
       await pumpEventQueue();
 
       expect(tts.stopCount, 1);
-      expect(tts.spoken.first, 'Uzun bir yazı');
+      expect(tts.spoken.first, 'Metin: Uzun bir yazı');
       expect(logs.any((l) => l.contains('KESİLDİ')), isTrue);
     });
 
@@ -301,7 +301,7 @@ void main() {
 
       expect(text, contains('[OCR] başladı'));
       expect(text, contains('ham=13 temiz=13'));
-      expect(text, contains('kuyruğa alındı (13 karakter)'));
+      expect(text, contains('kuyruğa alındı (20 karakter)'));
       expect(text, contains('konuşma başladı'));
       expect(text, contains('konuşuldu=true kesildi=false'));
     });
@@ -320,7 +320,7 @@ void main() {
       expect(barcodes.calls, 1);
       expect(reader.calls, 1);
       expect(current().kind, RecognitionKind.text);
-      expect(tts.spoken.single, 'Yazı');
+      expect(tts.spoken.single, 'Metin: Yazı');
     });
 
     test(

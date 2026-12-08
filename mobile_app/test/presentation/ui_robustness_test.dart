@@ -23,6 +23,12 @@ import 'package:mobile_app/presentation/pages/allergen_profile_page.dart';
 import 'package:mobile_app/presentation/pages/diagnostics_page.dart';
 import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
+import 'package:mobile_app/presentation/pages/settings/appearance_page.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
+import 'package:mobile_app/presentation/pages/settings/glasses_page.dart';
+import 'package:mobile_app/presentation/pages/settings/help_page.dart';
+import 'package:mobile_app/presentation/pages/settings/product_page.dart';
+import 'package:mobile_app/presentation/pages/settings/sound_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 import 'package:mobile_app/presentation/widgets/sos_status_card.dart';
 
@@ -76,13 +82,7 @@ List<Override> _overrides(
 ];
 
 Map<String, ThemeData> _themes() {
-  final themes = AppThemes.resolve(null);
-
-  return {
-    'light': themes.light,
-    'dark': themes.dark,
-    'high-contrast': themes.highContrastLight,
-  };
+  return {'dark': AppThemes.dark, 'light': AppThemes.light};
 }
 
 Future<void> _pump(
@@ -174,38 +174,59 @@ void main() {
     failure: SosFailure.noContact,
   );
 
-  final screens = <String, ({Widget page, AppEnvironment env, List<String> keys})>{
-    'home (device)': (
-      page: const HomePage(),
-      env: AppEnvironment.device,
-      // UI-01 (prompt 51): in the device environment 'Metin Oku' is hidden;
-      // every action starts from the glasses.
-      keys: ['Başlat', 'Tüm işlemler gözlükten başlar'],
-    ),
-    'settings': (
-      page: const SettingsPage(),
-      env: AppEnvironment.device,
-      // UI-05 (prompt 51): the glasses section now comes before the emergency
-      // contact. The helper only scrolls downwards and the list is lazy, so the
-      // keys follow screen order and start with an already built header.
-      keys: [
-        'Ses ve titreşim',
-        'Gözlüğü kaydet',
-        'Bağlantıyı dene',
-        'Kaydet ve onayla',
-      ],
-    ),
-    'allergen page': (
-      page: const AllergenProfilePage(),
-      env: AppEnvironment.mock,
-      keys: ['süt', 'sülfit (kükürt dioksit)'],
-    ),
-    'developer screen': (
-      page: const DiagnosticsPage(),
-      env: AppEnvironment.mock,
-      keys: ['Kopyala', 'Sayaçları sıfırla', 'Geliştirici modu'],
-    ),
-  };
+  final screens =
+      <String, ({Widget page, AppEnvironment env, List<String> keys})>{
+        'home (device)': (
+          page: const HomePage(),
+          env: AppEnvironment.device,
+          keys: ['Başlat', 'Son sonucu tekrar oku'],
+        ),
+        'settings': (
+          page: const SettingsPage(),
+          env: AppEnvironment.device,
+          keys: ['Ses ve titreşim', 'Yardım'],
+        ),
+        'settings: sound': (
+          page: const SoundPage(),
+          env: AppEnvironment.device,
+          keys: ['Örnek dinle', 'Tehlikeyi dene'],
+        ),
+        'settings: appearance': (
+          page: const AppearancePage(),
+          env: AppEnvironment.device,
+          keys: ['Koyu', 'English'],
+        ),
+        'settings: glasses': (
+          page: const GlassesPage(),
+          env: AppEnvironment.device,
+          keys: ['Bağlantıyı dene', 'Gözlüğü kaydet', 'Doğru'],
+        ),
+        'settings: contact': (
+          page: const ContactPage(),
+          env: AppEnvironment.device,
+          keys: ['Kaydet ve onayla'],
+        ),
+        'settings: product': (
+          page: const ProductPage(),
+          env: AppEnvironment.device,
+          keys: ['Alerjenlerim'],
+        ),
+        'settings: help': (
+          page: const HelpPage(),
+          env: AppEnvironment.device,
+          keys: ['Sesli tanıtımı dinle', 'Kurulumu yeniden başlat'],
+        ),
+        'allergen page': (
+          page: const AllergenProfilePage(),
+          env: AppEnvironment.mock,
+          keys: ['süt', 'sülfit (kükürt dioksit)'],
+        ),
+        'developer screen': (
+          page: const DiagnosticsPage(),
+          env: AppEnvironment.mock,
+          keys: ['Kopyala', 'Sayaçları sıfırla', 'Geliştirici modu'],
+        ),
+      };
 
   for (final MapEntry(key: name, value: s) in screens.entries) {
     group(name, () {
@@ -325,8 +346,8 @@ void main() {
           await tester.tap(find.text('Başlat'));
           await tester.pumpAndSettle();
           await openTab(tester, 'Metin ve barkod'); // Prompt 55: moved tab
-          await _expectReachable(tester, ['Metin Oku']);
-          await tester.tap(find.text('Metin Oku'));
+          await _expectReachable(tester, ['Metin oku']);
+          await tester.tap(find.text('Metin oku').hitTestable());
 
           for (var i = 0; i < 6; i++) {
             await tester.pump(const Duration(milliseconds: 50));

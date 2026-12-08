@@ -16,8 +16,7 @@ import 'package:mobile_app/presentation/pages/home_page.dart';
 
 import '../fakes/fakes.dart';
 
-/// UI-01: in the device environment every action starts from the glasses, so
-/// the manual read/search sections are hidden; phone/mock keep them.
+/// UI-01 in the phone/mock shell.
 void main() {
   Future<void> pumpHome(
     WidgetTester tester,
@@ -56,26 +55,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('device: note shown, manual sections hidden, session kept', (
-    tester,
-  ) async {
-    await pumpHome(tester, AppEnvironment.device);
-
-    expect(find.text('Tüm işlemler gözlükten başlar'), findsOneWidget);
-    expect(find.text('Metin Oku'), findsNothing);
-    expect(find.text('Eşya Bul'), findsNothing);
-    expect(find.text('Başlat'), findsOneWidget, reason: 'session control');
-    expect(find.text('Son etkinlikler'), findsOneWidget);
-  });
-
   for (final env in [AppEnvironment.phone, AppEnvironment.mock]) {
-    testWidgets('${env.name}: no glasses note; the read action is on its tab', (
+    testWidgets('${env.name}: the read action is also on its tab', (
       tester,
     ) async {
       await pumpHome(tester, env, home: const AppShell());
 
-      expect(find.text('Tüm işlemler gözlükten başlar'), findsNothing);
-      expect(find.text('Metin Oku'), findsNothing, reason: 'not on Home');
+      expect(find.text('Metin oku'), findsOneWidget);
       expect(find.text('Başlat'), findsOneWidget);
 
       await tester.tap(
@@ -86,7 +72,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Metin Oku'), findsOneWidget);
+      expect(find.text('Metin oku').hitTestable(), findsOneWidget);
     });
   }
 
@@ -99,11 +85,11 @@ void main() {
     );
     expect(
       relativeTimeText(now, now.subtract(const Duration(minutes: 2))),
-      '2 dk önce',
+      '2 dakika önce',
     );
     expect(
       relativeTimeText(now, now.subtract(const Duration(hours: 3))),
-      '3 sa önce',
+      '3 saat önce',
     );
     expect(
       relativeTimeText(now, now.subtract(const Duration(days: 2))),

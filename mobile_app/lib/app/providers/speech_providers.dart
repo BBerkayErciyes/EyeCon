@@ -10,6 +10,8 @@ import '../../application/speech/speech_activity.dart';
 import '../../domain/services/obstacle_announcement_policy.dart';
 import '../app_environment.dart';
 import '../../data/speech/flutter_tts_engine.dart';
+import '../../domain/entities/haptic_command.dart';
+import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/tts_port.dart';
 import 'device_providers.dart';
 import 'phone_providers.dart';
@@ -57,7 +59,10 @@ final readingProgressProvider = Provider<double>(
 );
 
 final announcementQueueProvider = Provider<AnnouncementQueue>((ref) {
-  final queue = AnnouncementQueue(tts: ref.watch(ttsProvider));
+  final queue = AnnouncementQueue(
+    tts: ref.watch(ttsProvider),
+    speechEnabled: () => ref.read(userSettingsControllerProvider).speechEnabled,
+  );
 
   ref.onDispose(queue.dispose);
 
@@ -69,6 +74,39 @@ final announcementHoldProvider = Provider<AnnouncementHold>(
   (ref) => AnnouncementHold(),
 );
 
+/// Plays one vibration the user asked for ("Uyarıyı dene"), even with vibration
+/// off: on the glasses when they are connected, otherwise on the phone. False
+/// when it could not be played.
+final Provider<Future<bool> Function(HapticCommand)> tryHapticProvider =
+    Provider<Future<bool> Function(HapticCommand)>(
+      (ref) => (command) async {
+        final onGlasses =
+            ref.read(appEnvironmentProvider) == AppEnvironment.device &&
+            ref.read(deviceConnectionProvider).state ==
+                DeviceConnectionState.connected;
+
+        try {
+          await ScaledHapticPort(
+            onGlasses
+                ? ref.read(hapticProvider)
+                : ref.read(phoneHapticAdapterProvider),
+            () => ref.read(userSettingsControllerProvider).hapticIntensity,
+          ).send(command);
+
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+    );
+
+/// Voices the phone has for the app language.
+final ttsVoicesProvider = FutureProvider.autoDispose<List<String>>((ref) {
+  ref.watch(userSettingsControllerProvider.select((s) => s.language));
+
+  return ref.watch(ttsProvider).voices();
+});
+
 /// Başlatma (`start()`) uygulama açılışındaki kontrolcünün işidir.
 final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
   final reporter = ObstacleReporter(
@@ -76,6 +114,7 @@ final obstacleReporterProvider = Provider<ObstacleReporter>((ref) {
     haptic: ScaledHapticPort(
       ref.watch(hapticProvider),
       () => ref.read(userSettingsControllerProvider).hapticIntensity,
+      enabled: () => ref.read(userSettingsControllerProvider).vibrationEnabled,
     ),
     logger: ref.watch(eventLoggerProvider),
     debugLog: kDebugMode ? debugPrint : null,
