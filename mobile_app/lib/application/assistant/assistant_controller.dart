@@ -71,6 +71,9 @@ class AssistantController extends Notifier<AssistantState> {
     onFirstSentence: _announcer.markTold,
   );
 
+  /// The link was lost since it last connected in this run.
+  bool _linkDropped = false;
+
   /// Senaryo bittiğinde son anonsun bitmesi için beklenecek en uzun süre.
   static const Duration _drainTimeout = Duration(seconds: 5);
 
@@ -203,6 +206,7 @@ class AssistantController extends Notifier<AssistantState> {
       );
       _logLifecycle('basladi');
 
+      _linkDropped = false;
       _watchFirstConnection(connection);
 
       _say(
@@ -218,8 +222,8 @@ class AssistantController extends Notifier<AssistantState> {
       state = AssistantState(
         phase: AssistantPhase.failed,
         errorMessage: tr(
-          'Asistan başlatılamadı: $error',
-          'The assistant could not start: $error',
+          'EyeCon başlatılamadı: $error',
+          'EyeCon could not start: $error',
         ),
       );
     }
@@ -395,10 +399,10 @@ class AssistantController extends Notifier<AssistantState> {
 
     return waitingForGlasses
         ? tr(
-            'Asistan başlatıldı. Gözlüğe bağlanılıyor.',
-            'Assistant started. Connecting to the glasses.',
+            'EyeCon başlatıldı. Gözlüğe bağlanılıyor.',
+            'EyeCon started. Connecting to the glasses.',
           )
-        : tr('Asistan hazır.', 'Assistant ready.');
+        : tr('EyeCon hazır.', 'EyeCon is ready.');
   }
 
   /// Device environment only: the glasses must reach `connected` in time.
@@ -434,13 +438,16 @@ class AssistantController extends Notifier<AssistantState> {
     switch (connection) {
       case DeviceConnectionState.connected:
         final announce = _announcer.onConnected();
+        final reconnected = _linkDropped;
+
+        _linkDropped = false;
 
         logger.log(EventType.connect);
 
         if (announce) {
           _say(
             'system:connected',
-            kGlassesConnectedText,
+            reconnected ? kGlassesReconnectedText : kGlassesConnectedText,
             AnnouncementPriority.high,
             interruptible: true,
           );
@@ -456,12 +463,13 @@ class AssistantController extends Notifier<AssistantState> {
           _announcer.rewatch();
         }
 
+        _linkDropped = true;
         logger.log(EventType.disconnect, severity: EventSeverity.warning);
 
         if (_announcer.onDropped() == DropVerdict.normal) {
           _say(
             'system:disconnected',
-            tr('Gözlük bağlantısı koptu.', 'Glasses disconnected.'),
+            kGlassesLostText,
             AnnouncementPriority.critical,
           );
         }
@@ -502,6 +510,14 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
+  /// Spoken even with the announcements turned off.
+  static const _linkLostKeys = {
+    'system:disconnected',
+    'system:network_failed',
+    'system:unreachable',
+    'system:unstable',
+  };
+
   void _say(
     String key,
     String text,
@@ -518,6 +534,7 @@ class AssistantController extends Notifier<AssistantState> {
             text: text,
             priority: priority,
             interruptible: interruptible,
+            always: _linkLostKeys.contains(key),
           ),
         );
   }

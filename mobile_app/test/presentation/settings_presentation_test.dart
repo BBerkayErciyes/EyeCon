@@ -9,6 +9,9 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/presentation/pages/settings/appearance_page.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
+import 'package:mobile_app/presentation/pages/settings/sound_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 
 import '../fakes/fakes.dart';
@@ -19,7 +22,7 @@ void main() {
 
   setUp(() => repository = InMemorySettingsRepository());
 
-  Future<void> pumpSettings(WidgetTester tester) async {
+  Future<void> pumpSettings(WidgetTester tester, Widget page) async {
     tester.view.physicalSize = const Size(360, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -37,24 +40,25 @@ void main() {
           ),
           secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: SettingsPage()),
+        child: MaterialApp(home: page),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('kaydırıcı: ad ve değer tek durak, "yüzde" diye okunur', (
+  testWidgets('kaydırıcı: ad ve değer tek durak, birimiyle okunur', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
 
-    await pumpSettings(tester);
+    await pumpSettings(tester, const SoundPage());
 
     for (final name in ['Konuşma hızı', 'Ses düzeyi', 'Titreşim şiddeti']) {
       final node = find.semantics.byPredicate((n) {
         final d = n.getSemanticsData();
 
-        return d.label == name && d.value.startsWith('yüzde');
+        return d.label == name &&
+            (d.value.startsWith('yüzde') || d.value == '1,3 kat');
       });
 
       expect(node, findsOneWidget, reason: name);
@@ -66,7 +70,7 @@ void main() {
         .single
         .getSemanticsData();
 
-    expect(rate.value, 'yüzde 65');
+    expect(rate.value, '1,3 kat');
     expect(rate.hasAction(SemanticsAction.increase), isTrue);
     expect(rate.hasAction(SemanticsAction.decrease), isTrue);
 
@@ -85,7 +89,7 @@ void main() {
         emergencyVerifiedAt: DateTime(2026, 1, 1),
       ),
     );
-    await pumpSettings(tester);
+    await pumpSettings(tester, const ContactPage());
 
     expect(find.text('Onaylandı: Ayşe, +905551112233'), findsOneWidget);
 
@@ -102,48 +106,22 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('bölümler başlık; Acil durum ve Gözlük açıklamasıyla tek durak', (
+  testWidgets('ekran okuyucu durak sayısı: başlık, uyarı, altı satır', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
 
-    await pumpSettings(tester);
+    await pumpSettings(tester, const SettingsPage());
 
-    final headers = find.semantics
-        .byPredicate((n) => n.getSemanticsData().flagsCollection.isHeader)
-        .evaluate()
-        .map((n) => n.getSemanticsData().label)
-        .toList();
-
-    for (final title in [
-      'Çalışma modu',
-      'Ses ve titreşim',
-      'Acil durum kişisi',
-      'Gözlük',
-    ]) {
-      expect(headers.any((l) => l.startsWith(title)), isTrue, reason: title);
-    }
+    expect(screenReaderStops(tester).length, lessThanOrEqualTo(9));
 
     handle.dispose();
   });
 
-  testWidgets('ekran okuyucu durak sayısı sınırı', (tester) async {
-    final handle = tester.ensureSemantics();
-
-    await pumpSettings(tester);
-
-    // Ölçüm: önce 29, sonra 20, şimdi 22. Ürün bilgisi bölümü +2 durak ekledi
-    // (anahtar+açıklama tek durak, Alerjenlerim, Open Food Facts atfı); sınır 24.
-    // Dil satırı +1 durak (tek satır; seçenekler ayrı pencerede); sınır 25.
-    expect(screenReaderStops(tester).length, lessThanOrEqualTo(25));
-
-    handle.dispose();
-  });
-
-  group('yüksek karşıtlık anahtarı', _highContrastGroup);
+  group('görünüm seçimi', _appearanceGroup);
 }
 
-void _highContrastGroup() {
+void _appearanceGroup() {
   late InMemorySettingsRepository repository;
 
   setUp(() => repository = InMemorySettingsRepository());
@@ -170,45 +148,43 @@ void _highContrastGroup() {
           ),
           secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(home: AppearancePage()),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  bool switchOn(WidgetTester tester) => tester
-      .widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Yüksek karşıtlık'),
-      )
-      .value;
+  bool selected(WidgetTester tester, String label) {
+    final group = tester.widget<RadioGroup<AppAppearance>>(
+      find.byType(RadioGroup<AppAppearance>),
+    );
+    final value = label == 'Koyu' ? AppAppearance.dark : AppAppearance.light;
 
-  testWidgets('Görünüm: varsayılan kapalı; açınca kaydedilir', (tester) async {
+    return group.groupValue == value;
+  }
+
+  testWidgets('Görünüm: varsayılan Koyu; Açık seçilince kaydedilir', (
+    tester,
+  ) async {
     await pump(tester);
 
     expect(find.text('Görünüm'), findsOneWidget);
-    expect(switchOn(tester), isFalse);
+    expect(find.text('Yüksek karşıtlık'), findsNothing);
+    expect(selected(tester, 'Koyu'), isTrue);
+    expect(selected(tester, 'Açık'), isFalse);
 
-    await tester.tap(find.text('Yüksek karşıtlık'));
+    await tester.tap(find.text('Açık'));
     await tester.pumpAndSettle();
 
-    expect(switchOn(tester), isTrue);
-    expect((await repository.load()).highContrast, isTrue);
+    expect(selected(tester, 'Açık'), isTrue);
+    expect((await repository.load()).appearance, AppAppearance.light);
   });
 
-  testWidgets('sistem bayrağı açıksa anahtar açık görünür', (tester) async {
-    await pump(tester, systemHighContrast: true);
-
-    expect(switchOn(tester), isTrue);
-  });
-
-  testWidgets('kullanıcı kapatınca seçim kaydedilir (sistemi ezer)', (
+  testWidgets('sistem yüksek karşıtlık bayrağı seçimi değiştirmez', (
     tester,
   ) async {
     await pump(tester, systemHighContrast: true);
-    await tester.tap(find.text('Yüksek karşıtlık'));
-    await tester.pumpAndSettle();
 
-    expect(switchOn(tester), isFalse);
-    expect((await repository.load()).highContrast, isFalse);
+    expect(selected(tester, 'Koyu'), isTrue);
   });
 }

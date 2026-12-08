@@ -41,8 +41,14 @@ abstract class TtsPort {
   /// Kullanıcı ayarları: `rate` motorun hız değeri (Android'de 0.5 normal),
   /// `volume` 0..1. Sonraki konuşmalara uygulanır. Desteklemeyen motorlarda
   /// etkisizdir.
+  ///
+  /// `voice` one of [voices], null for the phone's default voice.
   Future<void> configure({
     required double rate,
     required double volume,
+    String? voice,
   }) async {}
+
+  /// Names of the installed voices for the app language, usable offline.
+  Future<List<String>> voices() async => const [];
 }

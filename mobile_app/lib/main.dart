@@ -35,10 +35,11 @@ Future<void> main() async {
 
 void _registerFontLicenses() {
   LicenseRegistry.addLicense(() async* {
-    for (final family in ['Inter', 'PlayfairDisplay']) {
-      yield LicenseEntryWithLineBreaks([
-        family,
-      ], await rootBundle.loadString('assets/fonts/OFL-$family.txt'));
-    }
+    yield LicenseEntryWithLineBreaks(
+      ['Atkinson Hyperlegible Next'],
+      await rootBundle.loadString(
+        'assets/fonts/OFL-AtkinsonHyperlegibleNext.txt',
+      ),
+    );
   });
 }

@@ -350,32 +350,16 @@ void main() {
     });
   });
 
-  test('hints are passed on: blurry frames give "blurry"', () {
-    fakeAsync((async) {
-      final rig = _Rig();
+  test('blurry or plain frames give no aiming hint', () {
+    for (final quality in [_blurry, _good]) {
+      fakeAsync((async) {
+        final rig = _Rig();
 
-      _finish(
-        async,
-        _session(
-          rig,
-          async,
-          _Quality([_blurry]),
-          budget: const Duration(seconds: 2),
-        ),
-      );
+        _finish(async, _session(rig, async, _Quality([quality])));
 
-      expect(rig.hints.first, ScanHint.blurry);
-    });
-  });
-
-  test('general hints arrive on the fake clock (6 s and 10 s)', () {
-    fakeAsync((async) {
-      final rig = _Rig();
-
-      _finish(async, _session(rig, async, _Quality([_good])));
-
-      expect(rig.hints, [ScanHint.turn, ScanHint.backSide]);
-    });
+        expect(rig.hints, isEmpty);
+      });
+    }
   });
 
   test('a barcode ends the session before any hint is spoken', () {
@@ -491,13 +475,13 @@ void main() {
     fakeAsync((async) {
       final rig = _Rig()..hitOn = 12;
 
-      _finish(async, _session(rig, async, _Quality([_blurry, _blurry, _good])));
+      _finish(async, _session(rig, async, _Quality([_dark, _dark, _good])));
 
       expect(rig.log, isNotEmpty);
       expect(rig.log.every((l) => l.startsWith('[SCAN] oturum=1')), isTrue);
       expect(rig.log.any((l) => l.contains(_secret)), isFalse);
       expect(rig.log.any((l) => l.contains('ean13')), isFalse);
-      expect(rig.log.any((l) => l.contains('ipucu=bulanik')), isTrue);
+      expect(rig.log.any((l) => l.contains('ipucu=karanlik')), isTrue);
       expect(rig.log.last, contains('sonuc=bulundu'));
       expect(rig.log.last, contains('kare=12'));
       expect(rig.log.first, contains('bulaniklik='));

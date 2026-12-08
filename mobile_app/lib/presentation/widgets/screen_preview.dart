@@ -7,6 +7,7 @@ import '../../application/activity/recent_activity_controller.dart';
 import '../../application/sos/sos_controller.dart';
 import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/entities/product_info.dart';
 import '../pages/object_recognition_page.dart';
 import '../pages/sos_page.dart';
 import '../pages/text_barcode_page.dart';
@@ -40,10 +41,15 @@ final RecognitionRecord _sampleObjects = RecognitionRecord(
   at: _sampleTime,
   kind: RecognitionKind.object,
   trigger: RecognitionTrigger.buttonSingle,
-  summary: tr('Görüntüde: sandalye.', 'In view: chair.'),
+  summary: tr('Solda sandalye, 1,5 metre.', 'Chair on the left, 1.5 meters.'),
   payload: {
-    'detections': [
-      {'class': 'chair', 'confidence': 0.92},
+    'objects': [
+      {
+        'class': 'chair',
+        'confidence': 0.92,
+        'direction': 'left',
+        'distanceMm': 1500,
+      },
     ],
   },
   tofLeftMm: 1500,
@@ -75,6 +81,7 @@ List<Override> objectsPreviewOverrides() => [
     () => _PreviewActivity(ActivityState(lastResult: _sampleObjects)),
   ),
   recognitionBusyProvider.overrideWith((ref) => const Stream<bool>.empty()),
+  recognitionFailureProvider.overrideWithValue(null),
 ];
 
 List<Override> textPreviewOverrides(
@@ -95,6 +102,8 @@ TextReadingState get sampleTextReading => TextReadingState(
     'Milk chocolate. Ingredients: sugar, milk powder, cocoa.',
   ),
   kind: RecognitionKind.text,
+  trigger: RecognitionTrigger.buttonDouble,
+  at: DateTime.now(),
 );
 
 /// Pushes [page] in a nested provider scope with [overrides], under a
@@ -178,10 +187,17 @@ class ScreenPreviewSection extends StatelessWidget {
             context,
             const TextBarcodePage(),
             _text(
-              const TextReadingState(
+              TextReadingState(
                 phase: TextReadingPhase.done,
-                text: '0000000000000',
+                text: tr('Barkod: 0000000000000', 'Barcode: 0000000000000'),
                 kind: RecognitionKind.barcode,
+                product: ProductFound(
+                  barcode: '0000000000000',
+                  name: tr('Örnek çikolata', 'Sample chocolate'),
+                  allergenTags: const ['en:milk'],
+                ),
+                trigger: RecognitionTrigger.buttonDouble,
+                at: DateTime.now(),
               ),
               RecognitionKind.barcode,
             ),

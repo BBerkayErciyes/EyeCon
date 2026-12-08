@@ -1,6 +1,7 @@
 package com.example.mobile_app
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -18,6 +20,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     /** İzin istek kodu -> bekleyen Flutter sonucu. */
     private val pending = mutableMapOf<Int, MethodChannel.Result>()
+
+    /** Açık konuşma penceresinin bekleyen Flutter sonucu. */
+    private var voiceResult: MethodChannel.Result? = null
 
     private var networkEvents: EventChannel.EventSink? = null
     private var networkJoiner: NetworkJoiner? = null
@@ -120,6 +125,17 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(messenger, VOICE_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "listen" -> listen(
+                    call.argument<String>("language"),
+                    call.argument<String>("prompt"),
+                    result,
+                )
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, BACKGROUND_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {
@@ -162,6 +178,52 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * Telefonun kendi konuşma penceresini açar (mikrofon izni gerekmez). Sonuç: tahmin
+     * listesi; boş = kullanıcı kapattı; null = konuşma hizmeti yok ya da çalışmadı.
+     */
+    private fun listen(language: String?, prompt: String?, result: MethodChannel.Result) {
+        voiceResult?.success(emptyList<String>())
+        voiceResult = result
+
+        try {
+            startActivityForResult(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                    )
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5),
+                VOICE_REQUEST,
+            )
+        } catch (e: Exception) {
+            // Ör. ActivityNotFoundException: telefonda konuşma hizmeti yok.
+            voiceResult = null
+            result.success(null)
+        }
+    }
+
+    @Deprecated("FlutterActivity still reports results this way")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode != VOICE_REQUEST) return
+
+        val heard: List<String>? = when (resultCode) {
+            Activity.RESULT_OK ->
+                data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) ?: listOf("")
+            Activity.RESULT_CANCELED -> emptyList()
+            // Konuşma var ama anlaşılmadı: komut değil.
+            RecognizerIntent.RESULT_NO_MATCH -> listOf("")
+            else -> null
+        }
+
+        voiceResult?.success(heard)
+        voiceResult = null
     }
 
     override fun onDestroy() {
@@ -293,9 +355,11 @@ class MainActivity : FlutterActivity() {
         private const val BACKGROUND_CHANNEL = "eyecon/background"
         private const val NETWORK_CHANNEL = "eyecon/network"
         private const val PRODUCT_HTTP_CHANNEL = "eyecon/product_lookup_http"
+        private const val VOICE_CHANNEL = "eyecon/voice"
         private const val NETWORK_EVENTS_CHANNEL = "eyecon/network_events"
         private const val PERMISSION_PREFS = "eyecon_permissions"
         private const val CALL_PERMISSION_REQUEST = 4711
         private const val NOTIFICATION_PERMISSION_REQUEST = 4712
+        private const val VOICE_REQUEST = 4713
     }
 }

@@ -7,7 +7,7 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
 
 import '../fakes/fakes.dart';
 
@@ -39,7 +39,7 @@ void main() {
           ),
           secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(home: ContactPage()),
       ),
     );
     await tester.pumpAndSettle();

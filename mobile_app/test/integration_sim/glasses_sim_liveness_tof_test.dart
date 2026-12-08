@@ -215,7 +215,12 @@ void main() {
           container.read(assistantControllerProvider).connection,
           DeviceConnectionState.listening,
         );
-        expect(tts.spoken, contains('Gözlük bağlantısı koptu.'));
+        expect(
+          tts.spoken,
+          contains(
+            'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+          ),
+        );
 
         // Still silent: the reconnect attempt is neither accepted nor refused.
         await waitUntil(
@@ -248,10 +253,17 @@ void main() {
         );
         expect(
           tts.spoken,
-          containsAllInOrder(['Gözlük bağlantısı koptu.', 'Gözlük bağlandı.']),
+          containsAllInOrder([
+            'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+            'Gözlük yeniden bağlandı.',
+          ]),
         );
         expect(
-          tts.spoken.where((t) => t == 'Gözlük bağlantısı koptu.'),
+          tts.spoken.where(
+            (t) =>
+                t ==
+                'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+          ),
           hasLength(1),
         );
       },

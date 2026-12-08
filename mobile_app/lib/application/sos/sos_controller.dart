@@ -254,9 +254,8 @@ class SosController {
     if (!settings.hasVerifiedContact) {
       _say(
         tr(
-          'SOS alındı ama onaylanmış acil durum kişisi yok. '
-              'Ayarlardan kişi ekleyin.',
-          'SOS received but there is no confirmed emergency contact. Add a contact in Settings.',
+          'SOS. Arama yapılamadı: kayıtlı acil kişi yok.',
+          'SOS. The call was not made: no emergency contact is saved.',
         ),
       );
       _log(SosOutcome.failed, event, reason: 'no_verified_contact');
@@ -271,8 +270,18 @@ class SosController {
       return SosOutcome.failed;
     }
 
+    final name = settings.emergencyName.trim();
+
     _say(
-      tr('Acil durum araması başlatılıyor.', 'Starting the emergency call.'),
+      name.isEmpty
+          ? tr(
+              'SOS. Acil kişi aranıyor.',
+              'SOS. Calling the emergency contact.',
+            )
+          : tr(
+              'SOS. Acil kişi aranıyor: $name.',
+              'SOS. Calling the emergency contact: $name.',
+            ),
     );
     _publish(
       SosStatus(
@@ -307,11 +316,13 @@ class SosController {
         _say(
           noPermission
               ? tr(
-                  'Arama izni yok; acil durum araması yapılamadı. '
-                      'Telefon iznini ayarlardan verin.',
-                  'No permission to call; the emergency call was not made. Grant the phone permission in settings.',
+                  'SOS. Arama yapılamadı: arama izni yok.',
+                  'SOS. The call was not made: no permission to call.',
                 )
-              : tr('Arama başlatılamadı.', 'The call could not be started.'),
+              : tr(
+                  'SOS. Arama başlatılamadı.',
+                  'SOS. The call could not be started.',
+                ),
         );
     }
 
@@ -383,6 +394,7 @@ class SosController {
         key: _keys.next('sos'),
         text: text,
         priority: AnnouncementPriority.critical,
+        always: true,
       ),
     );
   }

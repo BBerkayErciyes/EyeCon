@@ -113,7 +113,7 @@ void main() {
     expect(current().hasIssues, isFalse);
   });
 
-  test('TTS hazırsa: çalışır, sorun yok, "Asistan hazır." okunur', () async {
+  test('TTS hazırsa: çalışır, sorun yok, "EyeCon hazır." okunur', () async {
     await controller().start();
     await pumpEventQueue();
 
@@ -121,7 +121,7 @@ void main() {
     expect(current().issues, isEmpty);
     expect(current().connection, DeviceConnectionState.connected);
     expect(source.startCount, 1);
-    expect(tts.spoken, ['Asistan hazır.']);
+    expect(tts.spoken, ['EyeCon hazır.']);
   });
 
   test(
@@ -232,7 +232,7 @@ void main() {
       source.finish();
       await pumpEventQueue();
 
-      // "Asistan hazır." hâlâ okunuyor: son anonsun bitmesi beklenir.
+      // "EyeCon hazır." hâlâ okunuyor: son anonsun bitmesi beklenir.
       expect(current().phase, AssistantPhase.running);
 
       tts.finishCurrent();
@@ -335,14 +335,14 @@ void main() {
   });
 
   test(
-    'ilk engel uyarısı "Asistan hazır." cümlesini bekletmez, onu keser',
+    'ilk engel uyarısı "EyeCon hazır." cümlesini bekletmez, onu keser',
     () async {
       detector.autoResult = [detectionAt('chair', 0.05, 0.4)];
 
       await controller().start();
       await pumpEventQueue();
 
-      expect(tts.spoken, ['Asistan hazır.']);
+      expect(tts.spoken, ['EyeCon hazır.']);
 
       // info seviyesi 2/3 onay kuralından geçmek için iki kare gerekir.
       for (final sequence in [1, 2]) {
@@ -353,7 +353,7 @@ void main() {
       }
 
       expect(tts.stopCount, 1);
-      expect(tts.spoken, ['Asistan hazır.', 'Solda sandalye, 1,5 metre']);
+      expect(tts.spoken, ['EyeCon hazır.', 'Solda sandalye, 1,5 metre']);
     },
   );
 
@@ -373,7 +373,10 @@ void main() {
       await pumpEventQueue();
 
       expect(current().connection, DeviceConnectionState.listening);
-      expect(tts.spoken, ['Asistan hazır.', 'Gözlük bağlantısı koptu.']);
+      expect(tts.spoken, [
+        'EyeCon hazır.',
+        'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+      ]);
     },
   );
 
@@ -430,7 +433,14 @@ void main() {
         connection.emit(DeviceConnectionState.listening);
         await pumpEventQueue();
 
-        expect(tts.spoken, isNot(contains('Gözlük bağlantısı koptu.')));
+        expect(
+          tts.spoken,
+          isNot(
+            contains(
+              'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+            ),
+          ),
+        );
         expect(
           log.entries.where((e) => e.severity == EventSeverity.warning),
           isEmpty,

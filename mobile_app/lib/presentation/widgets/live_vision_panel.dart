@@ -53,16 +53,16 @@ class LiveVisionPanel extends ConsumerWidget {
                           'Opening the camera…',
                         ),
                         AssistantPhase.running => tr(
-                          'Kamera hazırlanıyor… Görüntü gelmezse asistanı durdurup yeniden başlatın.',
-                          'Getting the camera ready… If no image appears, stop and restart the assistant.',
+                          'Kamera hazırlanıyor… Görüntü gelmezse durdurup yeniden başlatın.',
+                          'Getting the camera ready… If no image appears, stop and start again.',
                         ),
                         AssistantPhase.failed => tr(
-                          'Kamera açılamadı. Asistanı yeniden başlatmayı deneyin.',
-                          'The camera could not open. Try restarting the assistant.',
+                          'Kamera açılamadı. Yeniden başlatmayı deneyin.',
+                          'The camera could not open. Try starting again.',
                         ),
                         _ => tr(
-                          'Kamera kapalı. Görüntü için asistanı başlatın.',
-                          'Camera off. Start the assistant to see the image.',
+                          'Kamera kapalı. Görüntü için Başlat\'a basın.',
+                          'Camera off. Press Start to see the image.',
                         ),
                       });
                     }
@@ -151,8 +151,8 @@ class _Placeholder extends StatelessWidget {
   }
 }
 
-/// Sunshine yellow on the always-black camera panel.
-const Color _viewfinderColor = EyeConColors.sunshine;
+/// Sky blue on the always-black camera panel.
+const Color _viewfinderColor = EyeConColors.sky;
 
 /// Four corner brackets, like a camera viewfinder.
 class _ViewfinderPainter extends CustomPainter {

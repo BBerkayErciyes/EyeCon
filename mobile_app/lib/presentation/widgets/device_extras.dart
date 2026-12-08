@@ -134,7 +134,7 @@ class _ConnectionRetryButtonState extends ConsumerState<ConnectionRetryButton> {
           onPressed: _busy ? null : _retry,
           icon: const Icon(Icons.refresh),
           label: Text(label),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(72)),
         ),
       ),
     );

@@ -33,7 +33,7 @@ void main() {
   test('mock speech is deterministic and safe', () async {
     expect(
       productSpeech(await port.lookup(MockProductInfoPort.emptyAllergens)),
-      'Sade Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
+      'Ürün: Sade Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
     );
   });
 

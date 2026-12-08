@@ -27,6 +27,13 @@ String get kGlassesUnstableText =>
 String get kGlassesConnectedText =>
     tr('Gözlük bağlandı.', 'Glasses connected.');
 
+String get kGlassesReconnectedText =>
+    tr('Gözlük yeniden bağlandı.', 'Glasses reconnected.');
+String get kGlassesLostText => tr(
+  'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+  'Glasses disconnected. The obstacle vibration of the glasses keeps working.',
+);
+
 /// What to do with a drop of an established connection.
 enum DropVerdict {
   /// Speak the usual "Gözlük bağlantısı koptu.".

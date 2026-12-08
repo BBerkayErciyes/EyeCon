@@ -70,6 +70,25 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setSpeechRate(double rate) =>
       _update((s) => s.copyWith(ttsRate: rate.clamp(minRate, maxRate)));
 
+  /// Turning speech off also cuts what is being said.
+  Future<void> setSpeechEnabled(bool on) async {
+    final saved = await _update((s) => s.copyWith(speechEnabled: on));
+
+    if (saved && !on) {
+      ref.read(announcementQueueProvider).stopWhere((a) => !a.always);
+    }
+  }
+
+  Future<void> setVibrationEnabled(bool on) =>
+      _update((s) => s.copyWith(vibrationEnabled: on));
+
+  /// Null is the phone's default voice.
+  Future<void> setVoice(String? voice) => _update(
+    (s) => voice == null
+        ? s.copyWith(clearTtsVoice: true)
+        : s.copyWith(ttsVoice: voice),
+  );
+
   Future<void> setVolume(double volume) =>
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
 
@@ -92,9 +111,9 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setCapturePreset(CapturePreset preset) =>
       _update((s) => s.copyWith(capturePreset: preset));
 
-  /// Kullanıcının seçimi; sistem yüksek karşıtlık bayrağını ezer.
-  Future<void> setHighContrast(bool on) =>
-      _update((s) => s.copyWith(highContrast: on));
+  /// Dark or light screen; the choice is stored and kept across restarts.
+  Future<void> setAppearance(AppAppearance appearance) =>
+      _update((s) => s.copyWith(appearance: appearance));
 
   Future<void> setDeveloperMode(bool on) =>
       _update((s) => s.copyWith(developerMode: on));
@@ -162,6 +181,7 @@ class UserSettingsController extends Notifier<UserSettings> {
               'This is a sample of the speech speed and volume.',
             ),
             priority: AnnouncementPriority.high,
+            always: true,
           ),
         );
   }
@@ -218,7 +238,11 @@ class UserSettingsController extends Notifier<UserSettings> {
     try {
       await ref
           .read(ttsProvider)
-          .configure(rate: settings.ttsRate, volume: settings.ttsVolume);
+          .configure(
+            rate: settings.ttsRate,
+            volume: settings.ttsVolume,
+            voice: settings.ttsVoice,
+          );
     } catch (_) {
       // Ses ayarı uygulanamazsa uyarılar yine mevcut ayarla okunur.
     }

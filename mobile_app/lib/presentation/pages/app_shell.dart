@@ -107,8 +107,12 @@ class ShellBar extends StatelessWidget {
       shape: Border(top: BorderSide(color: scheme.outlineVariant)),
       child: SafeArea(
         top: false,
+        // The bar is the one place that does not grow with the system text
+        // size (as on iOS tab bars): its labels already start at 18 sp bold,
+        // larger than the old 12 sp at 1.3x, and at 3x five labels would
+        // cover half of a small screen. Screen readers read the full label.
         child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
+          maxScaleFactor: 1.0,
           child: Semantics(
             container: true,
             explicitChildNodes: true,

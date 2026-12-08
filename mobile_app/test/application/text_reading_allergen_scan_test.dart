@@ -99,7 +99,7 @@ void main() {
     await read();
 
     expect(tts.spoken, [
-      'İÇİNDEKİLER: şeker, SÜT tozu',
+      'Metin: İÇİNDEKİLER: şeker, SÜT tozu',
       'Metinde şu alerjenlerle ilgili sözcükler geçiyor: süt. '
           'Okuma hatası olabilir; etiketi kontrol edin.',
     ]);
@@ -126,7 +126,7 @@ void main() {
       await start(profile: ['en:milk']);
       await read();
 
-      expect(tts.spoken, ['Açılış saati 09.00']);
+      expect(tts.spoken, ['Metin: Açılış saati 09.00']);
     },
   );
 
@@ -135,7 +135,7 @@ void main() {
     await start();
     await read();
 
-    expect(tts.spoken, ['İçindekiler: süt, buğday']);
+    expect(tts.spoken, ['Metin: İçindekiler: süt, buğday']);
   });
 
   test('read text and the allergen list are not logged', () async {

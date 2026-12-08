@@ -115,7 +115,12 @@ void main() {
         h.connection.emit(DeviceConnectionState.listening);
         async.flushMicrotasks();
 
-        expect(h.tts.spoken, contains('Gözlük bağlantısı koptu.'));
+        expect(
+          h.tts.spoken,
+          contains(
+            'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+          ),
+        );
 
         // The watch is not armed again by a drop.
         async.elapse(const Duration(minutes: 1));
@@ -186,8 +191,8 @@ void main() {
     }
   });
 
-  group('B) "Asistan hazır." gözlük bağlantısına göre', () {
-    const notConnected = 'Asistan başlatıldı. Gözlüğe bağlanılıyor.';
+  group('B) "EyeCon hazır." gözlük bağlantısına göre', () {
+    const notConnected = 'EyeCon başlatıldı. Gözlüğe bağlanılıyor.';
 
     Future<_Harness> started(
       AppEnvironment environment,
@@ -208,7 +213,7 @@ void main() {
       );
 
       expect(h.tts.spoken.first, notConnected);
-      expect(h.tts.spoken, isNot(contains('Asistan hazır.')));
+      expect(h.tts.spoken, isNot(contains('EyeCon hazır.')));
     });
 
     test('device + ağa katılınamadı: bağlanılmadı cümlesi', () async {
@@ -220,13 +225,13 @@ void main() {
       expect(h.tts.spoken.first, notConnected);
     });
 
-    test('device + bağlı: düz "Asistan hazır."', () async {
+    test('device + bağlı: düz "EyeCon hazır."', () async {
       final h = await started(
         AppEnvironment.device,
         DeviceConnectionState.connected,
       );
 
-      expect(h.tts.spoken.first, 'Asistan hazır.');
+      expect(h.tts.spoken.first, 'EyeCon hazır.');
     });
 
     for (final environment in [AppEnvironment.phone, AppEnvironment.mock]) {
@@ -235,14 +240,15 @@ void main() {
         () async {
           final h = await started(environment, DeviceConnectionState.listening);
 
-          expect(h.tts.spoken.first, 'Asistan hazır.');
+          expect(h.tts.spoken.first, 'EyeCon hazır.');
         },
       );
     }
   });
 
   group('C) bağlan/kop sınırlayıcı', () {
-    const dropped = 'Gözlük bağlantısı koptu.';
+    const dropped =
+        'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.';
     const connected = 'Gözlük bağlandı.';
 
     void run(void Function(_Harness h, FakeAsync async) body) {
@@ -277,7 +283,7 @@ void main() {
         reconnect(h, async);
 
         expect(h.count(dropped), 1);
-        expect(h.count(connected), 1);
+        expect(h.count(kGlassesReconnectedText), 1);
         expect(h.count(kGlassesUnstableText), 0);
       });
     });
@@ -291,7 +297,7 @@ void main() {
         }
 
         expect(h.count(dropped), 3);
-        expect(h.count(connected), 3);
+        expect(h.count(kGlassesReconnectedText), 3);
         expect(h.count(kGlassesUnstableText), 0);
       });
     });
@@ -318,7 +324,7 @@ void main() {
 
         expect(h.count(kGlassesUnstableText), 1);
         expect(h.count(dropped), 3);
-        expect(h.count(connected), 3);
+        expect(h.count(kGlassesReconnectedText), 3);
       });
     });
 

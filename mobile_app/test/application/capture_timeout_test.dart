@@ -59,7 +59,7 @@ void main() {
         async.elapse(const Duration(milliseconds: 200));
         async.flushMicrotasks();
 
-        expect(tts.spoken, ['Kamera karesi alınamadı.']);
+        expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
         expect(controller.isBusy, isFalse);
       });
     });
@@ -72,7 +72,7 @@ void main() {
         frames.controller.add(frameAt(1, DateTime(2026)));
         async.flushMicrotasks();
 
-        expect(tts.spoken, ['Görüntüde: insan.']);
+        expect(tts.spoken, ['Solda insan.']);
       });
     });
 
@@ -83,7 +83,7 @@ void main() {
         async.elapse(kAppCaptureTimeout + const Duration(milliseconds: 100));
         async.flushMicrotasks();
 
-        expect(tts.spoken, ['Kamera karesi alınamadı.']);
+        expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
       });
     });
     test(
@@ -100,7 +100,7 @@ void main() {
           tts.finishCurrent();
           async.flushMicrotasks();
 
-          expect(tts.spoken, ['Kamera karesi alınamadı.']);
+          expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
           expect(
             detector.seenBytes,
             isEmpty,
@@ -126,7 +126,7 @@ void main() {
 
         expect(controller.isBusy, isFalse);
         expect(tts.spoken, hasLength(2));
-        expect(tts.spoken.last, startsWith('Görüntüde'));
+        expect(tts.spoken.last, 'Solda insan.');
       });
     });
   });
@@ -183,9 +183,9 @@ void main() {
           async.flushMicrotasks();
 
           expect(current().phase, TextReadingPhase.failed);
-          expect(current().message, 'Kamera karesi alınamadı.');
+          expect(current().message, 'Görüntü alınamadı. Tekrar deneyin.');
           expect(current().isBusy, isFalse);
-          expect(tts.spoken, ['Kamera karesi alınamadı.']);
+          expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
         });
       },
     );
@@ -201,7 +201,7 @@ void main() {
         async.flushMicrotasks();
 
         expect(reader.calls, 0, reason: 'late frame not read');
-        expect(tts.spoken, ['Kamera karesi alınamadı.']);
+        expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
         expect(current().phase, TextReadingPhase.failed);
       });
     });

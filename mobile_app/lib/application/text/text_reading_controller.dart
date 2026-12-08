@@ -82,12 +82,30 @@ class TextReadingState {
   /// Product lookup outcome for a scanned barcode (null: lookup off or pending).
   final ProductInfoResult? product;
 
+  /// The product lookup is still running.
+  final bool lookupPending;
+
+  /// Sentences spoken after the text (allergen words, expiry date).
+  final List<String> notes;
+
+  /// What "Tekrar oku" says; null when there is nothing to repeat.
+  final String? speech;
+
+  /// How and when the reading was started.
+  final RecognitionTrigger? trigger;
+  final DateTime? at;
+
   const TextReadingState({
     this.phase = TextReadingPhase.idle,
     this.text = '',
     this.message,
     this.kind,
     this.product,
+    this.lookupPending = false,
+    this.notes = const [],
+    this.speech,
+    this.trigger,
+    this.at,
   });
 
   bool get isBusy =>
@@ -138,6 +156,10 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   ScanSession? _activeScan;
 
+  /// Changes with every reading and every stop: an older reading that is still
+  /// working sees it and stays silent.
+  int _run = 0;
+
   @override
   TextReadingState build() {
     // Leaving for good (container closed): a running scan stops cleanly.
@@ -149,6 +171,33 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Stops a running guided scan (the user left the screen or gave up). The
   /// reading ends quietly: nothing is spoken and the hold is released.
   void cancelScan() => _activeScan?.cancel();
+
+  static bool _isReading(Announcement a) =>
+      a.key.startsWith('ocr:') || a.key.startsWith('scan');
+
+  /// "Okumayı durdur": ends a running scan and silences the reading. A result
+  /// already shown stays on screen; warnings from the glasses go on.
+  void stopReading() {
+    _run++;
+    _activeScan?.cancel();
+    ref.read(announcementQueueProvider).stopWhere(_isReading);
+  }
+
+  /// "Tekrar oku". Counts as a reading, so "Okumayı durdur" ends it too.
+  void repeat(String speech) {
+    ref
+        .read(announcementQueueProvider)
+        .enqueue(
+          Announcement(
+            key: AnnouncementKeyFactory.shared.next('ocr'),
+            text: tr('Tekrar: $speech', 'Repeat: $speech'),
+            priority: AnnouncementPriority.high,
+            exclusive: true,
+            source: 'tekrar',
+            always: true,
+          ),
+        );
+  }
 
   void _log(String message) {
     try {
@@ -162,6 +211,9 @@ class TextReadingController extends Notifier<TextReadingState> {
     RecognitionTrigger trigger = RecognitionTrigger.ui,
   }) async {
     if (state.isBusy) return;
+
+    final run = ++_run;
+    bool stopped() => run != _run;
 
     state = const TextReadingState(phase: TextReadingPhase.capturing);
 
@@ -274,28 +326,56 @@ class TextReadingController extends Notifier<TextReadingState> {
         ),
       );
 
+      if (stopped()) {
+        state = const TextReadingState();
+        release();
+
+        return;
+      }
+
       final barcode = hit;
+      final at = DateTime.now();
 
       if (barcode != null) {
         final spoken = _barcodeSpeech(barcode);
-
-        state = TextReadingState(
-          phase: TextReadingPhase.done,
-          text: '${_barcodeLabel(barcode)}: ${barcode.value}',
-          kind: RecognitionKind.barcode,
-        );
         final lookup = ref.read(productLookupControllerProvider);
         final doLookup =
             lookup.isActive &&
             barcode.format != 'qrCode' &&
             _productBarcode.hasMatch(barcode.value);
 
+        state = TextReadingState(
+          phase: TextReadingPhase.done,
+          text: '${_barcodeLabel(barcode)}: ${barcode.value}',
+          kind: RecognitionKind.barcode,
+          lookupPending: doLookup,
+          speech: spoken,
+          trigger: trigger,
+          at: at,
+        );
+
+        void record(String summary) => _record(
+          trigger,
+          frame,
+          barcode.value,
+          kind: RecognitionKind.barcode,
+          summary: summary,
+          payload: {'value': barcode.value, 'format': barcode.format},
+        );
+
         if (doLookup) {
           // Quick acknowledgement now; the lookup result follows as ONE announcement.
           _speakThenRelease(
             lookupPendingSpeech,
             release,
-            followUp: () => _lookupAndShow(lookup, barcode),
+            followUp: () async {
+              final speech = await _lookupAndShow(lookup, barcode);
+
+              // With a product, that is the result to repeat, not the number.
+              record(speech ?? spoken);
+
+              return speech;
+            },
             followUpSource: 'urun',
           );
         } else {
@@ -315,15 +395,8 @@ class TextReadingController extends Notifier<TextReadingState> {
 
           _speakThenRelease('$spoken$offNote', release, source: 'barkod');
           _logEvent(barcode, 'disabled');
+          record(spoken);
         }
-        _record(
-          trigger,
-          frame,
-          barcode.value,
-          kind: RecognitionKind.barcode,
-          summary: spoken,
-          payload: {'value': barcode.value, 'format': barcode.format},
-        );
         return;
       }
 
@@ -335,6 +408,13 @@ class TextReadingController extends Notifier<TextReadingState> {
         'ham=${raw.length} temiz=${text.length}',
       );
 
+      if (stopped()) {
+        state = const TextReadingState();
+        release();
+
+        return;
+      }
+
       if (text.isEmpty) {
         state = TextReadingState(
           phase: TextReadingPhase.done,
@@ -344,11 +424,6 @@ class TextReadingController extends Notifier<TextReadingState> {
         return;
       }
 
-      state = TextReadingState(
-        phase: TextReadingPhase.done,
-        text: text,
-        kind: RecognitionKind.text,
-      );
       // Barcode-less text never carries product data, so the offline ingredient
       // scan is the only allergen hint here (no double announcement with a
       // product lookup, which only exists on the barcode path). The text and the
@@ -362,8 +437,18 @@ class TextReadingController extends Notifier<TextReadingState> {
       // the allergen note); it never cuts or replaces the reading.
       final expiry = _expiryNote(text);
 
+      state = TextReadingState(
+        phase: TextReadingPhase.done,
+        text: text,
+        kind: RecognitionKind.text,
+        notes: [?note, ?expiry],
+        speech: [_forSpeech(text), ?note, ?expiry].join(' '),
+        trigger: trigger,
+        at: at,
+      );
+
       _speakThenRelease(
-        _forSpeech(text),
+        tr('Metin: ${_forSpeech(text)}', 'Text: ${_forSpeech(text)}'),
         release,
         source: 'ocr',
         followUp: note == null ? null : () async => note,
@@ -372,6 +457,13 @@ class TextReadingController extends Notifier<TextReadingState> {
       );
       _record(trigger, frame, text);
     } catch (error) {
+      if (stopped()) {
+        state = const TextReadingState();
+        release();
+
+        return;
+      }
+
       final message = _messageFor(error);
 
       _log('HATA $error');
@@ -577,10 +669,13 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   String _messageFor(Object error) {
     if (error is TimeoutException) {
-      return tr('Kamera karesi alınamadı.', 'Could not get a camera frame.');
+      return tr(
+        'Görüntü alınamadı. Tekrar deneyin.',
+        'Could not get an image. Try again.',
+      );
     }
     if (error is StateError) {
-      return tr('Önce asistanı başlatın.', 'Start the assistant first.');
+      return tr("Önce Başlat'a basın.", 'Press Start first.');
     }
 
     return tr('Metin okunamadı.', 'Could not read the text.');
@@ -611,6 +706,21 @@ class TextReadingController extends Notifier<TextReadingState> {
   ) async {
     final shown = state;
 
+    // Only update the card if no newer reading replaced this one.
+    void show(ProductInfoResult? product, String? speech) {
+      if (!identical(state, shown)) return;
+
+      state = TextReadingState(
+        phase: TextReadingPhase.done,
+        text: shown.text,
+        kind: RecognitionKind.barcode,
+        product: product,
+        speech: speech ?? shown.speech,
+        trigger: shown.trigger,
+        at: shown.at,
+      );
+    }
+
     try {
       final outcome = await lookup
           .resolve(barcode.value)
@@ -618,6 +728,7 @@ class TextReadingController extends Notifier<TextReadingState> {
 
       if (outcome == null) {
         _logEvent(barcode, 'disabled');
+        show(null, null);
 
         return null;
       }
@@ -627,25 +738,25 @@ class TextReadingController extends Notifier<TextReadingState> {
       productLookupObserver?.call(kind);
       _logEvent(barcode, kind.name);
 
-      // Only update the card if no newer reading replaced this one.
-      if (identical(state, shown)) {
-        state = TextReadingState(
-          phase: TextReadingPhase.done,
-          text: shown.text,
-          kind: RecognitionKind.barcode,
-          product: outcome.result,
-        );
-      }
+      show(outcome.result, outcome.speech);
 
       return outcome.speech;
     } on TimeoutException {
       productLookupObserver?.call(ProductLookupOutcome.timeout);
       _logEvent(barcode, ProductLookupOutcome.timeout.name);
+      show(
+        const ProductLookupFailure(ProductLookupFailureReason.timeout),
+        lookupTimeoutSpeech,
+      );
 
       return lookupTimeoutSpeech;
     } catch (_) {
       productLookupObserver?.call(ProductLookupOutcome.otherFailure);
       _logEvent(barcode, ProductLookupOutcome.otherFailure.name);
+      show(
+        const ProductLookupFailure(ProductLookupFailureReason.badResponse),
+        lookupTimeoutSpeech,
+      );
 
       return lookupTimeoutSpeech;
     }
@@ -703,6 +814,7 @@ class TextReadingController extends Notifier<TextReadingState> {
     final key = AnnouncementKeyFactory.shared.next('ocr');
     var spoken = false;
     var interrupted = false;
+    final run = _run;
 
     final started = queue.started.listen((event) {
       if (event.announcement.key != key) return;
@@ -734,7 +846,7 @@ class TextReadingController extends Notifier<TextReadingState> {
         if (followUp != null) {
           final more = await followUp();
 
-          if (more != null) {
+          if (more != null && run == _run) {
             queue.enqueue(
               Announcement(
                 key: AnnouncementKeyFactory.shared.next('ocr'),
@@ -748,6 +860,8 @@ class TextReadingController extends Notifier<TextReadingState> {
         }
 
         for (final extra in extraNotes) {
+          if (run != _run) break;
+
           queue.enqueue(
             Announcement(
               key: AnnouncementKeyFactory.shared.next('ocr'),

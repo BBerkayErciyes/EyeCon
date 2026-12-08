@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,7 +30,7 @@ class _EyeConAppState extends ConsumerState<EyeConApp> {
   @override
   Widget build(BuildContext context) {
     final themes = AppThemes.resolve(
-      ref.watch(userSettingsControllerProvider.select((s) => s.highContrast)),
+      ref.watch(userSettingsControllerProvider.select((s) => s.appearance)),
     );
 
     final language = ref.watch(
@@ -57,19 +58,31 @@ class _EyeConAppState extends ConsumerState<EyeConApp> {
     return MaterialApp(
       title: 'EyeCon',
       navigatorKey: _navigatorKey,
-      builder: (context, child) => NavigationHost(
-        navigatorKey: _navigatorKey,
-        child: child ?? const SizedBox.shrink(),
+      // Status-bar icons for screens without an AppBar (Home, SOS).
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value:
+            (Theme.of(context).brightness == Brightness.dark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
+                .copyWith(statusBarColor: Colors.transparent),
+        child: NavigationHost(
+          navigatorKey: _navigatorKey,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       // TalkBack reads the labels with this locale.
       locale: Locale(language.name),
       supportedLocales: eyeconSupportedLocales,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
-      theme: themes.light,
-      darkTheme: themes.dark,
-      highContrastTheme: themes.highContrastLight,
-      highContrastDarkTheme: themes.highContrastDark,
+      // One theme at a time, chosen by the user (dark by default). Both are
+      // already high contrast, so the system high-contrast flag changes
+      // nothing and the user's choice is never overridden.
+      theme: themes.theme,
+      darkTheme: themes.theme,
+      highContrastTheme: themes.theme,
+      highContrastDarkTheme: themes.theme,
+      themeMode: themes.mode,
       home: const AppGate(),
     );
   }

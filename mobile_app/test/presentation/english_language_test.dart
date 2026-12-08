@@ -129,7 +129,7 @@ void main() {
 
       expect(
         relativeTimeText(now, now.subtract(const Duration(minutes: 2))),
-        '2 min ago',
+        '2 minutes ago',
       );
     });
   });
@@ -224,9 +224,7 @@ void main() {
     },
   );
 
-  testWidgets('Settings: the language row opens a dialog and switches', (
-    tester,
-  ) async {
+  testWidgets('Settings: Görünüm ve dil switches the language', (tester) async {
     final settings = await pumpShell(tester, size: const Size(411, 891));
 
     await tester.tap(
@@ -236,8 +234,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dil / Language'));
+    await tester.tap(find.text('Görünüm ve dil'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('English'));
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
@@ -253,7 +252,7 @@ void main() {
 
       await pumpShell(tester, size: const Size(320, 568), scale: scale);
 
-      expect(find.text('Standing by'), findsOneWidget);
+      expect(find.text('Not ready'), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
       expect(tester.takeException(), isNull);

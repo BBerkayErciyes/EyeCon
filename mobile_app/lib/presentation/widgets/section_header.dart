@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 
-/// Card heading: an amber icon badge and the section title. The icon is
-/// decorative; screen readers get the title only.
+/// Card heading: an icon badge and the section title, announced as a
+/// heading. The icon is decorative; screen readers get the title only.
 class SectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -15,29 +15,29 @@ class SectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Row(
-      children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: scheme.onSecondaryContainer),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            title,
-            style: EyeConFonts.asHeading(
-              theme.textTheme.titleMedium?.copyWith(fontSize: 18),
+    return Semantics(
+      header: true,
+      child: Row(
+        children: [
+          ExcludeSemantics(
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: EyeConIconSize.list,
+                color: scheme.onSecondaryContainer,
+              ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Flexible(child: Text(title, style: theme.textTheme.titleLarge)),
+        ],
+      ),
     );
   }
 }

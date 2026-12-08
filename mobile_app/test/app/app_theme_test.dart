@@ -23,97 +23,64 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  group('yüksek karşıtlık renkleri (WCAG AA)', () {
-    for (final brightness in Brightness.values) {
-      final s = AppThemes.highContrastScheme(brightness);
-
-      // Metin: 4.5:1.
-      final textPairs = <String, (Color, Color)>{
-        'onSurface/surface': (s.onSurface, s.surface),
-        'onSurfaceVariant/surface': (s.onSurfaceVariant, s.surface),
-        'onSurface/surfaceContainerHighest': (
-          s.onSurface,
-          s.surfaceContainerHighest,
-        ),
-        'onPrimary/primary': (s.onPrimary, s.primary),
-        'onPrimaryContainer/primaryContainer': (
-          s.onPrimaryContainer,
-          s.primaryContainer,
-        ),
-        'onSecondary/secondary': (s.onSecondary, s.secondary),
-        'onSecondaryContainer/secondaryContainer': (
-          s.onSecondaryContainer,
-          s.secondaryContainer,
-        ),
-        'onTertiary/tertiary': (s.onTertiary, s.tertiary),
-        'onTertiaryContainer/tertiaryContainer': (
-          s.onTertiaryContainer,
-          s.tertiaryContainer,
-        ),
-        'onError/error': (s.onError, s.error),
-        'onErrorContainer/errorContainer': (
-          s.onErrorContainer,
-          s.errorContainer,
-        ),
-        // Renkli metin (bağlantı, hata) zemin üzerinde.
-        'primary/surface': (s.primary, s.surface),
-        'error/surface': (s.error, s.surface),
-      };
-
-      // Bileşen sınırları ve göstergeler: 3:1.
-      final componentPairs = <String, (Color, Color)>{
-        'outline/surface': (s.outline, s.surface),
-        'outlineVariant/surface': (s.outlineVariant, s.surface),
-        'primary/surface (düğme, anahtar)': (s.primary, s.surface),
-        'secondary/surface': (s.secondary, s.surface),
-        'outline/surfaceContainerHighest': (
-          s.outline,
-          s.surfaceContainerHighest,
-        ),
-      };
-
-      test('${brightness.name}: metin çiftleri >= 4.5:1', () {
-        textPairs.forEach((name, pair) {
-          expect(
-            contrast(pair.$1, pair.$2),
-            greaterThanOrEqualTo(4.5),
-            reason: '$name ${contrast(pair.$1, pair.$2).toStringAsFixed(2)}',
-          );
-        });
-      });
-
-      test('${brightness.name}: bileşen çiftleri >= 3:1', () {
-        componentPairs.forEach((name, pair) {
-          expect(
-            contrast(pair.$1, pair.$2),
-            greaterThanOrEqualTo(3.0),
-            reason: '$name ${contrast(pair.$1, pair.$2).toStringAsFixed(2)}',
-          );
-        });
-      });
-    }
-
-    test('hesaplayıcı bilinen değerlerle uyuşur', () {
-      expect(contrast(Colors.black, Colors.white), closeTo(21, 0.01));
-      expect(contrast(Colors.white, Colors.white), closeTo(1, 0.001));
-    });
+  test('hesaplayıcı bilinen değerlerle uyuşur', () {
+    expect(
+      contrast(const Color(0xFF000000), const Color(0xFFFFFFFF)),
+      closeTo(21, 0.01),
+    );
+    expect(
+      contrast(const Color(0xFFFFFFFF), const Color(0xFFFFFFFF)),
+      closeTo(1, 0.01),
+    );
   });
 
-  group('normal tema "Care" renkleri (WCAG AA)', () {
-    for (final brightness in Brightness.values) {
-      test('${brightness.name}: metin >= 4.5:1, bileşen >= 3:1', () {
-        final s = AppThemes.careScheme(brightness);
-        final textPairs = <String, (Color, Color)>{
-          'onSurface/surface': (s.onSurface, s.surface),
-          'onSurface/surfaceContainerLow': (s.onSurface, s.surfaceContainerLow),
-          'onSurface/surfaceContainerHighest': (
-            s.onSurface,
-            s.surfaceContainerHighest,
-          ),
-          'onSurfaceVariant/surfaceContainer': (
-            s.onSurfaceVariant,
-            s.surfaceContainer,
-          ),
+  // Both themes are high contrast: every text pair is at least 7:1 (WCAG
+  // AAA), every outline and icon at least 3:1 (UI step 3).
+  for (final brightness in Brightness.values) {
+    group('${brightness.name} tema', () {
+      final theme = AppThemes.build(brightness);
+      final s = theme.colorScheme;
+      final p = theme.extension<EyeConPalette>()!;
+
+      final surfaces = {
+        'surface': s.surface,
+        'surfaceContainerLow': s.surfaceContainerLow,
+        'surfaceContainerHigh': s.surfaceContainerHigh,
+        'surfaceContainerHighest': s.surfaceContainerHighest,
+      };
+
+      test('metin >= 7:1 (her yüzeyde)', () {
+        final textColors = {
+          'onSurface': s.onSurface,
+          'onSurfaceVariant': s.onSurfaceVariant,
+          'primary': s.primary,
+          'error': s.error,
+          'focus': p.focus,
+          'success': p.success,
+          'warning': p.warning,
+          'danger': p.danger,
+        };
+
+        for (final MapEntry(key: name, value: color) in textColors.entries) {
+          for (final MapEntry(key: bg, value: background) in surfaces.entries) {
+            // Highest is a fill for selected/disabled states only; status
+            // colours are not placed on it.
+            if (bg == 'surfaceContainerHighest' &&
+                !{'onSurface', 'onSurfaceVariant'}.contains(name)) {
+              continue;
+            }
+
+            expect(
+              contrast(color, background),
+              greaterThanOrEqualTo(7),
+              reason: '$name on $bg',
+            );
+          }
+        }
+      });
+
+      test('dolgu üstündeki metin >= 7:1', () {
+        final pairs = <String, (Color, Color)>{
           'onPrimary/primary': (s.onPrimary, s.primary),
           'onPrimaryContainer/primaryContainer': (
             s.onPrimaryContainer,
@@ -124,7 +91,6 @@ void main() {
             s.onSecondaryContainer,
             s.secondaryContainer,
           ),
-          'onTertiary/tertiary': (s.onTertiary, s.tertiary),
           'onTertiaryContainer/tertiaryContainer': (
             s.onTertiaryContainer,
             s.tertiaryContainer,
@@ -134,68 +100,69 @@ void main() {
             s.onErrorContainer,
             s.errorContainer,
           ),
-          'primary/surface': (s.primary, s.surface),
-          'error/surface': (s.error, s.surface),
-          'error/surfaceContainerLow': (s.error, s.surfaceContainerLow),
+          'onInverseSurface/inverseSurface': (
+            s.onInverseSurface,
+            s.inverseSurface,
+          ),
+          'onAction/action': (p.onAction, p.action),
+          'onSos/sos': (p.onSos, p.sos),
         };
 
-        textPairs.forEach((name, pair) {
-          expect(
-            contrast(pair.$1, pair.$2),
-            greaterThanOrEqualTo(4.5),
-            reason: '$name ${contrast(pair.$1, pair.$2).toStringAsFixed(2)}',
-          );
-        });
-
-        for (final background in [s.surface, s.surfaceContainerLow]) {
-          expect(contrast(s.outline, background), greaterThanOrEqualTo(3.0));
+        for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
+          expect(contrast(fg, bg), greaterThanOrEqualTo(7), reason: name);
         }
       });
-    }
-  });
 
-  test('marka renkleri: sarı üstünde metin ve SOS kırmızısı >= 4.5:1', () {
-    expect(
-      contrast(EyeConColors.onSunshine, EyeConColors.sunshine),
-      greaterThanOrEqualTo(4.5),
-    );
-    expect(
-      contrast(EyeConColors.onSos, EyeConColors.sos),
-      greaterThanOrEqualTo(4.5),
-    );
-    expect(EyeConColors.sos, const Color(0xFFFF0000));
-  });
+      test('kenarlık ve ikon >= 3:1', () {
+        final pairs = <String, (Color, Color)>{
+          'outline/surface': (s.outline, s.surface),
+          'outline/surfaceContainerLow': (s.outline, s.surfaceContainerLow),
+          'outlineVariant/surface': (s.outlineVariant, s.surface),
+          'actionBorder/surface': (p.actionBorder, s.surface),
+          'focus/surface': (p.focus, s.surface),
+          // The SOS panel is found by its outline in the dark theme.
+          'sosBorder/surface': (p.sosBorder, s.surface),
+        };
+
+        for (final MapEntry(key: name, value: (fg, bg)) in pairs.entries) {
+          expect(contrast(fg, bg), greaterThanOrEqualTo(3), reason: name);
+        }
+      });
+
+      test('yazı ailesi Atkinson Hyperlegible Next, en küçük 18 sp', () {
+        final styles = [
+          theme.textTheme.bodySmall,
+          theme.textTheme.labelSmall,
+          theme.textTheme.labelMedium,
+          theme.textTheme.bodyLarge,
+        ];
+
+        for (final style in styles) {
+          expect(style?.fontFamily, EyeConFonts.family);
+          expect(style?.fontSize, greaterThanOrEqualTo(18));
+        }
+        expect(theme.textTheme.bodyLarge?.fontWeight, FontWeight.w600);
+      });
+    });
+  }
 
   group('tema seçimi', () {
-    test('varsayılan (null): normal tema, sistem bayrağı yüksek karşıtlık', () {
-      final t = AppThemes.resolve(null);
-
+    test('koyu varsayılan', () {
+      expect(const UserSettings().appearance, AppAppearance.dark);
       expect(
-        t.light.colorScheme,
-        AppThemes.normalTheme(Brightness.light).colorScheme,
+        AppThemes.resolve(AppAppearance.dark).theme.brightness,
+        Brightness.dark,
       );
       expect(
-        t.highContrastLight.colorScheme,
-        AppThemes.highContrastScheme(Brightness.light),
+        AppThemes.resolve(AppAppearance.light).theme.brightness,
+        Brightness.light,
       );
     });
 
-    test('kullanıcı açtıysa her durumda yüksek karşıtlık', () {
-      final t = AppThemes.resolve(true);
-
-      expect(
-        t.light.colorScheme,
-        AppThemes.highContrastScheme(Brightness.light),
-      );
-      expect(t.dark.colorScheme, AppThemes.highContrastScheme(Brightness.dark));
-    });
-
-    test('kullanıcı kapattıysa sistem bayrağı açık olsa da normal', () {
-      final t = AppThemes.resolve(false);
-      final normal = AppThemes.normalTheme(Brightness.light).colorScheme;
-
-      expect(t.light.colorScheme, normal);
-      expect(t.highContrastLight.colorScheme, normal);
+    test('kayıtlı değer okunamazsa koyu', () {
+      expect(AppAppearance.parse(null), AppAppearance.dark);
+      expect(AppAppearance.parse('garbage'), AppAppearance.dark);
+      expect(AppAppearance.parse('light'), AppAppearance.light);
     });
   });
 
@@ -207,15 +174,19 @@ void main() {
     Future<ColorScheme> pump(
       WidgetTester tester, {
       required bool systemHighContrast,
-      bool? userChoice,
+      AppAppearance appearance = AppAppearance.dark,
+      Brightness platformBrightness = Brightness.light,
     }) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures(highContrast: systemHighContrast);
+      tester.platformDispatcher.platformBrightnessTestValue =
+          platformBrightness;
       addTearDown(
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-      await repository.save(UserSettings(highContrast: userChoice));
+      await repository.save(UserSettings(appearance: appearance));
 
       await tester.pumpWidget(
         ProviderScope(
@@ -239,36 +210,33 @@ void main() {
       return Theme.of(tester.element(find.byType(Scaffold))).colorScheme;
     }
 
-    testWidgets('varsayılan kapalı', (tester) async {
+    testWidgets('telefon açık temadayken bile varsayılan koyu', (tester) async {
       final scheme = await pump(tester, systemHighContrast: false);
 
-      expect(scheme.outline, isNot(const Color(0xFF000000)));
+      expect(scheme, AppThemes.dark.colorScheme);
     });
 
-    testWidgets('sistem bayrağı açıksa varsayılan açık', (tester) async {
-      final scheme = await pump(tester, systemHighContrast: true);
-
-      expect(scheme, AppThemes.highContrastScheme(scheme.brightness));
-    });
-
-    testWidgets('kullanıcı kapattıysa sistem bayrağını ezer', (tester) async {
-      final scheme = await pump(
-        tester,
-        systemHighContrast: true,
-        userChoice: false,
-      );
-
-      expect(scheme, isNot(AppThemes.highContrastScheme(scheme.brightness)));
-    });
-
-    testWidgets('kullanıcı açtıysa sistem kapalı olsa da açık', (tester) async {
+    testWidgets('kullanıcı açık seçtiyse açık', (tester) async {
       final scheme = await pump(
         tester,
         systemHighContrast: false,
-        userChoice: true,
+        appearance: AppAppearance.light,
+        platformBrightness: Brightness.dark,
       );
 
-      expect(scheme, AppThemes.highContrastScheme(scheme.brightness));
+      expect(scheme, AppThemes.light.colorScheme);
+    });
+
+    testWidgets('sistem yüksek karşıtlık bayrağı seçimi değiştirmez', (
+      tester,
+    ) async {
+      final scheme = await pump(
+        tester,
+        systemHighContrast: true,
+        appearance: AppAppearance.light,
+      );
+
+      expect(scheme, AppThemes.light.colorScheme);
     });
   });
 }

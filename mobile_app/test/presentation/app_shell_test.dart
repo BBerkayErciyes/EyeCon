@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/presentation/pages/object_recognition_page.dart';
+import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/sos_page.dart';
+import 'package:mobile_app/presentation/pages/text_barcode_page.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/navigation/navigation_coordinator.dart';
 import 'package:mobile_app/app/navigation/navigation_host.dart';
@@ -122,9 +126,6 @@ void main() {
   Finder barItem(String label) =>
       find.descendant(of: find.byType(ShellBar), matching: find.text(label));
 
-  Finder inBody(String text) =>
-      find.descendant(of: find.byType(AppBar), matching: find.text(text));
-
   for (final env in [AppEnvironment.phone, AppEnvironment.mock]) {
     testWidgets('$env: bottom bar with the five tabs, Ana ekran selected', (
       tester,
@@ -163,27 +164,27 @@ void main() {
     testWidgets('$env: every tab shows its own screen', (tester) async {
       await pump(tester, env);
 
-      expect(inBody('EyeCon'), findsOneWidget);
+      expect(find.text('EyeCon'), findsOneWidget);
 
       await tester.tap(barItem('Nesne tanıma'));
       await tester.pumpAndSettle();
-      expect(inBody('Nesne tanıma'), findsOneWidget);
+      expect(find.byType(ObjectRecognitionPage).hitTestable(), findsOneWidget);
 
       await tester.tap(barItem('Metin ve barkod'));
       await tester.pumpAndSettle();
-      expect(inBody('Metin ve barkod'), findsOneWidget);
+      expect(find.byType(TextBarcodePage).hitTestable(), findsOneWidget);
 
       await tester.tap(barItem('SOS'));
       await tester.pumpAndSettle();
-      expect(inBody('SOS etkin'), findsOneWidget);
+      expect(find.byType(SosPage), findsOneWidget);
 
       await tester.tap(barItem('Ayarlar'));
       await tester.pumpAndSettle();
-      expect(inBody('Ayarlar'), findsOneWidget);
+      expect(find.byType(SettingsPage).hitTestable(), findsOneWidget);
 
       await tester.tap(barItem('Ana ekran'));
       await tester.pumpAndSettle();
-      expect(inBody('EyeCon'), findsOneWidget);
+      expect(find.text('EyeCon'), findsOneWidget);
     });
 
     testWidgets('$env: no Settings icon in the Home app bar (one way in)', (
@@ -224,7 +225,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(shellTabProvider), ShellTab.text);
-      expect(inBody('Metin ve barkod'), findsOneWidget);
+      expect(find.byType(TextBarcodePage).hitTestable(), findsOneWidget);
       expect(find.byType(ShellBar), findsOneWidget, reason: 'no second page');
 
       // Work ends and the hold passes: the tab stays (no return to Home).
@@ -234,7 +235,7 @@ void main() {
 
       expect(container.read(navigationCoordinatorProvider), AppScreen.home);
       expect(container.read(shellTabProvider), ShellTab.text);
-      expect(inBody('Metin ve barkod'), findsOneWidget);
+      expect(find.byType(TextBarcodePage).hitTestable(), findsOneWidget);
     });
 
     testWidgets('$env: object event selects the objects tab', (tester) async {
@@ -246,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(shellTabProvider), ShellTab.objects);
-      expect(inBody('Nesne tanıma'), findsOneWidget);
+      expect(find.byType(ObjectRecognitionPage).hitTestable(), findsOneWidget);
       expect(find.byType(ShellBar), findsOneWidget);
     });
 
@@ -270,13 +271,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(navigationCoordinatorProvider), AppScreen.sos);
-      expect(find.textContaining('Gerçek Kişi'), findsOneWidget);
+      expect(find.textContaining('Acil kişi: Gerçek Kişi'), findsOneWidget);
       expect(find.text('ÖNİZLEME · gerçek arama yapılmaz'), findsNothing);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Gerçek Kişi'), findsOneWidget);
+      expect(find.textContaining('Acil kişi: Gerçek Kişi'), findsOneWidget);
 
       // The SOS ends; the tab the user was on is still there.
       sos.add(
@@ -286,8 +287,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Gerçek Kişi'), findsNothing);
-      expect(inBody('Metin ve barkod'), findsOneWidget);
+      expect(find.textContaining('Acil kişi: Gerçek Kişi'), findsNothing);
+      expect(find.byType(TextBarcodePage).hitTestable(), findsOneWidget);
     });
   }
 
@@ -297,9 +298,9 @@ void main() {
     await pump(tester, AppEnvironment.device);
 
     expect(find.byType(ShellBar), findsNothing);
-    expect(inBody('EyeCon'), findsOneWidget);
-    expect(find.byIcon(Icons.settings), findsOneWidget);
-    expect(find.text('Tüm işlemler gözlükten başlar'), findsOneWidget);
+    expect(find.text('EyeCon'), findsOneWidget);
+    expect(find.text('Yardım'), findsOneWidget);
+    expect(find.text('Ayarlar'), findsOneWidget);
   });
 
   testWidgets('device: text event pushes the screen (no tab, no bar)', (
@@ -314,13 +315,13 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(inBody('Metin ve barkod'), findsOneWidget);
+    expect(find.byType(TextBarcodePage).hitTestable(), findsOneWidget);
     expect(container.read(shellTabProvider), ShellTab.home);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(inBody('EyeCon'), findsOneWidget);
+    expect(find.text('EyeCon'), findsOneWidget);
   });
 
   testWidgets('device: real SOS opens full screen and closes by itself', (
@@ -333,6 +334,6 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
 
-    expect(inBody('SOS etkin'), findsOneWidget);
+    expect(find.byType(SosPage), findsOneWidget);
   });
 }

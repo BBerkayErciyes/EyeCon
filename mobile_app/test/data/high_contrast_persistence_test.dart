@@ -4,12 +4,14 @@ import 'package:mobile_app/data/db/sqlite_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+/// Screen appearance (dark / light) persistence. The file keeps its old name
+/// because it replaces the high-contrast switch it used to test.
 void main() {
   sqfliteFfiInit();
 
   final factory = databaseFactoryFfi;
 
-  test('yüksek karşıtlık: varsayılan null, seçim kalıcı', () async {
+  test('görünüm: varsayılan koyu, seçim kalıcı', () async {
     final db = await AppDatabase.open(
       factory: factory,
       path: inMemoryDatabasePath,
@@ -20,58 +22,61 @@ void main() {
     final repo = SqliteSettingsRepository(db);
 
     await repo.save(const UserSettings());
-    expect((await repo.load()).highContrast, isNull);
+    expect((await repo.load()).appearance, AppAppearance.dark);
 
-    await repo.save(const UserSettings(highContrast: true));
-    expect((await repo.load()).highContrast, isTrue);
+    await repo.save(const UserSettings(appearance: AppAppearance.light));
+    expect((await repo.load()).appearance, AppAppearance.light);
 
-    await repo.save(const UserSettings(highContrast: false));
-    expect((await repo.load()).highContrast, isFalse);
+    await repo.save(const UserSettings(appearance: AppAppearance.dark));
+    expect((await repo.load()).appearance, AppAppearance.dark);
   });
 
-  test('v4 -> v5: mevcut ayarlar korunur, yüksek karşıtlık null', () async {
+  test('v8 -> v9: mevcut ayarlar korunur, görünüm koyu', () async {
     final dir = await factory.getDatabasesPath();
-    final path = '$dir/hc_${DateTime.now().microsecondsSinceEpoch}.db';
+    final path = '$dir/appearance_${DateTime.now().microsecondsSinceEpoch}.db';
 
     addTearDown(() => factory.deleteDatabase(path));
 
-    final v4 = await AppDatabase.open(
+    final v8 = await AppDatabase.open(
       factory: factory,
       path: path,
-      migrations: schemaMigrations.take(4).toList(),
+      migrations: schemaMigrations.take(8).toList(),
       singleInstance: false,
     );
 
-    await v4.insert('UserSettings', {
+    await v8.insert('UserSettings', {
       'id': 1,
       'tts_rate': 0.9,
       'tts_volume': 1.0,
       'haptic_intensity': 100,
       'last_user_mode': 0,
       'emergency_name': 'Ayşe',
+      // An old high-contrast choice is ignored: both themes are high
+      // contrast now.
+      'high_contrast': 1,
       'updated_at': 0,
     });
-    await v4.close();
+    await v8.close();
 
-    final v5 = await AppDatabase.open(
+    final v9 = await AppDatabase.open(
       factory: factory,
       path: path,
       singleInstance: false,
     );
-    addTearDown(v5.close);
+    addTearDown(v9.close);
 
-    final loaded = await SqliteSettingsRepository(v5).load();
+    final loaded = await SqliteSettingsRepository(v9).load();
 
-    expect(await v5.getVersion(), 8);
+    expect(await v9.getVersion(), 10);
     expect(loaded.ttsRate, 0.9);
     expect(loaded.emergencyName, 'Ayşe');
-    expect(loaded.highContrast, isNull);
+    expect(loaded.appearance, AppAppearance.dark);
   });
 
-  test('copyWith: seçim korunur, eşitlik yüksek karşıtlığı içerir', () {
-    const base = UserSettings(highContrast: true);
+  test('copyWith: seçim korunur, eşitlik görünümü içerir', () {
+    const base = UserSettings(appearance: AppAppearance.light);
 
-    expect(base.copyWith(ttsRate: 0.5).highContrast, isTrue);
+    expect(base.copyWith(ttsRate: 0.5).appearance, AppAppearance.light);
     expect(base == const UserSettings(), isFalse);
   });
 }

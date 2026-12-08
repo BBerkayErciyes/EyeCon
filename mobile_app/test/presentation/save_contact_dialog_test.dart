@@ -8,7 +8,8 @@ import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/widgets/settings_parts.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
 
 import '../fakes/fakes.dart';
 
@@ -39,14 +40,17 @@ void main() {
           ),
           secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(home: ContactPage()),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.widgetWithText(TextField, 'Kişi adı'), 'Ayşe');
     await tester.enterText(
-      find.widgetWithText(TextField, 'Telefon numarası'),
+      find.widgetWithText(SettingsField, 'Kişi adı'),
+      'Ayşe',
+    );
+    await tester.enterText(
+      find.widgetWithText(SettingsField, 'Telefon numarası'),
       '+90 555 111 22 33',
     );
     await tester.tap(find.text('Kaydet ve onayla'));
