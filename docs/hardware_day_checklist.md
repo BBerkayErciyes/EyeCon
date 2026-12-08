@@ -58,7 +58,7 @@ Her adımın başındaki **S-numaraları**, o adıma geçmeden ürün yazılım�
 | 12 | **Bozuk mesajlar** (`malformed`) | Ürün yazılımı sahibi bilinmeyen tip `0x7f`, kısa TOF, kısa FRAME, boş mesaj göndersin | Bağlantı **açık kalır**, mesajlar yok sayılır; uygulama hata vermez | S18, S22 | [ ] | Kısa bilinen tip `protocolErrors` akışına gider; akışı dinleyen yok (`mock_plan.md` D6) Cevap bekliyor: `questions_for_firmware.md` #5 (aşırı büyük FRAME). |
 | 13 | **Tek istemci** | İkinci telefonla aynı gözlüğe bağlanmayı dene | Yeni bağlantı eskisinin yerine geçer | – | [ ] | |
 | 14 | **SOS** (`sos_no_ack`) | **GERÇEK ARAMA YAPMAYIN.** Bölüm 3'e bakın | Yalnızca acil kişi kayıtlı değilken ve ürün yazılımı sahibi izin verirse: SOS_EVENT, `SOS_ACK outcome=2`. Aynı olay (SOS_ACK'ten sonra 3 sn içinde gelen tekrarlar, kural D2) **ikinci arama başlatmaz** ve aynı `SOS_ACK` sonucunu yeniden alır; telefon tekrarı `attempt` numarasından anlamaz (S6). Kopma sonrası bekleyen SOS yeni HELLO_ACK'ten sonra `attempt=1`'den yeniden başlar (en çok 60 sn) (S6) | S6, S10, S12 | [ ] kısıtlı | Cevap bekliyor: `questions_for_firmware.md` #6 (SOS iptali). |
-| 15 | **SOS kartı** (deneme modunda, bölüm 8) | `EYECON_SOS_DRY_RUN=true`, gözlükte 5 sn basılı tut; ayrıca acil kişi silinmişken bir kez | Ana ekranın en üstünde "SOS" kartı: "SOS alındı" → "Deneme modu: aranmıyor" → "Deneme modu: arama yapılmadı" (gerçek aramada "Aranıyor" → "Arandı" ve "Acil kişi: <ad> (onaylandı)", "Yaklaşık 0:SS" sayacı); kişi yokken "Başarısız: onaylanmış acil kişi yok"; kart sonuçtan 60 sn sonra kalkar (sayaç 1:00'da durur); tekrar gelen SOS_EVENT kartı değiştirmez; TalkBack kartı ilk öğe olarak tek parça okur, kendiliğinden okumaz. **Doğrulanmadı** | S6 | [ ] | Geri sayım/iptal yok (open_questions #31) |
+| 15 | **SOS kartı** (deneme modunda, bölüm 8) | `EYECON_SOS_DRY_RUN=true`, gözlükte 3 sn basılı tut; ayrıca acil kişi silinmişken bir kez | Ana ekranın en üstünde "SOS" kartı: "SOS alındı" → "Deneme modu: aranmıyor" → "Deneme modu: arama yapılmadı" (gerçek aramada "Aranıyor" → "Arandı" ve "Acil kişi: <ad> (onaylandı)", "Yaklaşık 0:SS" sayacı); kişi yokken "Başarısız: onaylanmış acil kişi yok"; kart sonuçtan 60 sn sonra kalkar (sayaç 1:00'da durur); tekrar gelen SOS_EVENT kartı değiştirmez; TalkBack kartı ilk öğe olarak tek parça okur, kendiliğinden okumaz. **Doğrulanmadı** | S6 | [ ] | Geri sayım/iptal yok (open_questions #31) |
 | 16 | **Geliştirici ekranı** (`docs/developer_screen.md`) | Ayarlar > Geliştirici seçenekleri; gözlüğe bağlanın, bir tek ve bir çift basış yapın | Geliştirici ekranında HELLO sürümü, MODE_STATE nedeni, ToF ve kare sayaçları beklenen gibi; yakalama süresi ve zaman aşımı sayısı not edilir (SRS 2 sn / nesne 2 sn, metin 4 sn) | W12 | [ ] doğrulanmadı | |
 | 17 | **Ölçüm istatistikleri** (`docs/developer_screen.md`, "İstatistikler") | Geliştirici ekranında **Sayaçları sıfırla**; en az 30 yakalama (tek/çift basış) yapın; "Kopyala" ile çıktıyı alın | İstatistik bölümü yakalama sayısı, zaman aşımı oranı, min/p50/p95/maks, "2 sn üstü" ve "4 sn ve üstü" sayılarını gösterir; sıfırla düğmesi sayaçları temizler, günlükte "sayaçlar sıfırlandı" kalır, günlük silinmez | W12 | [ ] doğrulanmadı | |
 | 18 | **Konuşuyor göstergesi ve ilerleme çubuğu** | Ana ekranda nesne anonsu sırasında ve "Metin Oku" ile uzun bir yazı okurken ekrana bakın; TalkBack açıkken de deneyin | Anons sürerken "Konuşuyor…" görünür, bitince kaybolur; okuma çubuğu metin ilerledikçe dolar ve biter; TalkBack ek anons yapmaz, TTS ile çakışmaz; çubuk/gösterge TTS ile uyumlu | W12 | [ ] doğrulanmadı | |
@@ -72,12 +72,12 @@ Her adımın başındaki **S-numaraları**, o adıma geçmeden ürün yazılım�
 ## 3. Denenmemesi gerekenler
 
 - **Gerçek SOS araması.** Gözlük modunda arama portu **gerçek** adaptördür (`AndroidCallAdapter`; yalnızca `mock` ortamında sahte). Bu yüzden
-  düğmeyi 5 sn basılı tutmayın ve acil kişi olarak gerçek numara kaydetmeyin. Kayıtlı doğrulanmış kişi yoksa uygulama aramaz ve
+  düğmeyi 3 sn basılı tutmayın ve acil kişi olarak gerçek numara kaydetmeyin. Kayıtlı doğrulanmış kişi yoksa uygulama aramaz ve
   `SOS_ACK outcome=2` (başarısız) gönderir (`sos_controller.dart`: `no_verified_contact`). SOS zamanlaması, yeniden iletim (1 sn, bağlantı
-  başına en çok 10; kopmada bekleyen SOS korunur, 5 sn basılı tutmadan itibaren en çok 60 sn; 10 denemeden sonra "başarısız" titreşimi, S6/S10)
+  başına en çok 10; kopmada bekleyen SOS korunur, 3 sn basılı tutmadan itibaren en çok 60 sn; 10 denemeden sonra "başarısız" titreşimi, S6/S10)
   ve gözlükteki titreşim desenleri için ürün yazılımı sahibiyle ayrı, aramasız bir test planlayın. Aramalı bir denemede yinelenen-SOS kuralı
   geçerlidir (D2): SOS_ACK'ı bu bağlantıda henüz gönderilmemişse ya da gönderileli 3 sn dolmamışsa gelen SOS_EVENT yinelenendir (ikinci arama
-  yok, aynı ACK tekrar gider); aksi halde yeni SOS'tur ve **yeniden arar** (SRS UC-02 4a: yeni 5 sn basış = yeni arama).
+  yok, aynı ACK tekrar gider); aksi halde yeni SOS'tur ve **yeniden arar** (SRS UC-02 4a: yeni 3 sn basış = yeni arama).
 - Kritik pilde (<%5) AP'nin kapanmasını gerçek deşarjla zorlamayın; güç kaynağı/komut kullanın.
 - Test sırasında telefona gerçek yolcu/trafik güvenliği görevi vermeyin: refleks yalnızca bilinen bir yürüyüş alanında denenir.
 - `EYECON_NET=none` / `EYECON_DEVICE_URI` kullanmayın (donanımda anlamsız; release'de yok sayılır).
@@ -176,11 +176,11 @@ flutter run -d <telefon-id> --dart-define=EYECON_ENV=device --dart-define=EYECON
 - Açıkken arama portu kayıt tutan sahte porttur: kimse aranmaz, günlüğe `[SOS] DRY RUN: no call placed ...` yazılır, gözlüğe
   `SOS_ACK outcome=0` (callPlaced) gider ve telefon **"SOS deneme modu, arama yapılmadı"** der. Acil kişi kontrolü atlanır; kişi kayıtlı olmasa da
   akış sonuna kadar çalışır. Başlangıçta günlükte `UYARI: SOS deneme modu açık` satırı görünür; görünmüyorsa **SOS denemeyin**.
-- Bu modda adım 14 (SOS) şöyle denenir: düğmeyi 5 sn basılı tutun; beklenen: tek "deneme" anonsu, gözlükte "arama yapıldı" titreşim deseni,
-  gözlük yeniden göndermeyi bırakır. ACK'tan sonra 3 sn içinde tekrar SOS_EVENT gelirse ikinci anons/arama yoktur, aynı ACK tekrar gider; 3 sn'den sonra (yeni 5 sn basış) yeni SOS sayılır:
-  tekrar "deneme" anonsu ve yeni ACK gelir. 5 sn basış anında telefon bağlı değilse gözlük 5 sn bağlantı bekler, gelmezse "başarısız" titreşimi çalar
+- Bu modda adım 14 (SOS) şöyle denenir: düğmeyi 3 sn basılı tutun; beklenen: tek "deneme" anonsu, gözlükte "arama yapıldı" titreşim deseni,
+  gözlük yeniden göndermeyi bırakır. ACK'tan sonra 3 sn içinde tekrar SOS_EVENT gelirse ikinci anons/arama yoktur, aynı ACK tekrar gider; 3 sn'den sonra (yeni 3 sn basış) yeni SOS sayılır:
+  tekrar "deneme" anonsu ve yeni ACK gelir. 3 sn basış anında telefon bağlı değilse gözlük 5 sn bağlantı bekler, gelmezse "başarısız" titreşimi çalar
   ve hiçbir şey beklemede kalmaz (SRS UC-02 2a); SOS_EVENT gönderildikten sonra ACK'tan önce bağlantı koparsa yeniden bağlanınca `attempt=1` ile
-  sürer (her bağlantıda yeni 10 denemelik bütçe), 5 sn basıştan itibaren en çok 60 sn. Kopma olmadan 10 deneme ACK'sız biterse gözlük
+  sürer (her bağlantıda yeni 10 denemelik bütçe), 3 sn basıştan itibaren en çok 60 sn. Kopma olmadan 10 deneme ACK'sız biterse gözlük
   "başarısız" titreşimini çalar, hiçbir şey beklemede kalmaz ve sonradan yeniden bağlanınca SOS gönderilmez (Q10). Yeni bütçe de
   yeni bağlantıda ACK'sız biterse ya da 60 sn dolarsa aynı "başarısız" titreşimi çalar.
 - Bağlantıyı SOS sırasında kesin (gözlüğü menzil dışına götürün): yeniden bağlanınca gözlük `attempt=1` ile tekrar başlar; telefon yine
@@ -194,7 +194,7 @@ flutter run -d <telefon-id> --dart-define=EYECON_ENV=device --dart-define=EYECON
   (bayrak pili izler, modu değil). Adım 8'de yüzde ile bayrağın aynı anda döndüğünü günlükten doğrulayın.
 - **"Pil düşük. Tam mod yerine tasarruf modu…" yalnızca Full'de (D1):** `override=1` ancak Düşük pil sınırı Full'ü gerçekten Saver'a indirirse gelir.
   Home/Saver'da pil %14: yalnızca yüzde uyarısı, MODE_STATE değişmez.
-- **SOS yinelenen kuralı (D2):** SOS_ACK'tan sonra 3 sn içindeki SOS_EVENT yinelenendir (arama yok, aynı ACK); 3 sn'den sonraki yeni 5 sn basış yeniden arar.
+- **SOS yinelenen kuralı (D2):** SOS_ACK'tan sonra 3 sn içindeki SOS_EVENT yinelenendir (arama yok, aynı ACK); 3 sn'den sonraki yeni 3 sn basış yeniden arar.
   Bağlantı kopup gelince gözlüğün `attempt=1` olayı da yinelenendir. Gerçek arama olmaması için SOS deneme modunu (bölüm 8) kullanın.
 - **Kritik pencere (D4-D7):** SOS etkinken Kritik başlarsa AP, SOS ACK'lanana/başarısız olana/60 sn dolana kadar açık kalır; pencerede yalnızca STATUS, MODE_STATE,
   TOF ve SOS_EVENT gelir (BUTTON_EVENT, STREAM_STATE, FRAME yok); pil ≥%8 olunca AP hemen açılır.
@@ -214,7 +214,7 @@ Gerçek WebSocket adaptörü, `tools/mock_esp32` simülatörüne karşı loopbac
 | 10 Sessiz eş | Uygulamanın kendi kuralı: sessizlikten sonra (testte 1 sn, üretimde 12 sn) kayıp | Gerçek 12 sn; dart:io'nun 5 sn'lik WebSocket ping'i; **gözlüğün** "2 kaçırılan pong ya da 12 sn" kuralı (simülatörde yok) |
 | 11 Sürüm uyuşmazlığı | close 4001, `incompatible`, döngü yok | Gözlükte sürüm enjeksiyonu mümkün mü |
 | 12 Bozuk mesajlar | Rastgele/kesik/bilinmeyen/büyük girdide çökme yok | Gerçek bozulma biçimleri |
-| 14 SOS | SOS_EVENT tekrarı, SOS_ACK ile durma, kopmada tek arama | Gerçek 5 sn basış, titreşim desenleri, gerçek arama |
+| 14 SOS | SOS_EVENT tekrarı, SOS_ACK ile durma, kopmada tek arama | Gerçek 3 sn basış, titreşim desenleri, gerçek arama |
 | 19 Burst | Bir kare uçuşta, bit0 ilk karede; belgelenen yan başına tetik (< 2,0 m, > 2,5 m yeniden silahlanma, kurtarma süresi) simülatörün uyguladığı haliyle; burst sırasında düğme / capture araya girerse burst bozulmaz ve `DetectorArbiter` kullanıcı önceliği | Gerçek burst kare sayısı ve süre dağılımı; **ürün yazılımının** tetik / bekleme davranışı (simülatör belgeyi uygular, ürün yazılımını değil; belirsiz alanlar `glasses_simulator.md`'de) |
 | 3, 6, 8, 13, 15-18, 20-24 | **Simülatörle doğrulanmadı** (testlerde yok) | Donanımda / telefonda |
 
