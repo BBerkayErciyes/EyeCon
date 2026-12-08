@@ -30,8 +30,13 @@ constexpr int kExitHysteresisC = 4;
 constexpr uint32_t kMinHoldMs = 30000;
 
 // Actions per level (applied by main.cpp).
-constexpr uint8_t kWarmingFps = 5;          // stream rate cap while WARMING
-constexpr uint8_t kWarmingQualityAdd = 8;   // JPEG quality number +8 (higher number = lower quality)
+// WARMING throttle switch. false (decision 2026-12-08): die 55-60 C is acceptable on this board,
+// so WARMING keeps the requested fps and JPEG quality; the level is still computed and reported
+// in STATUS. HOT (stream off), CRITICAL (camera off) and the 70 C motor trip are unchanged.
+// Set to true to restore the old 5 fps / quality +8 behaviour below.
+constexpr bool kWarmingThrottles = false;
+constexpr uint8_t kWarmingFps = 5;          // stream rate cap while WARMING (only if kWarmingThrottles)
+constexpr uint8_t kWarmingQualityAdd = 8;   // JPEG quality number +8 (only if kWarmingThrottles)
 
 struct State {
   Level level;
