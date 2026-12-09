@@ -140,8 +140,8 @@ class _VoiceCommandButtonState extends ConsumerState<VoiceCommandButton> {
       case VoiceCommand.sos:
         _say(
           tr(
-            'SOS için gözlüğün düğmesini 5 saniye basılı tutun.',
-            'For SOS, hold the glasses button for 5 seconds.',
+            'SOS için gözlüğün düğmesini 3 saniye basılı tutun.',
+            'For SOS, hold the glasses button for 3 seconds.',
           ),
         );
     }

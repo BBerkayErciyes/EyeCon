@@ -69,9 +69,9 @@ enum OnboardingStep {
           'skip it and add them later in Settings.',
     ),
     contact => tr(
-      'Gözlüğün düğmesini 5 saniye basılı tutunca bu kişi aranır. Kişi '
+      'Gözlüğün düğmesini 3 saniye basılı tutunca bu kişi aranır. Kişi '
           'yoksa SOS arama yapamaz.',
-      'Holding the glasses button for 5 seconds calls this person. Without '
+      'Holding the glasses button for 3 seconds calls this person. Without '
           'a contact, SOS cannot call.',
     ),
     finish => tr(
