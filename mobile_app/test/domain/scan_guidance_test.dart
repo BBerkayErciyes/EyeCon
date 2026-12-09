@@ -43,11 +43,23 @@ void main() {
       'Işık yansıyor, ürünü hafifçe eğin.',
     );
     expect(kScanHintTexts[ScanHint.dark], 'Ortam karanlık.');
-    expect(kScanNotFoundSpeech, 'Barkod bulunamadı.');
+    expect(kScanHintTexts[ScanHint.closer], 'Yazıyı biraz yaklaştırın.');
+    expect(
+      kScanNotFoundSpeech,
+      'Barkod bulunamadı. Ürünü ters çevirin veya sağa sola döndürün.',
+    );
+    expect(
+      kIngredientsNotFoundSpeech,
+      'Yazı bulunamadı. Ürünü çevirin veya sağa sola döndürün.',
+    );
   });
 
   test('texts are TTS friendly: no digits or abbreviations', () {
-    for (final text in [...kScanHintTexts.values, kScanNotFoundSpeech]) {
+    for (final text in [
+      ...kScanHintTexts.values,
+      kScanNotFoundSpeech,
+      kIngredientsNotFoundSpeech,
+    ]) {
       expect(RegExp(r'[0-9]').hasMatch(text), isFalse, reason: text);
       expect(RegExp(r'\b[A-Z]{2,}\b').hasMatch(text), isFalse, reason: text);
       expect(text, endsWith('.'));
@@ -140,5 +152,77 @@ void main() {
 
   test('no frames, no quality hint', () {
     expect(g.next(recent: [], elapsed: _s(1)), isNull);
+  });
+
+  group('text mode (ingredients reading)', () {
+    test('never gives the barcode back-side hint', () {
+      final g = ScanGuidance(forText: true);
+
+      expect(g.next(recent: [_ok, _ok], elapsed: _s(6)), ScanHint.turn);
+      expect(g.next(recent: [_ok, _ok], elapsed: _s(11)), isNull);
+      expect(g.next(recent: [_ok, _ok], elapsed: _s(30)), isNull);
+    });
+
+    test('"closer" only when asked, after quality problems', () {
+      final g = ScanGuidance(forText: true);
+
+      expect(g.next(recent: [_ok, _ok], elapsed: _s(1)), isNull);
+      expect(
+        g.next(recent: [_ok, _ok], elapsed: _s(1), needCloser: true),
+        ScanHint.closer,
+      );
+      expect(
+        ScanGuidance(
+          forText: true,
+        ).next(recent: [_dark, _dark], elapsed: _s(1), needCloser: true),
+        ScanHint.dark,
+      );
+    });
+
+    test('barcode mode ignores needCloser', () {
+      expect(
+        ScanGuidance().next(
+          recent: [_ok, _ok],
+          elapsed: _s(1),
+          needCloser: true,
+        ),
+        isNull,
+      );
+    });
+
+    test(
+      'spam: over 60 s of bad frames, any hint >= 4 s apart, the same one >= 6 s apart',
+      () {
+        final g = ScanGuidance(forText: true);
+        final said = <(int, ScanHint)>[];
+
+        for (var t = 0; t <= 60; t++) {
+          final hint = g.next(
+            recent: [_dark, _dark],
+            elapsed: _s(t),
+            needCloser: true,
+          );
+
+          if (hint != null) said.add((t, hint));
+        }
+
+        expect(said, isNotEmpty);
+
+        for (var i = 1; i < said.length; i++) {
+          expect(said[i].$1 - said[i - 1].$1, greaterThanOrEqualTo(4));
+        }
+
+        for (final hint in ScanHint.values) {
+          final times = [
+            for (final s in said)
+              if (s.$2 == hint) s.$1,
+          ];
+
+          for (var i = 1; i < times.length; i++) {
+            expect(times[i] - times[i - 1], greaterThanOrEqualTo(6));
+          }
+        }
+      },
+    );
   });
 }

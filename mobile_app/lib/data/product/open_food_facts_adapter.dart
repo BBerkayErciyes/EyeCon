@@ -103,7 +103,8 @@ class QueryRateLimiter {
 class OpenFoodFactsAdapter implements ProductInfoPort {
   static const String host = 'world.openfoodfacts.org';
   static const String fields =
-      'product_name,brands,allergens_tags,traces_tags,ingredients_text';
+      'product_name,brands,allergens_tags,traces_tags,ingredients_text,'
+      'ingredients_text_tr';
 
   final ProductHttpClient _http;
   final String userAgent;
@@ -196,7 +197,11 @@ class OpenFoodFactsAdapter implements ProductInfoPort {
         brand: _text(product['brands']),
         allergenTags: normalizeAllergenTags(_tags(product['allergens_tags'])),
         traceTags: normalizeAllergenTags(_tags(product['traces_tags'])),
-        ingredientsText: _text(product['ingredients_text']),
+        // The Turkish text is preferred: the allergen matcher knows Turkish
+        // and English words, but the Turkish label is what the user holds.
+        ingredientsText:
+            _text(product['ingredients_text_tr']) ??
+            _text(product['ingredients_text']),
       );
     } catch (_) {
       return const ProductLookupFailure(ProductLookupFailureReason.badResponse);

@@ -257,7 +257,7 @@ Metin Oku artık 15 sn bütçeli, sesle yönlendirmeli bir tarama yapar (`ScanSe
 - [ ] (c) **İpucu tonu ve zamanlaması.** Metinler (karanlık / biraz uzaklaştırın / ışık yansıyor / çevirin / alt veya arka yüz) kulağa yönlendirici mi, rahatsız edici mi? 4 sn aralık ve aynı ipucunun 6 sn tekrar engeli (`ScanGuidance`) yeterli mi? TalkBack açıkken ipuçları çift okunmamalı. Sonuç konuşması ipucuyla kesilmemeli.
 - [ ] (d) **Meşale.** Karanlık odada iki kare sonra meşale yanmalı, oturum bitince (bulununca, süre dolunca, ekrandan çıkınca) sönmeli. Meşalesiz telefonda sessizce devam etmeli. Gözlük ortamında hiç denenmemeli.
 - [ ] (e) **Gözlük kamerası.** Odak mesafesi (en yakın keskin mesafe, cm) ve çözünürlük: kare tablosunda aynı barkodu 10, 20, 30 cm'den deneyin; hangi mesafede `ok` ve hangisinde okunuyor? Gözlükte meşale yok; "karanlık" ipucu yeterli mi?
-- [ ] (f) **Süre bütçesi.** 15 sn gerçek kullanımda çok uzun mu kısa mı (`kScanBudget`, `scan_session.dart`)? Barkodsuz bir yüzeyde "Barkod bulunamadı." sonrası OCR beklenen gibi devam etmeli.
+- [ ] (f) **Süre bütçesi.** 15 sn gerçek kullanımda çok uzun mu kısa mı (`kScanBudget`, `scan_session.dart`)? Barkodsuz bir yüzeyde "Barkod bulunamadı. Ürünü ters çevirin veya sağa sola döndürün." söylenmeli ve oturum BİTMELİ (OCR yok; yeniden denemek için çift basış). Ayrıntı: §17.
 
 ## 15. Release APK ile gözlük ağı (eklendi 2026-11-13, **telefonda denenmedi**)
 
@@ -295,3 +295,25 @@ Gözlük olmadan, `dev-next`'in `NetworkJoiner` yoluyla ağa katılma ve WebSock
 | 12 | Düz `ws://` (cleartext) engeli var mı | Release `EYECON_DEVICE_URI` kabul etmediği için hotspot'ta **profile** derleme (`flutter build apk --profile`, aynı ana manifest) kullanın; engel varsa **Çarşamba sonrası** cleartext ayarı eklenir. Gerçek gözlükle release doğrulaması §15 (a) |
 | 13 | **ATLANIR:** SOS araması sürerken ağ | Hücresel arama SIM ister; test telefonunda SIM yok. Gerçek arama zaten `EYECON_REAL_CALL` ve SIM'li cihaz ister |
 | 14 | **Elle:** günlük incelemesi | `adb logcat` ve uygulama günlüğünde ağ adı ve parola **aranarak** bulunmadığı kontrol edilir (otomatik değil) |
+
+
+## 17. Barkod + içindekiler akışı (eklendi 2026-12-09, **telefonda ve gözlükte hiç denenmedi**)
+
+Gözlükte çift basış → barkod taraması (15 sn). Barkod okununca Open Food Facts sorgusu (5 sn). Alerjen verisi yoksa ya da sorgu yapılamadıysa içindekiler taraması (en çok 20 sn). Tüm oturumun taraması + sorgusu 40 sn ile sınırlıdır. Her cümle hem söylenir hem ekranda görünür; ekran okuyucu ikinci kez okumaz (canlı bölge yok). Alerjen profili boş olmayan bir hesapla deneyin (örn. süt, fındık).
+
+| # | Senaryo | Beklenen (cümleler birebir) |
+|---|---|---|
+| 1 | Barkodlu, OFF'ta alerjen verisi olan ürün | "Barkod okundu, ürün aranıyor." sonra ürün adı + alerjenler; profille eşleşme varsa "Dikkat: ... var." önce. İçindekiler taraması başlamaz |
+| 2 | OFF'ta olmayan barkod | "Ürün Open Food Facts'te bulunamadı. Şimdi içindekiler kısmına bakacağız. Ürünün içindekiler yazısını kameraya gösterin." sonra içindekiler taraması |
+| 3 | OFF'ta var ama alerjen alanı boş / internet yok / zaman aşımı / sorgu kapalı | "Ürün bilgisi alınamadı. Şimdi içindekiler kısmına bakacağız. ..." ("bulunamadı" ASLA denmemeli) |
+| 4 | Barkodsuz yüzey (karanlık sahne dahil) | 15 sn sonra "Barkod bulunamadı. Ürünü ters çevirin veya sağa sola döndürün." bir kez, oturum biter. Karanlıkta "Ortam karanlık." ipucu 4 sn'den sık değil |
+| 5 | İçindekiler yazısını göster | "İçindekiler" başlığı ya da 40 harf görülünce durur. Eşleşmede "Dikkat: metinde süt, ... geçiyor. Okuma hatası olabilir; etiketi kontrol edin."; yalnız iz için "Dikkat: süt izi içerebilir." |
+| 6 | İçindekilerde eşleşme yok, başlık okundu | "Seçtiğiniz alerjenler okunan metinde bulunamadı. Okuma eksik olabilir, bu bir garanti değildir; etiketi kontrol edin." |
+| 7 | Başlık okunamadı / metin kısa | "İçindekiler tam okunamadı; alerjenler hakkında bir şey söyleyemiyorum. Etiketi kontrol edin." (karşılaştırma sonucu söylenmez) |
+| 8 | İçindekilerde hiç yazı yok | "Yazı bulunamadı. Ürünü çevirin veya sağa sola döndürün." bir kez, oturum biter |
+| 9 | Tarama sürerken ikinci çift basış | Sessiz iptal (yeni cümle yok), engel anonsları serbest. Hemen ardından yeni çift basış yeni oturum açar |
+| 10 | Tarama sürerken gözlüğü kapat / bağlantıyı kes | "Gözlük bağlantısı koptu, tarama durduruldu." Son kareye OCR yapılmaz |
+| 11 | Oturum sürerken engel | Engel anonsları bekler (Danger hariç); oturum bitince serbest. Toplam 40 sn'yi aşmamalı: süreyi kaydedin |
+| 12 | Her ekran | Yeni mesajlar ekranda var, TalkBack'te çift okunmuyor, alerjen sonucu ayrı satırda |
+
+Doğrulanmadı / ölçülecek: gerçek OCR'ın başlık okuma oranı, `ingredients_text_tr` alanının gerçek OFF yanıtındaki adı ve doluluğu (kayıtlı fixture'larda yok), ~1 kare/sn hızı ve 20 sn önerisi, gözlük kopmasında `WsModePort`'un Grace durumuna düşmesinin gerçek kopmada zamanlaması.

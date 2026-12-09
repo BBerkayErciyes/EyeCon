@@ -38,7 +38,7 @@ class ReadTextSection extends ConsumerWidget {
               ? 'Metin okunuyor, lütfen bekleyin.'
               : !running
               ? 'Metin oku. Önce asistanı başlatın.'
-              : 'Metin oku. Kamerayı bir yazıya tutun, yazıyı sesli okur. Yazı yoksa barkod veya QR kodu okur.',
+              : 'Metin oku. Ürünün barkodunu kameraya tutun. Ürün bilgisi bulunamazsa içindekiler yazısı okunur.',
           onPressed: enabled
               ? ref.read(textReadingControllerProvider.notifier).readText
               : null,
@@ -95,6 +95,13 @@ class ReadingResultCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             SelectableText(body, style: Theme.of(context).textTheme.bodyLarge),
+            // Flow messages (what the glasses also say): a barcode is shown and
+            // the app asks for the ingredients, and so on. One screen-reader
+            // stop each, NOT a live region: the TTS is the only voice.
+            if (state.text.isNotEmpty && state.message != null)
+              NoticeLine(text: state.message!),
+            if (state.allergenNote != null)
+              NoticeLine(text: state.allergenNote!, strong: true),
             if (state.product != null)
               _ProductBlock(
                 lines: productCardLines(
@@ -158,6 +165,39 @@ class _ProductBlock extends StatelessWidget {
                       : theme.bodyLarge,
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One message line of the reading flow. A single screen-reader stop whose label
+/// is the text (Turkish); the visible text is excluded so nothing is read twice,
+/// and it is not a live region (the TTS already speaks it).
+class NoticeLine extends StatelessWidget {
+  final String text;
+
+  /// The allergen result: bold, so it stands out on its own line.
+  final bool strong;
+
+  const NoticeLine({super.key, required this.text, this.strong = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        container: true,
+        label: text,
+        child: ExcludeSemantics(
+          child: Text(
+            text,
+            style: strong
+                ? style?.copyWith(fontWeight: FontWeight.bold)
+                : style,
           ),
         ),
       ),

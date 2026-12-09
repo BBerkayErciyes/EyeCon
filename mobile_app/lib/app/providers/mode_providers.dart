@@ -174,6 +174,10 @@ final buttonActionControllerProvider = Provider<ButtonActionController>((ref) {
     onReadText: () => ref
         .read(textReadingControllerProvider.notifier)
         .readText(trigger: RecognitionTrigger.buttonDouble),
+    isReadingActive: () =>
+        ref.read(textReadingControllerProvider.notifier).sessionActive,
+    onCancelRead: () =>
+        ref.read(textReadingControllerProvider.notifier).cancelSession(),
   );
 });
 

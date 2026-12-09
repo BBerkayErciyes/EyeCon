@@ -103,3 +103,124 @@ String? allergenTextNote(String text, List<String> profile) {
 
   return looksLikeIngredients(text) ? kAllergenNoMatchSpeech : null;
 }
+
+// ----- guided ingredients reading (barcode flow) ---------------------------------------------
+
+/// Letters at which a text counts as "enough" even without an ingredients heading.
+const int kEnoughTextLetters = 40;
+
+/// Phrases (folded) that turn a sentence into a TRACE statement.
+const List<String> _traceMarkers = [
+  'iz miktarda',
+  'eser miktarda',
+  'icerebilir',
+  'may contain',
+  'traces of',
+];
+
+const String kAllergenNoMatchCompleteSpeech =
+    'Seçtiğiniz alerjenler okunan metinde bulunamadı. Okuma eksik olabilir, '
+    'bu bir garanti değildir; etiketi kontrol edin.';
+
+const String kAllergenIncompleteSpeech =
+    'İçindekiler tam okunamadı; alerjenler hakkında bir şey söyleyemiyorum. '
+    'Etiketi kontrol edin.';
+
+const String kAllergenNoProfileSpeech =
+    'Alerjen seçimi yapılmamış; etiketi kendiniz kontrol edin.';
+
+/// Result of scanning one label text. [contains] are allergens in the main
+/// text; [traces] only in a trace sentence (an allergen in both is CONTAINS).
+class AllergenTextAnalysis {
+  final List<String> contains;
+  final List<String> traces;
+  final bool headingFound;
+  final int letters;
+
+  const AllergenTextAnalysis({
+    this.contains = const [],
+    this.traces = const [],
+    this.headingFound = false,
+    this.letters = 0,
+  });
+
+  /// Enough to stop looking: a heading was read OR enough letters.
+  bool get enoughText => headingFound || letters >= kEnoughTextLetters;
+
+  /// Enough to say "not found in the text": the heading AND a text that is not short.
+  bool get readCompletely => headingFound && letters >= kEnoughTextLetters;
+
+  bool get hasHits => contains.isNotEmpty || traces.isNotEmpty;
+}
+
+int _letterCount(String text) =>
+    RegExp(r'\p{L}', unicode: true).allMatches(text).length;
+
+/// Quick check used while scanning (no allergen work).
+bool hasEnoughText(String text) =>
+    looksLikeIngredients(text) || _letterCount(text) >= kEnoughTextLetters;
+
+/// Scans [text] for the [profile] allergens (all of them when the profile is
+/// empty). Sentences split at `.`, `;` and line breaks: a sentence with a trace
+/// phrase yields traces, anything else yields contains.
+AllergenTextAnalysis analyzeAllergenText(String text, List<String> profile) {
+  final tags = normalizeAllergenTags(profile).isEmpty
+      ? kAllergenRoots.keys.toList()
+      : profile;
+  final contains = <String>{};
+  final traces = <String>{};
+
+  for (final sentence in text.split(RegExp(r'[.;\n\r]+'))) {
+    if (sentence.trim().isEmpty) continue;
+
+    final folded = foldTurkish(sentence);
+    final isTrace = _traceMarkers.any(folded.contains);
+    final hits = scanAllergenWords(sentence, tags);
+
+    (isTrace ? traces : contains).addAll(hits);
+  }
+
+  traces.removeAll(contains);
+
+  return AllergenTextAnalysis(
+    contains: normalizeAllergenTags(contains),
+    traces: normalizeAllergenTags(traces),
+    headingFound: looksLikeIngredients(text),
+    letters: _letterCount(text),
+  );
+}
+
+/// The one result to speak and show after the ingredients reading. Never says a
+/// product is safe or free of an allergen. With an empty [profile] only the
+/// allergens found are listed.
+String allergenResultSpeech(AllergenTextAnalysis a, List<String> profile) {
+  final noProfile = normalizeAllergenTags(profile).isEmpty;
+  String list(List<String> tags) => tags.map(allergenLabelTr).join(', ');
+
+  final parts = <String>[];
+
+  if (a.contains.isNotEmpty) {
+    parts.add(
+      noProfile
+          ? 'Metinde ${list(a.contains)} geçiyor. '
+                'Alerjen seçimi yapılmamış; etiketi kontrol edin.'
+          : 'Dikkat: metinde ${list(a.contains)} geçiyor. '
+                'Okuma hatası olabilir; etiketi kontrol edin.',
+    );
+  }
+
+  if (a.traces.isNotEmpty) {
+    parts.add(
+      noProfile && a.contains.isEmpty
+          ? 'Metinde ${list(a.traces)} izi içerebilir ifadesi var. '
+                'Alerjen seçimi yapılmamış; etiketi kontrol edin.'
+          : 'Dikkat: ${list(a.traces)} izi içerebilir.',
+    );
+  }
+
+  if (parts.isNotEmpty) return parts.join(' ');
+
+  if (!a.readCompletely) return kAllergenIncompleteSpeech;
+
+  return noProfile ? kAllergenNoProfileSpeech : kAllergenNoMatchCompleteSpeech;
+}
