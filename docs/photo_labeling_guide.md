@@ -200,6 +200,23 @@ Araç, Türkçe ya da yanlış yazılmış bir adı reddeder ve doğrusunu öner
 | `surfboard` | sörf tahtası |
 | `tennis racket` | tenis raketi |
 
+### D. EyeCon modelinin ek 9 sınıfı (yalnızca `yolo26n_eyecon89_w8a32_try2`)
+
+Bu 9 sınıf COCO'da yoktur; yalnızca 89 sınıflı EyeCon modeli tanır (eski modeller hiç üretmez).
+Fotoğrafta net görünüyorlarsa `objects` alanına yazılır. Eşikleri geçicidir (ölçüm yok).
+
+| Etikete yazılacak (İngilizce) | Türkçe |
+|---|---|
+| `stairs_up` | merdiven yukarı |
+| `stairs_down` | merdiven aşağı |
+| `curb` | kaldırım kenarı |
+| `pole` | direk |
+| `sign` | tabela |
+| `pothole` | çukur |
+| `open_manhole` | açık rögar |
+| `barrier_bollard` | bariyer |
+| `trash_bin` | çöp kutusu |
+
 ## 6. Kontrol listesi
 
 - [ ] En az 20 fotoğraf (kişi başı 10), yukarıdaki sahne türlerinin hepsinden var (boş/engelsiz dahil).
