@@ -154,6 +154,48 @@ Sonraki flash oturumu için fault-injection testleri (die < 55 °C, tüm telefon
 
 Ertelenen: 3 (SDA kablosunu çıkarma) ve 4 (bir XSHUT'u GND'ye bağlama), sensör başına izolasyon (D) ve arıza nedeni raporlama (E) ile birlikte.
 
+### glasses_v2_bridge: fault-injection Test 1 ve 2 sonuçları (2026-12-09, `berkay/test-build2`)
+
+Kapsam: yukarıdaki 1. ve 2. testler. Tek kart, tek tekrar, Button 2, telefon bağlı değil (tüm telefonların Wi-Fi'ı kapalı, `btnTx=0`): sonuçlar seri log'u kanıtlar, telefona iletimi değil.
+
+- **Firmware:** commit `a780bd8` (`berkay/test-build2` = `berkay/test-build` + `berkay/safety-availability`, SOS hold 3000 ms). Binary sha256 `a8ccfc71a6ce1854ec60ab3d30fab77bdada1ebf9cbd130fa01ef8119a278e7c` (797600 bayt). **Bu binary `SAFETY_DIAG=1` ile derlendi; demo firmware'i `SAFETY_DIAG=0` ile yeniden derlenmeli.** Kart COM5 (ESP32-S3, rev v0.2), yükleme hash'i doğrulandı.
+- **Log:** `fi_20261209_212753.log` (586 satır, PC saati damgalı, USB gecikmesi dahil). SSID, parola, anahtar, IP, e-posta ve telefon numarası örüntüleri için tarandı, bulunmadı. Flash sonrası kart logger'dan önce açıldığı için boot satırları dosyada yok (kayıt `t≈9,8 s`'den başlar). Dosya repoda değil (yerel).
+- **Die sıcaklığı (`[T] die=`, 10 sn'de bir):** ilk satır 33,2 °C; Test 1 başında 41,2; hold sırasında 45,2; Test 2 başında 50,2; Test 2 sonunda 51,2 °C. En yüksek 51,2 °C, 60 °C durdurma eşiğine ulaşılmadı, `tripped=0`. Switch kapalıyken I2C kurtarma döngüsü die'ı ısıtır (Test 2'de ~2,5 dk'da +1 °C yavaş, ilk dakikada daha hızlı).
+
+**Test 1: SOS hold sırasında slide switch KAPALI**
+
+| Zaman | Log |
+|---|---|
+| 21:30:01.109 | `[i2c] t=135.209 A probe` / `B probe` (ilk I2C hatası) |
+| 21:30:01.324 | `[tof] power loss t=135.309: sensor B stopped answering, 0.100 s after the first I2C error, motors off` |
+| 21:30:01.935 | `[button] button 2 held 3000 ms -> SOS` ve `[sos] 3000 ms hold complete: SOS started` |
+| 21:30:05-08 | 3 sn'lik `bringUp` blokları (`SDA=L SCL=L`), stall guard, `i2cErr=40`, `sensorsUp=0`, `loopMax=6,9-7,1 ms` |
+| 21:30:08.227 | `[sos] gave up: no phone within 5 s -> failed haptic, nothing pending` |
+| switch AÇIK | `[tof] power back t=206.642: both sensors re-addressed 71.333 s after the loss line`, ilk geçerli okuma 0,048 sn sonra |
+
+- **Sonuç:** I2C çökmüşken `[button] ... held` ve `[sos] ... hold complete` satırları çıktı; motorlar kapalı kaldı. Switch sapması: plan basıştan ~1 sn sonra kapatmaktı, kapatma basıştan ~2,2 sn sonra oldu (basış zamanı hold satırından 3,0 sn geri hesaplanarak tahmin); yine hold bitmeden önceydi.
+- **Hold süresinin kanıtı ve sınırı:** Log'da basış anı yok (BTN_DIAG kapalı; o yalnız GPIO seviyesi yazar). Bu yüzden **basıştan 3000 ± 50 ms ölçütü ÖLÇÜLMEDİ**; `held 3000 ms` değeri koddaki `kHoldMs` sabitidir. Ölçülen yalnız: hold satırı ilk I2C hatasından 0,83 sn sonra geldi. Mantık host testiyle kapsanıyor: `test_host/button_logic_test.cpp`, g++ 13.3 (WSL), 17/17 PASS, 3 s zamanlaması (12, 13), 3 s örneklemede kaybolan basış (15) dahil. Host testin varsayılan zamanlaması 5000 ms, firmware sabiti (3000) testlere yalnız 12-13'te girer; test `kHoldMs`'i okumaz.
+- **Beklenenden farklı (anomali): `gave up` 6,29 sn sonra geldi.** SOS başlangıcı 21:30:01.935, `gave up` 21:30:08.227 = **6,29 sn**; kodda bekleme `kSosNoPhoneWaitMs = 5000` (`sosTick`, `main.cpp:798-804`). `sosTick` loop görevindedir (`main.cpp:1247`) ve `loopMax` ~7 ms idi, bu yüzden loop bloke görünmüyor. **Neden bilinmiyor**, kanıt yok. Olası açıklamalar sınanmadı (seri çıkış gecikmesi, `sosHoldAtMs`'in ne zaman atandığı). Tekrar ölçülmeli.
+
+**Test 2: Switch KAPALI iken 10 karışık basış** (switch kapatıldı 21:32:06 `power loss`, `sensorsUp=0`, `i2cErr=77`, stall guard sürerken)
+
+| # | Yapılan | Log (Button 2) | Saat |
+|---|---|---|---|
+| 1 | tek | single | 21:32:49.428 |
+| 2 | çift | double | 21:33:05.428 |
+| 3 | üçlü | triple | 21:33:19.835 |
+| 4 | tek | single | 21:33:30.972 |
+| 5 | çift | double | 21:33:40.307 |
+| 6 | üçlü | triple | 21:33:53.896 |
+| 7 | tek | single | 21:34:05.847 |
+| 8 | çift | double | 21:34:18.420 |
+| 9 | üçlü | triple | 21:34:26.465 |
+| 10 | tek | single | 21:34:39.708 |
+
+- **Sonuç:** 10/10 doğru gesture (4 tek, 3 çift, 3 üçlü), kayıp veya çift sayım yok. Önceki gözlemde (I2C takılıyken 6 basış, hiç `[button]` satırı yok) görülen sorun bu build'de görülmedi: düğmeler artık kendi görevinde.
+
+**Açık kalanlar:** (1) **Button 1 (GPIO9) hâlâ test edilmedi**; önceki bench'te çalışmıyordu, bu testler yalnız Button 2. (2) Hold zamanlaması ±50 ms ölçülmedi (yukarıda). (3) `gave up` 6,29 sn anomalisi. (4) Telefon bağlıyken davranış (SOS_EVENT/ACK, `btnTx`) bu testlerde yok. (5) Test 3 (SDA kablosu) ve 4 (XSHUT) ertelendi.
+
 ### glasses_v2_bridge: backlog (2026-12-08, kod yok)
 
 - **(a) Telefon bağlıyken loop görevi 2,4–2,6 s bloke oldu** (`loopMax=2381.6 / 2641.4 ms`, istemci RSSI −81 dBm, Full mod, `dropped` hızla arttı). Aynı anda I2C de çökmüştü; ağ gönderiminin (WebSocket, zayıf sinyal) mi yoksa başka bir şeyin mi bloke ettiği ölçülmedi. Etkisi: STATUS, SOS tekrarı ve düğme olaylarının telefona gönderimi loop görevinde.
