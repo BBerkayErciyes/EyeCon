@@ -161,8 +161,32 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 | `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
 | `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
 
-**Variant only (no profile): `variants/yolo26n_eyecon89_w8a32_try2.tflite`** (EyeCon, 89 output classes = 80 COCO + 9 street classes).
-Status: **no usable metrics yet, placeholder thresholds. Do not use as the demo default until the COCO regression and the on-phone A/B pass** (acceptance rule below).
+**EyeCon 89-class variant `yolo26n_eyecon89_w8a32_try2` (not in the repo): status REJECTED for demo.** The model file is **not tracked** (a local,
+gitignored copy only); this branch carries the infrastructure for a custom-class model, no model. Do not use `try2` as a default or a demo model.
+
+COCO regression of `try2` against the baseline `yolo26n_w8a32` (reported by the teammate, mAP50 per class):
+
+| Class | Baseline | try2 | Change |
+|---|---|---|---|
+| person | 0.756 | 0.630 | -17 % |
+| chair | 0.442 | 0.158 | -64 % |
+| laptop | 0.734 | 0.289 | -61 % |
+| backpack | 0.209 | 0.087 | -58 % |
+| car | 0.578 | 0.090 | -84 % |
+| bicycle | 0.502 | 0.045 | -91 % |
+| traffic light | 0.441 | 0.091 | -79 % |
+| **mean (80 COCO classes)** | **0.563** | **0.278** | **-51 %** |
+
+**Gate for `try3` (decision on 12 Dec):** person, chair, laptop and backpack must each reach **>= 90 % of the baseline mAP50** 
+(the acceptance rule further down still applies as well). Otherwise the baseline stays the default.
+
+**How a new model is added (data, not code).** Drop the file into `assets/models/variants/` (it is a variant, no profile points at it), then edit only
+`assets/config/detection_policy.json`: `obstacleClasses` and `classHighConfidence` (trained classes), `untrainedClasses` (classes the model has names for
+but never trained: dropped before everything else), `hazardClasses` (vision-only drops). The compiled Dart defaults are COCO-only and need no change
+(`test/domain/hazard_classes_test.dart` runs every rule on the JSON as the app loads it). A new class still needs its Turkish name in
+`obstacle_announcement_formatter.dart` and in `tools/model_eval/coco_classes.py`.
+
+Details of `try2` (kept for reference; the validation numbers below were probably inflated):
 
 - Selectable only in the developer variant selector; no profile, power mode or default points at it.
 - Same export as the baseline `yolo26n_w8a32`: 640x640, `end2end=false`, w8a32, ultralytics 8.4.183, 2.9 MB. Output tensor read with

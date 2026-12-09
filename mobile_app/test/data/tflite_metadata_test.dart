@@ -71,6 +71,10 @@ List<int> _u32(int v) => [
   (v >> 24) & 0xff,
 ];
 
+final _eyecon89File = File(
+  'assets/models/variants/yolo26n_eyecon89_w8a32_try2.tflite',
+);
+
 void main() {
   final prefix = Uint8List.fromList(List.generate(5000, (i) => i % 251));
 
@@ -240,13 +244,9 @@ void main() {
       });
 
       test(
-        'EyeCon 89 sınıflı varyant: 640, 89 sınıf, w8a32, end2end=false',
+        'EyeCon 89 sınıflı varyant (yerel kopya varsa): 640, 89 sınıf, w8a32, end2end=false',
         () {
-          final meta = TfliteMetadata.parse(
-            File(
-              'assets/models/variants/yolo26n_eyecon89_w8a32_try2.tflite',
-            ).readAsBytesSync(),
-          )!;
+          final meta = TfliteMetadata.parse(_eyecon89File.readAsBytesSync())!;
 
           expect(meta.inputSize, 640);
           expect(meta.classes, 89);
@@ -254,6 +254,9 @@ void main() {
           expect(meta.quantize, 'w8a32');
           expect(meta.version, '8.4.183');
         },
+        skip: _eyecon89File.existsSync()
+            ? false
+            : 'model file is a local, gitignored copy (not in the repo)',
       );
     },
   );

@@ -76,18 +76,19 @@ class DetectionPolicy {
   /// ağı): yalnızca genel "engel" olabilirler.
   final Set<String> ignoredClasses;
 
-  /// Classes the EyeCon 89-class model has names for but saw NO training data
-  /// for (class indices 84-88). Whatever the model outputs for them is noise:
+  /// Classes a model has names for but saw NO training data for (EyeCon variant:
+  /// indices 84-88). Data, not code: the list is in `detection_policy.json`
+  /// (the compiled default is empty). Whatever the model outputs for them is noise:
   /// they are dropped before everything else (no announcement, no generic
   /// "engel", no haptics, no box, no recognition summary). This is stricter than
   /// [ignoredClasses], whose members still become a generic "engel". The COCO-only
   /// models never output them, so this is inert for those.
   final Set<String> untrainedClasses;
 
-  /// Hazard classes of the 89-class EyeCon model (a drop a ToF cannot confirm:
-  /// only `stairs_down` is trained; `pothole` and `open_manhole` are untrained
-  /// and wait for training data). They never appear with the COCO-only
-  /// models, so this is inert for them. Rules (applied by `ObstacleDetectionFilter`):
+  /// Hazard classes (a drop a ToF cannot confirm; EyeCon variant: only
+  /// `stairs_down` is trained). Data, not code: the list is in
+  /// `detection_policy.json` (the compiled default is empty). COCO-only models
+  /// never output them, so this is inert for them. Rules (applied by `ObstacleDetectionFilter`):
   /// - Danger only if confidence >= [highFor], the box centre is in the lower part
   ///   of the frame ([hazardMinCenterY]) and the class was seen in
   ///   [smoothingRequired] of the last [smoothingWindow] frames, or confidence is
@@ -143,28 +144,18 @@ class DetectionPolicy {
       'sink': 0.55,
       'bench': 0.50,
       'potted plant': 0.50,
-      // PLACEHOLDER (EyeCon 89-class model, trained classes 80-83 only; raised
-      // because the validation metrics are probably inflated by an image-level split).
-      'stairs_up': 0.60,
-      'stairs_down': 0.60,
-      'curb': 0.60,
-      'pole': 0.55,
     },
     this.obstacleClasses = const {
       'person', 'bicycle', 'car', 'motorcycle', 'bus', 'truck', //
       'bench', 'chair', 'couch', 'bed', 'dining table', 'potted plant',
       'toilet', 'sink', 'refrigerator', 'tv', 'laptop',
       'backpack', 'suitcase', 'dog', 'cat',
-      // PLACEHOLDER: the 4 classes of the EyeCon 89-class model that were
-      // trained (80-83). Thresholds wait for PR curves (docs/vision_evaluation.md).
-      // 'sign', 'pothole', 'open_manhole', 'barrier_bollard', 'trash_bin' are
-      // UNTRAINED (see [untrainedClasses]) and deliberately NOT allowed here.
-      'stairs_up', 'stairs_down', 'curb', 'pole',
+      // Compiled defaults are COCO-only. The classes of a custom model (EyeCon
+      // 89-class variant) are data: they live in assets/config/detection_policy.json
+      // only, so a new model changes the JSON and no Dart.
     },
-    this.untrainedClasses = const {
-      'sign', 'pothole', 'open_manhole', 'barrier_bollard', 'trash_bin', //
-    },
-    this.hazardClasses = const {'stairs_down'},
+    this.untrainedClasses = const {},
+    this.hazardClasses = const {},
     this.hazardInstantConfidence = 0.80,
     this.hazardMinCenterY = 0.5,
     this.ignoredClasses = const {

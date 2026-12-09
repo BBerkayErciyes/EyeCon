@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,6 +20,14 @@ import 'package:mobile_app/domain/services/spatial_haptic_decider.dart';
 import '../fakes/fakes.dart';
 
 final _now = DateTime(2026, 1, 1, 12);
+
+final Map<String, dynamic> _json =
+    jsonDecode(File('assets/config/detection_policy.json').readAsStringSync())
+        as Map<String, dynamic>;
+
+/// The EyeCon-model classes (trained, untrained, hazard) are data in the JSON:
+/// every rule below runs on the policy as the app loads it.
+final DetectionPolicy _policy = DetectionPolicy.fromJson(_json);
 
 /// Classes 80-83 of the EyeCon model: the only ones that were trained.
 const _trained = ['stairs_up', 'stairs_down', 'curb', 'pole'];
@@ -66,7 +75,7 @@ void main() {
   group('hazard rules (ObstacleDetectionFilter)', () {
     late ObstacleDetectionFilter filter;
 
-    setUp(() => filter = ObstacleDetectionFilter());
+    setUp(() => filter = ObstacleDetectionFilter(_policy));
 
     test('Danger: >= high, lower half, seen in 2 of 3 frames', () {
       // stairs_down high = 0.60: the first frame passes but is only Warning.
@@ -111,12 +120,12 @@ void main() {
     });
 
     test('the lower-half limit is the box centre at 0.5', () {
-      final at = ObstacleDetectionFilter().apply([
-        _det('stairs_down', 0.90, top: 0.4, bottom: 0.6),
-      ]);
-      final above = ObstacleDetectionFilter().apply([
-        _det('stairs_down', 0.90, top: 0.3, bottom: 0.69),
-      ]);
+      final at = ObstacleDetectionFilter(
+        _policy,
+      ).apply([_det('stairs_down', 0.90, top: 0.4, bottom: 0.6)]);
+      final above = ObstacleDetectionFilter(
+        _policy,
+      ).apply([_det('stairs_down', 0.90, top: 0.3, bottom: 0.69)]);
 
       expect(at.single.hazardLevel, ThreatLevel.danger);
       expect(above.single.hazardLevel, ThreatLevel.warning);
@@ -133,7 +142,7 @@ void main() {
 
     test('a hazard stays hedged (not anonymous) with mediumStyle generic', () {
       final generic = ObstacleDetectionFilter(
-        const DetectionPolicy(mediumStyle: MediumStyle.generic),
+        DetectionPolicy.fromJson({..._json, 'mediumStyle': 'generic'}),
       )..apply([_det('stairs_down', 0.45)]);
       final out = generic.apply([_det('stairs_down', 0.45)]);
 
@@ -147,10 +156,7 @@ void main() {
     });
 
     test('a distance estimate does not skip the confirmation for a hazard', () {
-      final near = ObstacleDetectionFilter(
-        DetectionPolicy.defaults,
-        (_) => 300,
-      );
+      final near = ObstacleDetectionFilter(_policy, (_) => 300);
 
       expect(near.apply([_det('stairs_down', 0.45)]), isEmpty);
     });
@@ -181,7 +187,7 @@ void main() {
     ];
 
     test('the filter drops them at any confidence, in any frame count', () {
-      final filter = ObstacleDetectionFilter();
+      final filter = ObstacleDetectionFilter(_policy);
 
       for (final confidence in [0.30, 0.45, 0.65, 0.99]) {
         for (var frame = 0; frame < 4; frame++) {
@@ -196,7 +202,7 @@ void main() {
 
     test('no generic "engel" either (unlike ignoredClasses)', () {
       // microwave is in ignoredClasses and still becomes anonymous at >= 0.45.
-      final filter = ObstacleDetectionFilter();
+      final filter = ObstacleDetectionFilter(_policy);
       final out = filter.apply([
         _det('microwave', 0.9),
         ..._untrained.map((n) => _det(n, 0.99)),
@@ -207,7 +213,7 @@ void main() {
     });
 
     test('they are not allowed, not hazards and have no class threshold', () {
-      const policy = DetectionPolicy.defaults;
+      final policy = _policy;
 
       for (final name in _untrained) {
         expect(policy.isUntrained(name), isTrue, reason: name);
@@ -226,7 +232,7 @@ void main() {
           ..._untrained.map((n) => _det(n, 0.99)),
           _det('person', 0.9),
         ];
-      final detector = PolicyDetector(inner, DetectionPolicy.defaults);
+      final detector = PolicyDetector(inner, _policy);
       final result = (await detector.detect(Uint8List.fromList([1])))!;
 
       expect(result.detections.map((d) => d.className), ['person']);
@@ -237,9 +243,9 @@ void main() {
       'no obstacle, no announcement and no haptics reach the user',
       () async {
         final inner = FakeDetector()..autoResult = everyUntrained(0.99);
-        final detector = PolicyDetector(inner, DetectionPolicy.defaults);
+        final detector = PolicyDetector(inner, _policy);
         final evaluator = SensorFusionEvaluator(
-          config: DetectionPolicy.defaults.toFusionConfig(),
+          config: _policy.toFusionConfig(),
         );
         const formatter = ObstacleAnnouncementFormatter();
 
@@ -261,10 +267,8 @@ void main() {
     );
 
     test('they stay silent next to a real ToF obstacle (no naming)', () {
-      final evaluator = SensorFusionEvaluator(
-        config: DetectionPolicy.defaults.toFusionConfig(),
-      );
-      final kept = ObstacleDetectionFilter().apply(everyUntrained(0.99));
+      final evaluator = SensorFusionEvaluator(config: _policy.toFusionConfig());
+      final kept = ObstacleDetectionFilter(_policy).apply(everyUntrained(0.99));
       final result = evaluator.evaluate(
         now: _now,
         left: _tof(TofSide.left, 400),
@@ -460,7 +464,7 @@ void main() {
 
   group('policy entries for the 89-class model', () {
     test('only the 4 trained classes are allowed, with raised thresholds', () {
-      const policy = DetectionPolicy.defaults;
+      final policy = _policy;
 
       for (final name in _trained) {
         expect(policy.isObstacleClass(name), isTrue, reason: name);
@@ -479,19 +483,45 @@ void main() {
       expect(policy.isHazardClass('open_manhole'), isFalse);
     });
 
-    test('JSON file matches the compiled hazard and untrained defaults', () {
-      final fromFile = DetectionPolicy.fromJsonString(
-        File('assets/config/detection_policy.json').readAsStringSync(),
-      );
-      const defaults = DetectionPolicy.defaults;
+    test(
+      'EyeCon classes are data: JSON carries them, compiled defaults do not',
+      () {
+        const defaults = DetectionPolicy();
 
-      expect(fromFile.hazardClasses, defaults.hazardClasses);
-      expect(fromFile.untrainedClasses, defaults.untrainedClasses);
+        expect(defaults.hazardClasses, isEmpty);
+        expect(defaults.untrainedClasses, isEmpty);
+        expect(
+          defaults.obstacleClasses.intersection(_trained.toSet()),
+          isEmpty,
+          reason: 'a new model must change the JSON only',
+        );
+        expect(_policy.hazardClasses, _hazards.toSet());
+        expect(_policy.untrainedClasses, _untrained.toSet());
+      },
+    );
+
+    test('JSON lists are consistent', () {
       expect(
-        fromFile.hazardInstantConfidence,
-        defaults.hazardInstantConfidence,
+        _policy.hazardClasses.difference(_policy.obstacleClasses),
+        isEmpty,
       );
-      expect(fromFile.hazardMinCenterY, defaults.hazardMinCenterY);
+      expect(
+        _policy.untrainedClasses.intersection(_policy.obstacleClasses),
+        isEmpty,
+      );
+      expect(
+        _policy.untrainedClasses.intersection(_policy.hazardClasses),
+        isEmpty,
+      );
+      expect(
+        _policy.classHighConfidence.keys.toSet().difference(
+          _policy.obstacleClasses,
+        ),
+        isEmpty,
+        reason: 'a class threshold without an allowed class is dead data',
+      );
+      expect(_policy.hazardInstantConfidence, 0.80);
+      expect(_policy.hazardMinCenterY, 0.5);
     });
 
     test('forProfile keeps the hazard and untrained settings', () {
@@ -547,7 +577,7 @@ void main() {
     test(
       'the filter yields the same detections with or without hazard/untrained rules',
       () {
-        final withHazards = ObstacleDetectionFilter();
+        final withHazards = ObstacleDetectionFilter(_policy);
         final without = ObstacleDetectionFilter(
           const DetectionPolicy(hazardClasses: {}, untrainedClasses: {}),
         );
@@ -568,7 +598,7 @@ void main() {
     );
 
     test('the evaluator reports no hazard obstacle for them', () {
-      final filter = ObstacleDetectionFilter();
+      final filter = ObstacleDetectionFilter(_policy);
       final evaluator = SensorFusionEvaluator();
 
       filter.apply(frame(0.9));

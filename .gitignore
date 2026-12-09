@@ -86,8 +86,6 @@ mobile_app/assets/models/variants/*
 !mobile_app/assets/models/variants/yolo26n_int8.tflite
 !mobile_app/assets/models/variants/yolo26n_w8a32.tflite
 !mobile_app/assets/models/variants/yolo26s_w8a32.tflite
-# Variant only (no profile points at it): 89-class EyeCon model, no metrics yet.
-!mobile_app/assets/models/variants/yolo26n_eyecon89_w8a32_try2.tflite
 
 # v2 SoftAP bench: AP password stays local (placeholder is tracked in bench_secrets.example.h)
 embedded_esp32/v2_softap_bench/src/bench_secrets.h
