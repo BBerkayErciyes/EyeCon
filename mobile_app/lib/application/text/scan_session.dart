@@ -65,6 +65,10 @@ class ScanSession {
   final void Function(String line)? log;
   final int id;
 
+  /// Text mode: true while a little text was read and a closer look would help
+  /// (asked once per frame for the guidance).
+  final bool Function()? wantsCloser;
+
   /// Monotonic time source; defaults to a [Stopwatch].
   final Duration Function()? _clock;
 
@@ -84,6 +88,7 @@ class ScanSession {
     this.frameTimeout = const Duration(seconds: 4),
     this.log,
     this.id = 0,
+    this.wantsCloser,
     Duration Function()? clock,
   }) : guidance = guidance ?? ScanGuidance(),
        _clock = clock;
@@ -219,7 +224,11 @@ class ScanSession {
           }
         }
 
-        final hint = guidance.next(recent: qualities, elapsed: elapsed());
+        final hint = guidance.next(
+          recent: qualities,
+          elapsed: elapsed(),
+          needCloser: wantsCloser?.call() ?? false,
+        );
 
         if (hint != null) {
           log?.call(

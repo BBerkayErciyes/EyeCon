@@ -62,24 +62,59 @@ void main() {
     );
   });
 
-  test('request: https host, v2 path, fields, User-Agent, 5 s timeout', () async {
-    http.response = const ProductHttpResponse(200, _foundJson);
+  test(
+    'ingredients: ingredients_text_tr is preferred, else ingredients_text',
+    () async {
+      http.response = const ProductHttpResponse(
+        200,
+        '{"status":1,"product":{"ingredients_text":"sugar, milk",'
+        '"ingredients_text_tr":"şeker, süt"}}',
+      );
 
-    await adapter.lookup('8690000000011');
+      expect(
+        ((await adapter.lookup('8690000000011')) as ProductFound)
+            .ingredientsText,
+        'şeker, süt',
+      );
 
-    final uri = http.uris.single;
+      http.response = const ProductHttpResponse(
+        200,
+        '{"status":1,"product":{"ingredients_text":"sugar, milk",'
+        '"ingredients_text_tr":"  "}}',
+      );
 
-    expect(uri.scheme, 'https');
-    expect(uri.host, 'world.openfoodfacts.org');
-    expect(uri.path, '/api/v2/product/8690000000011');
-    expect(uri.queryParameters['fields'], OpenFoodFactsAdapter.fields);
-    expect(http.headersSeen.single['User-Agent'], startsWith('EyeCon/1.0.0 ('));
-    expect(
-      http.headersSeen.single['User-Agent'],
-      contains('contact-placeholder@example.invalid'),
-    );
-    expect(http.timeouts.single, const Duration(seconds: 5));
-  });
+      expect(
+        ((await adapter.lookup('8690000000011')) as ProductFound)
+            .ingredientsText,
+        'sugar, milk',
+      );
+    },
+  );
+
+  test(
+    'request: https host, v2 path, fields, User-Agent, 5 s timeout',
+    () async {
+      http.response = const ProductHttpResponse(200, _foundJson);
+
+      await adapter.lookup('8690000000011');
+
+      final uri = http.uris.single;
+
+      expect(uri.scheme, 'https');
+      expect(uri.host, 'world.openfoodfacts.org');
+      expect(uri.path, '/api/v2/product/8690000000011');
+      expect(uri.queryParameters['fields'], OpenFoodFactsAdapter.fields);
+      expect(
+        http.headersSeen.single['User-Agent'],
+        startsWith('EyeCon/1.0.0 ('),
+      );
+      expect(
+        http.headersSeen.single['User-Agent'],
+        contains('contact-placeholder@example.invalid'),
+      );
+      expect(http.timeouts.single, const Duration(seconds: 5));
+    },
+  );
 
   test('found: name, brand, normalized tags, ingredients', () async {
     http.response = const ProductHttpResponse(200, _foundJson);

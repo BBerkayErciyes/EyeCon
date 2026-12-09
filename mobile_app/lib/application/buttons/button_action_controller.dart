@@ -10,7 +10,8 @@ import '../speech/announcement_queue.dart';
 
 /// BUTTON_EVENT -> eylem:
 /// - tek basış: tanı (`onRecognise`)
-/// - çift basış: metin okuma (`onReadText`)
+/// - çift basış: barkod/içindekiler okuma (`onReadText`); okuma sürerken ikinci
+///   çift basış onu SESSİZCE iptal eder (`onCancelRead`)
 /// - üçlü basış: mod döngüsü (Home -> Saver -> Full -> Home); sesli bildirimi
 ///   `ModeObserver` yapar
 ///
@@ -20,6 +21,8 @@ class ButtonActionController {
   final ModePort _mode;
   final Future<void> Function() _onRecognise;
   final Future<void> Function() _onReadText;
+  final bool Function()? _isReadingActive;
+  final void Function()? _onCancelRead;
   final AnnouncementQueue _announcements;
   final EventLogger? _logger;
 
@@ -31,12 +34,16 @@ class ButtonActionController {
     required ModePort mode,
     required Future<void> Function() onRecognise,
     required Future<void> Function() onReadText,
+    bool Function()? isReadingActive,
+    void Function()? onCancelRead,
     required AnnouncementQueue announcements,
     EventLogger? logger,
   }) : _buttons = buttons,
        _mode = mode,
        _onRecognise = onRecognise,
        _onReadText = onReadText,
+       _isReadingActive = isReadingActive,
+       _onCancelRead = onCancelRead,
        _announcements = announcements,
        _logger = logger;
 
@@ -71,6 +78,13 @@ class ButtonActionController {
       case ButtonGesture.single:
         await _once(event.gesture, _onRecognise);
       case ButtonGesture.double:
+        // A reading is running: this press cancels it (silently), it does not
+        // start another one.
+        if (_isReadingActive?.call() ?? false) {
+          _onCancelRead?.call();
+          return;
+        }
+
         await _once(event.gesture, _onReadText);
       case ButtonGesture.triple:
         final next = await _mode.cycle();

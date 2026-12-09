@@ -20,6 +20,8 @@ void main() {
   late ButtonActionController controller;
   late int recognised;
   late int textReads;
+  late int cancels;
+  late bool reading;
   Completer<void>? recogniseGate;
 
   setUp(() {
@@ -30,6 +32,8 @@ void main() {
     log = InMemoryEventLogRepository();
     recognised = 0;
     textReads = 0;
+    cancels = 0;
+    reading = false;
     recogniseGate = null;
 
     controller = ButtonActionController(
@@ -42,6 +46,8 @@ void main() {
         await recogniseGate?.future;
       },
       onReadText: () async => textReads++,
+      isReadingActive: () => reading,
+      onCancelRead: () => cancels++,
     )..start();
   });
 
@@ -65,6 +71,27 @@ void main() {
 
     expect(textReads, 1);
     expect(recognised, 0);
+  });
+
+  test(
+    'okuma sürerken ikinci çift basış iptal eder, yenisini başlatmaz',
+    () async {
+      reading = true;
+      device.press(ButtonGesture.double);
+      await pumpEventQueue();
+
+      expect(cancels, 1);
+      expect(textReads, 0);
+      expect(tts.spoken, isEmpty, reason: 'iptal sessiz');
+    },
+  );
+
+  test('okuma yokken çift basış iptal etmez', () async {
+    device.press(ButtonGesture.double);
+    await pumpEventQueue();
+
+    expect(cancels, 0);
+    expect(textReads, 1);
   });
 
   test('üçlü basış modu döngüler', () async {

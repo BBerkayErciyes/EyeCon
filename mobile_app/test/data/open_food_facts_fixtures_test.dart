@@ -153,11 +153,13 @@ void main() {
   });
 
   test(
-    'requested fields are exactly the ones the fixtures were recorded with',
+    'requested fields: the recorded ones plus ingredients_text_tr (the Turkish '
+    'text is preferred; this one field is NOT in the recorded fixtures)',
     () {
       expect(
         OpenFoodFactsAdapter.fields,
-        'product_name,brands,allergens_tags,traces_tags,ingredients_text',
+        'product_name,brands,allergens_tags,traces_tags,ingredients_text,'
+        'ingredients_text_tr',
       );
     },
   );

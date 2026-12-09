@@ -7,11 +7,16 @@ import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
 import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
+import 'package:mobile_app/app/providers/product_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/diagnostics/scan_observers.dart';
+import 'package:mobile_app/application/settings/user_settings_controller.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/announcement.dart';
+import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/entities/product_info.dart';
+import 'package:mobile_app/domain/ports/product_info_port.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/domain/ports/frame_quality_port.dart';
 import 'package:mobile_app/domain/ports/torch_port.dart';
@@ -48,6 +53,20 @@ class _Barcodes extends FakeBarcodeReader {
   }
 }
 
+/// A product with allergen data: the session ends with ONE product announcement
+/// (no ingredients scan), so these tests stay about the barcode scan itself.
+class _KnownProduct implements ProductInfoPort {
+  @override
+  Future<ProductInfoResult> lookup(String barcode) async => ProductFound(
+    barcode: barcode,
+    name: 'Ürün',
+    allergenTags: const ['en:milk'],
+  );
+}
+
+const _productSpeech =
+    'Ürün. Alerjen: süt. Veri topluluk kaynaklıdır, etiketi kontrol edin.';
+
 class _TorchFrames extends FakeFrameSource implements TorchPort {
   final List<bool> torch = [];
 
@@ -67,6 +86,7 @@ void main() {
   late List<String> logs;
   late FrameQuality quality;
   late ProviderContainer container;
+  late InMemorySettingsRepository settings;
 
   void make({FakeFrameSource? source}) {
     frames = source ?? FakeFrameSource();
@@ -88,14 +108,29 @@ void main() {
         textReaderProvider.overrideWithValue(text),
         ttsProvider.overrideWithValue(tts),
         frameQualityProvider.overrideWithValue(_Quality(quality)),
+        settingsRepositoryProvider.overrideWithValue(settings),
+        productInfoPortProvider.overrideWithValue(_KnownProduct()),
+        productLookupConfiguredProvider.overrideWithValue(true),
       ],
     );
+    container.read(userSettingsControllerProvider);
+  }
+
+  /// Speaks every queued sentence to its end.
+  Future<void> drain() async {
+    for (var i = 0; i < 8; i++) {
+      await pumpEventQueue();
+      tts.finishCurrent();
+    }
+    await pumpEventQueue();
   }
 
   TextReadingController controller() =>
       container.read(textReadingControllerProvider.notifier);
 
-  setUp(() {
+  setUp(() async {
+    settings = InMemorySettingsRepository();
+    await settings.save(const UserSettings(productLookupEnabled: true));
     requests = 0;
     logs = [];
     quality = _good;
@@ -133,8 +168,10 @@ void main() {
 
       expect(barcodes.calls, 3);
       expect(requests, 3);
+      await drain();
+
       expect(text.calls, 0);
-      expect(tts.spoken.single, startsWith('Barkod: 8 6 9 0'));
+      expect(tts.spoken, ['Barkod okundu, ürün aranıyor.', _productSpeech]);
       expect(
         container.read(textReadingControllerProvider).kind.toString(),
         contains('barcode'),
@@ -163,25 +200,22 @@ void main() {
   );
 
   test(
-    'budget spent: says "Barkod bulunamadı." then the OCR reading follows',
+    'budget spent: the not-found sentence is spoken AND shown, the session ENDS (no OCR)',
     () async {
       make();
 
       await controller().readText();
-      await pumpEventQueue();
+      await drain();
+
+      final state = container.read(textReadingControllerProvider);
 
       expect(barcodes.calls, greaterThan(1));
-      expect(text.calls, 1);
-      expect(tts.spoken.first, kScanNotFoundSpeech);
-
-      tts.finishCurrent();
-      await pumpEventQueue();
-
-      expect(tts.spoken, [kScanNotFoundSpeech, 'Etiket yazısı']);
-      expect(
-        container.read(textReadingControllerProvider).text,
-        'Etiket yazısı',
-      );
+      expect(text.calls, 0, reason: 'no OCR of the last frame any more');
+      expect(tts.spoken, [kScanNotFoundSpeech]);
+      expect(state.message, kScanNotFoundSpeech);
+      expect(state.isBusy, isFalse);
+      expect(controller().sessionActive, isFalse);
+      expect(container.read(announcementHoldProvider).active, isFalse);
     },
   );
 
@@ -208,7 +242,9 @@ void main() {
       tts.finishCurrent();
       await pumpEventQueue();
 
-      expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+      await drain();
+
+      expect(tts.spoken.last, _productSpeech);
       expect(
         interrupted.where((k) => k.startsWith('ocr:')),
         isEmpty,
@@ -242,9 +278,11 @@ void main() {
     tts.finishCurrent();
     await pumpEventQueue();
 
+    await drain();
+
     expect(tts.spoken, isNot(contains(kScanHintTexts[ScanHint.dark])));
     expect(tts.spoken.first, 'Başka konuşma.');
-    expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+    expect(tts.spoken.last, _productSpeech);
   });
 
   test(
@@ -299,9 +337,9 @@ void main() {
 
     barcodes.hitOn = barcodes.calls + 2;
     await controller().readText();
-    await pumpEventQueue();
+    await drain();
 
-    expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+    expect(tts.spoken.last, _productSpeech);
   });
 
   test(
@@ -328,9 +366,9 @@ void main() {
       make();
 
       await controller().readText();
-      await pumpEventQueue();
+      await drain();
 
-      expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+      expect(tts.spoken.last, _productSpeech);
     },
   );
 

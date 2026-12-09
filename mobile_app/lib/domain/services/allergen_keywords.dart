@@ -33,7 +33,7 @@ const Map<String, List<String>> kAllergenRoots = {
   ],
   'en:nuts': [
     'fındık', 'ceviz', 'badem', 'antep fıstığ', 'antep fıstık', 'kaju',
-    'kuruyemiş', 'pekan', 'makadamya', //
+    'kuruyemiş', 'pekan', 'makadamya', 'kabuklu yemiş', 'sert kabuklu', //
     'hazelnut', 'walnut', 'almond', 'pistachio', 'cashew', 'pecan',
     'macadamia', 'tree nut',
   ],
@@ -50,7 +50,7 @@ const Map<String, List<String>> kAllergenRoots = {
   'en:sesame-seeds': ['susam', 'tahin', 'sesame', 'tahini'],
   'en:mustard': ['hardal', 'mustard'],
   'en:celery': ['kereviz', 'celery'],
-  'en:lupin': ['acı bakla', 'lupin'],
+  'en:lupin': ['acı bakla', 'lupin', 'termiye', 'lupen'],
   'en:molluscs': [
     'midye', 'kalamar', 'ahtapot', 'istiridye', 'sübye', 'salyangoz', //
     'mussel', 'squid', 'octopus', 'oyster', 'clam', 'snail', 'calamari',
