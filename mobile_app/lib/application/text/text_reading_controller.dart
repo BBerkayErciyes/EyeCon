@@ -644,6 +644,7 @@ class TextReadingController extends Notifier<TextReadingState> {
 
         if (analysis.hasHits) {
           final note = allergenResultSpeech(analysis, profile);
+          final shownNote = allergenResultScreenText(analysis, profile);
           final name = (result.name?.trim().isNotEmpty ?? false)
               ? '${result.name!.trim()}. '
               : '';
@@ -654,7 +655,7 @@ class TextReadingController extends Notifier<TextReadingState> {
             text: shown,
             kind: RecognitionKind.barcode,
             product: result,
-            allergenNote: note,
+            allergenNote: shownNote,
           );
           _speakThenRelease('$name$note', release, source: 'urun');
 
@@ -769,16 +770,14 @@ class TextReadingController extends Notifier<TextReadingState> {
       return;
     }
 
-    final note = allergenResultSpeech(
-      analyzeAllergenText(text, profile),
-      profile,
-    );
+    final analysis = analyzeAllergenText(text, profile);
+    final note = allergenResultSpeech(analysis, profile);
 
     state = TextReadingState(
       phase: TextReadingPhase.done,
       text: text,
       kind: RecognitionKind.text,
-      allergenNote: note,
+      allergenNote: allergenResultScreenText(analysis, profile),
     );
     _record(trigger, frame, text, summary: note);
     _speakThenRelease(note, release, source: 'alerjen');

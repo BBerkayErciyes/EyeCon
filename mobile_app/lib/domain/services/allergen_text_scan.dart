@@ -97,7 +97,7 @@ String? allergenTextNote(String text, List<String> profile) {
 
   if (hits.isNotEmpty) {
     return 'Metinde şu alerjenlerle ilgili sözcükler geçiyor: '
-        '${hits.map(allergenLabelTr).join(', ')}. '
+        '${hits.map(allergenSpokenLabelTr).join(', ')}. '
         'Okuma hatası olabilir; etiketi kontrol edin.';
   }
 
@@ -190,12 +190,23 @@ AllergenTextAnalysis analyzeAllergenText(String text, List<String> profile) {
   );
 }
 
-/// The one result to speak and show after the ingredients reading. Never says a
-/// product is safe or free of an allergen. With an empty [profile] only the
-/// allergens found are listed.
-String allergenResultSpeech(AllergenTextAnalysis a, List<String> profile) {
+/// The result to SPEAK after the ingredients reading (short allergen labels).
+/// Never says a product is safe or free of an allergen. With an empty [profile]
+/// only the allergens found are listed.
+String allergenResultSpeech(AllergenTextAnalysis a, List<String> profile) =>
+    _allergenResult(a, profile, allergenSpokenLabelTr);
+
+/// The same result for the SCREEN (long allergen labels).
+String allergenResultScreenText(AllergenTextAnalysis a, List<String> profile) =>
+    _allergenResult(a, profile, allergenLabelTr);
+
+String _allergenResult(
+  AllergenTextAnalysis a,
+  List<String> profile,
+  String Function(String tag) label,
+) {
   final noProfile = normalizeAllergenTags(profile).isEmpty;
-  String list(List<String> tags) => tags.map(allergenLabelTr).join(', ');
+  String list(List<String> tags) => tags.map(label).join(', ');
 
   final parts = <String>[];
 

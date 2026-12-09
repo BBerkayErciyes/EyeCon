@@ -79,12 +79,7 @@ void main() {
 
     final text = await speak(on: true, profile: ['en:nuts']);
 
-    expect(
-      text,
-      startsWith(
-        'Dikkat: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...) izi içerebilir.',
-      ),
-    );
+    expect(text, startsWith('Dikkat: kabuklu yemiş izi içerebilir.'));
     expect(text, noSafeClaim());
   });
 

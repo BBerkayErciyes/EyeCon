@@ -113,9 +113,7 @@ void main() {
     test('5a) trace match is worded as a trace', () {
       expect(
         productSpeech(withAllergens, allergenProfile: ['en:nuts']),
-        startsWith(
-          'Dikkat: sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...) izi içerebilir. Çikolata.',
-        ),
+        startsWith('Dikkat: kabuklu yemiş izi içerebilir. Çikolata.'),
       );
     });
 
@@ -214,5 +212,53 @@ void main() {
       );
       expect(port.calls, 1);
     });
+  });
+
+  group('Open Food Facts path: spoken labels and the no-match sentence', () {
+    const nutsProduct = ProductFound(
+      barcode: '3',
+      name: 'Krema',
+      allergenTags: ['en:nuts', 'en:milk'],
+      traceTags: ['en:celery'],
+    );
+
+    test(
+      'spoken match / trace / list use SHORT labels, the card the long ones',
+      () {
+        final spoken = productSpeech(
+          nutsProduct,
+          allergenProfile: const ['en:nuts', 'en:celery'],
+        );
+        final card = productCardLines(
+          nutsProduct,
+          allergenProfile: const ['en:nuts', 'en:celery'],
+        ).join(' ');
+
+        expect(spoken, startsWith('Dikkat: kabuklu yemiş var.'));
+        expect(spoken, contains('Alerjen: kabuklu yemiş, süt.'));
+        expect(spoken, isNot(contains('(')));
+        expect(card, contains('sert kabuklu yemişler (fındık'));
+      },
+    );
+
+    test(
+      'data present, none of the chosen allergens: not a guarantee + check the label',
+      () {
+        final spoken = productSpeech(
+          nutsProduct,
+          allergenProfile: const ['en:eggs'],
+        );
+
+        expect(spoken, contains('bu bir garanti değildir'));
+        expect(spoken, contains('etiketi kontrol edin'));
+        expect(spoken, isNot(contains('Dikkat')));
+        expect(_forbidden.hasMatch(spoken), isFalse, reason: spoken);
+        final card = productCardLines(
+          nutsProduct,
+          allergenProfile: const ['en:eggs'],
+        ).join(' ');
+        expect(_forbidden.hasMatch(card), isFalse, reason: card);
+      },
+    );
   });
 }

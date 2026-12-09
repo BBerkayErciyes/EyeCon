@@ -52,12 +52,14 @@ String _found(ProductFound product, List<String> profile) {
   ];
 
   if (allergenHits.isNotEmpty) {
-    parts.add('Dikkat: ${allergenHits.map(allergenLabelTr).join(', ')} var.');
+    parts.add(
+      'Dikkat: ${allergenHits.map(allergenSpokenLabelTr).join(', ')} var.',
+    );
   }
 
   if (traceHits.isNotEmpty) {
     parts.add(
-      'Dikkat: ${traceHits.map(allergenLabelTr).join(', ')} izi içerebilir.',
+      'Dikkat: ${traceHits.map(allergenSpokenLabelTr).join(', ')} izi içerebilir.',
     );
   }
 
@@ -65,7 +67,9 @@ String _found(ProductFound product, List<String> profile) {
 
   if (product.hasAllergenInfo) {
     parts
-      ..add('Alerjen: ${product.allergenTags.map(allergenLabelTr).join(', ')}.')
+      ..add(
+        'Alerjen: ${product.allergenTags.map(allergenSpokenLabelTr).join(', ')}.',
+      )
       ..add(kProductDataDisclaimer);
 
     if (profile.isNotEmpty && allergenHits.isEmpty && traceHits.isEmpty) {
