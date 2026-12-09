@@ -50,6 +50,49 @@ void main() {
     expect(haptic.sent, hasLength(1));
   });
 
+  test('speech off: a Danger (urgent) announcement is still spoken', () async {
+    final tts = FakeTts();
+    final queue = AnnouncementQueue(tts: tts, speechEnabled: () => false);
+
+    queue
+      ..enqueue(const Announcement(key: 'warn', text: 'warn'))
+      ..enqueue(
+        const Announcement(key: 'danger', text: 'danger', urgent: true),
+      );
+    await pumpEventQueue();
+    expect(tts.spoken, ['danger']);
+  });
+
+  test(
+    'vibration off: a Danger command is still sent, warning is not',
+    () async {
+      final haptic = FakeHaptic();
+      final port = ScaledHapticPort(haptic, () => 100, enabled: () => false);
+
+      await port.send(
+        const HapticCommand(
+          side: HapticSide.left,
+          pattern: HapticPattern.pulse,
+          intensity: 100,
+          duration: Duration(milliseconds: 100),
+        ),
+      );
+      expect(haptic.sent, isEmpty);
+
+      await port.send(
+        const HapticCommand(
+          side: HapticSide.left,
+          pattern: HapticPattern.rapid,
+          intensity: 100,
+          duration: Duration(milliseconds: 100),
+          urgent: true,
+        ),
+      );
+      expect(haptic.sent, hasLength(1));
+      expect(haptic.sent.single.urgent, isTrue);
+    },
+  );
+
   test('both switches and the voice survive a restart', () async {
     sqfliteFfiInit();
 

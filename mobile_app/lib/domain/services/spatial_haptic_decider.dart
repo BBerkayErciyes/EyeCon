@@ -76,6 +76,7 @@ class SpatialHapticDecider {
       pattern: isDanger ? _config.dangerPattern : _config.warningPattern,
       intensity: isDanger ? _config.dangerIntensity : _config.warningIntensity,
       duration: isDanger ? _config.dangerDuration : _config.warningDuration,
+      urgent: isDanger,
     );
   }
 }

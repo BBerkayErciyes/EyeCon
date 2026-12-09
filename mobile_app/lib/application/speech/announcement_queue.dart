@@ -198,7 +198,9 @@ class AnnouncementQueue {
         try {
           // Muted items pass through like an instantly finished sentence, so
           // everything that waits for the queue goes on.
-          if (next.announcement.always || _speechEnabled()) {
+          if (next.announcement.always ||
+              next.announcement.urgent ||
+              _speechEnabled()) {
             _logSpoken(next.announcement);
             await _tts.speak(next.announcement.text);
           }
