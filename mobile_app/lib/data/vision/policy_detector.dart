@@ -7,10 +7,12 @@ import '../../domain/services/detection_policy.dart';
 import '../../domain/services/obstacle_detection_filter.dart';
 
 /// Dedektörü sarar ve her sonuca `obstacleDetections` ekler (sınıf listesi,
-/// güven eşikleri, zamansal doğrulama). Ham `detections` değişmez.
+/// güven eşikleri, zamansal doğrulama). Ham `detections` değişmez; yalnız
+/// eğitilmemiş sınıflar (`untrainedClasses`) listeden çıkarılır.
 class PolicyDetector implements ObjectDetectorPort {
   final ObjectDetectorPort _inner;
   final ObstacleDetectionFilter _filter;
+  final DetectionPolicy _policy;
 
   /// [distanceMm]: telefon modunda kutudan mesafe tahmini; Danger bandındaki
   /// tespit zamansal doğrulamayı beklemez.
@@ -18,7 +20,8 @@ class PolicyDetector implements ObjectDetectorPort {
     this._inner,
     DetectionPolicy policy, {
     int? Function(Detection detection)? distanceMm,
-  }) : _filter = ObstacleDetectionFilter(policy, distanceMm);
+  }) : _policy = policy,
+       _filter = ObstacleDetectionFilter(policy, distanceMm);
 
   @override
   String get name => _inner.name;
@@ -38,10 +41,18 @@ class PolicyDetector implements ObjectDetectorPort {
 
     if (result == null) return null;
 
+    // Classes the model never learned (policy.untrainedClasses) are removed from
+    // the raw list too: boxes, the one-press recognition summary and the item
+    // finder read it, and none of them may ever speak an untrained class.
+    final detections = [
+      for (final d in result.detections)
+        if (!_policy.isUntrained(d.className)) d,
+    ];
+
     return DetectionResult(
-      detections: result.detections,
+      detections: detections,
       timings: result.timings,
-      obstacleDetections: _filter.apply(result.detections),
+      obstacleDetections: _filter.apply(detections),
     );
   }
 
