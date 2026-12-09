@@ -11,7 +11,7 @@ class ScaledHapticPort implements HapticPort {
   final HapticPort _inner;
   final int Function() _percent;
 
-  /// The user's vibration switch; off sends nothing.
+  /// The user's vibration switch; off sends nothing except Danger.
   final bool Function()? _enabled;
 
   ScaledHapticPort(this._inner, this._percent, {bool Function()? enabled})
@@ -19,7 +19,8 @@ class ScaledHapticPort implements HapticPort {
 
   @override
   Future<void> send(HapticCommand command) async {
-    if (_enabled?.call() == false) return;
+    // Danger is never muted: the switch only silences the other vibration.
+    if (!command.urgent && _enabled?.call() == false) return;
 
     return _inner.send(
       HapticCommand(
@@ -27,6 +28,7 @@ class ScaledHapticPort implements HapticPort {
         pattern: command.pattern,
         intensity: hapticIntensityForLevel(_percent()),
         duration: command.duration,
+        urgent: command.urgent,
       ),
     );
   }

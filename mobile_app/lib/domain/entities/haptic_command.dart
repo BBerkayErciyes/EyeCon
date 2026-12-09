@@ -10,10 +10,14 @@ class HapticCommand {
   final int intensity;
   final Duration duration;
 
+  /// Danger warning: sent even when the user turned vibration off.
+  final bool urgent;
+
   const HapticCommand({
     required this.side,
     required this.pattern,
     required this.intensity,
     required this.duration,
+    this.urgent = false,
   });
 }

@@ -46,10 +46,10 @@ class _SoundPageState extends ConsumerState<SoundPage> {
         SettingsSwitch(
           title: tr('Sesli duyurular', 'Spoken announcements'),
           description: tr(
-            'Kapalıyken engeller ve sonuçlar söylenmez. Yalnızca SOS ve '
-                'bağlantı kopması söylenir.',
-            'When off, obstacles and results are not spoken. Only SOS and a '
-                'lost connection are.',
+            'Kapalıyken sonuçlar ve uzaktaki engeller söylenmez. Tehlike '
+                'uyarıları, SOS ve bağlantı kopması her zaman açıktır.',
+            'When off, results and distant obstacles are not spoken. Danger '
+                'warnings, SOS and a lost connection are always on.',
           ),
           value: settings.speechEnabled,
           onChanged: _controller.setSpeechEnabled,
@@ -100,8 +100,12 @@ class _SoundPageState extends ConsumerState<SoundPage> {
         SettingsSwitch(
           title: tr('Titreşim', 'Vibration'),
           description: tr(
-            'Gözlüğün kendi engel titreşimi her zaman açıktır.',
-            "The glasses' own obstacle vibration is always on.",
+            'Tehlike titreşimi her zaman açıktır; bu anahtar yalnızca diğer '
+                'titreşimleri kapatır. Gözlüğün kendi engel titreşimi de '
+                'her zaman açıktır.',
+            'Danger vibration is always on; this switch only turns off the '
+                "other vibration. The glasses' own obstacle vibration is "
+                'always on too.',
           ),
           value: settings.vibrationEnabled,
           onChanged: _controller.setVibrationEnabled,

@@ -28,6 +28,18 @@ void main() {
     expect(commands.single.intensity, 255);
   });
 
+  test('only Danger commands are urgent (cannot be muted)', () {
+    final danger = decider.decide([
+      _obstacle(Direction.left, ThreatLevel.danger),
+    ]);
+    final warning = decider.decide([
+      _obstacle(Direction.right, ThreatLevel.warning),
+    ]);
+
+    expect(danger.single.urgent, isTrue);
+    expect(warning.single.urgent, isFalse);
+  });
+
   test('sağ uyarı: yalnızca sağ motor, orta şiddet', () {
     final commands = decider.decide([
       _obstacle(Direction.right, ThreatLevel.warning),
