@@ -83,6 +83,14 @@ class _HelpPageState extends ConsumerState<HelpPage> {
             side: HapticSide.right,
           ),
         ],
+        EyeConHeading(tr('Gizlilik', 'Privacy')),
+        Semantics(
+          container: true,
+          child: Text(
+            voicePrivacyNote,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+        ),
         EyeConHeading(tr('Kurulum', 'Setup')),
         EyeConButton(
           label: tr('Kurulumu yeniden başlat', 'Start setup again'),
