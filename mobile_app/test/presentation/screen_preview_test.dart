@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/presentation/pages/sos_page.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/navigation/navigation_coordinator.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
@@ -92,7 +93,7 @@ void main() {
     await tester.tap(find.text('SOS (UI-02)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('SOS etkin'), findsOneWidget);
+    expect(find.byType(SosPage), findsOneWidget);
     expect(find.textContaining('ÖNİZLEME'), findsOneWidget);
     expect(find.text('Acil kişi: Örnek Kişi (onaylandı)'), findsOneWidget);
 
@@ -107,7 +108,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('SOS etkin'), findsNothing);
+    expect(find.byType(SosPage), findsNothing);
     expect(find.text('Ekran önizleme'), findsOneWidget);
   });
 
@@ -118,8 +119,7 @@ void main() {
     await tester.tap(find.text('Nesne tanıma (UI-03)'));
     await tester.pumpAndSettle();
 
-    expect(find.text('sandalye · %92'), findsOneWidget);
-    expect(find.textContaining('Mesafe: solda'), findsOneWidget);
+    expect(find.text('Sandalye, solda, yaklaşık 1,5 metre'), findsOneWidget);
     expect(find.textContaining('ÖNİZLEME'), findsOneWidget);
 
     await tester.tap(find.text('Kapat'));
@@ -145,16 +145,16 @@ void main() {
     }
 
     await open('Metin ve barkod (UI-04): örnek metin');
-    expect(find.text('Basılı metin bulundu'), findsOneWidget);
+    expect(find.textContaining('Okunan metin, '), findsOneWidget);
     expect(find.textContaining('Sütlü çikolata'), findsOneWidget);
     await close();
 
     await open('Metin ve barkod (UI-04): barkod bulundu');
-    expect(find.text('Barkod bulundu'), findsOneWidget);
+    expect(find.textContaining('Okunan barkod, '), findsOneWidget);
     await close();
 
     await open('Metin ve barkod (UI-04): barkod yok');
-    expect(find.text('Barkod görünmüyor.'), findsOneWidget);
+    expect(find.text('Metin bulunamadı.'), findsOneWidget);
     await close();
 
     expect(await eventLog.recent(), isEmpty);

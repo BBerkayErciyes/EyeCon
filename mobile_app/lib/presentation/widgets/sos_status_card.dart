@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers/mode_providers.dart';
+import '../../app/app_theme.dart';
 import '../../application/sos/sos_controller.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Card text for an SOS status (pure; tested). [elapsed] is the app-side
 /// counter since the call was placed (null = no counter).
@@ -14,16 +16,36 @@ import '../../application/sos/sos_controller.dart';
 }) {
   final text = switch (status.phase) {
     SosPhase.idle => '',
-    SosPhase.received => 'SOS alındı',
-    SosPhase.calling => status.dryRun ? 'Deneme modu: aranmıyor' : 'Aranıyor',
+    SosPhase.received => tr('SOS alındı', 'SOS received'),
+    SosPhase.calling =>
+      status.dryRun
+          ? tr('Deneme modu: aranmıyor', 'Test mode: not calling')
+          : tr('Aranıyor', 'Calling'),
     SosPhase.placed =>
-      status.dryRun ? 'Deneme modu: arama yapılmadı' : 'Arandı',
-    SosPhase.awaitingUser => 'Onay bekleniyor (iOS)',
+      status.dryRun
+          ? tr('Deneme modu: arama yapılmadı', 'Test mode: no call was made')
+          : tr('Arandı', 'Call placed'),
+    SosPhase.awaitingUser => tr(
+      'Onay bekleniyor (iOS)',
+      'Waiting for confirmation (iOS)',
+    ),
     SosPhase.failed => switch (status.failure) {
-      SosFailure.noContact => 'Başarısız: onaylanmış acil kişi yok',
-      SosFailure.noCallPermission => 'Başarısız: arama izni yok',
-      SosFailure.dryRun => 'Deneme modu: arama yapılmadı',
-      _ => 'Başarısız: arama yapılamadı',
+      SosFailure.noContact => tr(
+        'Başarısız: onaylanmış acil kişi yok',
+        'Failed: no confirmed emergency contact',
+      ),
+      SosFailure.noCallPermission => tr(
+        'Başarısız: arama izni yok',
+        'Failed: no permission to call',
+      ),
+      SosFailure.dryRun => tr(
+        'Deneme modu: arama yapılmadı',
+        'Test mode: no call was made',
+      ),
+      _ => tr(
+        'Başarısız: arama yapılamadı',
+        'Failed: the call could not be made',
+      ),
     },
   };
 
@@ -37,7 +59,7 @@ import '../../application/sos/sos_controller.dart';
           status.phase == SosPhase.awaitingUser ||
           status.phase == SosPhase.failed);
   final name = status.contactName.trim().isEmpty
-      ? 'acil durum kişisi'
+      ? tr('acil durum kişisi', 'emergency contact')
       : status.contactName.trim();
 
   String? counter;
@@ -46,12 +68,17 @@ import '../../application/sos/sos_controller.dart';
     final minutes = elapsed.inMinutes;
     final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
 
-    counter = 'Yaklaşık $minutes:$seconds';
+    counter = tr('Yaklaşık $minutes:$seconds', 'About $minutes:$seconds');
   }
 
   return (
     status: text,
-    contact: showContact ? 'Acil kişi: $name (onaylandı)' : null,
+    contact: showContact
+        ? tr(
+            'Acil kişi: $name (onaylandı)',
+            'Emergency contact: $name (confirmed)',
+          )
+        : null,
     counter: counter,
   );
 }
@@ -159,7 +186,6 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
       status,
       elapsed: _counting ? Duration(seconds: _seconds) : null,
     );
-    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context).textTheme;
     final lines = [text.status, ?text.contact, ?text.counter];
 
@@ -170,7 +196,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
         label: 'SOS. ${lines.join('. ')}',
         child: ExcludeSemantics(
           child: Card(
-            color: scheme.errorContainer,
+            color: EyeConColors.sos,
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -179,7 +205,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
                   Text(
                     'SOS',
                     style: theme.displaySmall?.copyWith(
-                      color: scheme.onErrorContainer,
+                      color: EyeConColors.onSos,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -190,7 +216,7 @@ class _SosStatusCardState extends ConsumerState<SosStatusCard> {
                       child: Text(
                         line,
                         style: theme.titleLarge?.copyWith(
-                          color: scheme.onErrorContainer,
+                          color: EyeConColors.onSos,
                         ),
                       ),
                     ),

@@ -177,7 +177,7 @@ void main() {
       tts.finishCurrent();
       await pumpEventQueue();
 
-      expect(tts.spoken, [kScanNotFoundSpeech, 'Etiket yazısı']);
+      expect(tts.spoken, [kScanNotFoundSpeech, 'Metin: Etiket yazısı']);
       expect(
         container.read(textReadingControllerProvider).text,
         'Etiket yazısı',
@@ -365,7 +365,7 @@ void main() {
     );
     expect(
       container.read(textReadingControllerProvider).message,
-      'Önce asistanı başlatın.',
+      "Önce Başlat'a basın.",
     );
   });
 }

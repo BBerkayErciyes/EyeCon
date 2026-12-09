@@ -33,16 +33,20 @@ void main() {
   test('mock speech is deterministic and safe', () async {
     expect(
       productSpeech(await port.lookup(MockProductInfoPort.emptyAllergens)),
-      'Sade Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
+      'Ürün: Sade Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
     );
   });
 
   test('mock environment uses the mock port and is always configured', () {
     final mock = ProviderContainer(
-      overrides: [appEnvironmentProvider.overrideWithValue(AppEnvironment.mock)],
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+      ],
     );
     final phone = ProviderContainer(
-      overrides: [appEnvironmentProvider.overrideWithValue(AppEnvironment.phone)],
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
+      ],
     );
     addTearDown(mock.dispose);
     addTearDown(phone.dispose);

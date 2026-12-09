@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
+import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/glasses_page.dart';
 import 'package:mobile_app/presentation/widgets/mode_selector.dart';
 
 import '../fakes/fakes.dart';
@@ -23,6 +24,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ttsProvider.overrideWithValue(FakeTts()),
           modePortProvider.overrideWithValue(mode),
           settingsRepositoryProvider.overrideWithValue(
             InMemorySettingsRepository(),
@@ -30,7 +32,7 @@ void main() {
         ],
         child: MaterialApp(
           home: wholePage
-              ? const SettingsPage()
+              ? const GlassesPage()
               : const Scaffold(
                   body: Padding(
                     padding: EdgeInsets.all(16),
@@ -43,12 +45,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Ayarlar sayfasında "Çalışma modu" bölümü vardır', (
-    tester,
-  ) async {
+  testWidgets('Ayarlar sayfasında "Güç modu" bölümü vardır', (tester) async {
     await pump(tester, wholePage: true);
 
-    expect(find.text('Çalışma modu'), findsOneWidget);
+    expect(find.text('Güç modu'), findsOneWidget);
     expect(find.byType(ModeSelector), findsOneWidget);
   });
 
@@ -60,11 +60,11 @@ void main() {
 
     await pump(tester);
 
-    final button = tester.widget<SegmentedButton<OperatingMode>>(
-      find.byType(SegmentedButton<OperatingMode>),
+    final button = tester.widget<RadioGroup<OperatingMode>>(
+      find.byType(RadioGroup<OperatingMode>),
     );
 
-    expect(button.selected, {OperatingMode.saver});
+    expect(button.groupValue, OperatingMode.saver);
     expect(find.text('Yakın engelde görüntü alınır.'), findsOneWidget);
   });
 
@@ -85,11 +85,11 @@ void main() {
     await tester.tap(find.text('Tam'));
     await tester.pumpAndSettle();
 
-    var button = tester.widget<SegmentedButton<OperatingMode>>(
-      find.byType(SegmentedButton<OperatingMode>),
+    var button = tester.widget<RadioGroup<OperatingMode>>(
+      find.byType(RadioGroup<OperatingMode>),
     );
 
-    expect(button.selected, {OperatingMode.home}, reason: 'MODE_STATE gelmedi');
+    expect(button.groupValue, OperatingMode.home, reason: 'MODE_STATE gelmedi');
 
     mode.emit(
       const ModeState(
@@ -100,11 +100,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    button = tester.widget<SegmentedButton<OperatingMode>>(
-      find.byType(SegmentedButton<OperatingMode>),
+    button = tester.widget<RadioGroup<OperatingMode>>(
+      find.byType(RadioGroup<OperatingMode>),
     );
 
-    expect(button.selected, {OperatingMode.full});
+    expect(button.groupValue, OperatingMode.full);
   });
 
   testWidgets('reddedilen seçim kullanıcıya söylenir', (tester) async {

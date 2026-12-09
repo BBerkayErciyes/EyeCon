@@ -238,11 +238,15 @@ void main() {
         find.text('Yakalama zaman aşımı oranı: %50.0 (2 yakalama)'),
         findsOneWidget,
       );
-      expect(find.textContaining('Yakalama 2 sn üstü (SRS hedefi): 2'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Yakalama 2 sn üstü (SRS hedefi): 2'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Yakalama 4 sn ve üstü'), findsOneWidget);
-      expect(find.textContaining('Burst başına kare: veri yok'),
-          findsOneWidget);
+      expect(
+        find.textContaining('Burst başına kare: veri yok'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Çıkarım süresi (ms): n=1'), findsOneWidget);
 
       // Her satır tek durak: birleştirilmiş etiket başına bir kez.
@@ -317,10 +321,7 @@ void main() {
         find.textContaining('Barkod tarama (ms): n=1 min=90'),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('Ürün sorgusu: bulundu 1'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Ürün sorgusu: bulundu 1'), findsOneWidget);
       expect(find.textContaining('önbellek isabeti 1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

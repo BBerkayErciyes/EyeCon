@@ -2,9 +2,13 @@ import 'dart:async';
 
 import '../../domain/entities/announcement.dart';
 import 'connection_announcer.dart' show ConnectionSay;
+import '../../domain/localization/app_language.dart';
 
 /// Spoken after [kGuidanceAfterFailures] failed Wi-Fi join attempts in a row.
-const String kReconnectGuidanceText = 'Gözlüğe bağlanılamıyor. Gözlüğü açın.';
+String get kReconnectGuidanceText => tr(
+  'Gözlüğe bağlanılamıyor. Gözlüğü açın.',
+  'Cannot connect to the glasses. Turn the glasses on.',
+);
 
 /// Failed join attempts (in a row) before the first sentence.
 const int kGuidanceAfterFailures = 2;

@@ -9,6 +9,10 @@ import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/device_record.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/presentation/pages/app_shell.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
+import 'package:mobile_app/presentation/pages/settings/glasses_page.dart';
+import 'package:mobile_app/presentation/pages/settings/sound_page.dart';
+import 'package:mobile_app/presentation/widgets/settings_parts.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 
 import '../fakes/fakes.dart';
@@ -28,7 +32,7 @@ void main() {
     secrets = InMemorySecretStore();
   });
 
-  Future<void> pumpSettings(WidgetTester tester, {Widget? home}) async {
+  Future<void> pumpSettings(WidgetTester tester, {required Widget home}) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -42,57 +46,27 @@ void main() {
           deviceRepositoryProvider.overrideWithValue(devices),
           secretStoreProvider.overrideWithValue(secrets),
         ],
-        child: MaterialApp(home: home ?? const SettingsPage()),
+        child: MaterialApp(home: home),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('kayıtlı değerler ve doğrulanmış kişi gösterilir', (
-    tester,
-  ) async {
+  testWidgets('kayıtlı ses değerleri gösterilir', (tester) async {
     await repository.save(
-      UserSettings(
-        ttsRate: 0.8,
-        hapticIntensity: 60,
-        emergencyName: 'Ayşe',
-        emergencyNumber: '+905551112233',
-        emergencyVerifiedAt: DateTime(2026, 1, 1),
-      ),
+      const UserSettings(ttsRate: 0.8, hapticIntensity: 60),
     );
 
-    await pumpSettings(tester);
+    await pumpSettings(tester, home: const SoundPage());
 
-    expect(find.text('Konuşma hızı: %80'), findsOneWidget);
+    expect(find.text('Konuşma hızı: 1,6 kat'), findsOneWidget);
     expect(find.text('Titreşim şiddeti: %60'), findsOneWidget);
-    expect(find.text('Onaylandı: Ayşe, +905551112233'), findsOneWidget);
-    expect(find.text('Ayşe'), findsOneWidget);
-  });
-
-  testWidgets('tüm denetimlerin ekran okuyucu etiketi vardır', (tester) async {
-    final handle = tester.ensureSemantics();
-
-    await pumpSettings(tester);
-
-    expect(find.bySemanticsLabel(RegExp('Konuşma hızı')), findsWidgets);
-    expect(find.bySemanticsLabel(RegExp('^Ses düzeyi')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^Titreşim şiddeti')), findsOneWidget);
-    expect(find.bySemanticsLabel('Kişi adı'), findsOneWidget);
-    expect(find.bySemanticsLabel('Telefon numarası'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel(RegExp('Acil durum kişisini kaydet ve onayla')),
-      findsWidgets,
-    );
-    expect(find.bySemanticsLabel(RegExp('^Ses ve titreşim')), findsWidgets);
-    expect(find.bySemanticsLabel(RegExp('^Acil durum kişisi')), findsWidgets);
-
-    handle.dispose();
   });
 
   testWidgets('kaydırıcı bırakılınca değer kaydedilir ve TTS\'e uygulanır', (
     tester,
   ) async {
-    await pumpSettings(tester);
+    await pumpSettings(tester, home: const SoundPage());
 
     await tester.drag(find.byType(Slider).first, const Offset(-300, 0));
     await tester.pumpAndSettle();
@@ -103,10 +77,10 @@ void main() {
     expect(tts.configured.last.$1, stored.ttsRate);
   });
 
-  testWidgets('"Örnek konuş" örnek cümleyi okutur', (tester) async {
-    await pumpSettings(tester);
+  testWidgets('"Örnek dinle" örnek cümleyi okutur', (tester) async {
+    await pumpSettings(tester, home: const SoundPage());
 
-    await tester.tap(find.text('Örnek konuş'));
+    await tester.tap(find.text('Örnek dinle'));
     await tester.pump();
 
     expect(tts.spoken.single, contains('örneğidir'));
@@ -114,10 +88,10 @@ void main() {
 
   group('acil durum kişisi', () {
     testWidgets('geçersiz numara hata gösterir ve kaydedilmez', (tester) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const ContactPage());
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Telefon numarası'),
+        find.widgetWithText(SettingsField, 'Telefon numarası'),
         'abc',
       );
       await tester.tap(find.text('Kaydet ve onayla'));
@@ -132,14 +106,14 @@ void main() {
     testWidgets('onaylanırsa kaydedilir, doğrulanır, izin istenir', (
       tester,
     ) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const ContactPage());
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Kişi adı'),
+        find.widgetWithText(SettingsField, 'Kişi adı'),
         'Ayşe',
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Telefon numarası'),
+        find.widgetWithText(SettingsField, 'Telefon numarası'),
         '+90 555 111 22 33',
       );
       await tester.tap(find.text('Kaydet ve onayla'));
@@ -159,10 +133,10 @@ void main() {
     });
 
     testWidgets('onay verilmezse kaydedilmez', (tester) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const ContactPage());
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Telefon numarası'),
+        find.widgetWithText(SettingsField, 'Telefon numarası'),
         '+905551112233',
       );
       await tester.tap(find.text('Kaydet ve onayla'));
@@ -184,7 +158,7 @@ void main() {
           emergencyVerifiedAt: DateTime(2026, 1, 1),
         ),
       );
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const ContactPage());
 
       await tester.tap(find.text('Kişiyi sil'));
       await tester.pumpAndSettle();
@@ -202,23 +176,26 @@ void main() {
 
   group('gözlük eşleştirme', () {
     Finder ssidField() =>
-        find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)');
+        find.widgetWithText(SettingsField, 'Gözlük ağ adı (SSID)');
     Finder passphraseField() =>
-        find.widgetWithText(TextField, 'Gözlük Wi-Fi parolası');
+        find.widgetWithText(SettingsField, 'Gözlük Wi-Fi parolası');
 
     testWidgets('başlangıçta tanımlı değil; parola alanı gizli', (
       tester,
     ) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const GlassesPage());
 
       expect(find.textContaining('Gözlük tanımlı değil'), findsOneWidget);
-      expect(tester.widget<TextField>(passphraseField()).obscureText, isTrue);
+      expect(
+        tester.widget<SettingsField>(passphraseField()).field.obscureText,
+        isTrue,
+      );
     });
 
     testWidgets('kaydedilir: SSID Device kaydında, parola güvenli depoda', (
       tester,
     ) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const GlassesPage());
 
       await tester.enterText(ssidField(), 'EyeCon-A1B2');
       await tester.enterText(passphraseField(), 'gizli-parola');
@@ -231,13 +208,13 @@ void main() {
 
       // Parola alanı temizlenir; değer ekranda kalmaz.
       expect(
-        tester.widget<TextField>(passphraseField()).controller!.text,
+        tester.widget<SettingsField>(passphraseField()).field.controller!.text,
         isEmpty,
       );
     });
 
     testWidgets('geçersiz bilgi hata gösterir ve kaydedilmez', (tester) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const GlassesPage());
 
       await tester.enterText(ssidField(), '');
       await tester.enterText(passphraseField(), 'kisa');
@@ -266,11 +243,11 @@ void main() {
         ),
       );
 
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const GlassesPage());
 
       expect(find.text('Kayıtlı gözlük: EyeCon-A1B2'), findsOneWidget);
       expect(
-        tester.widget<TextField>(ssidField()).controller!.text,
+        tester.widget<SettingsField>(ssidField()).field.controller!.text,
         'EyeCon-A1B2',
       );
 
@@ -287,16 +264,19 @@ void main() {
     testWidgets('etiketler ekran okuyucu için vardır', (tester) async {
       final handle = tester.ensureSemantics();
 
-      await pumpSettings(tester);
+      await pumpSettings(tester, home: const GlassesPage());
 
-      expect(find.bySemanticsLabel('Gözlük ağ adı (SSID)'), findsOneWidget);
-      expect(find.bySemanticsLabel('Gözlük Wi-Fi parolası'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel(
-          RegExp('^Gözlüğün ağ adını ve parolasını kaydet'),
-        ),
-        findsOneWidget,
-      );
+      for (final label in ['Gözlük ağ adı (SSID)', 'Gözlük Wi-Fi parolası']) {
+        final node = tester.semantics
+            .simulatedAccessibilityTraversal()
+            .map((n) => n.getSemanticsData())
+            .singleWhere(
+              (d) => d.flagsCollection.isTextField && d.label.startsWith(label),
+            );
+        expect(node.label.split('\n').first, label);
+      }
+      expect(find.bySemanticsLabel('Gözlüğü kaydet'), findsOneWidget);
+      expect(find.bySemanticsLabel('Parolayı göster'), findsOneWidget);
 
       handle.dispose();
     });

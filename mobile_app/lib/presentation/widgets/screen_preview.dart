@@ -7,9 +7,11 @@ import '../../application/activity/recent_activity_controller.dart';
 import '../../application/sos/sos_controller.dart';
 import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/persistence.dart';
+import '../../domain/entities/product_info.dart';
 import '../pages/object_recognition_page.dart';
 import '../pages/sos_page.dart';
 import '../pages/text_barcode_page.dart';
+import '../../domain/localization/app_language.dart';
 
 class _PreviewText extends TextReadingController {
   final TextReadingState initial;
@@ -39,10 +41,15 @@ final RecognitionRecord _sampleObjects = RecognitionRecord(
   at: _sampleTime,
   kind: RecognitionKind.object,
   trigger: RecognitionTrigger.buttonSingle,
-  summary: 'Görüntüde: sandalye.',
+  summary: tr('Solda sandalye, 1,5 metre.', 'Chair on the left, 1.5 meters.'),
   payload: {
-    'detections': [
-      {'class': 'chair', 'confidence': 0.92},
+    'objects': [
+      {
+        'class': 'chair',
+        'confidence': 0.92,
+        'direction': 'left',
+        'distanceMm': 1500,
+      },
     ],
   },
   tofLeftMm: 1500,
@@ -52,7 +59,7 @@ RecognitionRecord _sampleRead(RecognitionKind kind) => RecognitionRecord(
   at: _sampleTime,
   kind: kind,
   trigger: RecognitionTrigger.buttonDouble,
-  summary: 'örnek',
+  summary: tr('örnek', 'sample'),
 );
 
 /// Sample-data provider overrides shared by the developer "Ekran önizleme"
@@ -60,10 +67,10 @@ RecognitionRecord _sampleRead(RecognitionKind kind) => RecognitionRecord(
 List<Override> sosPreviewOverrides() => [
   sosStatusProvider.overrideWith(
     (ref) => Stream<SosStatus>.value(
-      const SosStatus(
+      SosStatus(
         phase: SosPhase.calling,
         episode: 1,
-        contactName: 'Örnek Kişi',
+        contactName: tr('Örnek Kişi', 'Sample Person'),
       ),
     ),
   ),
@@ -74,6 +81,7 @@ List<Override> objectsPreviewOverrides() => [
     () => _PreviewActivity(ActivityState(lastResult: _sampleObjects)),
   ),
   recognitionBusyProvider.overrideWith((ref) => const Stream<bool>.empty()),
+  recognitionFailureProvider.overrideWithValue(null),
 ];
 
 List<Override> textPreviewOverrides(
@@ -87,10 +95,15 @@ List<Override> textPreviewOverrides(
 ];
 
 /// Sample text reading used when there is no real reading to show.
-const TextReadingState sampleTextReading = TextReadingState(
+TextReadingState get sampleTextReading => TextReadingState(
   phase: TextReadingPhase.done,
-  text: 'Sütlü çikolata. İçindekiler: şeker, süt tozu, kakao.',
+  text: tr(
+    'Sütlü çikolata. İçindekiler: şeker, süt tozu, kakao.',
+    'Milk chocolate. Ingredients: sugar, milk powder, cocoa.',
+  ),
   kind: RecognitionKind.text,
+  trigger: RecognitionTrigger.buttonDouble,
+  at: DateTime.now(),
 );
 
 /// Pushes [page] in a nested provider scope with [overrides], under a
@@ -100,13 +113,15 @@ void openScreenPreview(
   BuildContext context,
   Widget page,
   List<Override> overrides, {
-  String label = 'ÖNİZLEME · örnek veri',
+  String? label,
 }) {
+  final band = label ?? tr('ÖNİZLEME · örnek veri', 'PREVIEW · sample data');
+
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ProviderScope(
         overrides: overrides,
-        child: PreviewFrame(label: label, child: page),
+        child: PreviewFrame(label: band, child: page),
       ),
     ),
   );
@@ -145,7 +160,7 @@ class ScreenPreviewSection extends StatelessWidget {
           () => _open(context, const SosPage(), sosPreviewOverrides()),
         ),
         button(
-          'Nesne tanıma (UI-03)',
+          tr('Nesne tanıma (UI-03)', 'Object recognition (UI-03)'),
           () => _open(
             context,
             const ObjectRecognitionPage(),
@@ -153,7 +168,10 @@ class ScreenPreviewSection extends StatelessWidget {
           ),
         ),
         button(
-          'Metin ve barkod (UI-04): örnek metin',
+          tr(
+            'Metin ve barkod (UI-04): örnek metin',
+            'Text and barcode (UI-04): sample text',
+          ),
           () => _open(
             context,
             const TextBarcodePage(),
@@ -161,29 +179,42 @@ class ScreenPreviewSection extends StatelessWidget {
           ),
         ),
         button(
-          'Metin ve barkod (UI-04): barkod bulundu',
+          tr(
+            'Metin ve barkod (UI-04): barkod bulundu',
+            'Text and barcode (UI-04): barcode found',
+          ),
           () => _open(
             context,
             const TextBarcodePage(),
             _text(
-              const TextReadingState(
+              TextReadingState(
                 phase: TextReadingPhase.done,
-                text: '0000000000000',
+                text: tr('Barkod: 0000000000000', 'Barcode: 0000000000000'),
                 kind: RecognitionKind.barcode,
+                product: ProductFound(
+                  barcode: '0000000000000',
+                  name: tr('Örnek çikolata', 'Sample chocolate'),
+                  allergenTags: const ['en:milk'],
+                ),
+                trigger: RecognitionTrigger.buttonDouble,
+                at: DateTime.now(),
               ),
               RecognitionKind.barcode,
             ),
           ),
         ),
         button(
-          'Metin ve barkod (UI-04): barkod yok',
+          tr(
+            'Metin ve barkod (UI-04): barkod yok',
+            'Text and barcode (UI-04): no barcode',
+          ),
           () => _open(
             context,
             const TextBarcodePage(),
             _text(
-              const TextReadingState(
+              TextReadingState(
                 phase: TextReadingPhase.failed,
-                message: 'Metin bulunamadı.',
+                message: tr('Metin bulunamadı.', 'No text found.'),
               ),
               RecognitionKind.text,
             ),
@@ -245,7 +276,7 @@ class PreviewFrame extends StatelessWidget {
                         minimumSize: const Size(48, 56),
                       ),
                       onPressed: () => Navigator.of(context).maybePop(),
-                      child: const Text('Kapat'),
+                      child: Text(tr('Kapat', 'Close')),
                     ),
                 ],
               ),

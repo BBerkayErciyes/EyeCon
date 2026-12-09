@@ -8,6 +8,7 @@ import '../../domain/ports/device_network_port.dart';
 import '../../domain/services/wifi_credentials.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_state.dart';
+import '../../domain/localization/app_language.dart';
 
 enum ConnectionTestStatus { idle, testing, success, failed }
 
@@ -35,16 +36,24 @@ class ConnectionTestState {
 class ConnectionTestController extends Notifier<ConnectionTestState> {
   static const Duration timeout = Duration(seconds: 20);
 
-  static const String successMessage = 'Gözlük ağına bağlanıldı.';
-  static const String failedMessage =
-      'Gözlük ağına katılınamadı. Ağ adını ve parolayı, gözlüğün açık ve '
-      'yakında olduğunu kontrol edin. Ağ adında büyük ve küçük harfe dikkat '
-      'edin.';
-  static const String unsupportedMessage =
-      'Bu telefon sürümü gözlük bağlantısını desteklemiyor.';
+  static String get successMessage =>
+      tr('Gözlük ağına bağlanıldı.', 'Connected to the glasses network.');
+  static String get failedMessage => tr(
+    'Gözlük ağına katılınamadı. Ağ adını ve parolayı, gözlüğün açık ve '
+        'yakında olduğunu kontrol edin. Ağ adında büyük ve küçük harfe dikkat '
+        'edin.',
+    'Could not join the glasses network. Check the name and password, and that the glasses are on and nearby. The network name is case sensitive.',
+  );
+  static String get unsupportedMessage => tr(
+    'Bu telefon sürümü gözlük bağlantısını desteklemiyor.',
+    'This phone version does not support the glasses connection.',
+  );
 
   /// Platformun `invalid` yanıtı (Dart doğrulaması geçtiği hâlde).
-  static const String invalidMessage = 'Gözlük ağ adı veya parolası geçersiz.';
+  static String get invalidMessage => tr(
+    'Gözlük ağ adı veya parolası geçersiz.',
+    'Invalid glasses network name or password.',
+  );
 
   @override
   ConnectionTestState build() => const ConnectionTestState();

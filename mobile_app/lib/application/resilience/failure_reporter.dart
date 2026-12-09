@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../domain/entities/announcement.dart';
 import '../../domain/entities/failure.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Single place that decides what the user hears about a failure.
 ///
@@ -41,21 +42,41 @@ class FailureReporter {
 
   Stream<Set<FailureComponent>> get changes => _changes.stream;
 
-  static const Map<FailureComponent, String> unavailableText = {
-    FailureComponent.detector: 'Nesne tanıma çalışmıyor.',
-    FailureComponent.ocr: 'Metin okuma çalışmıyor.',
-    FailureComponent.tts: 'Sesli uyarılar çalışmıyor.',
-    FailureComponent.database:
-        'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor.',
-    FailureComponent.camera: 'Kamera görüntüsü alınamıyor.',
-    FailureComponent.unexpected: 'Beklenmeyen bir sorun oluştu.',
+  static Map<FailureComponent, String> get unavailableText => {
+    FailureComponent.detector: tr(
+      'Nesne tanıma çalışmıyor.',
+      'Object recognition is not working.',
+    ),
+    FailureComponent.ocr: tr(
+      'Metin okuma çalışmıyor.',
+      'Text reading is not working.',
+    ),
+    FailureComponent.tts: tr(
+      'Sesli uyarılar çalışmıyor.',
+      'Spoken warnings are not working.',
+    ),
+    FailureComponent.database: tr(
+      'Kayıtlar açılamadı. Ayarlar varsayılan değerlerle çalışıyor.',
+      'Saved data could not be opened. Settings use default values.',
+    ),
+    FailureComponent.camera: tr(
+      'Kamera görüntüsü alınamıyor.',
+      'Cannot get the camera image.',
+    ),
+    FailureComponent.unexpected: tr(
+      'Beklenmeyen bir sorun oluştu.',
+      'An unexpected problem occurred.',
+    ),
   };
 
   /// Appended only while the glasses are really connected: the sentence is
   /// true only if the glasses' sensors/vibration are available.
-  static const Map<FailureComponent, String> glassesSuffix = {
-    FailureComponent.detector: ' Mesafe sensörü uyarıları sürüyor.',
-    FailureComponent.tts: ' Titreşim sürüyor.',
+  static Map<FailureComponent, String> get glassesSuffix => {
+    FailureComponent.detector: tr(
+      ' Mesafe sensörü uyarıları sürüyor.',
+      ' Distance sensor warnings continue.',
+    ),
+    FailureComponent.tts: tr(' Titreşim sürüyor.', ' Vibration continues.'),
   };
 
   /// Announcement text for [component]; [glasses] adds the glasses-only tail.
@@ -66,13 +87,31 @@ class FailureReporter {
       unavailableText[component]! +
       (glasses ? glassesSuffix[component] ?? '' : '');
 
-  static const Map<FailureComponent, String> recoveredText = {
-    FailureComponent.detector: 'Nesne tanıma tekrar çalışıyor.',
-    FailureComponent.ocr: 'Metin okuma tekrar çalışıyor.',
-    FailureComponent.tts: 'Sesli uyarılar tekrar çalışıyor.',
-    FailureComponent.database: 'Kayıtlar tekrar çalışıyor.',
-    FailureComponent.camera: 'Kamera tekrar çalışıyor.',
-    FailureComponent.unexpected: 'Uygulama tekrar çalışıyor.',
+  static Map<FailureComponent, String> get recoveredText => {
+    FailureComponent.detector: tr(
+      'Nesne tanıma tekrar çalışıyor.',
+      'Object recognition is working again.',
+    ),
+    FailureComponent.ocr: tr(
+      'Metin okuma tekrar çalışıyor.',
+      'Text reading is working again.',
+    ),
+    FailureComponent.tts: tr(
+      'Sesli uyarılar tekrar çalışıyor.',
+      'Spoken warnings are working again.',
+    ),
+    FailureComponent.database: tr(
+      'Kayıtlar tekrar çalışıyor.',
+      'Saved data is working again.',
+    ),
+    FailureComponent.camera: tr(
+      'Kamera tekrar çalışıyor.',
+      'The camera is working again.',
+    ),
+    FailureComponent.unexpected: tr(
+      'Uygulama tekrar çalışıyor.',
+      'The app is working again.',
+    ),
   };
 
   void report(FailureComponent component, FailureKind kind) {

@@ -121,8 +121,7 @@ void main() {
       expect(port.asked, ['8690000000011']);
       expect(tts.spoken, [
         'Barkod okundu, ürün aranıyor.',
-        'Çikolata. Alerjen: süt, gluten. '
-            'Veri topluluk kaynaklıdır, etiketi kontrol edin.',
+        'Ürün: Çikolata. Alerjen: süt, gluten. Etiketi kontrol edin.',
       ]);
       expect((current().product as ProductFound).name, 'Çikolata');
       expect(current().kind, RecognitionKind.barcode);
@@ -152,7 +151,7 @@ void main() {
 
     expect(
       tts.spoken.last,
-      'Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
+      'Ürün: Bisküvi. Alerjen bilgisi bulunamadı. Etiketi kontrol edin.',
     );
   });
 
@@ -187,7 +186,7 @@ void main() {
     await drain();
 
     expect(tts.spoken.last, 'Ürün bilgisi alınamadı.');
-    expect(current().product, isNull);
+    expect(current().product, isA<ProductLookupFailure>());
   });
 
   test('setting off: current barcode behaviour, port never called', () async {

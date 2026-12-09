@@ -76,7 +76,20 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  # Bundled so the app looks the same offline. SIL Open Font License; the
+  # licence texts are shown on the licences page (see `main.dart`).
+  fonts:
+    - family: AtkinsonHyperlegibleNext
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/AtkinsonHyperlegibleNext-ExtraBold.ttf
+          weight: 800
   assets:
+    - assets/fonts/OFL-AtkinsonHyperlegibleNext.txt
     - assets/config/detection_policy.json
     - assets/models/variants/
     - assets/benchmark/bus_640x480.jpg
@@ -119,6 +132,6 @@ flutter_launcher_icons:
   image_path: "assets/icon/icon_full.png"
   min_sdk_android: 21
   remove_alpha_ios: true
-  adaptive_icon_background: "#0F141C"
+  adaptive_icon_background: "#1F4FE0"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
   adaptive_icon_monochrome: "assets/icon/icon_monochrome.png"

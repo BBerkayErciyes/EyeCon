@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../localization/app_language.dart';
 
 enum WifiCredentialError {
   emptySsid,
@@ -35,15 +36,25 @@ String? describeWifiCredentialErrors(
   ({WifiCredentialError? ssid, WifiCredentialError? passphrase}) errors,
 ) {
   final ssid = switch (errors.ssid) {
-    WifiCredentialError.emptySsid => 'Gözlüğün ağ adını girin.',
-    WifiCredentialError.ssidTooLong => 'Ağ adı en fazla 32 bayt olabilir.',
+    WifiCredentialError.emptySsid => tr(
+      'Gözlüğün ağ adını girin.',
+      'Enter the network name of the glasses.',
+    ),
+    WifiCredentialError.ssidTooLong => tr(
+      'Ağ adı en fazla 32 bayt olabilir.',
+      'The network name can be at most 32 bytes.',
+    ),
     _ => null,
   };
   final passphrase = switch (errors.passphrase) {
-    WifiCredentialError.passphraseLength =>
+    WifiCredentialError.passphraseLength => tr(
       'Parola 8 ile 63 karakter arasında olmalı.',
-    WifiCredentialError.passphraseCharacters =>
+      'The password must be 8 to 63 characters.',
+    ),
+    WifiCredentialError.passphraseCharacters => tr(
       'Parolada yalnızca standart harf, rakam ve işaret kullanın.',
+      'Use only standard letters, numbers and symbols in the password.',
+    ),
     _ => null,
   };
   final all = [ssid, passphrase].whereType<String>().toList();

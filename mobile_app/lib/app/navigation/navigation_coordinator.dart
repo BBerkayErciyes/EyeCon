@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/sos/sos_controller.dart';
 import '../../application/text/text_reading_controller.dart';
+import '../app_environment.dart';
 import '../providers/mode_providers.dart';
 
 /// Which full screen the app should show. Screen widgets never decide this;
@@ -26,7 +27,9 @@ class NavigationTiming {
   /// call end (no call-state access), so this reuses the SOS card's linger.
   final Duration sosLinger;
 
-  /// Object / text screen after the recognition or reading finished.
+  /// Phone/mock: the object / text intent after the work finished (the tab
+  /// itself stays). In the device environment there is no limit: the result
+  /// stays on screen until the user leaves it.
   final Duration holdAfter;
 
   const NavigationTiming({
@@ -42,6 +45,15 @@ final Provider<NavigationTiming> navigationTimingProvider =
 final StreamProvider<bool> recognitionBusyProvider = StreamProvider<bool>(
   (ref) => ref.watch(recognitionControllerProvider).busyChanges,
 );
+
+/// Why the last recognition gave no result; null when it did, or when none ran.
+final Provider<String?> recognitionFailureProvider = Provider<String?>((ref) {
+  final busy = ref.watch(recognitionBusyProvider).valueOrNull;
+
+  return busy == false
+      ? ref.read(recognitionControllerProvider).lastFailure
+      : null;
+});
 
 /// Turns the existing session state (SOS, text/barcode reading, recognition)
 /// into one "which screen must be visible" intent. Priority: SOS > text >
@@ -60,6 +72,7 @@ class NavigationCoordinator extends Notifier<AppScreen> {
   @override
   AppScreen build() {
     final timing = ref.read(navigationTimingProvider);
+    final stays = ref.read(appEnvironmentProvider) == AppEnvironment.device;
 
     ref.listen<AsyncValue<SosStatus>>(sosStatusProvider, (_, next) {
       final status = next.valueOrNull;
@@ -90,7 +103,13 @@ class NavigationCoordinator extends Notifier<AppScreen> {
 
       if (next.valueOrNull == true) {
         _objects = true;
-      } else if (_objects) {
+
+        // A finished reading must not hide the new recognition.
+        if (!ref.read(textReadingControllerProvider).isBusy) {
+          _textTimer?.cancel();
+          _text = false;
+        }
+      } else if (_objects && !stays) {
         _objectsTimer = Timer(timing.holdAfter, () {
           _objects = false;
           _recompute();
@@ -108,7 +127,7 @@ class NavigationCoordinator extends Notifier<AppScreen> {
 
       if (busy) {
         _text = true;
-      } else if (_text) {
+      } else if (_text && !stays) {
         _textTimer = Timer(timing.holdAfter, () {
           _text = false;
           _recompute();
