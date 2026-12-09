@@ -28,6 +28,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>EyeCon, çevrenizdeki engelleri ve ürünleri tanımak için telefon kamerasını kullanır. / EyeCon uses the phone camera to recognise obstacles and products around you.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>EyeCon, akıllı gözlüğe aynı Wi-Fi ağı üzerinden bağlanmak için yerel ağa erişir. / EyeCon accesses the local network to connect to your smart glasses over Wi-Fi.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
