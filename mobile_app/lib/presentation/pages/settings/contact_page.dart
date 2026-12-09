@@ -57,8 +57,8 @@ class _ContactPageState extends ConsumerState<ContactPage> {
         const SizedBox(height: EyeConSpace.xs),
         Text(
           tr(
-            'Gözlüğün düğmesini 5 saniye basılı tutunca bu kişi aranır.',
-            'Holding the glasses button for 5 seconds calls this person.',
+            'Gözlüğün düğmesini 3 saniye basılı tutunca bu kişi aranır.',
+            'Holding the glasses button for 3 seconds calls this person.',
           ),
         ),
         const SizedBox(height: EyeConSpace.s),

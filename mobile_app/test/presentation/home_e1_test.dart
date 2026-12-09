@@ -623,7 +623,7 @@ void main() {
       await say(tester, ['imdat']);
 
       expect(tts.spoken, [
-        'SOS için gözlüğün düğmesini 5 saniye basılı tutun.',
+        'SOS için gözlüğün düğmesini 3 saniye basılı tutun.',
       ]);
     });
 
