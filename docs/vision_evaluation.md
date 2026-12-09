@@ -161,6 +161,24 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 | `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
 | `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
 
+**Variant only (no profile): `variants/yolo26n_eyecon89_w8a32_try2.tflite`** (EyeCon, 89 classes = 80 COCO + `stairs_up`, `stairs_down`,
+`curb`, `pole`, `sign`, `pothole`, `open_manhole`, `barrier_bollard`, `trash_bin`). Status: **no metrics yet, placeholder thresholds**.
+
+- Selectable only in the developer variant selector; no profile, power mode or default points at it.
+- Same export as the baseline `yolo26n_w8a32`: 640x640, `end2end=false`, w8a32, ultralytics 8.4.183, 2.9 MB. Output tensor read with
+  `ai-edge-litert` on the PC: **`[1, 93, 8400]`** (baseline `[1, 84, 8400]`), so the plugin takes the same non-end2end path (decode with `numClasses = features - 4`, then NMS).
+- Plugin NMS (`ultralytics_yolo` 0.6.16, `native-lib.cpp`) is **class-agnostic**: each anchor keeps only its best class, then boxes are
+  suppressed by IoU (0.45) across all classes, up to 20 boxes. Overlapping objects of different classes (a sign on a pole, a pothole inside a
+  manhole ring) can hide each other. Not measured on real scenes yet.
+- Placeholder entries in `detection_policy.json` (`obstacleClasses`, `classHighConfidence`) and `typicalObjectWidthsM` for the 9 classes are guesses
+  until PR curves exist. Spoken names: merdiven yukarı, merdiven aşağı, kaldırım kenarı, direk, tabela, çukur, açık rögar, bariyer, çöp kutusu.
+- `hazardClasses` (`stairs_down`, `open_manhole`, `pothole`): a ToF sensor cannot see a drop, so these are vision-only obstacles.
+  Danger needs confidence >= the class high threshold **and** box centre in the lower half of the frame **and** the class seen in 2 of 3 frames
+  (or confidence >= 0.80 at once); anything else is Warning, hedged ("muhtemelen") below the high threshold. Spoken form has no distance
+  ("Dikkat! Önde açık rögar"). Missing detections are never spoken as "safe". The COCO-only models never output these classes, so the rule is inert for them
+  (`test/domain/hazard_classes_test.dart`).
+- Not measured yet: COCO-class regression (person, chair, laptop, backpack), per-class PR curves, on-phone latency (p50) against the baseline, walking test.
+
 `yolo26s_int8` is in no profile any more but stays in the developer variant selector. The old default `assets/models/yolo26n_int8.tflite`
 (8-image coco8 calibration, sha `34dd4c3b...`) is no longer bundled; the identical file is kept as an archive in
 `ai_vision_models/weights/yolo26n_int8.tflite` (used by `compare_models.py` as `n_int8`).
