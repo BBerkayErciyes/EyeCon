@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/data/vision/policy_detector.dart';
 import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
 import 'package:mobile_app/domain/entities/direction.dart';
@@ -12,14 +14,17 @@ import 'package:mobile_app/domain/services/detection_policy.dart';
 import 'package:mobile_app/domain/services/obstacle_announcement_formatter.dart';
 import 'package:mobile_app/domain/services/obstacle_detection_filter.dart';
 import 'package:mobile_app/domain/services/sensor_fusion_evaluator.dart';
+import 'package:mobile_app/domain/services/spatial_haptic_decider.dart';
+
+import '../fakes/fakes.dart';
 
 final _now = DateTime(2026, 1, 1, 12);
 
-const _newClasses = [
-  'stairs_up',
-  'stairs_down',
-  'curb',
-  'pole',
+/// Classes 80-83 of the EyeCon model: the only ones that were trained.
+const _trained = ['stairs_up', 'stairs_down', 'curb', 'pole'];
+
+/// Classes 84-88: the model has names for them but saw no training data.
+const _untrained = [
   'sign',
   'pothole',
   'open_manhole',
@@ -27,7 +32,7 @@ const _newClasses = [
   'trash_bin',
 ];
 
-const _hazards = ['stairs_down', 'open_manhole', 'pothole'];
+const _hazards = ['stairs_down'];
 
 /// Box whose centre is in the lower half (top 0.55..bottom 0.95) unless [top]
 /// and [bottom] say otherwise.
@@ -64,19 +69,28 @@ void main() {
     setUp(() => filter = ObstacleDetectionFilter());
 
     test('Danger: >= high, lower half, seen in 2 of 3 frames', () {
-      // 0.55 >= open_manhole high (0.50) but < instant (0.60): needs the history.
-      final first = filter.apply([_det('open_manhole', 0.55)]);
+      // stairs_down high = 0.60: the first frame passes but is only Warning.
+      final first = filter.apply([_det('stairs_down', 0.65)]);
 
-      expect(first, isEmpty, reason: 'one frame at 0.55 is not enough');
+      expect(first.single.hazardLevel, ThreatLevel.warning);
 
-      final second = filter.apply([_det('open_manhole', 0.55)]);
+      final second = filter.apply([_det('stairs_down', 0.65)]);
 
       expect(second.single.hazardLevel, ThreatLevel.danger);
       expect(second.single.nameMode, NameMode.named);
     });
 
+    test('just below high confidence is never Danger (hedged Warning)', () {
+      filter.apply([_det('stairs_down', 0.58)]);
+
+      final out = filter.apply([_det('stairs_down', 0.58)]);
+
+      expect(out.single.hazardLevel, ThreatLevel.warning);
+      expect(out.single.nameMode, NameMode.hedged);
+    });
+
     test('Danger immediately at very high confidence', () {
-      final out = filter.apply([_det('pothole', 0.85)]);
+      final out = filter.apply([_det('stairs_down', 0.85)]);
 
       expect(out.single.hazardLevel, ThreatLevel.danger);
     });
@@ -90,7 +104,7 @@ void main() {
 
     test('box centre in the upper half is never Danger', () {
       final out = filter.apply([
-        _det('open_manhole', 0.90, top: 0.05, bottom: 0.45),
+        _det('stairs_down', 0.90, top: 0.05, bottom: 0.45),
       ]);
 
       expect(out.single.hazardLevel, ThreatLevel.warning);
@@ -98,10 +112,10 @@ void main() {
 
     test('the lower-half limit is the box centre at 0.5', () {
       final at = ObstacleDetectionFilter().apply([
-        _det('pothole', 0.90, top: 0.4, bottom: 0.6),
+        _det('stairs_down', 0.90, top: 0.4, bottom: 0.6),
       ]);
       final above = ObstacleDetectionFilter().apply([
-        _det('pothole', 0.90, top: 0.3, bottom: 0.69),
+        _det('stairs_down', 0.90, top: 0.3, bottom: 0.69),
       ]);
 
       expect(at.single.hazardLevel, ThreatLevel.danger);
@@ -109,9 +123,9 @@ void main() {
     });
 
     test('medium confidence: Warning with a hedged name, after 2 of 3', () {
-      expect(filter.apply([_det('pothole', 0.45)]), isEmpty);
+      expect(filter.apply([_det('stairs_down', 0.45)]), isEmpty);
 
-      final out = filter.apply([_det('pothole', 0.45)]);
+      final out = filter.apply([_det('stairs_down', 0.45)]);
 
       expect(out.single.hazardLevel, ThreatLevel.warning);
       expect(out.single.nameMode, NameMode.hedged);
@@ -120,16 +134,16 @@ void main() {
     test('a hazard stays hedged (not anonymous) with mediumStyle generic', () {
       final generic = ObstacleDetectionFilter(
         const DetectionPolicy(mediumStyle: MediumStyle.generic),
-      )..apply([_det('open_manhole', 0.45)]);
-      final out = generic.apply([_det('open_manhole', 0.45)]);
+      )..apply([_det('stairs_down', 0.45)]);
+      final out = generic.apply([_det('stairs_down', 0.45)]);
 
       expect(out.single.nameMode, NameMode.hedged);
     });
 
     test('below medium confidence: dropped', () {
-      filter.apply([_det('open_manhole', 0.30)]);
+      filter.apply([_det('stairs_down', 0.30)]);
 
-      expect(filter.apply([_det('open_manhole', 0.30)]), isEmpty);
+      expect(filter.apply([_det('stairs_down', 0.30)]), isEmpty);
     });
 
     test('a distance estimate does not skip the confirmation for a hazard', () {
@@ -138,18 +152,127 @@ void main() {
         (_) => 300,
       );
 
-      expect(near.apply([_det('pothole', 0.55)]), isEmpty);
+      expect(near.apply([_det('stairs_down', 0.45)]), isEmpty);
     });
 
-    test('non-hazard classes never get a hazardLevel', () {
+    test('the other trained classes never get a hazardLevel', () {
       final out = filter.apply([
         _det('chair', 0.90),
-        _det('pole', 0.90, left: 0.0, right: 0.2),
-        _det('curb', 0.90, left: 0.7, right: 0.9),
+        _det('stairs_up', 0.90, left: 0.0, right: 0.2),
+        _det('pole', 0.90, left: 0.7, right: 0.8),
+        _det('curb', 0.90, left: 0.8, right: 0.95),
       ]);
 
-      expect(out, hasLength(3));
+      expect(out, hasLength(4));
       expect(out.every((d) => d.hazardLevel == null), isTrue);
+    });
+  });
+
+  group('untrained classes 84-88 (sign ... trash_bin)', () {
+    List<Detection> everyUntrained(double confidence, {double top = 0.55}) => [
+      for (var i = 0; i < _untrained.length; i++)
+        _det(
+          _untrained[i],
+          confidence,
+          top: top,
+          left: i * 0.19,
+          right: i * 0.19 + 0.18,
+        ),
+    ];
+
+    test('the filter drops them at any confidence, in any frame count', () {
+      final filter = ObstacleDetectionFilter();
+
+      for (final confidence in [0.30, 0.45, 0.65, 0.99]) {
+        for (var frame = 0; frame < 4; frame++) {
+          expect(
+            filter.apply(everyUntrained(confidence)),
+            isEmpty,
+            reason: 'confidence $confidence frame $frame',
+          );
+        }
+      }
+    });
+
+    test('no generic "engel" either (unlike ignoredClasses)', () {
+      // microwave is in ignoredClasses and still becomes anonymous at >= 0.45.
+      final filter = ObstacleDetectionFilter();
+      final out = filter.apply([
+        _det('microwave', 0.9),
+        ..._untrained.map((n) => _det(n, 0.99)),
+      ]);
+
+      expect(out.map((d) => d.className), ['microwave']);
+      expect(out.single.nameMode, NameMode.anonymous);
+    });
+
+    test('they are not allowed, not hazards and have no class threshold', () {
+      const policy = DetectionPolicy.defaults;
+
+      for (final name in _untrained) {
+        expect(policy.isUntrained(name), isTrue, reason: name);
+        expect(policy.isObstacleClass(name), isFalse, reason: name);
+        expect(policy.isHazardClass(name), isFalse, reason: name);
+        expect(policy.obstacleClasses.contains(name), isFalse, reason: name);
+        expect(policy.classHighConfidence.containsKey(name), isFalse);
+      }
+
+      expect(policy.untrainedClasses, _untrained.toSet());
+    });
+
+    test('PolicyDetector removes them from raw and obstacle lists', () async {
+      final inner = FakeDetector()
+        ..autoResult = [
+          ..._untrained.map((n) => _det(n, 0.99)),
+          _det('person', 0.9),
+        ];
+      final detector = PolicyDetector(inner, DetectionPolicy.defaults);
+      final result = (await detector.detect(Uint8List.fromList([1])))!;
+
+      expect(result.detections.map((d) => d.className), ['person']);
+      expect(result.obstacleDetections.map((d) => d.className), ['person']);
+    });
+
+    test(
+      'no obstacle, no announcement and no haptics reach the user',
+      () async {
+        final inner = FakeDetector()..autoResult = everyUntrained(0.99);
+        final detector = PolicyDetector(inner, DetectionPolicy.defaults);
+        final evaluator = SensorFusionEvaluator(
+          config: DetectionPolicy.defaults.toFusionConfig(),
+        );
+        const formatter = ObstacleAnnouncementFormatter();
+
+        for (var frame = 0; frame < 4; frame++) {
+          final result = (await detector.detect(Uint8List.fromList([1])))!;
+          final obstacles = evaluator.evaluate(
+            now: _now,
+            left: _tof(TofSide.left, 3000),
+            right: _tof(TofSide.right, 3000),
+            detections: result.obstacleDetections,
+          );
+
+          expect(result.detections, isEmpty);
+          expect(obstacles, isEmpty);
+          expect(obstacles.map(formatter.format), isEmpty);
+          expect(const SpatialHapticDecider().decide(obstacles), isEmpty);
+        }
+      },
+    );
+
+    test('they stay silent next to a real ToF obstacle (no naming)', () {
+      final evaluator = SensorFusionEvaluator(
+        config: DetectionPolicy.defaults.toFusionConfig(),
+      );
+      final kept = ObstacleDetectionFilter().apply(everyUntrained(0.99));
+      final result = evaluator.evaluate(
+        now: _now,
+        left: _tof(TofSide.left, 400),
+        detections: kept,
+      );
+
+      expect(result.single.source, ObstacleSource.tofOnly);
+      expect(result.single.className, isNull);
     });
   });
 
@@ -176,13 +299,13 @@ void main() {
     test('Danger without distance or band, even with no ToF at all', () {
       final result = evaluator.evaluate(
         now: _now,
-        detections: [hazard('open_manhole', ThreatLevel.danger)],
+        detections: [hazard('stairs_down', ThreatLevel.danger)],
       );
 
       expect(result, hasLength(1));
       expect(result.single.level, ThreatLevel.danger);
       expect(result.single.source, ObstacleSource.visionOnly);
-      expect(result.single.className, 'open_manhole');
+      expect(result.single.className, 'stairs_down');
       expect(result.single.distanceMm, isNull);
       expect(result.single.estimatedBand, isNull);
       expect(result.single.direction, Direction.center);
@@ -205,7 +328,7 @@ void main() {
         now: _now,
         left: _tof(TofSide.left, 400),
         detections: [
-          hazard('pothole', ThreatLevel.warning, left: 0.05, right: 0.3),
+          hazard('stairs_down', ThreatLevel.warning, left: 0.05, right: 0.3),
         ],
       );
       final tof = result.where((o) => o.source == ObstacleSource.tofOnly);
@@ -214,7 +337,7 @@ void main() {
       expect(tof.single.className, isNull);
       expect(tof.single.distanceMm, 400);
       expect(
-        result.where((o) => o.className == 'pothole'),
+        result.where((o) => o.className == 'stairs_down'),
         hasLength(1),
         reason: 'the hazard is reported on its own',
       );
@@ -225,7 +348,7 @@ void main() {
         now: _now,
         detections: [
           hazard(
-            'pothole',
+            'stairs_down',
             ThreatLevel.warning,
             mode: NameMode.hedged,
             confidence: 0.45,
@@ -241,7 +364,7 @@ void main() {
       final result = evaluator.evaluate(
         now: _now,
         detections: [
-          hazard('pothole', ThreatLevel.danger, left: 0.0, right: 0.2),
+          hazard('stairs_down', ThreatLevel.danger, left: 0.0, right: 0.2),
         ],
       );
 
@@ -265,20 +388,20 @@ void main() {
       hedged: hedged,
     );
 
-    test('Danger: "Dikkat! Önde açık rögar", no distance', () {
+    test('Danger: "Dikkat! Önde merdiven aşağı", no distance', () {
       final text = formatter
-          .format(obstacle('open_manhole', ThreatLevel.danger))!
+          .format(obstacle('stairs_down', ThreatLevel.danger))!
           .text;
 
-      expect(text, 'Dikkat! Önde açık rögar');
+      expect(text, 'Dikkat! Önde merdiven aşağı');
     });
 
-    test('Warning, hedged: "Önde muhtemelen çukur"', () {
+    test('Warning, hedged: "Önde muhtemelen merdiven aşağı"', () {
       final text = formatter
-          .format(obstacle('pothole', ThreatLevel.warning, hedged: true))!
+          .format(obstacle('stairs_down', ThreatLevel.warning, hedged: true))!
           .text;
 
-      expect(text, 'Önde muhtemelen çukur');
+      expect(text, 'Önde muhtemelen merdiven aşağı');
     });
 
     test('side wording', () {
@@ -296,7 +419,7 @@ void main() {
       );
     });
 
-    test('the 9 spoken names', () {
+    test('the 9 Turkish names stay in the table (5 are UNTRAINED)', () {
       const expected = {
         'stairs_up': 'merdiven yukarı',
         'stairs_down': 'merdiven aşağı',
@@ -316,7 +439,7 @@ void main() {
 
     test('absence is never spoken: no obstacle, no assurance wording', () {
       expect(
-        formatter.format(obstacle('pothole', ThreatLevel.none)),
+        formatter.format(obstacle('stairs_down', ThreatLevel.none)),
         isNull,
         reason: 'level none produces no announcement',
       );
@@ -325,7 +448,7 @@ void main() {
 
       expect(evaluator.evaluate(now: _now), isEmpty);
 
-      for (final name in _newClasses) {
+      for (final name in [..._trained, ..._untrained]) {
         final text = formatter.labelForClass(name);
 
         expect(text, isNot(contains('güvenli')));
@@ -336,27 +459,34 @@ void main() {
   });
 
   group('policy entries for the 89-class model', () {
-    test('9 classes are allowed with a placeholder high threshold', () {
+    test('only the 4 trained classes are allowed, with raised thresholds', () {
       const policy = DetectionPolicy.defaults;
 
-      for (final name in _newClasses) {
+      for (final name in _trained) {
         expect(policy.isObstacleClass(name), isTrue, reason: name);
         expect(policy.classHighConfidence.containsKey(name), isTrue);
       }
 
-      expect(policy.hazardClasses, _hazards.toSet());
-      expect(_hazards.every(policy.isHazardClass), isTrue);
+      expect(policy.classHighConfidence['stairs_up'], 0.60);
+      expect(policy.classHighConfidence['stairs_down'], 0.60);
+      expect(policy.classHighConfidence['curb'], 0.60);
+      expect(policy.classHighConfidence['pole'], 0.55);
+      expect(policy.hazardClasses, {'stairs_down'});
+      expect(policy.isHazardClass('stairs_down'), isTrue);
       expect(policy.isHazardClass('curb'), isFalse);
       expect(policy.isHazardClass('chair'), isFalse);
+      expect(policy.isHazardClass('pothole'), isFalse);
+      expect(policy.isHazardClass('open_manhole'), isFalse);
     });
 
-    test('JSON file matches the compiled hazard defaults', () {
+    test('JSON file matches the compiled hazard and untrained defaults', () {
       final fromFile = DetectionPolicy.fromJsonString(
         File('assets/config/detection_policy.json').readAsStringSync(),
       );
       const defaults = DetectionPolicy.defaults;
 
       expect(fromFile.hazardClasses, defaults.hazardClasses);
+      expect(fromFile.untrainedClasses, defaults.untrainedClasses);
       expect(
         fromFile.hazardInstantConfidence,
         defaults.hazardInstantConfidence,
@@ -364,9 +494,10 @@ void main() {
       expect(fromFile.hazardMinCenterY, defaults.hazardMinCenterY);
     });
 
-    test('forProfile keeps the hazard settings', () {
+    test('forProfile keeps the hazard and untrained settings', () {
       const policy = DetectionPolicy(
-        hazardClasses: {'pothole'},
+        hazardClasses: {'stairs_down'},
+        untrainedClasses: {'sign'},
         hazardInstantConfidence: 0.9,
         hazardMinCenterY: 0.6,
         modelProfiles: {
@@ -380,7 +511,8 @@ void main() {
       final effective = policy.forProfile(ModelProfile.balanced);
 
       expect(effective.highConfidence, 0.7);
-      expect(effective.hazardClasses, {'pothole'});
+      expect(effective.hazardClasses, {'stairs_down'});
+      expect(effective.untrainedClasses, {'sign'});
       expect(effective.hazardInstantConfidence, 0.9);
       expect(effective.hazardMinCenterY, 0.6);
     });
@@ -412,25 +544,28 @@ void main() {
         ),
     ];
 
-    test('the filter yields the same detections with or without hazards', () {
-      final withHazards = ObstacleDetectionFilter();
-      final without = ObstacleDetectionFilter(
-        const DetectionPolicy(hazardClasses: {}),
-      );
+    test(
+      'the filter yields the same detections with or without hazard/untrained rules',
+      () {
+        final withHazards = ObstacleDetectionFilter();
+        final without = ObstacleDetectionFilter(
+          const DetectionPolicy(hazardClasses: {}, untrainedClasses: {}),
+        );
 
-      for (final confidence in [0.30, 0.45, 0.55, 0.65, 0.90]) {
-        for (var repeat = 0; repeat < 3; repeat++) {
-          final a = withHazards.apply(frame(confidence));
-          final b = without.apply(frame(confidence));
+        for (final confidence in [0.30, 0.45, 0.55, 0.65, 0.90]) {
+          for (var repeat = 0; repeat < 3; repeat++) {
+            final a = withHazards.apply(frame(confidence));
+            final b = without.apply(frame(confidence));
 
-          expect(
-            a.map((d) => '${d.className}:${d.nameMode.name}').toList(),
-            b.map((d) => '${d.className}:${d.nameMode.name}').toList(),
-          );
-          expect(a.every((d) => d.hazardLevel == null), isTrue);
+            expect(
+              a.map((d) => '${d.className}:${d.nameMode.name}').toList(),
+              b.map((d) => '${d.className}:${d.nameMode.name}').toList(),
+            );
+            expect(a.every((d) => d.hazardLevel == null), isTrue);
+          }
         }
-      }
-    });
+      },
+    );
 
     test('the evaluator reports no hazard obstacle for them', () {
       final filter = ObstacleDetectionFilter();
