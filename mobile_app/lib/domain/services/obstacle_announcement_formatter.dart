@@ -49,6 +49,20 @@ const Map<String, String> _turkishLabels = {
   'trash_bin': 'çöp kutusu',
 };
 
+/// English names of the EyeCon classes; COCO names are already English and only
+/// lose their underscores. Untrained classes are never spoken (kept for later).
+const Map<String, String> _englishLabels = {
+  'stairs_up': 'stairs up',
+  'stairs_down': 'stairs down',
+  'curb': 'curb',
+  'pole': 'pole',
+  'sign': 'sign',
+  'pothole': 'pothole',
+  'open_manhole': 'open manhole',
+  'barrier_bollard': 'barrier',
+  'trash_bin': 'trash bin',
+};
+
 /// Engelden Türkçe sesli mesaj üretir (ör. "Solda sandalye, 40 santim").
 /// Saf iş mantığı: TTS veya kuyruk bilmez.
 class ObstacleAnnouncementFormatter {
@@ -123,9 +137,11 @@ class ObstacleAnnouncementFormatter {
     if (className == null) return unknownLabel;
 
     // COCO class names are already English.
-    if (L10n.isEnglish) return className;
+    if (L10n.isEnglish) {
+      return _englishLabels[className] ?? className.replaceAll('_', ' ');
+    }
 
-    return _turkishLabels[className] ?? className;
+    return _turkishLabels[className] ?? className.replaceAll('_', ' ');
   }
 
   /// "Eşya bul" modunda bulunan nesne için mesaj ("Aranan şişe sağda, 1 metre").
