@@ -5,7 +5,12 @@ import '../../domain/services/detection_policy.dart';
 /// güven ~0.69 iken PyTorch ~0.89, oran ≈ 0.78). Eşikler bu oranla aşağı
 /// çekilmiştir; cihazda kalibre edilene kadar geçicidir.
 class VisionConfig {
-  /// Android modeli. iOS için Core ML model yolu ayrıca doğrulanmalıdır.
+  /// iOS Core ML model asset (zipped .mlpackage). The file is NOT in the repo;
+  /// see docs/ios_build.md for the export and where to place it.
+  static const String iosModelPath = 'assets/models/ios/yolo26n.mlpackage.zip';
+  static const String iosModelSuffix = '.mlpackage.zip';
+
+  /// Android modeli. iOS'ta `VisionModelManager` bunun yerine [iosModelPath] kullanır.
   final String modelPath;
 
   /// Redmi Note 9 ölçümünde CPU, GPU'dan hızlıydı (kare başına kopyalama maliyeti).
