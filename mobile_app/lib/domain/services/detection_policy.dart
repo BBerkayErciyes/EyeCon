@@ -76,6 +76,22 @@ class DetectionPolicy {
   /// ağı): yalnızca genel "engel" olabilirler.
   final Set<String> ignoredClasses;
 
+  /// Hazard classes of the 89-class EyeCon model (drops a ToF cannot confirm:
+  /// stairs down, open manhole, pothole). They never appear with the COCO-only
+  /// models, so this is inert for them. Rules (applied by `ObstacleDetectionFilter`):
+  /// - Danger only if confidence >= [highFor], the box centre is in the lower part
+  ///   of the frame ([hazardMinCenterY]) and the class was seen in
+  ///   [smoothingRequired] of the last [smoothingWindow] frames, or confidence is
+  ///   at least [hazardInstantConfidence];
+  /// - otherwise (medium confidence or a failed check) Warning; below high
+  ///   confidence the name is always hedged ("muhtemelen").
+  final Set<String> hazardClasses;
+  final double hazardInstantConfidence;
+
+  /// Normalised y of the box centre (0 = top, 1 = bottom) from which a hazard is
+  /// near enough on the ground to be Danger ("lower half of the frame").
+  final double hazardMinCenterY;
+
   /// Bir sınıf, son [smoothingWindow] karenin en az [smoothingRequired]
   /// tanesinde görülmedikçe duyurulmaz.
   final int smoothingWindow;
@@ -118,13 +134,30 @@ class DetectionPolicy {
       'sink': 0.55,
       'bench': 0.50,
       'potted plant': 0.50,
+      // PLACEHOLDER (EyeCon 89-class model, no metrics yet).
+      'stairs_up': 0.55,
+      'stairs_down': 0.50,
+      'curb': 0.50,
+      'pole': 0.50,
+      'sign': 0.55,
+      'pothole': 0.50,
+      'open_manhole': 0.50,
+      'barrier_bollard': 0.50,
+      'trash_bin': 0.55,
     },
     this.obstacleClasses = const {
       'person', 'bicycle', 'car', 'motorcycle', 'bus', 'truck', //
       'bench', 'chair', 'couch', 'bed', 'dining table', 'potted plant',
       'toilet', 'sink', 'refrigerator', 'tv', 'laptop',
       'backpack', 'suitcase', 'dog', 'cat',
+      // PLACEHOLDER (no metrics yet): EyeCon 89-class model, thresholds below
+      // wait for the PR curves (docs/vision_evaluation.md).
+      'stairs_up', 'stairs_down', 'curb', 'pole', 'sign', 'pothole', //
+      'open_manhole', 'barrier_bollard', 'trash_bin',
     },
+    this.hazardClasses = const {'stairs_down', 'open_manhole', 'pothole'},
+    this.hazardInstantConfidence = 0.80,
+    this.hazardMinCenterY = 0.5,
     this.ignoredClasses = const {
       'microwave', 'oven', 'toaster', 'hair drier', 'clock', 'vase', //
       'teddy bear', 'scissors', 'toothbrush', 'remote', 'keyboard', 'mouse',
@@ -241,6 +274,9 @@ class DetectionPolicy {
       classHighConfidence: classHighConfidence,
       obstacleClasses: obstacleClasses,
       ignoredClasses: ignoredClasses,
+      hazardClasses: hazardClasses,
+      hazardInstantConfidence: hazardInstantConfidence,
+      hazardMinCenterY: hazardMinCenterY,
       smoothingWindow: smoothingWindow,
       smoothingRequired: smoothingRequired,
       instantConfidence: o['instantConfidence'] ?? instantConfidence,
@@ -275,6 +311,10 @@ class DetectionPolicy {
   bool isObstacleClass(String className) =>
       obstacleClasses.contains(className) &&
       !ignoredClasses.contains(className);
+
+  /// A hazard class whose name may be spoken (allowed and not ignored).
+  bool isHazardClass(String className) =>
+      hazardClasses.contains(className) && isObstacleClass(className);
 
   double highFor(String className) =>
       classHighConfidence[className] ?? highConfidence;
@@ -332,6 +372,12 @@ class DetectionPolicy {
           : base.classHighConfidence,
       obstacleClasses: names('obstacleClasses', base.obstacleClasses),
       ignoredClasses: names('ignoredClasses', base.ignoredClasses),
+      hazardClasses: names('hazardClasses', base.hazardClasses),
+      hazardInstantConfidence: number(
+        'hazardInstantConfidence',
+        base.hazardInstantConfidence,
+      ),
+      hazardMinCenterY: number('hazardMinCenterY', base.hazardMinCenterY),
       smoothingWindow: integer('smoothingWindow', base.smoothingWindow),
       smoothingRequired: integer('smoothingRequired', base.smoothingRequired),
       instantConfidence: number('instantConfidence', base.instantConfidence),

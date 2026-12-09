@@ -13,4 +13,6 @@ class BoundingBox {
   });
 
   double get centerX => (left + right) / 2;
+
+  double get centerY => (top + bottom) / 2;
 }

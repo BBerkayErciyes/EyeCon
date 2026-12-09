@@ -39,6 +39,16 @@ const Map<String, double> typicalObjectWidthsM = {
   'laptop': 0.35,
   'sink': 0.6,
   'refrigerator': 0.7,
+  // PLACEHOLDER (EyeCon 89-class model, no metrics yet): rough widths in metres.
+  'stairs_up': 1.2,
+  'stairs_down': 1.2,
+  'curb': 1.0,
+  'pole': 0.15,
+  'sign': 0.6,
+  'pothole': 0.5,
+  'open_manhole': 0.6,
+  'barrier_bollard': 0.3,
+  'trash_bin': 0.5,
 };
 
 class DistanceEstimateConfig {
