@@ -63,8 +63,15 @@ void main() {
           defaults.visionOnlyMinConfidence,
         );
         expect(fromFile.dangerBypassMm, defaults.dangerBypassMm);
-        expect(fromFile.classHighConfidence, defaults.classHighConfidence);
-        expect(fromFile.obstacleClasses, defaults.obstacleClasses);
+        // The JSON may add classes of a custom model (EyeCon variant: data only,
+        // see hazard_classes_test.dart); every compiled COCO entry must match.
+        for (final e in defaults.classHighConfidence.entries) {
+          expect(fromFile.classHighConfidence[e.key], e.value, reason: e.key);
+        }
+        expect(
+          fromFile.obstacleClasses.containsAll(defaults.obstacleClasses),
+          isTrue,
+        );
         expect(fromFile.ignoredClasses, defaults.ignoredClasses);
         expect(fromFile.smoothingWindow, defaults.smoothingWindow);
         expect(fromFile.smoothingRequired, defaults.smoothingRequired);
@@ -344,8 +351,6 @@ void main() {
     });
 
     test('sınıfa özel eşikler bu değişiklikte dokunulmadı', () {
-      // The 8 COCO entries are unchanged; the 4 EyeCon-model entries (trained
-      // classes 80-83) are placeholders (see docs/vision_evaluation.md).
       expect(DetectionPolicy.defaults.classHighConfidence, const {
         'person': 0.55,
         'tv': 0.60,
@@ -355,10 +360,6 @@ void main() {
         'sink': 0.55,
         'bench': 0.50,
         'potted plant': 0.50,
-        'stairs_up': 0.60,
-        'stairs_down': 0.60,
-        'curb': 0.60,
-        'pole': 0.55,
       });
     });
 
