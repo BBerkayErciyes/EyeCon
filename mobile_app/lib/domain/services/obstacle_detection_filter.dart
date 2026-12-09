@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import '../entities/detection.dart';
+import '../entities/threat_level.dart';
 import 'detection_policy.dart';
 
 /// Ham YOLO tespitlerini güven katmanlarına ayırır ve zamansal doğrular:
@@ -13,6 +14,13 @@ import 'detection_policy.dart';
 /// 3. Zamansal doğrulama: sınıf son M karenin en az N'inde görülmüş olmalı;
 ///    güveni `instantConfidence` üstündeyse ya da tahmini mesafesi Danger
 ///    bandındaysa (`dangerBypassMm`) beklenmez.
+///
+/// 4. Tehlike sınıfları (`policy.hazardClasses`, ör. açık rögar): adlı ya da
+///    "muhtemelen" (hep adlı/hedged, asla genel "engel"); `hazardLevel` atanır.
+///    Danger: güven >= sınıfın high eşiği, kutu merkezi karenin alt yarısında ve
+///    son M karenin N'inde görülmüş (ya da güven >= `hazardInstantConfidence`).
+///    Aksi halde Warning. Mesafe tahmini (`distanceMm`) bu sınıflar için
+///    doğrulamayı atlatmaz: ToF çukuru göremez, görüntü tek kanıttır.
 ///
 /// Durumludur (kare geçmişi tutar); her kare için, tespit olmasa bile bir kez
 /// çağrılmalıdır. Yeni çalışmada [reset] ya da yeni örnek kullanılır.
@@ -49,11 +57,32 @@ class ObstacleDetectionFilter {
 
     return [
       for (final d in candidates)
-        if (d.confidence >= policy.instantConfidence ||
-            _isDanger(d) ||
-            _seenEnough(d.className))
-          d,
+        if (_passes(d))
+          policy.isHazardClass(d.className) ? _withHazardLevel(d) : d,
     ];
+  }
+
+  bool _passes(Detection d) {
+    if (policy.isHazardClass(d.className)) {
+      return d.confidence >= policy.instantConfidence ||
+          _seenEnough(d.className);
+    }
+
+    return d.confidence >= policy.instantConfidence ||
+        _isDanger(d) ||
+        _seenEnough(d.className);
+  }
+
+  Detection _withHazardLevel(Detection d) {
+    final confirmed =
+        d.confidence >= policy.hazardInstantConfidence ||
+        _seenEnough(d.className);
+    final danger =
+        d.confidence >= policy.highFor(d.className) &&
+        d.box.centerY >= policy.hazardMinCenterY &&
+        confirmed;
+
+    return d.withHazardLevel(danger ? ThreatLevel.danger : ThreatLevel.warning);
   }
 
   NameMode? _modeFor(Detection d) {
@@ -66,7 +95,9 @@ class ObstacleDetectionFilter {
     if (d.confidence >= policy.highFor(d.className)) return NameMode.named;
 
     if (d.confidence >= policy.mediumConfidence) {
-      return policy.mediumStyle == MediumStyle.hedged
+      // A hazard is never reduced to a nameless "engel": the user must hear what.
+      return policy.mediumStyle == MediumStyle.hedged ||
+              policy.isHazardClass(d.className)
           ? NameMode.hedged
           : NameMode.anonymous;
     }

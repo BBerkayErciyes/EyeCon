@@ -35,6 +35,16 @@ const Map<String, String> _turkishLabels = {
   'book': 'kitap',
   'sink': 'lavabo',
   'refrigerator': 'buzdolabı',
+  // EyeCon 89-class model (spoken short forms).
+  'stairs_up': 'merdiven yukarı',
+  'stairs_down': 'merdiven aşağı',
+  'curb': 'kaldırım kenarı',
+  'pole': 'direk',
+  'sign': 'tabela',
+  'pothole': 'çukur',
+  'open_manhole': 'açık rögar',
+  'barrier_bollard': 'bariyer',
+  'trash_bin': 'çöp kutusu',
 };
 
 /// Engelden Türkçe sesli mesaj üretir (ör. "Solda sandalye, 40 santim").

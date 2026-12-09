@@ -344,6 +344,8 @@ void main() {
     });
 
     test('sınıfa özel eşikler bu değişiklikte dokunulmadı', () {
+      // The 8 COCO entries are unchanged; the 9 EyeCon-model entries are
+      // placeholders (no metrics yet, see docs/vision_evaluation.md).
       expect(DetectionPolicy.defaults.classHighConfidence, const {
         'person': 0.55,
         'tv': 0.60,
@@ -353,6 +355,15 @@ void main() {
         'sink': 0.55,
         'bench': 0.50,
         'potted plant': 0.50,
+        'stairs_up': 0.55,
+        'stairs_down': 0.50,
+        'curb': 0.50,
+        'pole': 0.50,
+        'sign': 0.55,
+        'pothole': 0.50,
+        'open_manhole': 0.50,
+        'barrier_bollard': 0.50,
+        'trash_bin': 0.55,
       });
     });
 
