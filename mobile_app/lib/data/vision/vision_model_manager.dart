@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:ultralytics_yolo/ultralytics_yolo.dart';
@@ -31,6 +32,7 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
   final void Function(String line)? _log;
   late final ModelFileStager _stager;
   final DateTime Function() _clock;
+  final bool _isIOS;
 
   /// When and why the last load failed; null after a success.
   DateTime? _lastFailureAt;
@@ -47,10 +49,19 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     ModelFileStager? stager,
     void Function(String line)? log,
     DateTime Function()? clock,
+    bool? isIOS,
   }) : _log = log,
-       _clock = clock ?? DateTime.now {
+       _clock = clock ?? DateTime.now,
+       _isIOS = isIOS ?? Platform.isIOS {
     _stager = stager ?? ModelFileStager.platform();
   }
+
+  /// iOS has no `.tflite`: anything that is not already a zipped Core ML
+  /// package maps to the baseline [VisionConfig.iosModelPath] asset.
+  static String iosPluginPathFor(String configuredPath) =>
+      configuredPath.endsWith(VisionConfig.iosModelSuffix)
+      ? configuredPath
+      : VisionConfig.iosModelPath;
 
   @override
   LoadedModel? get loadedModel => _loadedModel;
@@ -98,7 +109,11 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
   Future<void> _loadAndWarmUp() async {
     var pluginPath = config.modelPath;
 
-    if (pluginPath.startsWith('assets/')) {
+    if (_isIOS) {
+      // iOS: the plugin loads the Core ML package straight from the Flutter
+      // asset (a zipped .mlpackage); no asset-to-file copy is made here.
+      pluginPath = iosPluginPathFor(pluginPath);
+    } else if (pluginPath.startsWith('assets/')) {
       _loadedModel = await _stager.stage(pluginPath);
       pluginPath = _loadedModel!.filePath;
     }
