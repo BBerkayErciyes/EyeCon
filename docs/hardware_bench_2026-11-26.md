@@ -160,7 +160,7 @@ Kapsam: yukarıdaki 1. ve 2. testler. Tek kart, tek tekrar, Button 2, telefon ba
 
 - **Firmware:** commit `a780bd8` (`berkay/test-build2` = `berkay/test-build` + `berkay/safety-availability`, SOS hold 3000 ms). Binary sha256 `a8ccfc71a6ce1854ec60ab3d30fab77bdada1ebf9cbd130fa01ef8119a278e7c` (797600 bayt). **Bu binary `SAFETY_DIAG=1` ile derlendi; demo firmware'i `SAFETY_DIAG=0` ile yeniden derlenmeli.** Kart COM5 (ESP32-S3, rev v0.2), yükleme hash'i doğrulandı.
 - **Log:** `fi_20261209_212753.log` (586 satır, PC saati damgalı, USB gecikmesi dahil). SSID, parola, anahtar, IP, e-posta ve telefon numarası örüntüleri için tarandı, bulunmadı. Flash sonrası kart logger'dan önce açıldığı için boot satırları dosyada yok (kayıt `t≈9,8 s`'den başlar). Dosya repoda değil (yerel).
-- **Die sıcaklığı (`[T] die=`, 10 sn'de bir):** ilk satır 33,2 °C; Test 1 başında 41,2; hold sırasında 45,2; Test 2 başında 50,2; Test 2 sonunda 51,2 °C. En yüksek 51,2 °C, 60 °C durdurma eşiğine ulaşılmadı, `tripped=0`. Switch kapalıyken I2C kurtarma döngüsü die'ı ısıtır (Test 2'de ~2,5 dk'da +1 °C yavaş, ilk dakikada daha hızlı).
+- **Die sıcaklığı (`[T] die=`, 10 sn'de bir):** ilk satır 33,2 °C; Test 1 başında 41,2; hold sırasında 45,2; Test 2 başında 50,2; Test 2 sonunda 51,2 °C. En yüksek 51,2 °C, 60 °C durdurma eşiğine ulaşılmadı, `tripped=0`. Switch kapalıyken I2C kurtarma döngüsü die'ı ısıtır (Test 2'de switch kapalıyken ~2 dk'da +1 °C: 50,2 → 51,2).
 
 **Test 1: SOS hold sırasında slide switch KAPALI**
 
