@@ -1,22 +1,28 @@
+import '../localization/app_language.dart';
+
 /// "Eşya bul" modunda aranabilen bir nesne. `className`, YOLO (COCO) sınıf adıdır.
 class SearchTarget {
   final String className;
 
-  /// Kullanıcıya gösterilen ve okunan Türkçe ad.
-  final String label;
+  final String turkishLabel;
+  final String englishLabel;
 
-  const SearchTarget(this.className, this.label);
+  const SearchTarget(this.className, this.turkishLabel, [String? englishLabel])
+    : englishLabel = englishLabel ?? className;
+
+  /// Kullanıcıya gösterilen ve okunan ad.
+  String get label => tr(turkishLabel, englishLabel);
 }
 
 const List<SearchTarget> commonSearchTargets = [
-  SearchTarget('person', 'insan'),
-  SearchTarget('chair', 'sandalye'),
-  SearchTarget('bottle', 'şişe'),
-  SearchTarget('cup', 'bardak'),
-  SearchTarget('cell phone', 'telefon'),
-  SearchTarget('book', 'kitap'),
-  SearchTarget('laptop', 'bilgisayar'),
-  SearchTarget('backpack', 'sırt çantası'),
-  SearchTarget('tv', 'televizyon'),
-  SearchTarget('couch', 'koltuk'),
+  SearchTarget('person', 'insan', 'person'),
+  SearchTarget('chair', 'sandalye', 'chair'),
+  SearchTarget('bottle', 'şişe', 'bottle'),
+  SearchTarget('cup', 'bardak', 'cup'),
+  SearchTarget('cell phone', 'telefon', 'phone'),
+  SearchTarget('book', 'kitap', 'book'),
+  SearchTarget('laptop', 'bilgisayar', 'laptop'),
+  SearchTarget('backpack', 'sırt çantası', 'backpack'),
+  SearchTarget('tv', 'televizyon', 'television'),
+  SearchTarget('couch', 'koltuk', 'couch'),
 ];

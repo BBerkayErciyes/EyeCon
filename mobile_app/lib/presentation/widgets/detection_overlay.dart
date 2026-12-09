@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_theme.dart';
 import '../../domain/entities/detection.dart';
 import '../../domain/services/obstacle_announcement_formatter.dart';
 
@@ -118,19 +119,26 @@ class DetectionOverlayPainter extends CustomPainter {
         box.rect.bottom * size.height,
       );
 
-      canvas.drawRect(
-        rect,
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(10)),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = box.highlighted ? 5 : (box.faint ? 1.5 : 3)
           ..color = box.faint ? box.color.withValues(alpha: 0.45) : box.color,
       );
 
+      // Black on light box colours (orange, green), white on dark ones.
+      final onBox =
+          ThemeData.estimateBrightnessForColor(box.color) == Brightness.light
+          ? Colors.black
+          : Colors.white;
+
       final text = TextPainter(
         text: TextSpan(
           text: box.label,
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            fontFamily: EyeConFonts.body,
+            color: box.faint ? Colors.white : onBox,
             fontSize: 14,
             fontWeight: FontWeight.bold,
           ),
@@ -144,8 +152,11 @@ class DetectionOverlayPainter extends CustomPainter {
       final above = rect.top - text.height - 4;
       final top = above >= 0 ? above : rect.top + 2;
 
-      canvas.drawRect(
-        Rect.fromLTWH(rect.left, top, text.width + 8, text.height + 4),
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(rect.left, top, text.width + 8, text.height + 4),
+          const Radius.circular(6),
+        ),
         Paint()
           ..color = box.faint ? box.color.withValues(alpha: 0.45) : box.color,
       );

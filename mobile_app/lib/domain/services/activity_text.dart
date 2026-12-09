@@ -1,5 +1,6 @@
 import '../entities/persistence.dart';
 import 'obstacle_announcement_formatter.dart';
+import '../localization/app_language.dart';
 
 /// Olay günlüğü satırının ana ekranda gösterilen kısa Türkçe metni.
 /// [detailed] (debug/profile builds only) adds the source and kind of an error event on a second
@@ -9,37 +10,49 @@ String describeEvent(EventLogEntry entry, {bool detailed = false}) {
 
   switch (entry.type) {
     case EventType.connect:
-      return 'Gözlük bağlandı';
+      return tr('Gözlük bağlandı', 'Glasses connected');
     case EventType.disconnect:
-      return 'Gözlük bağlantısı koptu';
+      return tr('Gözlük bağlantısı koptu', 'Glasses disconnected');
     case EventType.handshakeFail:
-      return 'Uyumsuz gözlük yazılımı';
+      return tr('Uyumsuz gözlük yazılımı', 'Incompatible glasses software');
     case EventType.modeChange:
-      return 'Mod: ${_mode('${p['effective'] ?? p['user'] ?? ''}')}';
+      return '${tr('Mod', 'Mode')}: ${_mode('${p['effective'] ?? p['user'] ?? ''}')}';
     case EventType.override:
       return switch ('${p['to']}') {
-        'lowBattery' => 'Pil düşük: tasarruf sınırı',
-        'critical' => 'Pil kritik: yalnızca engel uyarısı',
-        'offlineReflex' => 'Telefon bağlantısı yok',
-        _ => 'Otomatik mod sona erdi',
+        'lowBattery' => tr(
+          'Pil düşük: tasarruf sınırı',
+          'Battery low: saver limit',
+        ),
+        'critical' => tr(
+          'Pil kritik: yalnızca engel uyarısı',
+          'Battery critical: obstacle warnings only',
+        ),
+        'offlineReflex' => tr('Telefon bağlantısı yok', 'No phone connection'),
+        _ => tr('Otomatik mod sona erdi', 'Automatic mode ended'),
       };
     case EventType.button:
-      return 'Düğme: ${switch ('${p['gesture']}') {
-        'single' => 'tek basış',
-        'double' => 'çift basış',
-        'triple' => 'üçlü basış',
+      return '${tr('Düğme', 'Button')}: ${switch ('${p['gesture']}') {
+        'single' => tr('tek basış', 'single press'),
+        'double' => tr('çift basış', 'double press'),
+        'triple' => tr('üçlü basış', 'triple press'),
         final other => other,
       }}';
     case EventType.sos:
       return switch ('${p['outcome']}') {
-        'callPlaced' => 'SOS: arama başlatıldı',
-        'awaitingUser' => 'SOS: arama onay bekliyor',
-        _ => 'SOS: arama yapılamadı',
+        'callPlaced' => tr('SOS: arama başlatıldı', 'SOS: call started'),
+        'awaitingUser' => tr(
+          'SOS: arama onay bekliyor',
+          'SOS: call awaiting confirmation',
+        ),
+        _ => tr('SOS: arama yapılamadı', 'SOS: call failed'),
       };
     case EventType.battery:
       return p['level'] == 'critical'
-          ? 'Pil kritik: %${p['percent']}'
-          : 'Pil düşük: %${p['percent']}';
+          ? tr(
+              'Pil kritik: %${p['percent']}',
+              'Battery critical: ${p['percent']}%',
+            )
+          : tr('Pil düşük: %${p['percent']}', 'Battery low: ${p['percent']}%');
     case EventType.obstacle:
       final name = p['class'];
 
@@ -48,26 +61,31 @@ String describeEvent(EventLogEntry entry, {bool detailed = false}) {
           ? ', ${const ObstacleAnnouncementFormatter().distanceText(mm)}'
           : '';
 
-      return 'Engel: ${_direction('${p['direction']}')}'
-          '${name == null ? '' : ' $name'}$distance';
+      final direction = _direction('${p['direction']}');
+      // "Engel: solda sandalye" / "Obstacle: chair on the left".
+      final what = L10n.isEnglish
+          ? [if (name != null) '$name', direction].join(' ')
+          : '$direction${name == null ? '' : ' $name'}';
+
+      return '${tr('Engel', 'Obstacle')}: $what$distance';
     case EventType.barcode:
-      return 'Barkod okundu';
+      return tr('Barkod okundu', 'Barcode read');
     case EventType.error:
-      return detailed ? _errorText(p) : 'Hata';
+      return detailed ? _errorText(p) : tr('Hata', 'Error');
   }
 }
 
 String _mode(String name) => switch (name) {
-  'home' => 'ev',
-  'saver' => 'tasarruf',
-  'full' => 'tam',
+  'home' => tr('ev', 'home'),
+  'saver' => tr('tasarruf', 'saver'),
+  'full' => tr('tam', 'full'),
   _ => name,
 };
 
 String _direction(String name) => switch (name) {
-  'left' => 'solda',
-  'right' => 'sağda',
-  'center' => 'önde',
+  'left' => tr('solda', 'on the left'),
+  'right' => tr('sağda', 'on the right'),
+  'center' => tr('önde', 'ahead'),
   _ => '',
 };
 
@@ -99,15 +117,20 @@ String _errorText(Map<String, Object?> payload) {
   return kind.isEmpty ? 'Hata\n  $component' : 'Hata\n  $component: $kind';
 }
 
-/// "az önce" / "2 dk önce" / "1 sa önce" (display only; never read aloud).
+/// "az önce" / "2 dakika önce" / "1 saat önce". Whole words: the screen reader
+/// reads it too.
 String relativeTimeText(DateTime now, DateTime at) {
   final diff = now.difference(at);
 
-  if (diff.inSeconds < 60) return 'az önce';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} dk önce';
-  if (diff.inHours < 24) return '${diff.inHours} sa önce';
+  if (diff.inSeconds < 60) return tr('az önce', 'just now');
+  if (diff.inMinutes < 60) {
+    return tr('${diff.inMinutes} dakika önce', '${diff.inMinutes} minutes ago');
+  }
+  if (diff.inHours < 24) {
+    return tr('${diff.inHours} saat önce', '${diff.inHours} hours ago');
+  }
 
-  return '${diff.inDays} gün önce';
+  return tr('${diff.inDays} gün önce', '${diff.inDays} days ago');
 }
 
 /// "14:05" biçimi.
@@ -115,16 +138,7 @@ String clockText(DateTime at) =>
     '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
 String recognitionKindLabel(RecognitionKind kind) => switch (kind) {
-  RecognitionKind.object => 'Nesne',
-  RecognitionKind.text => 'Metin',
-  RecognitionKind.barcode => 'Barkod',
-};
-
-/// Where a recognition was started from; null when the trigger says nothing
-/// reliable (automatic mode triggers).
-String? recognitionSourceLabel(RecognitionTrigger trigger) => switch (trigger) {
-  RecognitionTrigger.buttonSingle ||
-  RecognitionTrigger.buttonDouble => 'Gözlükten başlatıldı',
-  RecognitionTrigger.ui => 'Telefondan başlatıldı',
-  RecognitionTrigger.saver || RecognitionTrigger.full => null,
+  RecognitionKind.object => tr('Nesne', 'Object'),
+  RecognitionKind.text => tr('Metin', 'Text'),
+  RecognitionKind.barcode => tr('Barkod', 'Barcode'),
 };

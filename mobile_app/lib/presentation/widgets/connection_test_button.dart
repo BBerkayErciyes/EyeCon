@@ -5,14 +5,17 @@ import '../../app/app_environment.dart';
 import '../../app/providers/device_providers.dart';
 import '../../application/assistant/assistant_controller.dart';
 import '../../application/settings/connection_test_controller.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Eşleştirmede "Bağlantıyı dene" (yalnızca `EYECON_ENV=device`). Girilen
 /// SSID/parolayla bir kez katılmayı dener, sonra ağdan ayrılır. Sonuç ekranda
 /// gösterilir ve ekran okuyucuya okunur (`liveRegion`).
 class ConnectionTestButton extends ConsumerStatefulWidget {
   /// `EYECON_NET=none` (yalnızca debug/profile) iken gösterilen ve okunan açıklama.
-  static const String netDisabledMessage =
-      'Gerçek Wi-Fi katılması kapalı (EYECON_NET=none).';
+  static String get netDisabledMessage => tr(
+    'Gerçek Wi-Fi katılması kapalı (EYECON_NET=none).',
+    'Real Wi-Fi joining is off (EYECON_NET=none).',
+  );
 
   /// Basıldığı andaki alan değerleri.
   final String Function() ssid;
@@ -59,24 +62,33 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
     final String semantics;
 
     if (netDisabled) {
-      label = 'Bağlantıyı dene';
-      semantics =
-          'Bağlantıyı dene kullanılamıyor. '
-          '${ConnectionTestButton.netDisabledMessage}';
+      label = tr('Bağlantıyı dene', 'Test connection');
+      semantics = tr(
+        'Bağlantıyı dene kullanılamıyor. '
+            '${ConnectionTestButton.netDisabledMessage}',
+        'Test connection unavailable. ${ConnectionTestButton.netDisabledMessage}',
+      );
     } else if (running) {
-      label = 'Önce durdurun';
-      semantics =
-          'Bağlantıyı dene kullanılamıyor. Asistan çalışıyor; önce '
-          'ana ekranda Durdur düğmesine basın.';
+      label = tr('Önce durdurun', 'Stop first');
+      semantics = tr(
+        'Bağlantıyı dene kullanılamıyor. EyeCon çalışıyor; önce '
+            'ana ekranda Durdur düğmesine basın.',
+        'Test connection unavailable. EyeCon is running; first press Stop on the home screen.',
+      );
     } else if (test.testing) {
-      label = 'Deneniyor…';
-      semantics = 'Gözlük ağına bağlanma deneniyor.';
+      label = tr('Deneniyor…', 'Testing…');
+      semantics = tr(
+        'Gözlük ağına bağlanma deneniyor.',
+        'Trying to connect to the glasses network.',
+      );
     } else {
-      label = 'Bağlantıyı dene';
-      semantics =
-          'Bağlantıyı dene. Girilen ağ adı ve parolayla gözlüğün '
-          'ağına bir kez bağlanmayı dener. Telefon bir onay penceresi '
-          'gösterebilir.';
+      label = tr('Bağlantıyı dene', 'Test connection');
+      semantics = tr(
+        'Bağlantıyı dene. Girilen ağ adı ve parolayla gözlüğün '
+            'ağına bir kez bağlanmayı dener. Telefon bir onay penceresi '
+            'gösterebilir.',
+        'Test connection. Tries once to join the glasses network with the name and password you entered. The phone may show a confirmation window.',
+      );
     }
 
     final enabled = !netDisabled && !running && !test.testing;
@@ -107,7 +119,10 @@ class _ConnectionTestButtonState extends ConsumerState<ConnectionTestButton> {
               child: Text(
                 netDisabled
                     ? ConnectionTestButton.netDisabledMessage
-                    : 'Telefon bir onay penceresi gösterebilir.',
+                    : tr(
+                        'Telefon bir onay penceresi gösterebilir.',
+                        'The phone may show a confirmation window.',
+                      ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),

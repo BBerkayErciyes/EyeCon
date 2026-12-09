@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../../domain/localization/app_language.dart';
 import '../../domain/ports/tts_port.dart';
 
 class TtsConfig {
-  final String language;
+  /// A fixed speech language; null follows the app language ([L10n]).
+  final String? language;
 
   /// Android'de 0.5 normal hızdır (eklenti değeri 2 ile çarpar); 0.65 ≈ 1.3×.
   final double speechRate;
@@ -13,7 +15,7 @@ class TtsConfig {
   final double pitch;
 
   const TtsConfig({
-    this.language = 'tr-TR',
+    this.language,
     this.speechRate = 0.65,
     this.volume = 1.0,
     this.pitch = 1.0,
@@ -29,8 +31,14 @@ class FlutterTtsEngine implements TtsPort {
   /// Kullanıcı ayarı; başlangıçta `TtsConfig` değerleri.
   late double _rate = _config.speechRate;
   late double _volume = _config.volume;
+  String? _voice;
 
   Future<void>? _configuring;
+
+  /// The language last given to the engine.
+  String? _appliedLanguage;
+
+  String get _language => _config.language ?? L10n.current.tag;
   Completer<void>? _utterance;
   final StreamController<TtsEvent> _events = StreamController.broadcast();
 
@@ -66,7 +74,7 @@ class FlutterTtsEngine implements TtsPort {
 
       if (engines is List && engines.isEmpty) return TtsStatus.engineMissing;
 
-      final available = await _tts.isLanguageAvailable(_config.language);
+      final available = await _tts.isLanguageAvailable(_language);
 
       return _isTrue(available) ? TtsStatus.ready : TtsStatus.languageMissing;
     } catch (_) {
@@ -90,23 +98,76 @@ class FlutterTtsEngine implements TtsPort {
       ..setCancelHandler(_nativeFinished)
       ..setErrorHandler((Object? _) => _nativeFinished());
 
-    final available = await _tts.isLanguageAvailable(_config.language);
-
-    if (!_isTrue(available)) {
-      throw StateError(
-        '${_config.language} metin okuma sesi cihazda yüklü değil.',
-      );
-    }
-
-    await _tts.setLanguage(_config.language);
+    await _applyLanguage();
     await _tts.setSpeechRate(_rate);
     await _tts.setVolume(_volume);
     await _tts.setPitch(_config.pitch);
   }
 
+  Future<void> _applyLanguage() async {
+    final language = _language;
+    final available = await _tts.isLanguageAvailable(language);
+
+    if (!_isTrue(available)) {
+      throw StateError('$language metin okuma sesi cihazda yüklü değil.');
+    }
+
+    await _tts.setLanguage(language);
+    _appliedLanguage = language;
+    await _applyVoice();
+  }
+
+  /// A voice that is gone or belongs to the other language leaves the default
+  /// voice of the language.
+  Future<void> _applyVoice() async {
+    final voice = _voice;
+
+    if (voice == null) return;
+
+    try {
+      for (final v in await _languageVoices()) {
+        if (v['name'] == voice) {
+          await _tts.setVoice({'name': voice, 'locale': v['locale']!});
+        }
+      }
+    } catch (_) {
+      // The default voice keeps speaking.
+    }
+  }
+
+  Future<List<Map<String, String>>> _languageVoices() async {
+    final all = await _tts.getVoices;
+
+    if (all is! List) return const [];
+
+    final code = _language.split('-').first.toLowerCase();
+
+    return [
+      for (final raw in all.whereType<Map<Object?, Object?>>())
+        if ('${raw['locale']}'.toLowerCase().split(RegExp('[-_]')).first ==
+                code &&
+            raw['name'] != null &&
+            '${raw['network_required']}' != '1' &&
+            !'${raw['features']}'.contains('notInstalled'))
+          {'name': '${raw['name']}', 'locale': '${raw['locale']}'},
+    ]..sort((a, b) => a['name']!.compareTo(b['name']!));
+  }
+
+  @override
+  Future<List<String>> voices() async {
+    try {
+      return [for (final v in await _languageVoices()) v['name']!];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   @override
   Future<void> speak(String text) async {
     await initialize();
+
+    // The user may have switched the language since the last utterance.
+    if (_appliedLanguage != _language) await _applyLanguage();
 
     // Önceki konuşma bitmediyse onu serbest bırak.
     _finishUtterance();
@@ -125,9 +186,16 @@ class FlutterTtsEngine implements TtsPort {
   /// İlk konuşmadan önce çağrılırsa değerler başlangıç yapılandırmasında
   /// uygulanır; sonra çağrılırsa motora hemen iletilir.
   @override
-  Future<void> configure({required double rate, required double volume}) async {
+  Future<void> configure({
+    required double rate,
+    required double volume,
+    String? voice,
+  }) async {
+    final voiceChanged = voice != _voice;
+
     _rate = rate;
     _volume = volume;
+    _voice = voice;
 
     final configuring = _configuring;
 
@@ -137,6 +205,9 @@ class FlutterTtsEngine implements TtsPort {
       await configuring;
       await _tts.setSpeechRate(rate);
       await _tts.setVolume(volume);
+
+      // Setting the language again also brings its default voice back.
+      if (voiceChanged) await _applyLanguage();
     } catch (_) {
       // Başlatma başarısızsa değerler bir sonraki denemede kullanılır.
     }

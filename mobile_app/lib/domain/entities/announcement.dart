@@ -33,6 +33,10 @@ class Announcement {
   /// length, never the text. Null: system sentence, logged as is.
   final String? source;
 
+  /// Spoken even when the user turned the announcements off: SOS, a lost
+  /// connection, and what the user asked to hear on the phone.
+  final bool always;
+
   const Announcement({
     required this.key,
     required this.text,
@@ -42,6 +46,7 @@ class Announcement {
     this.urgent = false,
     this.exclusive = false,
     this.source,
+    this.always = false,
   });
 
   Announcement withTrigger(DateTime? triggeredAt) {
@@ -54,6 +59,7 @@ class Announcement {
       urgent: urgent,
       exclusive: exclusive,
       source: source,
+      always: always,
     );
   }
 }

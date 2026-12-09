@@ -9,7 +9,7 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/services/allergen_labels.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/product_page.dart';
 
 import '../fakes/fakes.dart';
 import '../support/semantics_stops.dart';
@@ -43,7 +43,7 @@ void main() {
           ),
           secretStoreProvider.overrideWithValue(InMemorySecretStore()),
         ],
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(home: ProductPage()),
       ),
     );
     await tester.pumpAndSettle();
@@ -80,7 +80,7 @@ void main() {
       hasLength(1),
       reason: 'switch + explanation merged',
     );
-    expect(stops.length, lessThanOrEqualTo(24));
+    expect(stops.length, lessThanOrEqualTo(6));
 
     handle.dispose();
   });
@@ -98,8 +98,8 @@ void main() {
     final cancel = tester.widget<TextButton>(
       find.widgetWithText(TextButton, 'Vazgeç'),
     );
-    final accept = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, 'Aç'),
+    final accept = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Aç'),
     );
 
     expect(cancel.autofocus, isTrue);
@@ -217,7 +217,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('susam'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.text('Geri'));
     await tester.pumpAndSettle();
 
     expect(find.text('1 alerjen seçili'), findsOneWidget);

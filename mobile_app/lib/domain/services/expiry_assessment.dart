@@ -1,4 +1,5 @@
 import 'expiry_date_parser.dart';
+import '../localization/app_language.dart';
 
 /// Where a date stands against today. `undetermined` when the date is not
 /// known to be an expiry date (unlabeled, production, ambiguous).
@@ -64,31 +65,37 @@ String expiryClassLogName(ExpiryClass? value) => switch (value) {
 /// Value of the `sonuç=` field of the `[EXPIRY]` log line.
 String expiryOutcomeLogName(ExpiryParseOutcome outcome) => outcome.name;
 
-const List<String> _monthsTr = [
-  'Ocak',
-  'Şubat',
-  'Mart',
-  'Nisan',
-  'Mayıs',
-  'Haziran',
-  'Temmuz',
-  'Ağustos',
-  'Eylül',
-  'Ekim',
-  'Kasım',
-  'Aralık',
+List<String> get _monthsTr => [
+  tr('Ocak', 'January'),
+  tr('Şubat', 'February'),
+  tr('Mart', 'March'),
+  tr('Nisan', 'April'),
+  tr('Mayıs', 'May'),
+  tr('Haziran', 'June'),
+  tr('Temmuz', 'July'),
+  tr('Ağustos', 'August'),
+  tr('Eylül', 'September'),
+  tr('Ekim', 'October'),
+  tr('Kasım', 'November'),
+  tr('Aralık', 'December'),
 ];
 
-const String kExpiryUnknownSpeech =
-    'Bir tarih okundu, ama son kullanma tarihi olduğu belli değil. '
-    'Etiketi kontrol edin.';
+String get kExpiryUnknownSpeech => tr(
+  'Bir tarih okundu, ama son kullanma tarihi olduğu belli değil. '
+      'Etiketi kontrol edin.',
+  'A date was read, but it is not clear that it is the expiry date. Check the label.',
+);
 
-const String kExpiryAmbiguousSpeech =
-    'Birden fazla tarih okundu; hangisinin son kullanma tarihi olduğu belli '
-    'değil. Etiketi kontrol edin.';
+String get kExpiryAmbiguousSpeech => tr(
+  'Birden fazla tarih okundu; hangisinin son kullanma tarihi olduğu belli '
+      'değil. Etiketi kontrol edin.',
+  'More than one date was read; it is not clear which is the expiry date. Check the label.',
+);
 
-const String kExpiryPastDueSpeech =
-    'Okunan tarih geçmiş görünüyor. Etiketi kontrol edin.';
+String get kExpiryPastDueSpeech => tr(
+  'Okunan tarih geçmiş görünüyor. Etiketi kontrol edin.',
+  'The date that was read seems to have passed. Check the label.',
+);
 
 /// The short Turkish sentence to add after the reading, or null when no date
 /// was read (nothing is added then).
@@ -119,10 +126,13 @@ String? expirySpeech(ExpiryParseResult parsed, ExpiryAssessment assessment) {
           ? '${_monthsTr[date.month - 1]} ${date.year}'
           : '${date.day} ${_monthsTr[date.month - 1]} ${date.year}';
       final close = assessment.expiryClass == ExpiryClass.within
-          ? ' Tarih yakın görünüyor.'
+          ? tr(' Tarih yakın görünüyor.', ' The date seems close.')
           : '';
 
-      return 'Okunan son kullanma tarihi $shown.$close '
-          'Okuma hatası olabilir; etiketi kontrol edin.';
+      return tr(
+        'Okunan son kullanma tarihi $shown.$close '
+            'Okuma hatası olabilir; etiketi kontrol edin.',
+        'Expiry date read: $shown.$close It may be a reading error; check the label.',
+      );
   }
 }

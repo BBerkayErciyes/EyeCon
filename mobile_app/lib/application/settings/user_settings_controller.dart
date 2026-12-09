@@ -14,6 +14,7 @@ import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/services/phone_number.dart';
 import '../../domain/services/allergen_labels.dart';
+import '../../domain/localization/app_language.dart';
 import '../../domain/services/haptic_strength.dart';
 
 enum ContactSaveResult { saved, invalidNumber, failed }
@@ -28,13 +29,18 @@ class UserSettingsController extends Notifier<UserSettings> {
   static const int minHaptic = kMinHapticLevel;
   static const int maxHaptic = kMaxHapticLevel;
 
-  static const String hapticNotConnectedMessage =
-      'Ayar kaydedildi. Gözlük bağlı değil, örnek titreşim gönderilemedi.';
-  static const String hapticFailedMessage =
-      'Ayar kaydedildi. Örnek titreşim çalınamadı.';
+  static String get hapticNotConnectedMessage => tr(
+    'Ayar kaydedildi. Gözlük bağlı değil, örnek titreşim gönderilemedi.',
+    'Setting saved. Glasses not connected, the sample was not sent.',
+  );
+  static String get hapticFailedMessage => tr(
+    'Ayar kaydedildi. Örnek titreşim çalınamadı.',
+    'Setting saved. The sample vibration could not be played.',
+  );
 
   /// Spoken when a settings write fails (same text on screen).
-  static const String saveFailedMessage = 'Kaydedilemedi. Tekrar deneyin.';
+  static String get saveFailedMessage =>
+      tr('Kaydedilemedi. Tekrar deneyin.', 'Could not save. Please try again.');
 
   /// A failed write is announced at most once per window (burst guard, like
   /// the global error handler); the failure itself is always handled.
@@ -60,6 +66,8 @@ class UserSettingsController extends Notifier<UserSettings> {
     try {
       final stored = await ref.read(settingsRepositoryProvider).load();
 
+      // Set before the state changes, so listeners already see it.
+      L10n.current = stored.language;
       state = stored;
 
       await _applyAudio(stored);
@@ -68,8 +76,31 @@ class UserSettingsController extends Notifier<UserSettings> {
     }
   }
 
+  /// Changes the text on screen and the spoken language together.
+  Future<void> setLanguage(AppLanguage language) =>
+      _update((s) => s.copyWith(language: language));
+
   Future<void> setSpeechRate(double rate) =>
       _update((s) => s.copyWith(ttsRate: rate.clamp(minRate, maxRate)));
+
+  /// Turning speech off also cuts what is being said.
+  Future<void> setSpeechEnabled(bool on) async {
+    final saved = await _update((s) => s.copyWith(speechEnabled: on));
+
+    if (saved && !on) {
+      ref.read(announcementQueueProvider).stopWhere((a) => !a.always);
+    }
+  }
+
+  Future<void> setVibrationEnabled(bool on) =>
+      _update((s) => s.copyWith(vibrationEnabled: on));
+
+  /// Null is the phone's default voice.
+  Future<void> setVoice(String? voice) => _update(
+    (s) => voice == null
+        ? s.copyWith(clearTtsVoice: true)
+        : s.copyWith(ttsVoice: voice),
+  );
 
   Future<void> setVolume(double volume) =>
       _update((s) => s.copyWith(ttsVolume: volume.clamp(0.0, 1.0)));
@@ -105,9 +136,9 @@ class UserSettingsController extends Notifier<UserSettings> {
   Future<void> setCapturePreset(CapturePreset preset) =>
       _update((s) => s.copyWith(capturePreset: preset));
 
-  /// Kullanıcının seçimi; sistem yüksek karşıtlık bayrağını ezer.
-  Future<void> setHighContrast(bool on) =>
-      _update((s) => s.copyWith(highContrast: on));
+  /// Dark or light screen; the choice is stored and kept across restarts.
+  Future<void> setAppearance(AppAppearance appearance) =>
+      _update((s) => s.copyWith(appearance: appearance));
 
   Future<void> setDeveloperMode(bool on) =>
       _update((s) => s.copyWith(developerMode: on));
@@ -200,8 +231,12 @@ class UserSettingsController extends Notifier<UserSettings> {
         .enqueue(
           Announcement(
             key: AnnouncementKeyFactory.shared.next('settings:preview'),
-            text: 'Bu, konuşma hızı ve ses düzeyi örneğidir.',
+            text: tr(
+              'Bu, konuşma hızı ve ses düzeyi örneğidir.',
+              'This is a sample of the speech speed and volume.',
+            ),
             priority: AnnouncementPriority.high,
+            always: true,
           ),
         );
   }
@@ -216,6 +251,7 @@ class UserSettingsController extends Notifier<UserSettings> {
 
       await repository.save(next);
 
+      L10n.current = next.language;
       state = next;
 
       await _applyAudio(next);
@@ -257,7 +293,11 @@ class UserSettingsController extends Notifier<UserSettings> {
     try {
       await ref
           .read(ttsProvider)
-          .configure(rate: settings.ttsRate, volume: settings.ttsVolume);
+          .configure(
+            rate: settings.ttsRate,
+            volume: settings.ttsVolume,
+            voice: settings.ttsVoice,
+          );
     } catch (_) {
       // Ses ayarı uygulanamazsa uyarılar yine mevcut ayarla okunur.
     }

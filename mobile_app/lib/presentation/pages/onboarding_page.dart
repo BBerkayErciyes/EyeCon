@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_environment.dart';
+import '../../app/app_theme.dart';
+import '../../app/navigation/navigation_coordinator.dart';
 import '../../application/onboarding/onboarding_controller.dart';
-import '../widgets/big_button.dart';
-import '../widgets/connection_test_button.dart';
+import '../../application/settings/user_settings_controller.dart';
+import '../../domain/localization/app_language.dart';
+import '../widgets/confirm_delete_dialog.dart';
+import '../widgets/contact_form.dart';
+import '../widgets/eyecon_components.dart';
+import '../widgets/glasses_form.dart';
+import '../widgets/intro_button.dart';
 
-/// İlk açılış kurulumu. Her adımın açıklaması hem sesli okunur hem ekranda
-/// görünür; her adımda büyük "Devam" ve "Atla" düğmeleri vardır.
+/// E0 Kurulum: seven steps on the first launch, all with the same layout
+/// (step, title, explanation, content, buttons).
 class OnboardingPage extends ConsumerStatefulWidget {
   /// Kurulum bitince (kalıcı işaretlendikten sonra) çağrılır.
   final VoidCallback onFinished;
@@ -18,9 +27,7 @@ class OnboardingPage extends ConsumerStatefulWidget {
 }
 
 class _OnboardingPageState extends ConsumerState<OnboardingPage> {
-  final _ssid = TextEditingController();
-  final _passphrase = TextEditingController();
-  String? _error;
+  final GlobalKey _title = GlobalKey();
 
   @override
   void initState() {
@@ -28,203 +35,272 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
 
     // İlk açıklama sayfa çizildikten sonra okunur.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(onboardingControllerProvider.notifier).begin();
+      if (mounted) _controller.begin();
     });
   }
 
   @override
-  void dispose() {
-    _ssid.dispose();
-    _passphrase.dispose();
-    super.dispose();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.screenReader = MediaQuery.accessibleNavigationOf(context);
   }
 
   OnboardingController get _controller =>
       ref.read(onboardingControllerProvider.notifier);
 
+  UserSettingsController get _settings =>
+      ref.read(userSettingsControllerProvider.notifier);
+
+  /// A new step: close the keyboard and move the screen reader to the title,
+  /// so it does not stay on the button of the step before.
+  void _onStepChanged() {
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _title.currentContext?.findRenderObject()?.sendSemanticsEvent(
+        const FocusSemanticEvent(),
+      );
+    });
+  }
+
   Future<void> _finish() async {
     await _controller.finish();
 
-    if (mounted) widget.onFinished();
+    if (!mounted) return;
+
+    // After "Kurulumu yeniden başlat" the Settings tab is still selected.
+    ref.read(shellTabProvider.notifier).state = ShellTab.home;
+    widget.onFinished();
   }
 
-  Future<void> _pair() async {
-    final error = await _controller.pairGlasses(
-      ssid: _ssid.text,
-      passphrase: _passphrase.text,
-    );
+  /// Switches the language and reads the step again in it.
+  Future<void> _setLanguage(AppLanguage language) async {
+    await _settings.setLanguage(language);
 
-    if (mounted) setState(() => _error = error);
+    if (mounted) _controller.begin();
+  }
+
+  Future<void> _skip(OnboardingStep step) async {
+    if (step == OnboardingStep.contact &&
+        !ref.read(userSettingsControllerProvider).hasVerifiedContact) {
+      final ok = await confirmAction(
+        context,
+        title: tr('Acil kişi olmadan devam?', 'Continue without a contact?'),
+        message: tr(
+          'Acil kişi kaydetmezseniz SOS kimseyi arayamaz.',
+          'Without an emergency contact, SOS cannot call anyone.',
+        ),
+        confirmLabel: tr('Yine de atla', 'Skip anyway'),
+      );
+
+      if (!ok || !mounted) return;
+    }
+
+    _controller.skip();
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(onboardingControllerProvider);
-    final index = state.step.index + 1;
-    final total = OnboardingStep.values.length;
+    final step = state.step;
+    final message = state.message;
 
-    return Scaffold(
-      appBar: AppBar(title: Text('Kurulum · $index/$total')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Semantics(
-              liveRegion: true,
-              container: true,
-              label: onboardingExplanations[state.step],
-              child: ExcludeSemantics(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Text(
-                      onboardingExplanations[state.step]!,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+    // Rebuilds after a language change.
+    ref.watch(userSettingsControllerProvider.select((s) => s.language));
+    ref.listen(onboardingControllerProvider.select((s) => s.step), (_, _) {
+      _onStepChanged();
+    });
+
+    return PopScope(
+      canPop: step.isFirst,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _controller.back();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            // Every step starts at the top.
+            key: ValueKey(step),
+            padding: const EdgeInsets.all(EyeConSpace.screen),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // One stop: what happened, which step, what it is about.
+                Semantics(
+                  key: _title,
+                  container: true,
+                  header: true,
+                  namesRoute: true,
+                  label: [
+                    ?message,
+                    step.counter,
+                    step.title,
+                  ].map((t) => t.endsWith('.') ? t : '$t.').join(' '),
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (message != null)
+                        EyeConBanner(
+                          message: message,
+                          tone: state.problem
+                              ? EyeConTone.warning
+                              : EyeConTone.ok,
+                        ),
+                      Text(
+                        step.counter,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      EyeConHeading(step.title, screenTitle: true),
+                    ],
                   ),
                 ),
-              ),
+                Text(step.explanation),
+                if (state.offerSettings) ...[
+                  const SizedBox(height: EyeConSpace.s),
+                  EyeConButton(
+                    label: tr('Ayarları aç', 'Open settings'),
+                    icon: Icons.settings,
+                    onPressed: _controller.openAppSettings,
+                  ),
+                ],
+                const SizedBox(height: EyeConSpace.s),
+                ..._content(step),
+                ..._buttons(state),
+              ],
             ),
-            if (state.message != null)
-              Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    state.message!,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                ),
-              ),
-            if (state.offerSettings) ...[
-              const SizedBox(height: 12),
-              BigButton(
-                label: 'Ayarları aç',
-                icon: Icons.settings,
-                semanticsLabel:
-                    'Ayarları aç. Telefon izinlerini uygulama ayarlarından verin.',
-                onPressed: _controller.openAppSettings,
-              ),
-            ],
-            if (state.step == OnboardingStep.glasses) ..._glassesFields(),
-            const SizedBox(height: 24),
-            ..._actions(state),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  List<Widget> _glassesFields() {
-    return [
-      const SizedBox(height: 16),
-      TextField(
-        controller: _ssid,
-        autocorrect: false,
-        decoration: const InputDecoration(
-          labelText: 'Gözlük ağ adı (SSID)',
-          border: OutlineInputBorder(),
+  List<Widget> _content(OnboardingStep step) => switch (step) {
+    OnboardingStep.language => [
+      const EyeConHeading('Dil / Language'),
+      EyeConChoiceGroup<AppLanguage>(
+        selected: ref.watch(
+          userSettingsControllerProvider.select((s) => s.language),
+        ),
+        onChanged: _setLanguage,
+        choices: [
+          for (final language in AppLanguage.values)
+            EyeConChoice(value: language, label: language.nativeName),
+        ],
+      ),
+    ],
+    OnboardingStep.appearance => [
+      AppearancePicker(
+        selected: ref.watch(
+          userSettingsControllerProvider.select((s) => s.appearance),
+        ),
+        onChanged: _settings.setAppearance,
+      ),
+    ],
+    OnboardingStep.permissions => [
+      if (ref.watch(appEnvironmentProvider) != AppEnvironment.device)
+        _reason(
+          tr('Kamera', 'Camera'),
+          tr('Çevrenizi görmek için.', 'To see your surroundings.'),
+        ),
+      _reason(
+        tr('Bildirim', 'Notifications'),
+        tr(
+          'Ekran kapalıyken çalıştığını göstermek için.',
+          'To show that it is running while the screen is off.',
         ),
       ),
-      const SizedBox(height: 12),
-      TextField(
-        controller: _passphrase,
-        obscureText: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        decoration: InputDecoration(
-          labelText: 'Gözlük Wi-Fi parolası',
-          errorText: _error,
-          border: const OutlineInputBorder(),
+      _reason(
+        tr('Telefon', 'Phone'),
+        tr(
+          "SOS'ta acil kişinizi aramak için.",
+          'To call your emergency contact on SOS.',
         ),
       ),
-    ];
-  }
+    ],
+    OnboardingStep.battery => const [],
+    OnboardingStep.glasses => [
+      GlassesForm(
+        onSaved: () =>
+            _controller.saved(tr('Gözlük kaydedildi.', 'Glasses saved.')),
+      ),
+    ],
+    OnboardingStep.contact => [
+      ContactForm(
+        onSaved: () =>
+            _controller.saved(tr('Kişi kaydedildi.', 'Contact saved.')),
+      ),
+    ],
+    OnboardingStep.finish => const [
+      IntroButton(kind: EyeConButtonKind.secondary),
+    ],
+  };
 
-  List<Widget> _actions(OnboardingState state) {
+  /// A permission and why it is needed: one stop.
+  Widget _reason(String name, String why) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: EyeConSpace.xs),
+    child: MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name, style: Theme.of(context).textTheme.titleMedium),
+          Text(why),
+        ],
+      ),
+    ),
+  );
+
+  List<Widget> _buttons(OnboardingState state) {
+    final step = state.step;
     final busy = state.busy;
+    final (VoidCallback? action, String? hint) = switch (step) {
+      OnboardingStep.language ||
+      OnboardingStep.appearance => (_controller.next, null),
+      OnboardingStep.permissions => (
+        _controller.grantPermissions,
+        tr('İzin pencerelerini açar', 'Opens the permission windows'),
+      ),
+      OnboardingStep.battery => (
+        _controller.requestBatteryExemption,
+        tr('Pil izni penceresini açar', 'Opens the battery permission window'),
+      ),
+      // Their forms have the main button ("Gözlüğü kaydet").
+      OnboardingStep.glasses || OnboardingStep.contact => (null, null),
+      OnboardingStep.finish => (
+        _finish,
+        tr('Ana ekrana geçer', 'Goes to the home screen'),
+      ),
+    };
+    final last = step == OnboardingStep.finish;
+    final skippable = step.index >= OnboardingStep.permissions.index && !last;
 
-    switch (state.step) {
-      case OnboardingStep.welcome:
-        return [
-          BigButton(
-            label: 'Başla',
-            icon: Icons.play_arrow,
-            semanticsLabel: 'Kurulumu başlat.',
-            onPressed: busy ? null : _controller.next,
-          ),
-          const SizedBox(height: 12),
-          BigButton(
-            label: 'Kurulumu atla',
-            icon: Icons.skip_next,
-            semanticsLabel: 'Kurulumu atla ve ana ekrana geç.',
-            onPressed: busy ? null : _finish,
-          ),
-        ];
-      case OnboardingStep.permissions:
-        return [
-          BigButton(
-            label: 'Devam',
-            icon: Icons.check,
-            semanticsLabel: 'Devam. Kamera ve bildirim izinlerini ister.',
-            onPressed: busy ? null : _controller.grantPermissions,
-          ),
-          const SizedBox(height: 12),
-          BigButton(
-            label: 'Atla',
-            icon: Icons.skip_next,
-            semanticsLabel: 'Bu adımı atla.',
-            onPressed: busy ? null : _controller.skip,
-          ),
-        ];
-      case OnboardingStep.battery:
-        return [
-          BigButton(
-            label: 'Devam',
-            icon: Icons.battery_charging_full,
-            semanticsLabel:
-                'Devam. Pil kısıtlamasını kaldırma penceresini açar.',
-            onPressed: busy ? null : _controller.requestBatteryExemption,
-          ),
-          const SizedBox(height: 12),
-          BigButton(
-            label: 'Atla',
-            icon: Icons.skip_next,
-            semanticsLabel: 'Bu adımı atla.',
-            onPressed: busy ? null : _controller.skip,
-          ),
-        ];
-      case OnboardingStep.glasses:
-        return [
-          ConnectionTestButton(
-            ssid: () => _ssid.text,
-            passphrase: () => _passphrase.text,
-          ),
-          const SizedBox(height: 12),
-          BigButton(
-            label: 'Gözlüğü kaydet',
-            icon: Icons.save,
-            semanticsLabel: 'Gözlük ağ adını ve parolasını kaydet.',
-            onPressed: busy ? null : _pair,
-          ),
-          const SizedBox(height: 12),
-          BigButton(
-            label: 'Atla',
-            icon: Icons.skip_next,
-            semanticsLabel:
-                'Gözlük eşleştirmeyi atla; sonra Ayarlar bölümünden yapılır.',
-            onPressed: busy ? null : _controller.skip,
-          ),
-        ];
-      case OnboardingStep.finish:
-        return [
-          BigButton(
-            label: 'Bitir',
-            icon: Icons.done_all,
-            semanticsLabel: 'Kurulumu bitir ve ana ekrana geç.',
-            onPressed: busy ? null : _finish,
-          ),
-        ];
-    }
+    return [
+      if (action != null) ...[
+        const SizedBox(height: EyeConSpace.betweenTargets),
+        EyeConButton(
+          label: last ? tr('Başla', 'Begin') : tr('Devam', 'Continue'),
+          icon: last ? Icons.check : Icons.arrow_forward,
+          kind: EyeConButtonKind.primary,
+          hint: hint,
+          onPressed: busy ? null : action,
+        ),
+      ],
+      if (skippable) ...[
+        const SizedBox(height: EyeConSpace.betweenTargets),
+        EyeConButton(
+          label: tr('Atla', 'Skip'),
+          icon: Icons.skip_next,
+          onPressed: busy ? null : () => _skip(step),
+        ),
+      ],
+      if (!step.isFirst) ...[
+        const SizedBox(height: EyeConSpace.betweenTargets),
+        EyeConButton(
+          label: tr('Geri', 'Back'),
+          icon: Icons.arrow_back,
+          onPressed: busy ? null : _controller.back,
+        ),
+      ],
+    ];
   }
 }

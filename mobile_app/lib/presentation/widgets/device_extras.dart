@@ -8,6 +8,7 @@ import '../../app/providers/device_ui_providers.dart';
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/operating_mode.dart';
 import 'mode_selector.dart' show modeLabel;
+import '../../domain/localization/app_language.dart';
 
 /// "Mod: Tam → Tasarruf (düşük pil)". Pure; the data is the glasses' MODE_STATE.
 /// Mode names are the Turkish ones of the mode selector and the spoken
@@ -17,13 +18,13 @@ String describeModeState(ModeState mode) {
   final effective = modeLabel(mode.effective);
   final reason = switch (mode.overrideKind) {
     ModeOverride.none => null,
-    ModeOverride.lowBattery => 'düşük pil',
-    ModeOverride.critical => 'kritik pil',
-    ModeOverride.offlineReflex => 'bağlantı yok',
+    ModeOverride.lowBattery => tr('düşük pil', 'low battery'),
+    ModeOverride.critical => tr('kritik pil', 'critical battery'),
+    ModeOverride.offlineReflex => tr('bağlantı yok', 'no connection'),
   };
   final modes = mode.userMode == mode.effective ? user : '$user → $effective';
 
-  return 'Mod: $modes${reason == null ? '' : ' ($reason)'}';
+  return '${tr('Mod', 'Mode')}: $modes${reason == null ? '' : ' ($reason)'}';
 }
 
 /// User mode, effective mode and the override reason, straight from MODE_STATE.
@@ -38,7 +39,9 @@ class DeviceModeIndicator extends ConsumerWidget {
     }
 
     final mode = ref.watch(deviceModeStateProvider).valueOrNull;
-    final text = mode == null ? 'Mod: bilinmiyor' : describeModeState(mode);
+    final text = mode == null
+        ? tr('Mod: bilinmiyor', 'Mode: unknown')
+        : describeModeState(mode);
     final scheme = Theme.of(context).colorScheme;
     final overridden = mode != null && mode.overrideKind != ModeOverride.none;
 
@@ -110,7 +113,9 @@ class _ConnectionRetryButtonState extends ConsumerState<ConnectionRetryButton> {
 
   @override
   Widget build(BuildContext context) {
-    final label = _busy ? 'Bağlanıyor…' : 'Yeniden dene';
+    final label = _busy
+        ? tr('Bağlanıyor…', 'Connecting…')
+        : tr('Yeniden dene', 'Retry');
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -118,15 +123,18 @@ class _ConnectionRetryButtonState extends ConsumerState<ConnectionRetryButton> {
         button: true,
         enabled: !_busy,
         label: _busy
-            ? 'Gözlüğe bağlanılıyor'
-            : 'Yeniden dene. Gözlüğe yeniden bağlanmayı hemen dener.',
+            ? tr('Gözlüğe bağlanılıyor', 'Connecting to the glasses')
+            : tr(
+                'Yeniden dene. Gözlüğe yeniden bağlanmayı hemen dener.',
+                'Retry. Tries to reconnect to the glasses now.',
+              ),
         excludeSemantics: true,
         onTap: _busy ? null : _retry,
         child: FilledButton.icon(
           onPressed: _busy ? null : _retry,
           icon: const Icon(Icons.refresh),
           label: Text(label),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(72)),
         ),
       ),
     );

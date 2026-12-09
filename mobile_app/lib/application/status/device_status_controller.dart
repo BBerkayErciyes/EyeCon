@@ -16,6 +16,7 @@ import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
 import '../../domain/services/thermal_announcement_policy.dart';
 import '../speech/announcement_keys.dart';
+import '../../domain/localization/app_language.dart';
 
 class DeviceStatusState {
   final int? batteryPercent;
@@ -293,11 +294,20 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
             key: AnnouncementKeyFactory.shared.next('battery'),
             text: percent == null
                 ? (critical
-                      ? 'Gözlük pili kritik. Hemen şarj edin.'
-                      : 'Gözlük pili düşük.')
+                      ? tr(
+                          'Gözlük pili kritik. Hemen şarj edin.',
+                          'Glasses battery critical. Charge now.',
+                        )
+                      : tr('Gözlük pili düşük.', 'Glasses battery low.'))
                 : critical
-                ? 'Gözlük pili yüzde $percent, kritik. Hemen şarj edin.'
-                : 'Gözlük pili yüzde $percent, düşük.',
+                ? tr(
+                    'Gözlük pili yüzde $percent, kritik. Hemen şarj edin.',
+                    'Glasses battery $percent percent, critical. Charge now.',
+                  )
+                : tr(
+                    'Gözlük pili yüzde $percent, düşük.',
+                    'Glasses battery $percent percent, low.',
+                  ),
             priority: critical
                 ? AnnouncementPriority.critical
                 : AnnouncementPriority.high,

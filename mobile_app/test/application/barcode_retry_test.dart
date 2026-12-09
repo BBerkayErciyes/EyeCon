@@ -136,7 +136,7 @@ void main() {
     expect(requests, 3);
     expect(text.calls, 1);
     expect(text.seen.single, [3]);
-    expect(tts.spoken, ['Etiket yazısı']);
+    expect(tts.spoken, ['Metin: Etiket yazısı']);
   });
 
   test('one frame in flight: each request follows the previous scan', () async {

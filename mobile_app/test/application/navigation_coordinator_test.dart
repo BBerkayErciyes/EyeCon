@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/presentation/pages/sos_page.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/navigation/navigation_coordinator.dart';
 import 'package:mobile_app/app/navigation/navigation_host.dart';
@@ -71,7 +72,7 @@ void main() {
   });
 
   test(
-    'object recognition -> objects screen, then home after the hold',
+    'object recognition -> objects screen, which stays until dismissed',
     () async {
       busy.add(true);
       await settle();
@@ -84,25 +85,46 @@ void main() {
       expect(
         screen(),
         AppScreen.objects,
-        reason: 'held while the result is read',
+        reason: 'the result does not disappear by itself',
       );
 
       await settle(120);
+
+      expect(screen(), AppScreen.objects);
+
+      container.read(navigationCoordinatorProvider.notifier).dismiss();
 
       expect(screen(), AppScreen.home);
     },
   );
 
-  test('text/barcode reading -> text screen, then home', () async {
+  test(
+    'text/barcode reading -> text screen, which stays until dismissed',
+    () async {
+      text().setPhase(TextReadingPhase.capturing);
+      await settle();
+
+      expect(screen(), AppScreen.text);
+
+      text().setPhase(TextReadingPhase.done);
+      await settle(120);
+
+      expect(screen(), AppScreen.text);
+
+      container.read(navigationCoordinatorProvider.notifier).dismiss();
+
+      expect(screen(), AppScreen.home);
+    },
+  );
+
+  test('a new recognition replaces a finished reading', () async {
     text().setPhase(TextReadingPhase.capturing);
     await settle();
-
-    expect(screen(), AppScreen.text);
-
     text().setPhase(TextReadingPhase.done);
-    await settle(120);
+    busy.add(true);
+    await settle();
 
-    expect(screen(), AppScreen.home);
+    expect(screen(), AppScreen.objects);
   });
 
   test('SOS goes above everything and returns when it ended', () async {
@@ -131,7 +153,7 @@ void main() {
 
     await settle(150);
 
-    expect(screen(), AppScreen.home);
+    expect(screen(), AppScreen.text, reason: 'back to the last result');
   });
 
   test('SOS shows again for a new episode', () async {
@@ -209,13 +231,13 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      expect(find.text('SOS etkin'), findsOneWidget);
+      expect(find.byType(SosPage), findsOneWidget);
 
       // Back only HIDES the screen (UI only; the SOS itself is untouched).
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.byType(SosPage), findsNothing);
       expect(find.text('ana'), findsOneWidget);
 
       // Later phases of the SAME SOS do not bring it back ...
@@ -223,7 +245,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.byType(SosPage), findsNothing);
 
       // ... a NEW SOS does.
       sos.add(const SosStatus(phase: SosPhase.calling, episode: 2));
@@ -231,7 +253,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      expect(find.text('SOS etkin'), findsOneWidget);
+      expect(find.byType(SosPage), findsOneWidget);
 
       // The SOS ends: the route is removed by the auto-close timer.
       sos.add(const SosStatus(phase: SosPhase.placed, episode: 2));
@@ -243,7 +265,7 @@ void main() {
       await tester.pump();
       await tester.pumpAndSettle();
 
-      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.byType(SosPage), findsNothing);
       expect(find.text('ana'), findsOneWidget);
     },
   );

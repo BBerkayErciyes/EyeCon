@@ -7,6 +7,7 @@ import '../../domain/entities/persistence.dart';
 import '../../domain/ports/mode_ports.dart';
 import '../logging/event_logger.dart';
 import '../speech/announcement_queue.dart';
+import '../../domain/localization/app_language.dart';
 
 /// BUTTON_EVENT -> eylem:
 /// - tek basış: tanı (`onRecognise`)
@@ -63,7 +64,10 @@ class ButtonActionController {
 
     // Tanı ve metin okuma için gözlük bağlı olmalı (kamera istemciye gider).
     if (event.gesture != ButtonGesture.triple && power != PowerState.active) {
-      _say('button:offline', 'Gözlük bağlı değil.');
+      _say(
+        'button:offline',
+        tr('Gözlük bağlı değil.', 'Glasses not connected.'),
+      );
       return;
     }
 
@@ -75,7 +79,15 @@ class ButtonActionController {
       case ButtonGesture.triple:
         final next = await _mode.cycle();
 
-        if (next == null) _say('button:locked', 'Mod şu anda değiştirilemez.');
+        if (next == null) {
+          _say(
+            'button:locked',
+            tr(
+              'Mod şu anda değiştirilemez.',
+              'The mode cannot be changed now.',
+            ),
+          );
+        }
     }
   }
 
@@ -89,7 +101,7 @@ class ButtonActionController {
     try {
       await action();
     } catch (_) {
-      _say('button:error', 'İşlem başarısız oldu.');
+      _say('button:error', tr('İşlem başarısız oldu.', 'The action failed.'));
     } finally {
       _running.remove(gesture);
     }

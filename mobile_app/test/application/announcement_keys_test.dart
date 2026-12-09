@@ -106,7 +106,7 @@ void main() {
       await controller.recognise();
       await pumpEventQueue();
 
-      expect(tts.spoken, ['Görüntüde: insan.', 'Görüntüde: insan.']);
+      expect(tts.spoken, ['Solda insan.', 'Solda insan.']);
     });
 
     test('ayar önizlemesi: art arda iki "Örnek konuş" da okunur', () async {

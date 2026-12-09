@@ -110,34 +110,40 @@ void main() {
       expect(without.traceTags, isEmpty);
     });
 
-    test('allergens_tags of the wrong type are treated as "no information"',
-        () async {
-      final r =
-          await parse(_body('{"product_name":"X","allergens_tags":"en:milk"}'))
-              as ProductFound;
+    test(
+      'allergens_tags of the wrong type are treated as "no information"',
+      () async {
+        final r =
+            await parse(
+                  _body('{"product_name":"X","allergens_tags":"en:milk"}'),
+                )
+                as ProductFound;
 
-      expect(r.hasAllergenInfo, isFalse);
-    });
+        expect(r.hasAllergenInfo, isFalse);
+      },
+    );
   });
 
   group('names', () {
-    test('empty product_name with a filled generic_name: name stays unknown',
-        () async {
-      // Documents the current behaviour: generic_name is neither requested
-      // (see OpenFoodFactsAdapter.fields) nor used.
-      final r =
-          await parse(
-                _body(
-                  '{"product_name":"","generic_name":"Çikolata",'
-                  '"allergens_tags":["en:milk"]}',
-                ),
-              )
-              as ProductFound;
+    test(
+      'empty product_name with a filled generic_name: name stays unknown',
+      () async {
+        // Documents the current behaviour: generic_name is neither requested
+        // (see OpenFoodFactsAdapter.fields) nor used.
+        final r =
+            await parse(
+                  _body(
+                    '{"product_name":"","generic_name":"Çikolata",'
+                    '"allergens_tags":["en:milk"]}',
+                  ),
+                )
+                as ProductFound;
 
-      expect(r.name, isNull);
-      expect(OpenFoodFactsAdapter.fields, isNot(contains('generic_name')));
-      expect(productSpeech(r), startsWith('Ürün adı bilinmiyor.'));
-    });
+        expect(r.name, isNull);
+        expect(OpenFoodFactsAdapter.fields, isNot(contains('generic_name')));
+        expect(productSpeech(r), startsWith('Ürün adı bilinmiyor.'));
+      },
+    );
   });
 
   group('robustness', () {
@@ -155,19 +161,21 @@ void main() {
       expect(r.allergenTags, ['en:milk']);
     });
 
-    test('broken JSON and wrong shapes are "other failure", never a crash',
-        () async {
-      for (final body in ['{', '[]', '"x"', 'null', '', '<html>']) {
-        final r = await parse(body);
+    test(
+      'broken JSON and wrong shapes are "other failure", never a crash',
+      () async {
+        for (final body in ['{', '[]', '"x"', 'null', '', '<html>']) {
+          final r = await parse(body);
 
-        expect(r, isA<ProductLookupFailure>(), reason: body);
-        expect(
-          (r as ProductLookupFailure).reason,
-          ProductLookupFailureReason.badResponse,
-          reason: body,
-        );
-      }
-    });
+          expect(r, isA<ProductLookupFailure>(), reason: body);
+          expect(
+            (r as ProductLookupFailure).reason,
+            ProductLookupFailureReason.badResponse,
+            reason: body,
+          );
+        }
+      },
+    );
 
     test('status 1 without a product object is not found', () async {
       expect(await parse('{"status":1}'), isA<ProductNotFound>());
@@ -297,75 +305,82 @@ void main() {
         (blocked as ProductLookupFailure).reason,
         ProductLookupFailureReason.rateLimited,
       );
-      expect(productSpeech(blocked), 'Çok sık sorgulandı, biraz sonra tekrar deneyin.');
+      expect(
+        productSpeech(blocked),
+        'Çok sık sorgulandı, biraz sonra tekrar deneyin.',
+      );
     });
   });
 
   group('the barcode number stays out of logs and diagnostics', () {
-    test('metrics log lines, diagnostics log and export carry no number',
-        () async {
-      const number = '8690000000011';
-      final lines = <String>[];
-      final tts = FakeTts();
-      final frames = FakeFrameSource();
+    test(
+      'metrics log lines, diagnostics log and export carry no number',
+      () async {
+        const number = '8690000000011';
+        final lines = <String>[];
+        final tts = FakeTts();
+        final frames = FakeFrameSource();
 
-      frames.onRequestCapture = () =>
-          frames.controller.add(frameAt(1, DateTime.now()));
+        frames.onRequestCapture = () =>
+            frames.controller.add(frameAt(1, DateTime.now()));
 
-      final settings = InMemorySettingsRepository();
+        final settings = InMemorySettingsRepository();
 
-      await settings.save(const UserSettings(productLookupEnabled: true));
+        await settings.save(const UserSettings(productLookupEnabled: true));
 
-      final container = ProviderContainer(
-        overrides: [
-          metricsLogProvider.overrideWithValue(lines.add),
-          barcodeReaderProvider.overrideWithValue(
-            FakeBarcodeReader()
-              ..result = const [BarcodeResult(value: number, format: 'ean13')],
-          ),
-          recognitionRepositoryProvider.overrideWithValue(
-            InMemoryRecognitionRepository(),
-          ),
-          eventLogRepositoryProvider.overrideWithValue(
-            InMemoryEventLogRepository(),
-          ),
-          settingsRepositoryProvider.overrideWithValue(settings),
-          frameSourceProvider.overrideWithValue(frames),
-          textReaderProvider.overrideWithValue(FakeTextReader()),
-          ttsProvider.overrideWithValue(tts),
-          productInfoPortProvider.overrideWithValue(_NotFoundPort()),
-          productLookupConfiguredProvider.overrideWithValue(true),
-        ],
-      );
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            metricsLogProvider.overrideWithValue(lines.add),
+            barcodeReaderProvider.overrideWithValue(
+              FakeBarcodeReader()
+                ..result = const [
+                  BarcodeResult(value: number, format: 'ean13'),
+                ],
+            ),
+            recognitionRepositoryProvider.overrideWithValue(
+              InMemoryRecognitionRepository(),
+            ),
+            eventLogRepositoryProvider.overrideWithValue(
+              InMemoryEventLogRepository(),
+            ),
+            settingsRepositoryProvider.overrideWithValue(settings),
+            frameSourceProvider.overrideWithValue(frames),
+            textReaderProvider.overrideWithValue(FakeTextReader()),
+            ttsProvider.overrideWithValue(tts),
+            productInfoPortProvider.overrideWithValue(_NotFoundPort()),
+            productLookupConfiguredProvider.overrideWithValue(true),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      container.read(userSettingsControllerProvider);
-      await pumpEventQueue();
-
-      final log = DiagnosticsLog(clock: DateTime.now);
-      final collector = DiagnosticsCollector(log: log);
-
-      await container.read(textReadingControllerProvider.notifier).readText();
-
-      for (var i = 0; i < 8; i++) {
+        container.read(userSettingsControllerProvider);
         await pumpEventQueue();
-        tts.finishCurrent();
-      }
 
-      final snapshot = DiagnosticsSnapshot(
-        barcodeScanStats: collector.barcodeScanStats,
-        barcodeScansFound: collector.barcodeScansFound,
-        productOutcomes: Map.of(collector.productOutcomes),
-        productCacheHits: collector.productCacheHits,
-      );
+        final log = DiagnosticsLog(clock: DateTime.now);
+        final collector = DiagnosticsCollector(log: log);
 
-      expect(snapshot.productOutcome(ProductLookupOutcome.notFound), 1);
-      expect(lines.join('\n'), isNot(contains(number)));
-      expect(log.export(), isNot(contains(number)));
-      expect(snapshot.export(), isNot(contains(number)));
+        await container.read(textReadingControllerProvider.notifier).readText();
 
-      await collector.dispose();
-    });
+        for (var i = 0; i < 8; i++) {
+          await pumpEventQueue();
+          tts.finishCurrent();
+        }
+
+        final snapshot = DiagnosticsSnapshot(
+          barcodeScanStats: collector.barcodeScanStats,
+          barcodeScansFound: collector.barcodeScansFound,
+          productOutcomes: Map.of(collector.productOutcomes),
+          productCacheHits: collector.productCacheHits,
+        );
+
+        expect(snapshot.productOutcome(ProductLookupOutcome.notFound), 1);
+        expect(lines.join('\n'), isNot(contains(number)));
+        expect(log.export(), isNot(contains(number)));
+        expect(snapshot.export(), isNot(contains(number)));
+
+        await collector.dispose();
+      },
+    );
   });
 }
 

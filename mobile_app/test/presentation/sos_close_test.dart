@@ -13,6 +13,7 @@ import 'package:mobile_app/application/speech/announcement_queue.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/presentation/pages/sos_page.dart';
+import 'package:mobile_app/presentation/widgets/eyecon_components.dart';
 
 import '../fakes/fakes.dart';
 import '../support/test_container.dart';
@@ -20,7 +21,8 @@ import '../support/test_container.dart';
 /// The SOS screen's close button and back key. Closing only HIDES the screen: the SOS
 /// controller, its ports and the ACK logic are never touched.
 void main() {
-  const closeLabel = 'SOS ekranını kapat';
+  const closeLabel = 'Kapat';
+  final closeButton = find.widgetWithText(EyeConButton, closeLabel);
 
   group('close button (page level)', () {
     Future<void> pumpPage(
@@ -47,7 +49,7 @@ void main() {
               disableAnimations: true,
             ),
             child: MaterialApp(
-              theme: theme,
+              theme: theme ?? AppThemes.dark,
               home: SosPage(onClose: onClose ?? () {}),
             ),
           ),
@@ -58,7 +60,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('tap calls onClose; label and tooltip exist; target >= 48 dp', (
+    testWidgets('tap calls onClose; label exists; target >= 56 dp', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -71,20 +73,17 @@ void main() {
       );
 
       expect(find.bySemanticsLabel(closeLabel), findsOneWidget);
-      expect(find.byTooltip(closeLabel), findsOneWidget);
+      expect(closeButton, findsOneWidget);
 
-      final size = tester.getSize(find.byType(IconButton));
+      final size = tester.getSize(closeButton);
 
-      expect(size.width, greaterThanOrEqualTo(48));
-      expect(size.height, greaterThanOrEqualTo(48));
+      expect(size.width, greaterThanOrEqualTo(56));
+      expect(size.height, greaterThanOrEqualTo(56));
 
-      // Top right corner of the screen.
-      final topRight = tester.getTopRight(find.byType(IconButton));
+      // On screen without scrolling.
+      expect(closeButton.hitTestable(), findsOneWidget);
 
-      expect(topRight.dx, greaterThan(411 - 24));
-      expect(topRight.dy, lessThan(80));
-
-      await tester.tap(find.byType(IconButton));
+      await tester.tap(closeButton);
       expect(closed, 1);
       handle.dispose();
     });
@@ -102,7 +101,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(IconButton), findsNothing);
+      expect(closeButton, findsNothing);
     });
 
     final phases = {
@@ -133,30 +132,26 @@ void main() {
         episode: 1,
       ),
     };
-    final themes = AppThemes.resolve(null);
 
     for (final entry in phases.entries) {
       for (final scale in [1.0, 2.0, 3.0]) {
-        for (final high in [false, true]) {
-          testWidgets(
-            '${entry.key}, text x$scale, ${high ? 'high contrast' : 'light'}: '
-            'close button visible, no overflow',
-            (tester) async {
-              await pumpPage(
-                tester,
-                entry.value,
-                scale: scale,
-                theme: high ? themes.highContrastLight : themes.light,
-              );
+        for (final dark in [false, true]) {
+          testWidgets('${entry.key}, text x$scale, ${dark ? 'dark' : 'light'}: '
+              'close button visible, no overflow', (tester) async {
+            await pumpPage(
+              tester,
+              entry.value,
+              scale: scale,
+              theme: dark ? AppThemes.dark : AppThemes.light,
+            );
 
-              expect(find.byTooltip(closeLabel), findsOneWidget);
-              expect(tester.takeException(), isNull);
-              expect(
-                tester.getSize(find.byType(IconButton)).shortestSide,
-                greaterThanOrEqualTo(48),
-              );
-            },
-          );
+            expect(closeButton, findsOneWidget);
+            expect(tester.takeException(), isNull);
+            expect(
+              tester.getSize(closeButton).shortestSide,
+              greaterThanOrEqualTo(56),
+            );
+          });
         }
       }
     }
@@ -241,16 +236,16 @@ void main() {
       await pumpHost(tester);
       await triggerSos(tester);
 
-      expect(find.text('SOS etkin'), findsOneWidget);
+      expect(find.byType(SosPage), findsOneWidget);
 
       final acksBefore = device.acks.length;
       final statusBefore = controller.status;
       final statsBefore = controller.stats;
 
-      await tester.tap(find.byTooltip(closeLabel));
+      await tester.tap(closeButton);
       await settle(tester);
 
-      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.byType(SosPage), findsNothing);
       expect(find.text('ana'), findsOneWidget);
       // Nothing happened to the SOS: no extra ACK, no call, same state and counters.
       expect(device.acks.length, acksBefore);
@@ -264,14 +259,14 @@ void main() {
       await pumpHost(tester);
       await triggerSos(tester);
 
-      expect(find.text('SOS etkin'), findsOneWidget);
+      expect(find.byType(SosPage), findsOneWidget);
 
       final acksBefore = device.acks.length;
 
       await tester.binding.handlePopRoute();
       await settle(tester);
 
-      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.byType(SosPage), findsNothing);
       expect(find.text('ana'), findsOneWidget);
       expect(device.acks.length, acksBefore);
       expect(call.calls, isEmpty);
@@ -282,15 +277,15 @@ void main() {
     ) async {
       await pumpHost(tester);
       await triggerSos(tester);
-      await tester.tap(find.byTooltip(closeLabel));
+      await tester.tap(closeButton);
       await settle(tester);
 
-      expect(find.text('SOS etkin'), findsNothing);
+      expect(find.byType(SosPage), findsNothing);
 
       now = now.add(const Duration(seconds: 10)); // a new SOS, not a duplicate
       await triggerSos(tester);
 
-      expect(find.text('SOS etkin'), findsOneWidget);
+      expect(find.byType(SosPage), findsOneWidget);
       expect(controller.stats.eventsReceived, 2);
     });
   });

@@ -6,6 +6,7 @@ import '../../domain/entities/model_profile.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/ports/repositories.dart';
+import '../../domain/localization/app_language.dart';
 
 String _encode(Map<String, Object?> payload) => jsonEncode(payload);
 
@@ -43,6 +44,7 @@ class SqliteSettingsRepository implements SettingsRepository {
     final modeIndex = row['last_user_mode'] as int;
 
     return UserSettings(
+      language: AppLanguage.parse(row['language'] as String?),
       ttsRate: (row['tts_rate'] as num).toDouble(),
       ttsVolume: (row['tts_volume'] as num).toDouble(),
       hapticIntensity: row['haptic_intensity'] as int,
@@ -66,10 +68,10 @@ class SqliteSettingsRepository implements SettingsRepository {
         for (final t in ((row['allergen_profile'] as String?) ?? '').split(','))
           if (t.isNotEmpty) t,
       ],
-      highContrast: switch (row['high_contrast'] as int?) {
-        null => null,
-        final v => v != 0,
-      },
+      appearance: AppAppearance.parse(row['appearance'] as String?),
+      speechEnabled: (row['speech_enabled'] as int? ?? 1) != 0,
+      vibrationEnabled: (row['vibration_enabled'] as int? ?? 1) != 0,
+      ttsVoice: row['tts_voice'] as String?,
     );
   }
 
@@ -77,6 +79,7 @@ class SqliteSettingsRepository implements SettingsRepository {
   Future<void> save(UserSettings settings) {
     return _db.insert('UserSettings', {
       'id': 1,
+      'language': settings.language.tag,
       'tts_rate': settings.ttsRate,
       'tts_volume': settings.ttsVolume,
       'haptic_intensity': settings.hapticIntensity,
@@ -94,10 +97,10 @@ class SqliteSettingsRepository implements SettingsRepository {
       'frame_preview': settings.framePreviewEnabled ? 1 : 0,
       'product_lookup': settings.productLookupEnabled ? 1 : 0,
       'allergen_profile': settings.allergenProfile.join(','),
-      'high_contrast': switch (settings.highContrast) {
-        null => null,
-        final v => v ? 1 : 0,
-      },
+      'appearance': settings.appearance.name,
+      'speech_enabled': settings.speechEnabled ? 1 : 0,
+      'vibration_enabled': settings.vibrationEnabled ? 1 : 0,
+      'tts_voice': settings.ttsVoice,
       'updated_at': _clock().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }

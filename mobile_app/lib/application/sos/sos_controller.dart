@@ -10,6 +10,7 @@ import '../../domain/ports/repositories.dart';
 import '../logging/event_logger.dart';
 import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
+import '../../domain/localization/app_language.dart';
 
 /// SOS episode as shown on screen (read-only view of [SosController]).
 enum SosPhase {
@@ -123,7 +124,8 @@ class SosController {
   /// Null (user build) = off: the user flow is unchanged.
   final bool Function()? devDryRun;
 
-  static const String dryRunMessage = 'SOS deneme modu, arama yapılmadı';
+  static String get dryRunMessage =>
+      tr('SOS deneme modu, arama yapılmadı', 'SOS test mode, no call is made');
 
   StreamSubscription<SosEvent>? _subscription;
   StreamSubscription<DeviceConnectionState>? _connectionSubscription;
@@ -311,8 +313,10 @@ class SosController {
 
     if (!settings.hasVerifiedContact) {
       _say(
-        'SOS alındı ama onaylanmış acil durum kişisi yok. '
-        'Ayarlardan kişi ekleyin.',
+        tr(
+          'SOS. Arama yapılamadı: kayıtlı acil kişi yok.',
+          'SOS. The call was not made: no emergency contact is saved.',
+        ),
       );
       _log(SosOutcome.failed, event, reason: 'no_verified_contact');
       _publish(
@@ -326,7 +330,19 @@ class SosController {
       return SosOutcome.failed;
     }
 
-    _say('Acil durum araması başlatılıyor.');
+    final name = settings.emergencyName.trim();
+
+    _say(
+      name.isEmpty
+          ? tr(
+              'SOS. Acil kişi aranıyor.',
+              'SOS. Calling the emergency contact.',
+            )
+          : tr(
+              'SOS. Acil kişi aranıyor: $name.',
+              'SOS. Calling the emergency contact: $name.',
+            ),
+    );
     _publish(
       SosStatus(
         phase: SosPhase.calling,
@@ -348,15 +364,25 @@ class SosController {
 
     switch (outcome) {
       case SosOutcome.callPlaced:
-        _say('Arama başlatıldı.');
+        _say(tr('Arama başlatıldı.', 'Call started.'));
       case SosOutcome.awaitingUser:
-        _say('Aramayı başlatmak için ekranda onaylayın.');
+        _say(
+          tr(
+            'Aramayı başlatmak için ekranda onaylayın.',
+            'Confirm on screen to start the call.',
+          ),
+        );
       case SosOutcome.failed:
         _say(
           noPermission
-              ? 'Arama izni yok; acil durum araması yapılamadı. '
-                    'Telefon iznini ayarlardan verin.'
-              : 'Arama başlatılamadı.',
+              ? tr(
+                  'SOS. Arama yapılamadı: arama izni yok.',
+                  'SOS. The call was not made: no permission to call.',
+                )
+              : tr(
+                  'SOS. Arama başlatılamadı.',
+                  'SOS. The call could not be started.',
+                ),
         );
     }
 
@@ -443,6 +469,7 @@ class SosController {
         key: _keys.next('sos'),
         text: text,
         priority: AnnouncementPriority.critical,
+        always: true,
       ),
     );
   }

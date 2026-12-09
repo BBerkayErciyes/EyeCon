@@ -23,8 +23,10 @@ import 'package:mobile_app/presentation/pages/allergen_profile_page.dart';
 import 'package:mobile_app/presentation/pages/diagnostics_page.dart';
 import 'package:mobile_app/presentation/pages/app_shell.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
+import 'package:mobile_app/presentation/pages/settings/product_page.dart';
 import 'package:mobile_app/presentation/widgets/confirm_delete_dialog.dart';
+import 'package:mobile_app/presentation/widgets/settings_parts.dart';
 import 'package:mobile_app/presentation/widgets/sos_status_card.dart';
 
 import '../fakes/fakes.dart';
@@ -76,13 +78,7 @@ List<Override> _overrides(
 ];
 
 Map<String, ThemeData> _themes() {
-  final themes = AppThemes.resolve(null);
-
-  return {
-    'light': themes.light,
-    'dark': themes.dark,
-    'high-contrast': themes.highContrastLight,
-  };
+  return {'dark': AppThemes.dark, 'light': AppThemes.light};
 }
 
 Future<void> _pump(
@@ -130,8 +126,8 @@ void main() {
       env: AppEnvironment.mock,
       sos: false,
     ),
-    'settings (product section)': (
-      page: const SettingsPage(),
+    'settings (product page)': (
+      page: const ProductPage(),
       env: AppEnvironment.mock,
       sos: false,
     ),
@@ -175,7 +171,7 @@ void main() {
     testWidgets('consent dialog: closed with "Vazgeç"', (tester) async {
       await _pump(
         tester,
-        const SettingsPage(),
+        const ProductPage(),
         overrides: _overrides(AppEnvironment.mock),
       );
 
@@ -290,11 +286,11 @@ void main() {
     testWidgets('save-contact dialog: closed with "Vazgeç"', (tester) async {
       await _pump(
         tester,
-        const SettingsPage(),
+        const ContactPage(),
         overrides: _overrides(AppEnvironment.mock),
       );
 
-      final field = find.widgetWithText(TextField, 'Telefon numarası');
+      final field = find.widgetWithText(SettingsField, 'Telefon numarası');
 
       await tester.scrollUntilVisible(
         field,
@@ -361,7 +357,7 @@ void main() {
       await tester.tap(find.text('Başlat'));
       await tester.pumpAndSettle();
       await openTab(tester, 'Metin ve barkod'); // Prompt 55: moved tab
-      await tester.tap(find.text('Metin Oku'));
+      await tester.tap(find.text('Metin oku').hitTestable());
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
         tts.finishCurrent();

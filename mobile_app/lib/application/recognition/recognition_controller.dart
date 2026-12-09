@@ -9,10 +9,13 @@ import '../../domain/ports/mode_ports.dart';
 import '../../domain/ports/object_detector_port.dart';
 import '../../domain/ports/repositories.dart';
 import '../../domain/services/detection_policy.dart';
-import '../../domain/services/obstacle_announcement_formatter.dart';
+import '../../domain/services/recognition_summary.dart';
 import '../capture/capture_frame.dart';
 import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
+import '../../domain/localization/app_language.dart';
+
+export '../../domain/services/recognition_summary.dart' show englishPlural;
 
 /// "Tanı" (tek basış): o anki kareyi yakalar, nesneleri bulur, özetini sesli
 /// okur ve `RecognitionResult` olarak kaydeder.
@@ -24,7 +27,6 @@ class RecognitionController {
   final AnnouncementQueue _announcements;
   final RecognitionRepository? _repository;
   final ModePort? _mode;
-  final ObstacleAnnouncementFormatter _formatter;
   final DateTime Function() _clock;
   final AnnouncementKeyFactory _keys;
   final Duration frameTimeout;
@@ -43,8 +45,6 @@ class RecognitionController {
     required AnnouncementQueue announcements,
     RecognitionRepository? repository,
     ModePort? mode,
-    ObstacleAnnouncementFormatter formatter =
-        const ObstacleAnnouncementFormatter(),
     DateTime Function()? clock,
     AnnouncementKeyFactory? keys,
     this.frameTimeout = kAppCaptureTimeout,
@@ -55,11 +55,15 @@ class RecognitionController {
        _announcements = announcements,
        _repository = repository,
        _mode = mode,
-       _formatter = formatter,
        _keys = keys ?? AnnouncementKeyFactory.shared,
        _clock = clock ?? DateTime.now;
 
   bool get isBusy => _busy;
+
+  /// Why the last recognition gave no result (as spoken); null after a result
+  /// and while one is running.
+  String? get lastFailure => _lastFailure;
+  String? _lastFailure;
 
   /// Emits true when a recognition starts and false when it ends (read-only
   /// observation for the navigation coordinator).
@@ -75,6 +79,7 @@ class RecognitionController {
   }) async {
     if (_busy) return;
 
+    _lastFailure = null;
     _setBusy(true);
 
     final started = _clock();
@@ -87,11 +92,19 @@ class RecognitionController {
       final result = await _detector.detect(frame.jpegBytes);
 
       if (result == null) {
-        _say('Analiz meşgul, tekrar deneyin.');
+        _fail(
+          tr('Analiz meşgul, tekrar deneyin.', 'Analysis is busy, try again.'),
+        );
         return;
       }
 
-      final summary = _summarise(result.detections);
+      final objects = recognisedObjects(
+        result.detections,
+        policy: _policy,
+        tofLeftMm: frame.tofLeftMm,
+        tofRightMm: frame.tofRightMm,
+      );
+      final summary = recognitionSummary(objects, maxGroups: maxSpokenGroups);
 
       _say(summary);
 
@@ -99,53 +112,31 @@ class RecognitionController {
         trigger: trigger,
         frame: frame,
         detections: result.detections,
+        objects: objects,
         summary: summary,
         latency: _clock().difference(started),
       );
     } on TimeoutException {
-      _say('Kamera karesi alınamadı.');
+      _fail(
+        tr(
+          'Görüntü alınamadı. Tekrar deneyin.',
+          'Could not get an image. Try again.',
+        ),
+      );
     } on StateError {
-      _say('Önce asistanı başlatın.');
+      _fail(tr("Önce Başlat'a basın.", 'Press Start first.'));
     } catch (_) {
-      _say('Tanıma başarısız oldu.');
+      _fail(tr('Tanıma başarısız oldu.', 'Recognition failed.'));
     } finally {
       _setBusy(false);
     }
-  }
-
-  String _summarise(List<Detection> detections) {
-    final counts = <String, int>{};
-
-    for (final detection in detections) {
-      if (detection.confidence < _policy.mediumConfidence) continue;
-
-      final hedged =
-          detection.confidence < _policy.highFor(detection.className);
-      final label = _formatter.labelForClass(detection.className);
-
-      counts.update(
-        hedged ? 'muhtemelen $label' : label,
-        (n) => n + 1,
-        ifAbsent: () => 1,
-      );
-    }
-
-    if (counts.isEmpty) return 'Tanınan bir şey yok.';
-
-    final ordered = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final parts = [
-      for (final entry in ordered.take(maxSpokenGroups))
-        entry.value == 1 ? entry.key : '${entry.value} ${entry.key}',
-    ];
-
-    return 'Görüntüde: ${parts.join(', ')}.';
   }
 
   Future<void> _record({
     required RecognitionTrigger trigger,
     required CameraFrame frame,
     required List<Detection> detections,
+    required List<RecognisedObject> objects,
     required String summary,
     required Duration latency,
   }) async {
@@ -166,6 +157,8 @@ class RecognitionController {
           mode: _mode?.state.effective,
           summary: summary,
           payload: {
+            // What was spoken; 'detections' keeps the raw model output.
+            'objects': [for (final o in objects) o.toPayload()],
             'detections': [
               for (final d in detections)
                 {'class': d.className, 'confidence': d.confidence},
@@ -180,6 +173,11 @@ class RecognitionController {
     } catch (_) {
       // Kayıt hatası tanıma sonucunu etkilemez.
     }
+  }
+
+  void _fail(String text) {
+    _lastFailure = text;
+    _say(text);
   }
 
   void _say(String text) {
