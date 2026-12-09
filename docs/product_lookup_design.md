@@ -47,6 +47,11 @@ bağımlılık yok (`dart:io` `HttpClient`, sahte istemciyle değiştirilebilir 
 Barkod numarası **üçüncü tarafa** (Open Food Facts) gider. Bu yüzden "Ürün bilgisi sorgusu" ayarı **varsayılan kapalıdır**; kapalıyken ağ çağrısı
 yapılmaz. Önbellek yalnız telefonda tutulur. Kullanıcıya açma sırasında açıklama gösterilmeli (arayüz kapsam dışı).
 
+## Sesli komut gizliliği
+Sesli komut telefonun kendi konuşma hizmetini açar (`RecognizerIntent`, `MainActivity.kt`). Bu hizmet (ör. Google) sesi **buluta gönderebilir**;
+EyeCon sesi kaydetmez, yalnız dönen metni komut olarak ayrıştırır. Uygulamada Yardım > Gizlilik bölümünde (`voicePrivacyNote`) TR/EN olarak
+yazılıdır. Çevrimdışı konuşma paketi olmayan telefonda komut internet gerektirir. Cihazda doğrulanmadı.
+
 ## Device modunda internet sınırlaması
 Gözlüğe bağlıyken `NetworkJoiner` süreci gözlüğün internetsiz SoftAP ağına bağlar (`NetworkJoiner.kt:92` `bindProcessToNetwork(network)`; ağ
 `NET_CAPABILITY_INTERNET` olmadan istenir, `NetworkJoiner.kt:15-22`). Süreç içindeki tüm soketler, `dart:io` dahil, o ağdan çıkar; dolayısıyla

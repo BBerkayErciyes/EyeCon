@@ -15,6 +15,17 @@ String get audioIntroText => tr(
       'near.',
 );
 
+/// Privacy note for the voice command: the phone's own speech service listens,
+/// not EyeCon, and it may send the audio to the cloud.
+String get voicePrivacyNote => tr(
+  'Sesli komutta konuşmanızı telefonun kendi konuşma hizmeti dinler. Bu '
+      'hizmet sesi internet üzerinden buluta gönderebilir. EyeCon sesi '
+      'kaydetmez; yalnızca anlaşılan komut metnini kullanır.',
+  "For a voice command, your phone's own speech service listens. That "
+      'service may send the audio to the cloud over the internet. EyeCon does '
+      'not record the audio; it only uses the recognised command text.',
+);
+
 /// What the glasses button does, one line each.
 List<String> get glassesButtonHelp => [
   tr('Tek basış: nesne tanı', 'One press: recognise objects'),
