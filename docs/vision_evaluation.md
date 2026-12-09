@@ -161,6 +161,73 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 | `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
 | `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
 
+**EyeCon 89-class variant `yolo26n_eyecon89_w8a32_try2` (not in the repo): status REJECTED for demo.** The model file is **not tracked** (a local,
+gitignored copy only); this branch carries the infrastructure for a custom-class model, no model. Do not use `try2` as a default or a demo model.
+
+COCO regression of `try2` against the baseline `yolo26n_w8a32` (reported by the teammate, mAP50 per class):
+
+| Class | Baseline | try2 | Change |
+|---|---|---|---|
+| person | 0.756 | 0.630 | -17 % |
+| chair | 0.442 | 0.158 | -64 % |
+| laptop | 0.734 | 0.289 | -61 % |
+| backpack | 0.209 | 0.087 | -58 % |
+| car | 0.578 | 0.090 | -84 % |
+| bicycle | 0.502 | 0.045 | -91 % |
+| traffic light | 0.441 | 0.091 | -79 % |
+| **mean (80 COCO classes)** | **0.563** | **0.278** | **-51 %** |
+
+**Gate for `try3` (decision on 12 Dec):** person, chair, laptop and backpack must each reach **>= 90 % of the baseline mAP50** 
+(the acceptance rule further down still applies as well). Otherwise the baseline stays the default.
+
+**How a new model is added (data, not code).** Drop the file into `assets/models/variants/` (it is a variant, no profile points at it), then edit only
+`assets/config/detection_policy.json`: `obstacleClasses` and `classHighConfidence` (trained classes), `untrainedClasses` (classes the model has names for
+but never trained: dropped before everything else), `hazardClasses` (vision-only drops). The compiled Dart defaults are COCO-only and need no change
+(`test/domain/hazard_classes_test.dart` runs every rule on the JSON as the app loads it). A new class still needs its Turkish name in
+`obstacle_announcement_formatter.dart` and in `tools/model_eval/coco_classes.py`.
+
+Details of `try2` (kept for reference; the validation numbers below were probably inflated):
+
+- Selectable only in the developer variant selector; no profile, power mode or default points at it.
+- Same export as the baseline `yolo26n_w8a32`: 640x640, `end2end=false`, w8a32, ultralytics 8.4.183, 2.9 MB. Output tensor read with
+  `ai-edge-litert` on the PC: **`[1, 93, 8400]`** (baseline `[1, 84, 8400]`), so the plugin takes the same non-end2end path (decode with `numClasses = features - 4`, then NMS).
+- Plugin NMS (`ultralytics_yolo` 0.6.16, `native-lib.cpp`) is **class-agnostic**: each anchor keeps only its best class, then boxes are
+  suppressed by IoU (0.45) across all classes, up to 20 boxes. Overlapping objects of different classes can hide each other. Not measured on real scenes yet.
+
+**Trained classes (80-83).** Validation of `try2` as reported by the teammate (P / R / mAP50). **Probably inflated**, see the warnings below.
+
+| Index | Class | Spoken | P | R | mAP50 | Placeholder `high` |
+|---|---|---|---|---|---|---|
+| 80 | `stairs_up` | merdiven yukarı | 0.938 | 0.927 | 0.960 | 0.60 |
+| 81 | `stairs_down` | merdiven aşağı | 0.946 | 0.881 | 0.946 | 0.60 (hazard, see below) |
+| 82 | `curb` | kaldırım kenarı | 0.863 | 0.751 | 0.841 | 0.60 |
+| 83 | `pole` | direk | 0.903 | 0.833 | 0.911 | 0.55 |
+
+**Untrained classes (84-88): `sign`, `pothole`, `open_manhole`, `barrier_bollard`, `trash_bin`.** They saw **no training data**. Whatever the model outputs for
+them is noise. `untrainedClasses` in `detection_policy.json` drops them before everything else: no announcement, no generic "engel", no haptics, no box,
+no recognition summary (`PolicyDetector` removes them from the raw list too; `test/domain/hazard_classes_test.dart`). Their Turkish names stay in the code, marked UNTRAINED.
+Allowlist, thresholds and hazard handling for `pothole` and `open_manhole` wait for training data.
+
+**Hazard rule (only `stairs_down`; a ToF sensor cannot see a drop, so it is a vision-only obstacle).**
+Danger needs confidence >= the class high threshold **and** box centre in the lower half of the frame **and** the class seen in 2 of 3 frames
+(or confidence >= 0.80 at once); anything else is Warning, hedged ("muhtemelen") below the high threshold. Spoken form has no distance
+("Dikkat! Önde merdiven aşağı"). A missing detection is never spoken as "safe". The COCO-only models never output these classes, so the rule is inert for them.
+
+**Known weaknesses of these numbers and of the data (reported by the teammate):**
+
+- **Leakage warning.** The Roboflow sets were split at image level, so near-duplicate frames (augmentations, video frames) can sit in both train and val.
+  The metrics above are probably inflated; the placeholder thresholds were raised for that reason, not derived from them.
+- **Close-up domain gap.** The new images are mostly close-ups of a stair, curb or pole; a walking user sees them at a distance and at a shallow angle.
+- **COCO regression is not measured.** Only 128 COCO images were mixed into training, so person, chair, laptop and backpack may have got worse.
+- **Unlabeled objects.** People and cars appear in the new sets without boxes, which can teach the model to suppress them.
+- **`curb` boxes were converted from segmentation masks** (looser, shape-dependent boxes).
+- **`pole` has a single source dataset.**
+
+**Acceptance rule before this model may become a default or a demo model:** (1) COCO regression on the same held-out set as the baseline: **person, chair, laptop and
+backpack recall each within 5 points of `yolo26n_w8a32`**; (2) on-phone A/B against the baseline (p50 latency and `[DETECT]` lines, profile build);
+(3) a walking test with the glasses. The placeholder entries in `detection_policy.json` (`obstacleClasses`, `classHighConfidence`) and `typicalObjectWidthsM` stay
+marked PLACEHOLDER until PR curves exist.
+
 `yolo26s_int8` is in no profile any more but stays in the developer variant selector. The old default `assets/models/yolo26n_int8.tflite`
 (8-image coco8 calibration, sha `34dd4c3b...`) is no longer bundled; the identical file is kept as an archive in
 `ai_vision_models/weights/yolo26n_int8.tflite` (used by `compare_models.py` as `n_int8`).

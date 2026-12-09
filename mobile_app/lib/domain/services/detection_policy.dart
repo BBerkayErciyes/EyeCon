@@ -76,6 +76,32 @@ class DetectionPolicy {
   /// ağı): yalnızca genel "engel" olabilirler.
   final Set<String> ignoredClasses;
 
+  /// Classes a model has names for but saw NO training data for (EyeCon variant:
+  /// indices 84-88). Data, not code: the list is in `detection_policy.json`
+  /// (the compiled default is empty). Whatever the model outputs for them is noise:
+  /// they are dropped before everything else (no announcement, no generic
+  /// "engel", no haptics, no box, no recognition summary). This is stricter than
+  /// [ignoredClasses], whose members still become a generic "engel". The COCO-only
+  /// models never output them, so this is inert for those.
+  final Set<String> untrainedClasses;
+
+  /// Hazard classes (a drop a ToF cannot confirm; EyeCon variant: only
+  /// `stairs_down` is trained). Data, not code: the list is in
+  /// `detection_policy.json` (the compiled default is empty). COCO-only models
+  /// never output them, so this is inert for them. Rules (applied by `ObstacleDetectionFilter`):
+  /// - Danger only if confidence >= [highFor], the box centre is in the lower part
+  ///   of the frame ([hazardMinCenterY]) and the class was seen in
+  ///   [smoothingRequired] of the last [smoothingWindow] frames, or confidence is
+  ///   at least [hazardInstantConfidence];
+  /// - otherwise (medium confidence or a failed check) Warning; below high
+  ///   confidence the name is always hedged ("muhtemelen").
+  final Set<String> hazardClasses;
+  final double hazardInstantConfidence;
+
+  /// Normalised y of the box centre (0 = top, 1 = bottom) from which a hazard is
+  /// near enough on the ground to be Danger ("lower half of the frame").
+  final double hazardMinCenterY;
+
   /// Bir sınıf, son [smoothingWindow] karenin en az [smoothingRequired]
   /// tanesinde görülmedikçe duyurulmaz.
   final int smoothingWindow;
@@ -124,7 +150,14 @@ class DetectionPolicy {
       'bench', 'chair', 'couch', 'bed', 'dining table', 'potted plant',
       'toilet', 'sink', 'refrigerator', 'tv', 'laptop',
       'backpack', 'suitcase', 'dog', 'cat',
+      // Compiled defaults are COCO-only. The classes of a custom model (EyeCon
+      // 89-class variant) are data: they live in assets/config/detection_policy.json
+      // only, so a new model changes the JSON and no Dart.
     },
+    this.untrainedClasses = const {},
+    this.hazardClasses = const {},
+    this.hazardInstantConfidence = 0.80,
+    this.hazardMinCenterY = 0.5,
     this.ignoredClasses = const {
       'microwave', 'oven', 'toaster', 'hair drier', 'clock', 'vase', //
       'teddy bear', 'scissors', 'toothbrush', 'remote', 'keyboard', 'mouse',
@@ -241,6 +274,10 @@ class DetectionPolicy {
       classHighConfidence: classHighConfidence,
       obstacleClasses: obstacleClasses,
       ignoredClasses: ignoredClasses,
+      untrainedClasses: untrainedClasses,
+      hazardClasses: hazardClasses,
+      hazardInstantConfidence: hazardInstantConfidence,
+      hazardMinCenterY: hazardMinCenterY,
       smoothingWindow: smoothingWindow,
       smoothingRequired: smoothingRequired,
       instantConfidence: o['instantConfidence'] ?? instantConfidence,
@@ -274,7 +311,15 @@ class DetectionPolicy {
   /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
   bool isObstacleClass(String className) =>
       obstacleClasses.contains(className) &&
-      !ignoredClasses.contains(className);
+      !ignoredClasses.contains(className) &&
+      !untrainedClasses.contains(className);
+
+  /// An output class the model never learned: dropped everywhere (see [untrainedClasses]).
+  bool isUntrained(String className) => untrainedClasses.contains(className);
+
+  /// A hazard class whose name may be spoken (allowed and not ignored).
+  bool isHazardClass(String className) =>
+      hazardClasses.contains(className) && isObstacleClass(className);
 
   double highFor(String className) =>
       classHighConfidence[className] ?? highConfidence;
@@ -332,6 +377,13 @@ class DetectionPolicy {
           : base.classHighConfidence,
       obstacleClasses: names('obstacleClasses', base.obstacleClasses),
       ignoredClasses: names('ignoredClasses', base.ignoredClasses),
+      untrainedClasses: names('untrainedClasses', base.untrainedClasses),
+      hazardClasses: names('hazardClasses', base.hazardClasses),
+      hazardInstantConfidence: number(
+        'hazardInstantConfidence',
+        base.hazardInstantConfidence,
+      ),
+      hazardMinCenterY: number('hazardMinCenterY', base.hazardMinCenterY),
       smoothingWindow: integer('smoothingWindow', base.smoothingWindow),
       smoothingRequired: integer('smoothingRequired', base.smoothingRequired),
       instantConfidence: number('instantConfidence', base.instantConfidence),

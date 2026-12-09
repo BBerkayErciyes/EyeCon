@@ -63,8 +63,15 @@ void main() {
           defaults.visionOnlyMinConfidence,
         );
         expect(fromFile.dangerBypassMm, defaults.dangerBypassMm);
-        expect(fromFile.classHighConfidence, defaults.classHighConfidence);
-        expect(fromFile.obstacleClasses, defaults.obstacleClasses);
+        // The JSON may add classes of a custom model (EyeCon variant: data only,
+        // see hazard_classes_test.dart); every compiled COCO entry must match.
+        for (final e in defaults.classHighConfidence.entries) {
+          expect(fromFile.classHighConfidence[e.key], e.value, reason: e.key);
+        }
+        expect(
+          fromFile.obstacleClasses.containsAll(defaults.obstacleClasses),
+          isTrue,
+        );
         expect(fromFile.ignoredClasses, defaults.ignoredClasses);
         expect(fromFile.smoothingWindow, defaults.smoothingWindow);
         expect(fromFile.smoothingRequired, defaults.smoothingRequired);

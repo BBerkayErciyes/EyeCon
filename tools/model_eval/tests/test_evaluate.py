@@ -45,9 +45,15 @@ def policy(**overrides):
 
 
 class ClassListTest(unittest.TestCase):
-    def test_80_unique_names_with_turkish(self):
-        self.assertEqual(len(coco_classes.CLASS_NAMES), 80)
-        self.assertEqual(len(set(coco_classes.CLASS_NAMES)), 80)
+    def test_80_coco_and_89_eyecon_unique_names_with_turkish(self):
+        self.assertEqual(len(coco_classes.COCO_NAMES), 80)
+        self.assertEqual(len(coco_classes.EYECON_NAMES), 89)
+        self.assertEqual(len(set(coco_classes.EYECON_NAMES)), 89)
+        # The EyeCon list is the COCO list plus 9 classes at indices 80..88.
+        self.assertEqual(coco_classes.EYECON_NAMES[:80], coco_classes.COCO_NAMES)
+        self.assertEqual(coco_classes.EYECON_NAMES[80], "stairs_up")
+        self.assertEqual(coco_classes.EYECON_NAMES[88], "trash_bin")
+        self.assertEqual(coco_classes.CLASS_NAMES, coco_classes.EYECON_NAMES)
         self.assertTrue(all(coco_classes.TURKISH[n] for n in coco_classes.CLASS_NAMES))
 
     def test_turkish_hints(self):
@@ -62,7 +68,7 @@ class ClassListTest(unittest.TestCase):
     def test_guide_lists_every_class_and_its_turkish_name(self):
         with open(GUIDE_PATH, encoding="utf-8") as f:
             guide = f.read()
-        for name, turkish in coco_classes.COCO_CLASSES:
+        for name, turkish in coco_classes.ALL_CLASSES:
             self.assertIn(f"`{name}`", guide, name)
             self.assertIn(turkish, guide, name)
 
@@ -76,11 +82,16 @@ class ClassListTest(unittest.TestCase):
         self.assertEqual(labels["masa_01.jpg"].objects, {"dining table", "chair", "laptop"})
 
     def test_model_names_check(self):
-        names = dict(enumerate(coco_classes.CLASS_NAMES))
-        ev.check_model_names(names, "m.tflite")  # no error
-        ev.check_model_names(list(coco_classes.CLASS_NAMES), "m.tflite")
+        for known in (coco_classes.COCO_NAMES, coco_classes.EYECON_NAMES):
+            ev.check_model_names(dict(enumerate(known)), "m.tflite")  # no error
+            ev.check_model_names(list(known), "m.tflite")
         with self.assertRaises(SystemExit):
             ev.check_model_names({0: "person", 1: "chair"}, "m.tflite")
+        # 89 names in the wrong order, or 80 + one unknown name, are rejected.
+        with self.assertRaises(SystemExit):
+            ev.check_model_names(list(reversed(coco_classes.EYECON_NAMES)), "m.tflite")
+        with self.assertRaises(SystemExit):
+            ev.check_model_names(coco_classes.COCO_NAMES + ["unicorn"], "m.tflite")
 
 
 class ParseObjectsTest(unittest.TestCase):
