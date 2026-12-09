@@ -15,6 +15,7 @@ import 'detection_policy.dart';
 ///    güveni `instantConfidence` üstündeyse ya da tahmini mesafesi Danger
 ///    bandındaysa (`dangerBypassMm`) beklenmez.
 ///
+/// 0. Eğitilmemiş sınıflar (`policy.untrainedClasses`): her şeyden önce atılır.
 /// 4. Tehlike sınıfları (`policy.hazardClasses`, ör. açık rögar): adlı ya da
 ///    "muhtemelen" (hep adlı/hedged, asla genel "engel"); `hazardLevel` atanır.
 ///    Danger: güven >= sınıfın high eşiği, kutu merkezi karenin alt yarısında ve
@@ -86,6 +87,9 @@ class ObstacleDetectionFilter {
   }
 
   NameMode? _modeFor(Detection d) {
+    // An output class the model never learned is noise: not even a generic "engel".
+    if (policy.isUntrained(d.className)) return null;
+
     if (!policy.isObstacleClass(d.className)) {
       return d.confidence >= policy.genericMinConfidence
           ? NameMode.anonymous

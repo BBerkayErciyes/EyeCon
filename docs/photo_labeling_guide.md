@@ -203,7 +203,8 @@ Araç, Türkçe ya da yanlış yazılmış bir adı reddeder ve doğrusunu öner
 ### D. EyeCon modelinin ek 9 sınıfı (yalnızca `yolo26n_eyecon89_w8a32_try2`)
 
 Bu 9 sınıf COCO'da yoktur; yalnızca 89 sınıflı EyeCon modeli tanır (eski modeller hiç üretmez).
-Fotoğrafta net görünüyorlarsa `objects` alanına yazılır. Eşikleri geçicidir (ölçüm yok).
+Fotoğrafta net görünüyorlarsa `objects` alanına yazılır. Eşikleri geçicidir (ölçüm yok). **Yalnız ilk 4'ü (`stairs_up`, `stairs_down`, `curb`, `pole`) eğitildi;**
+`sign`, `pothole`, `open_manhole`, `barrier_bollard`, `trash_bin` eğitim verisi görmedi: etiketlenebilir ama uygulama bunları hiç duyurmaz.
 
 | Etikete yazılacak (İngilizce) | Türkçe |
 |---|---|

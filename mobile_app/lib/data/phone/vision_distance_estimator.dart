@@ -44,6 +44,7 @@ const Map<String, double> typicalObjectWidthsM = {
   'stairs_down': 1.2,
   'curb': 1.0,
   'pole': 0.15,
+  // UNTRAINED (84-88): dropped by policy.untrainedClasses, never used.
   'sign': 0.6,
   'pothole': 0.5,
   'open_manhole': 0.6,

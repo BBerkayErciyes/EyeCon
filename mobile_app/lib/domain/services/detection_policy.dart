@@ -76,8 +76,17 @@ class DetectionPolicy {
   /// ağı): yalnızca genel "engel" olabilirler.
   final Set<String> ignoredClasses;
 
-  /// Hazard classes of the 89-class EyeCon model (drops a ToF cannot confirm:
-  /// stairs down, open manhole, pothole). They never appear with the COCO-only
+  /// Classes the EyeCon 89-class model has names for but saw NO training data
+  /// for (class indices 84-88). Whatever the model outputs for them is noise:
+  /// they are dropped before everything else (no announcement, no generic
+  /// "engel", no haptics, no box, no recognition summary). This is stricter than
+  /// [ignoredClasses], whose members still become a generic "engel". The COCO-only
+  /// models never output them, so this is inert for those.
+  final Set<String> untrainedClasses;
+
+  /// Hazard classes of the 89-class EyeCon model (a drop a ToF cannot confirm:
+  /// only `stairs_down` is trained; `pothole` and `open_manhole` are untrained
+  /// and wait for training data). They never appear with the COCO-only
   /// models, so this is inert for them. Rules (applied by `ObstacleDetectionFilter`):
   /// - Danger only if confidence >= [highFor], the box centre is in the lower part
   ///   of the frame ([hazardMinCenterY]) and the class was seen in
@@ -134,28 +143,28 @@ class DetectionPolicy {
       'sink': 0.55,
       'bench': 0.50,
       'potted plant': 0.50,
-      // PLACEHOLDER (EyeCon 89-class model, no metrics yet).
-      'stairs_up': 0.55,
-      'stairs_down': 0.50,
-      'curb': 0.50,
-      'pole': 0.50,
-      'sign': 0.55,
-      'pothole': 0.50,
-      'open_manhole': 0.50,
-      'barrier_bollard': 0.50,
-      'trash_bin': 0.55,
+      // PLACEHOLDER (EyeCon 89-class model, trained classes 80-83 only; raised
+      // because the validation metrics are probably inflated by an image-level split).
+      'stairs_up': 0.60,
+      'stairs_down': 0.60,
+      'curb': 0.60,
+      'pole': 0.55,
     },
     this.obstacleClasses = const {
       'person', 'bicycle', 'car', 'motorcycle', 'bus', 'truck', //
       'bench', 'chair', 'couch', 'bed', 'dining table', 'potted plant',
       'toilet', 'sink', 'refrigerator', 'tv', 'laptop',
       'backpack', 'suitcase', 'dog', 'cat',
-      // PLACEHOLDER (no metrics yet): EyeCon 89-class model, thresholds below
-      // wait for the PR curves (docs/vision_evaluation.md).
-      'stairs_up', 'stairs_down', 'curb', 'pole', 'sign', 'pothole', //
-      'open_manhole', 'barrier_bollard', 'trash_bin',
+      // PLACEHOLDER: the 4 classes of the EyeCon 89-class model that were
+      // trained (80-83). Thresholds wait for PR curves (docs/vision_evaluation.md).
+      // 'sign', 'pothole', 'open_manhole', 'barrier_bollard', 'trash_bin' are
+      // UNTRAINED (see [untrainedClasses]) and deliberately NOT allowed here.
+      'stairs_up', 'stairs_down', 'curb', 'pole',
     },
-    this.hazardClasses = const {'stairs_down', 'open_manhole', 'pothole'},
+    this.untrainedClasses = const {
+      'sign', 'pothole', 'open_manhole', 'barrier_bollard', 'trash_bin', //
+    },
+    this.hazardClasses = const {'stairs_down'},
     this.hazardInstantConfidence = 0.80,
     this.hazardMinCenterY = 0.5,
     this.ignoredClasses = const {
@@ -274,6 +283,7 @@ class DetectionPolicy {
       classHighConfidence: classHighConfidence,
       obstacleClasses: obstacleClasses,
       ignoredClasses: ignoredClasses,
+      untrainedClasses: untrainedClasses,
       hazardClasses: hazardClasses,
       hazardInstantConfidence: hazardInstantConfidence,
       hazardMinCenterY: hazardMinCenterY,
@@ -310,7 +320,11 @@ class DetectionPolicy {
   /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
   bool isObstacleClass(String className) =>
       obstacleClasses.contains(className) &&
-      !ignoredClasses.contains(className);
+      !ignoredClasses.contains(className) &&
+      !untrainedClasses.contains(className);
+
+  /// An output class the model never learned: dropped everywhere (see [untrainedClasses]).
+  bool isUntrained(String className) => untrainedClasses.contains(className);
 
   /// A hazard class whose name may be spoken (allowed and not ignored).
   bool isHazardClass(String className) =>
@@ -372,6 +386,7 @@ class DetectionPolicy {
           : base.classHighConfidence,
       obstacleClasses: names('obstacleClasses', base.obstacleClasses),
       ignoredClasses: names('ignoredClasses', base.ignoredClasses),
+      untrainedClasses: names('untrainedClasses', base.untrainedClasses),
       hazardClasses: names('hazardClasses', base.hazardClasses),
       hazardInstantConfidence: number(
         'hazardInstantConfidence',

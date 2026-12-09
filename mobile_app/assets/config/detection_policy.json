@@ -1,6 +1,6 @@
 {
   "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/*.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir (ayni sahnede en yuksek guven ~0.69, float ~0.88). Uc ayri esik: modelConfidence = ham adaylar (fuzyon, gorsel-yalniz yedek, titresim bunlari kullanir); overlayMinConfidence = ekranda cizilen kutular (yalniz gosterim); medium/high = anons katmanlari. Katmanlar: guven >= highConfidence -> sinif adi; mediumConfidence <= guven < high -> 'muhtemelen X' (mediumStyle=hedged) ya da genel 'engel' (mediumStyle=generic); medium altinda sinif adi yok ve tespit engel sayilmaz. Izin listesi disindaki siniflar genericMinConfidence ustunde genel 'engel' olarak bildirilir (titresim dahil), sessizce dusurulmez.",
-  "_note_eyecon89": "PLACEHOLDER: the last 9 obstacleClasses (stairs_up ... trash_bin) and their classHighConfidence values belong to the 89-class EyeCon model (variants/yolo26n_eyecon89_w8a32_try2.tflite, variant only, no profile uses it) and are guesses until PR curves exist (docs/vision_evaluation.md). hazardClasses (drops a ToF cannot see): vision-only Danger needs confidence >= the class high threshold AND box centre y >= hazardMinCenterY AND seen in smoothingRequired of smoothingWindow frames (or confidence >= hazardInstantConfidence); otherwise Warning, hedged ('muhtemelen') below the high threshold. COCO-only models never output these classes, so the rules are inert for them.",
+  "_note_eyecon89": "PLACEHOLDER: the last 4 obstacleClasses (stairs_up, stairs_down, curb, pole) and their classHighConfidence values belong to the 89-class EyeCon model (variants/yolo26n_eyecon89_w8a32_try2.tflite, variant only, no profile uses it). Only classes 80-83 were trained; the values are guesses raised because the validation metrics are probably inflated (image-level split) and wait for PR curves (docs/vision_evaluation.md). untrainedClasses (sign, pothole, open_manhole, barrier_bollard, trash_bin = indices 84-88) saw NO training data: they are dropped before everything else (no announcement, no generic engel, no haptics, no box), stricter than ignoredClasses. hazardClasses (only stairs_down; a ToF cannot see a drop): vision-only Danger needs confidence >= the class high threshold AND box centre y >= hazardMinCenterY AND seen in smoothingRequired of smoothingWindow frames (or confidence >= hazardInstantConfidence); otherwise Warning, hedged ('muhtemelen') below the high threshold. COCO-only models never output these classes, so the rules are inert for them.",
   "modelConfidence": 0.20,
   "overlayMinConfidence": 0.40,
   "mediumConfidence": 0.40,
@@ -18,25 +18,20 @@
     "sink": 0.55,
     "bench": 0.50,
     "potted plant": 0.50,
-    "stairs_up": 0.55,
-    "stairs_down": 0.50,
-    "curb": 0.50,
-    "pole": 0.50,
-    "sign": 0.55,
-    "pothole": 0.50,
-    "open_manhole": 0.50,
-    "barrier_bollard": 0.50,
-    "trash_bin": 0.55
+    "stairs_up": 0.60,
+    "stairs_down": 0.60,
+    "curb": 0.60,
+    "pole": 0.55
   },
   "obstacleClasses": [
     "person", "bicycle", "car", "motorcycle", "bus", "truck",
     "bench", "chair", "couch", "bed", "dining table", "potted plant",
     "toilet", "sink", "refrigerator", "tv", "laptop",
     "backpack", "suitcase", "dog", "cat",
-    "stairs_up", "stairs_down", "curb", "pole", "sign", "pothole",
-    "open_manhole", "barrier_bollard", "trash_bin"
+    "stairs_up", "stairs_down", "curb", "pole"
   ],
-  "hazardClasses": ["stairs_down", "open_manhole", "pothole"],
+  "untrainedClasses": ["sign", "pothole", "open_manhole", "barrier_bollard", "trash_bin"],
+  "hazardClasses": ["stairs_down"],
   "hazardInstantConfidence": 0.80,
   "hazardMinCenterY": 0.5,
   "ignoredClasses": [
