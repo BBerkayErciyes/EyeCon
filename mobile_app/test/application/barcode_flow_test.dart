@@ -281,6 +281,28 @@ void main() {
       },
     );
 
+    test(
+      'Open Food Facts path, NO match with the allergies: not a guarantee, check the label',
+      () async {
+        port.handler = _fixture('nutella_3017620422003', 200);
+        await make(profile: const ['en:eggs']);
+
+        await run();
+
+        final said = tts.spoken[1];
+
+        expect(said, contains('bu bir garanti değildir'));
+        expect(said, contains('etiketi kontrol edin'));
+        expect(said, isNot(startsWith('Dikkat')));
+        expect(
+          RegExp('guvenli|icermiyor|alerjen yok').hasMatch(foldTurkish(said)),
+          isFalse,
+          reason: said,
+        );
+        expect(text.calls, 0);
+      },
+    );
+
     test('timeout -> "Ürün bilgisi alınamadı" prompt', () async {
       TextReadingController.lookupTimeout = const Duration(milliseconds: 30);
       port.handler = (_) => Completer<ProductInfoResult>().future;
@@ -407,8 +429,12 @@ void main() {
         profile: const ['en:milk', 'en:nuts'],
       );
 
-      expect(tts.spoken.last, current().allergenNote);
+      // Spoken with the SHORT labels, shown with the long ones.
       expect(tts.spoken.last, startsWith('Dikkat: metinde '));
+      expect(tts.spoken.last, contains('kabuklu yemiş'));
+      expect(tts.spoken.last, isNot(contains('sert kabuklu yemişler')));
+      expect(current().allergenNote, contains('sert kabuklu yemişler'));
+      expect(current().allergenNote, startsWith('Dikkat: metinde '));
     });
 
     test('whole session capped at 40 s of scanning', () async {

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/domain/services/allergen_keywords.dart';
+import 'package:mobile_app/domain/services/allergen_labels.dart';
 import 'package:mobile_app/domain/services/allergen_text_scan.dart';
 
 /// Synthetic label texts (test/fixtures/ocr): no real product, no user data.
@@ -110,6 +111,26 @@ void main() {
       );
     });
 
+    test(
+      'spoken match sentences use the SHORT labels, the screen the long',
+      () {
+        final a = analyzeAllergenText(_fx('tr_milk_hazelnut'), const [
+          _milk,
+          _nuts,
+        ]);
+        final spoken = allergenResultSpeech(a, const [_milk, _nuts]);
+        final screen = allergenResultScreenText(a, const [_milk, _nuts]);
+
+        expect(
+          spoken,
+          'Dikkat: metinde süt, kabuklu yemiş geçiyor. '
+          'Okuma hatası olabilir; etiketi kontrol edin.',
+        );
+        expect(spoken, isNot(contains('(')));
+        expect(screen, contains('sert kabuklu yemişler (fındık'));
+      },
+    );
+
     test('traces only', () {
       expect(say('tr_traces', const [_nuts]), contains('izi içerebilir.'));
       expect(say('tr_traces', const [_nuts]), startsWith('Dikkat: '));
@@ -163,4 +184,19 @@ void main() {
       }
     });
   });
+
+  test(
+    'every allergen has a short spoken label, no longer than the long one',
+    () {
+      expect(kAllergenSpokenLabelsTr.keys, kAllergenLabelsTr.keys);
+
+      for (final tag in kAllergenLabelsTr.keys) {
+        final short = allergenSpokenLabelTr(tag);
+
+        expect(short, isNotEmpty);
+        expect(short, isNot(contains('(')), reason: tag);
+        expect(short.length, lessThanOrEqualTo(allergenLabelTr(tag).length));
+      }
+    },
+  );
 }

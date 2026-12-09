@@ -17,6 +17,25 @@ const Map<String, String> kAllergenLabelsTr = {
   'en:sulphur-dioxide-and-sulphites': 'sülfit (kükürt dioksit)',
 };
 
+/// SHORT label for the TTS (a long list read aloud is slow). The long
+/// [kAllergenLabelsTr] stays for the screen.
+const Map<String, String> kAllergenSpokenLabelsTr = {
+  'en:milk': 'süt',
+  'en:gluten': 'gluten',
+  'en:eggs': 'yumurta',
+  'en:peanuts': 'yer fıstığı',
+  'en:nuts': 'kabuklu yemiş',
+  'en:soybeans': 'soya',
+  'en:fish': 'balık',
+  'en:crustaceans': 'kabuklu deniz ürünü',
+  'en:sesame-seeds': 'susam',
+  'en:mustard': 'hardal',
+  'en:celery': 'kereviz',
+  'en:lupin': 'acı bakla',
+  'en:molluscs': 'yumuşakça',
+  'en:sulphur-dioxide-and-sulphites': 'sülfit',
+};
+
 /// Lowercase, trimmed tag (`" EN:Milk "` -> `en:milk`).
 String normalizeAllergenTag(String raw) => raw.trim().toLowerCase();
 
@@ -25,6 +44,13 @@ String allergenLabelTr(String tag) {
   final normalized = normalizeAllergenTag(tag);
 
   return kAllergenLabelsTr[normalized] ?? 'diğer: $normalized';
+}
+
+/// Short label of one tag for speech; unknown tags as in [allergenLabelTr].
+String allergenSpokenLabelTr(String tag) {
+  final normalized = normalizeAllergenTag(tag);
+
+  return kAllergenSpokenLabelsTr[normalized] ?? 'diğer: $normalized';
 }
 
 /// Sorted, de-duplicated normalized tags (empty strings dropped).
