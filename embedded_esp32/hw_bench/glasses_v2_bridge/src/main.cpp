@@ -23,6 +23,7 @@
 #include <freertos/task.h>
 #include <math.h>
 
+#include "button_logic.h"
 #include "thermal_policy.h"
 
 #if __has_include("bench_secrets.h")
@@ -41,6 +42,11 @@
 // 0.1 s, only on change. H = released (INPUT_PULLUP), L = pressed. Set to 0 after the diagnosis.
 #ifndef BTN_DIAG
 #define BTN_DIAG 0
+#endif
+// Safety-availability diagnostics (OFF by default; -DSAFETY_DIAG=1): micros() per I2C call in
+// tryRecover()/bringUp()/sensorsStep(), SDA/SCL levels during recovery, serial command `cyc`.
+#ifndef SAFETY_DIAG
+#define SAFETY_DIAG 0
 #endif
 #ifndef CAM_HMIRROR
 #define CAM_HMIRROR 0
@@ -122,7 +128,11 @@ constexpr uint32_t kDebounceMs = 30;
 constexpr uint32_t kTapMaxMs = 500;     // a press longer than this is not a tap
 constexpr uint32_t kMultiTapMs = 400;   // gap that closes a tap sequence
 constexpr uint32_t kHoldMs = 3000;      // SOS hold time (SRS said 5 s; see docs/srs_v1_1_notes.md)
-constexpr uint8_t kGestureHold = 3;     // internal: not a BUTTON_EVENT gesture
+constexpr uint8_t kGestureHold = buttons::kHold;  // internal: not a BUTTON_EVENT gesture
+constexpr uint32_t kButtonPeriodMs = 5;  // button task sampling period
+// Button task: core 1, above the safety task (5) and level with guard (6), so a blocked I2C call
+// in the safety task can no longer delay button sampling. It never touches I2C.
+constexpr UBaseType_t kButtonTaskPrio = 6;
 
 // ===== SOS (spec §2.1 SOS_EVENT, §7.6 Q6/Q10) =====
 constexpr uint32_t kSosRetryMs = 1000;        // SOS_EVENT repeated every 1 s until SOS_ACK
@@ -297,6 +307,42 @@ void onI2cError(int i, const char* what) {
   }
 }
 
+#if SAFETY_DIAG
+// ----- Safety-availability diagnostics (SAFETY_DIAG=1 only): where does the safety task block? -----
+constexpr uint32_t kDiagSlowUs = 5000;  // a single I2C call slower than this is printed at once
+uint32_t dMaxUs[2][3] = {};             // per sensor: probe, dataReady, read (since the last `cyc`)
+uint32_t dCycleLifeMaxUs = 0;           // safety cycle max since boot (the [stat] value resets each 10 s)
+const char* const kDiagCall[3] = {"probe", "dataReady", "read"};
+
+void diagCall(int i, int call, uint32_t us) {
+  if (us > dMaxUs[i][call]) dMaxUs[i][call] = us;
+  if (us > kDiagSlowUs) Serial.printf("[diag] slow %c %s %lu us\n", sideName(i), kDiagCall[call], (unsigned long)us);
+}
+
+// bringUp() timings, printed by its caller.
+struct DiagBringUp {
+  uint32_t initUs[2], addrUs[2], cfgUs[2];
+  int8_t failedAt;  // sensor index whose init() failed, -1 = none
+} dbu;
+
+void diagPrintBringUp(const char* when) {
+  Serial.printf("[diag] bringUp(%s) init A=%lu B=%lu us, setAddress A=%lu B=%lu us, config A=%lu B=%lu us, failedAt=%d\n",
+                when, (unsigned long)dbu.initUs[0], (unsigned long)dbu.initUs[1], (unsigned long)dbu.addrUs[0],
+                (unsigned long)dbu.addrUs[1], (unsigned long)dbu.cfgUs[0], (unsigned long)dbu.cfgUs[1], dbu.failedAt);
+}
+
+// Serial `cyc`: safety cycle maxima and the per-call maxima, then resets the per-call maxima.
+void diagPrintCycle() {
+  Serial.printf("[diag] cyc safetyCycleMax(window)=%.1f ms lifetime=%.1f ms stalls=%lu\n", sCycleMaxUs / 1000.0f,
+                dCycleLifeMaxUs / 1000.0f, (unsigned long)nStall);
+  for (int i = 0; i < 2; i++) {
+    Serial.printf("[diag] cyc %c max probe=%lu dataReady=%lu read=%lu us\n", sideName(i), (unsigned long)dMaxUs[i][0],
+                  (unsigned long)dMaxUs[i][1], (unsigned long)dMaxUs[i][2]);
+    dMaxUs[i][0] = dMaxUs[i][1] = dMaxUs[i][2] = 0;
+  }
+}
+#endif
+
 bool probe(uint8_t addr) {
   Wire.beginTransmission(addr);
   return Wire.endTransmission() == 0;
@@ -308,20 +354,40 @@ bool bringUp() {
     digitalWrite(kXshut[i], LOW);
   }
   delay(20);
+#if SAFETY_DIAG
+  dbu = {};
+  dbu.failedAt = -1;
+#endif
   for (int i = 0; i < 2; i++) {
     pinMode(kXshut[i], INPUT);  // never drive HIGH
     delay(10);
     tof[i].setBus(&Wire);
     tof[i].setAddress(0x29);
     tof[i].setTimeout(kSensorTimeoutMs);
+#if SAFETY_DIAG
+    uint32_t d0 = micros();
+    const bool ok = tof[i].init();
+    dbu.initUs[i] = micros() - d0;
+    if (!ok) { dbu.failedAt = (int8_t)i; return false; }
+    d0 = micros();
+    tof[i].setAddress(kAddr[i]);
+    dbu.addrUs[i] = micros() - d0;
+#else
     if (!tof[i].init()) return false;
     tof[i].setAddress(kAddr[i]);
+#endif
     beat();
   }
   for (int i = 0; i < 2; i++) {
+#if SAFETY_DIAG
+    const uint32_t d0 = micros();
+#endif
     tof[i].setDistanceMode(VL53L1X::Medium);
     tof[i].setMeasurementTimingBudget(kBudgetUs);
     tof[i].startContinuous(kPeriodMs);
+#if SAFETY_DIAG
+    dbu.cfgUs[i] = micros() - d0;
+#endif
     beat();
   }
   Serial.printf("[tof] A at 0x%02X: %s, B at 0x%02X: %s\n", kAddr[0], probe(kAddr[0]) ? "ACK" : "NO ACK",
@@ -351,10 +417,30 @@ void powerLost(const char* which) {
 }
 
 void tryRecover() {
+#if SAFETY_DIAG
+  // Read while the I2C driver still owns the pins (its internal pull-ups on): L = something holds
+  // the line low (stuck sensor, unpowered chip clamping it); H = line released.
+  const int sda = digitalRead(kSdaPin), scl = digitalRead(kSclPin);
+  uint32_t d0 = micros();
+  Wire.end();
+  const uint32_t endUs = micros() - d0;
+  d0 = micros();
+  Wire.begin(kSdaPin, kSclPin, kI2cHz);
+  Wire.setTimeOut(kWireTimeoutMs);
+  const uint32_t beginUs = micros() - d0;
+  d0 = micros();
+  const bool up = bringUp();
+  const uint32_t upUs = micros() - d0;
+  Serial.printf("[diag] recover t=%.3f SDA=%c SCL=%c Wire.end=%lu us Wire.begin=%lu us bringUp=%lu us ok=%d\n",
+                millis() / 1000.0f, sda ? 'H' : 'L', scl ? 'H' : 'L', (unsigned long)endUs, (unsigned long)beginUs,
+                (unsigned long)upUs, up ? 1 : 0);
+  diagPrintBringUp("recover");
+#else
   Wire.end();
   Wire.begin(kSdaPin, kSclPin, kI2cHz);
   Wire.setTimeOut(kWireTimeoutMs);
   const bool up = bringUp();
+#endif
   if (!up) return;
   for (int i = 0; i < 2; i++) {
     ledcAttachPin(kMotorPin[i], kLedc[i]);
@@ -381,13 +467,25 @@ uint8_t tofStatusOf(VL53L1X::RangeStatus s) {
 void sensorsStep() {
   bool any = false;
   for (int i = 0; i < 2 && sensorsUp; i++) {
+#if SAFETY_DIAG
+    uint32_t d0 = micros();
+#endif
     const int probeErr = (Wire.beginTransmission(kAddr[i]), Wire.endTransmission());
+#if SAFETY_DIAG
+    diagCall(i, 0, micros() - d0);
+#endif
     beat();
     if (probeErr != 0) {
       onI2cError(i, "probe");
     } else {
       sensorAnswerMs[i] = millis();
+#if SAFETY_DIAG
+      d0 = micros();
+#endif
       const bool ready = tof[i].dataReady();
+#if SAFETY_DIAG
+      diagCall(i, 1, micros() - d0);
+#endif
       beat();
       if (tof[i].last_status != 0) {
         onI2cError(i, "dataReady");
@@ -395,7 +493,13 @@ void sensorsStep() {
         errSinceMs[i] = 0;
       }
       if (ready && tof[i].last_status == 0) {
+#if SAFETY_DIAG
+        d0 = micros();
+#endif
         tof[i].read(false);
+#if SAFETY_DIAG
+        diagCall(i, 2, micros() - d0);
+#endif
         beat();
         if (tof[i].last_status != 0) {
           onI2cError(i, "read");
@@ -435,13 +539,10 @@ void sensorsStep() {
   }
 }
 
-// ----- Buttons: sampled here (spec §5), events go to the loop task through a queue. -----
-struct Btn {
-  bool raw, stable, holdSent;
-  uint32_t changeMs, pressMs, lastReleaseMs;
-  uint8_t taps;
-};
-Btn btn[2] = {};
+// ----- Buttons: sampled in their own task (spec §5), never in the safety task, so a blocked I2C
+// call cannot delay them. Events go to the loop task through the same queue as before. -----
+buttons::State btn[2];
+constexpr buttons::Timing kButtonTiming = {kDebounceMs, kTapMaxMs, kMultiTapMs, kHoldMs};
 
 void emit(int i, uint8_t gesture) {
   BtnEvt e = {(uint8_t)i, gesture, millis()};
@@ -451,34 +552,8 @@ void emit(int i, uint8_t gesture) {
 void pollButtons() {
   const uint32_t now = millis();
   for (int i = 0; i < 2; i++) {
-    Btn& b = btn[i];
-    const bool raw = digitalRead(kButtonPin[i]) == LOW;
-    if (raw != b.raw) { b.raw = raw; b.changeMs = now; }
-    if (b.raw != b.stable && now - b.changeMs >= kDebounceMs) {
-      b.stable = b.raw;
-      if (b.stable) {
-        b.pressMs = now;
-        b.holdSent = false;
-      } else {
-        const uint32_t held = now - b.pressMs;
-        if (b.holdSent || held > kTapMaxMs) {
-          b.taps = 0;
-        } else {
-          b.taps++;
-          b.lastReleaseMs = now;
-          if (b.taps >= 3) { emit(i, 2); b.taps = 0; }
-        }
-      }
-    }
-    if (b.stable && !b.holdSent && now - b.pressMs >= kHoldMs) {
-      b.holdSent = true;
-      b.taps = 0;
-      emit(i, kGestureHold);
-    }
-    if (!b.stable && b.taps > 0 && now - b.lastReleaseMs >= kMultiTapMs) {
-      emit(i, b.taps == 1 ? 0 : 1);
-      b.taps = 0;
-    }
+    const uint8_t g = buttons::step(btn[i], digitalRead(kButtonPin[i]) == LOW, now, kButtonTiming);
+    if (g != buttons::kNone) emit(i, g);
   }
 }
 
@@ -516,6 +591,9 @@ void safetyTask(void*) {
   Wire.begin(kSdaPin, kSclPin, kI2cHz);
   Wire.setTimeOut(kWireTimeoutMs);
   sensorsUp = bringUp();
+#if SAFETY_DIAG
+  diagPrintBringUp("boot");
+#endif
   if (!sensorsUp) powerLost("(none at boot)");
   lastReadMs[0] = lastReadMs[1] = millis();
   lastDieMs = 0;
@@ -529,10 +607,6 @@ void safetyTask(void*) {
       Serial.printf("[safety] stall guard fired (an I2C call blocked > %lu ms): motors were forced off\n",
                     (unsigned long)kStallMs);
     }
-    pollButtons();
-#if BTN_DIAG
-    btnDiagTick();
-#endif
     dieTick();
     if (!sensorsUp) {
       if (millis() - lastRetryMs >= kRetryMs) {
@@ -545,7 +619,21 @@ void safetyTask(void*) {
     applyMotors(millis());
     const uint32_t us = micros() - t0;
     if (us > sCycleMaxUs) sCycleMaxUs = us;
+#if SAFETY_DIAG
+    if (us > dCycleLifeMaxUs) dCycleLifeMaxUs = us;
+#endif
     vTaskDelay(pdMS_TO_TICKS(kSafetyPeriodMs));
+  }
+}
+
+// Samples the buttons every kButtonPeriodMs. No I2C here (see kButtonTaskPrio).
+void buttonTask(void*) {
+  for (;;) {
+    pollButtons();
+#if BTN_DIAG
+    btnDiagTick();
+#endif
+    vTaskDelay(pdMS_TO_TICKS(kButtonPeriodMs));
   }
 }
 
@@ -1038,6 +1126,10 @@ void serialTick() {
         sosOnAck((uint8_t)atoi(line + 7), true);  // bench hook: simulates SOS_ACK without a phone
       } else if (strcmp(line, "sos") == 0) {
         sosStart(millis());  // bench hook: starts an SOS as if a hold (kHoldMs) completed
+#if SAFETY_DIAG
+      } else if (strcmp(line, "cyc") == 0) {
+        diagPrintCycle();  // bench: safety cycle and per-call I2C maxima
+#endif
       } else if (strncmp(line, "flip ", 5) == 0) {
         const char* arg = line + 5;
         if (strcmp(arg, "none") == 0) applyFlip(false, false);
@@ -1111,6 +1203,7 @@ void setup() {
   beatMs = millis();
   xTaskCreatePinnedToCore(guardTask, "guard", 2048, nullptr, 6, nullptr, 1);
   xTaskCreatePinnedToCore(safetyTask, "safety", 6144, nullptr, 5, nullptr, 1);
+  xTaskCreatePinnedToCore(buttonTask, "buttons", 3072, nullptr, kButtonTaskPrio, nullptr, 1);
 
   tx = (uint8_t*)ps_malloc(kTxBytes);
   if (!tx || !initCamera()) {
