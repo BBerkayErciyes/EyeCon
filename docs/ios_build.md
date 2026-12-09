@@ -1,0 +1,85 @@
+# iOS derleme (Mac üzerinde)
+
+Bu belge EyeCon'u bir Mac'ten iPhone'a kurmak içindir. Bu dalda (`berkay/ios-prep`) yalnızca hazırlık yapıldı;
+aşağıdaki adımların hiçbiri henüz Mac'te denenmedi.
+
+## Gereksinimler
+- **Xcode 26** ve **macOS 26.6 veya üstü**. Test iPhone'u iOS 26.3 çalıştırıyor; bu sürümü destekleyen Xcode için
+  güncel macOS gerekir.
+- Uygulamanın en düşük iOS sürümü **15.5** (`IPHONEOS_DEPLOYMENT_TARGET`).
+- Bundle ID: `com.berkay.eyecon`. Ücretsiz Apple ID ile aynı ID başka birinin hesabında kullanılıyorsa imzalama
+  hata verir; o zaman benzersiz bir ID seç (aşağıya bak).
+
+## Kurulum
+1. Xcode'u App Store'dan kur, bir kez aç, lisansı kabul et, ardından:
+   `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` ve `sudo xcodebuild -runFirstLaunch`
+2. Flutter SDK'yı kur (https://docs.flutter.dev/get-started/install/macos) ve `flutter doctor` çalıştır.
+3. CocoaPods: `brew install cocoapods` (veya `sudo gem install cocoapods`).
+4. Repoyu al ve dalı çek: `git checkout berkay/ios-prep`, sonra `cd mobile_app && flutter pub get`.
+5. `cd ios && pod install` (ilk derlemede `flutter run` bunu kendisi de yapar).
+
+## Ücretsiz Apple ID ile imzalama
+1. `open mobile_app/ios/Runner.xcworkspace` (`.xcodeproj` DEĞİL, `.xcworkspace`).
+2. Xcode: Xcode → Settings → Accounts → `+` ile Apple ID ekle.
+3. Sol listeden **Runner** projesi → **TARGETS → Runner** → **Signing & Capabilities**.
+4. "Automatically manage signing" açık olsun. **Team** olarak kişisel (Personal Team) hesabını seç.
+5. **Bundle Identifier** benzersiz olmalı. Varsayılan `com.berkay.eyecon`; "already in use" hatası çıkarsa
+   `com.berkay.eyecon.<birkaç-rastgele-harf>` gibi bir değer yaz. Bu değişikliği commit'leme.
+6. iPhone'u kabloyla bağla, "Bu bilgisayara güven" de. iPhone'da Ayarlar → Gizlilik ve Güvenlik → **Geliştirici Modu**
+   açık olmalı (iPhone yeniden başlar).
+7. Ücretsiz hesapla kurulan uygulama **7 gün** sonra süresi dolar; yeniden kurman gerekir. Aynı anda en fazla 3 uygulama.
+
+## Çalıştırma
+```
+cd mobile_app
+flutter devices          # iPhone listede görünmeli
+flutter run --release -d <iphone-id> \
+  --dart-define=EYECON_ENV=device \
+  --dart-define=EYECON_SOS_DRY_RUN=true
+```
+`EYECON_SOS_DRY_RUN=true` SOS'un gerçek arama yapmasını engeller; gerçek aramayı yalnız bilerek ve kimseyi
+rahatsız etmeyecek şekilde dene. `EYECON_CONTACT` gerekiyorsa yalnız `--dart-define` ile ver, dosyaya yazma.
+
+İlk kurulumda uygulama açılırken "Güvenilmeyen Geliştirici" uyarısı çıkabilir:
+iPhone → Ayarlar → Genel → **VPN ve Cihaz Yönetimi** → Geliştirici Uygulaması altındaki Apple ID'ni seç → **Güven**.
+
+## İzinler
+- **Kamera**: ilk kullanımda sorulur (Info.plist `NSCameraUsageDescription`).
+- **Yerel Ağ**: gözlüğe bağlanırken iOS "EyeCon yerel ağdaki cihazları bulmak ve bağlanmak istiyor" diye sorar
+  (`NSLocalNetworkUsageDescription`). **İzin Ver** de. Yanlışlıkla reddedersen: Ayarlar → EyeCon → Yerel Ağ.
+  Reddedilirse gözlük bağlantısı sessizce zaman aşımına uğrar.
+- Mikrofon, konuşma tanıma ve konum anahtarları bilerek EKLENMEDİ.
+
+## Gözlük Wi-Fi'ına bağlanma
+Uygulama iOS'ta Wi-Fi'a kendisi bağlanamaz (`NEHotspotConfiguration` eklenmedi). Gözlüğü açtıktan sonra
+iPhone → Ayarlar → Wi-Fi'dan gözlüğün ağına **elle** bağlan, sonra uygulamaya dön. İnternet yok uyarısı normaldir;
+ağda kal.
+
+## CoreML modeli (baseline yolo26n)
+iOS, `.tflite` kullanmaz; Core ML paketi gerekir. Model dosyası repoda YOK, her geliştirici kendi Mac'inde üretir.
+```
+pip install ultralytics coremltools
+yolo export model=yolo26n.pt format=coreml imgsz=640 int8=True nms=False
+ditto -c -k --keepParent yolo26n.mlpackage yolo26n.mlpackage.zip
+```
+1. Çıkan `yolo26n.mlpackage.zip` dosyasını `mobile_app/assets/models/ios/` altına koy
+   (kod bu yolu bekler: `assets/models/ios/yolo26n.mlpackage.zip`, bkz. `VisionConfig.iosModelPath`).
+2. `mobile_app/pubspec.yaml` → `flutter: assets:` listesine `- assets/models/ios/` satırını ekle
+   (klasör boşken eklenirse `flutter pub get` hata verir, bu yüzden dosyayı önce koy).
+3. Zip'i commit'leme (model dosyaları repoya eklenmez).
+
+iOS'ta `VisionModelManager` asset'i dosyaya kopyalamaz; zip'in asset yolunu doğrudan `ultralytics_yolo` eklentisine verir.
+Yapılandırma `.tflite` yolu gösterse bile iOS'ta bu baseline zip kullanılır. Android davranışı değişmedi.
+
+## Bilinen iOS sınırları
+- **SOS araması** iOS'ta doğrudan başlayamaz; sistem ekranında kullanıcı onayı (ekrana dokunma) gerekir.
+- **SMS yok**: iOS'ta otomatik SMS gönderilmez.
+- **Arka plan**: uygulama arka plana geçince iOS süreci askıya alır, gözlükle olan WebSocket bağlantısı kopar.
+  Uygulama ön planda ve ekran açık kalmalı.
+
+## Mac gerektiren, henüz YAPILMAMIŞ adımlar
+- `pod install`, Xcode derlemesi, ücretsiz hesapla imzalama, iPhone'a kurulum.
+- CoreML export'u ve zip'in asset olarak eklenmesi; modelin iOS'ta gerçekten yüklenip yüklenmediği.
+- Yerel Ağ izin penceresinin görünmesi ve gözlük WebSocket'inin iOS'ta bağlanması.
+- Kamera akışı, TTS (Türkçe ses), titreşim ve SOS onay ekranının iPhone'da denenmesi.
+- iOS 15.5 hedefinin eklentilerle (özellikle `ultralytics_yolo`) derlenmesi.
