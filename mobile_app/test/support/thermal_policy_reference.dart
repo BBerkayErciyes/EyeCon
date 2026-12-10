@@ -1,4 +1,7 @@
-// Hand port of embedded_esp32/v2_softap_bench/src/thermal_policy.h.
+// Hand port of embedded_esp32/hw_bench/glasses_v2_bridge/src/thermal_policy.h (the
+// v2_softap_bench copy has the same thresholds). PROVISIONAL values (2026-12-11) until the
+// IR-thermometer table in docs/thermal_calibration.md is filled; firmware needs Cem's review
+// and a flash.
 //
 // The firmware header is pure on purpose, but this machine has no host C++
 // compiler, so the PlatformIO native test could not run. These tests pin the
@@ -7,11 +10,20 @@
 
 enum ThermalRefLevel { normal, warming, hot, critical }
 
-const int warmingEnterC = 60;
-const int hotEnterC = 66;
-const int criticalEnterC = 71;
+const int warmingEnterC = 70;
+const int hotEnterC = 75;
+const int criticalEnterC = 80;
 const int exitHysteresisC = 4;
 const int minHoldMs = 30000;
+
+/// WARMING: stream capped at this fps, JPEG quality unchanged.
+const bool warmingThrottles = true;
+const int warmingFps = 5;
+const int warmingQualityAdd = 0;
+
+/// Protection mode: stream off and camera off from HOT up.
+bool cameraOffAt(ThermalRefLevel level) =>
+    level.index >= ThermalRefLevel.hot.index;
 
 class ThermalRefState {
   final ThermalRefLevel level;
