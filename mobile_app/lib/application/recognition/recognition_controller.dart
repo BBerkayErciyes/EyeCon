@@ -88,6 +88,7 @@ class RecognitionController {
         _frames,
         CaptureResolution.vga,
         timeout: frameTimeout,
+        mode: CaptureMode.object,
       );
       final result = await _detector.detect(frame.jpegBytes);
 

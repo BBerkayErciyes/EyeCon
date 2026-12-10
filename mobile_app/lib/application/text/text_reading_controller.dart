@@ -271,6 +271,7 @@ class TextReadingController extends Notifier<TextReadingState> {
           ref.read(frameSourceProvider),
           CaptureResolution.svga,
           timeout: frameTimeout,
+          mode: CaptureMode.text,
         );
         var captureMs = captureWatch.elapsedMilliseconds;
 
@@ -298,6 +299,7 @@ class TextReadingController extends Notifier<TextReadingState> {
               ref.read(frameSourceProvider),
               CaptureResolution.svga,
               timeout: left < frameTimeout ? left : frameTimeout,
+              mode: CaptureMode.text,
             );
             captureMs = captureWatch.elapsedMilliseconds;
           } on TimeoutException {
@@ -486,8 +488,12 @@ class TextReadingController extends Notifier<TextReadingState> {
     final source = ref.read(frameSourceProvider);
     final reader = ref.read(barcodeReaderProvider);
     final session = ScanSession(
-      capture: (timeout) =>
-          captureFrame(source, CaptureResolution.svga, timeout: timeout),
+      capture: (timeout) => captureFrame(
+        source,
+        CaptureResolution.svga,
+        timeout: timeout,
+        mode: CaptureMode.barcode,
+      ),
       scan: (jpeg) async {
         final watch = Stopwatch()..start();
 
