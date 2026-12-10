@@ -4,16 +4,30 @@ Status: **the thresholds are TEMPORARY.** Nothing in this file is a measured res
 
 ## 1. What the firmware does
 
-`embedded_esp32/v2_softap_bench/src/thermal_policy.h` (all constants in that one header). Input: ESP32-S3 on-die sensor, 1 Hz, median of the last 3 samples, whole °C.
+`embedded_esp32/hw_bench/glasses_v2_bridge/src/thermal_policy.h` and `embedded_esp32/v2_softap_bench/src/thermal_policy.h` (same thresholds; all constants in that one header each). Dart mirror for tests: `mobile_app/test/support/thermal_policy_reference.dart`. Input: ESP32-S3 on-die sensor, 1 Hz, median of the last 3 samples, whole °C.
+
+**2026-12-11: PROVISIONAL values from the requested behaviour, not from a measurement. Needs Cem's review and a flash** (commit 0a52f0e; not flashed, not run on hardware). They stay provisional until the IR table in §4 is filled.
 
 | Level | Die temp (entry) | Action |
 |---|---|---|
-| NORMAL (0) | < 60 | none |
-| ISINIYOR / WARMING (1) | 60 – 65 | **none** since 2026-12-08: requested fps and JPEG quality are kept; the level is only reported in STATUS (before: 5 fps cap, quality number +8) |
-| SICAK / HOT (2) | 66 – 70 | continuous stream off; `CAPTURE_REQUEST` still answered |
-| KRİTİK / CRITICAL (3) | ≥ 71 | camera off (`esp_camera_deinit`); AP and WebSocket stay up; STATUS keeps going |
+| NORMAL (0) | < 70 | stream at the fps the phone requested (default 15) |
+| ISINIYOR / WARMING (1) | 70 – 74 | stream capped at 5 fps (`kWarmingFps`); JPEG quality unchanged (`kWarmingQualityAdd = 0`) |
+| SICAK / HOT (2) | 75 – 79 | **protection mode**: continuous stream off **and** camera off (`esp_camera_deinit`); `CAPTURE_REQUEST` gets no reply |
+| KRİTİK / CRITICAL (3) | ≥ 80 | same action as HOT; kept as its own level so STATUS and the logs show the die is still rising in protection mode |
 
-WARMING switch (`glasses_v2_bridge/src/thermal_policy.h`, `kWarmingThrottles = false`): team decision 2026-12-08, die 55-60 °C is acceptable on this board, so WARMING no longer slows the stream. Set it to `true` to restore the old cap. The app no longer speaks a sentence at WARMING (it said "akış yavaşlatıldı", which would now be false); HOT and CRITICAL are still spoken. The measurements in §5 were taken with the old WARMING cap.
+In every level the SoftAP, the WebSocket, STATUS (with `chipTempC` / `thermalLevel`), BUTTON_EVENT and the whole SOS path stay alive. The camera is re-initialised when the level falls below HOT (`thermal::cameraOffAt`).
+
+Why HOT already switches the camera off (and CRITICAL is not a separate action): §5 showed that stopping only the stream did not stop the heating (66 → 71 C in 112 s with the stream off), so a "stream off, camera on" level would not protect anything. Keeping 4 levels leaves the STATUS wire format and the per-level hysteresis unchanged (protection ends below 71 C after 30 s).
+
+Known conflict, not changed: the motor over-temperature trip `kTripTempC = 70` in `glasses_v2_bridge/src/main.cpp` (hard motor stop until restart) now coincides with the WARMING entry. For Cem to decide.
+
+Phone side (2026-12-11): the app reacts only to `thermalLevel` from STATUS (never computes a level). It speaks once per entry, with a 60 s cooldown for the same sentence (protection mode is never held back), priority `high` and interruptible, so SOS (`critical`) always goes first:
+- WARMING: "Gözlük ısındı, görüntü hızı düşürüldü."
+- HOT/CRITICAL: "Gözlük aşırı ısındı. Koruma modu: kamera kapatıldı. Soğuyunca otomatik devam eder." The home card shows "Koruma modu … Gözlük bağlı" (no "bağlantı koptu": the link stays up).
+- Leaving protection: "Gözlük soğudu, kamera tekrar açıldı."; WARMING → NORMAL: "Gözlük soğudu, görüntü hızı normale döndü."
+- Old firmware without the STATUS extension: nothing changes.
+
+History: before 2026-12-11 the thresholds were 60 / 66 / 71 and WARMING had no action (2026-12-08). The measurements in §5 were taken with 60 / 66 / 71 and the old WARMING cap.
 
 Rising is immediate. Falling is one level at a time, only when the temperature is 4 °C below that level's entry threshold **and** the level has been held for at least 30 s.
 

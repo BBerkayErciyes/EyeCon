@@ -193,7 +193,8 @@ below; points where the system now differs from the SRS are listed for the SRS o
 
 - **D8** The app's object recognition capture timeout is 2 s, aligned with the SRS transfer target; text reading keeps 4 s. Not measured on hardware (see `srs_v1_1_notes.md`).
 - **D9** In device mode the phone's battery warnings MUST follow the glasses' flags: STATUS `lowBattery` / `critical` and MODE_STATE `override`. The app's own 15 % / 5 % thresholds are only a fallback when the glasses send no flags.
-- **D10 (2026-11-08, STREAM_CONTROL)** The app does not throttle the stream with STREAM_CONTROL in this iteration. Reason: on Android a foreground service and a wake lock keep the app running, so no throttling in the background is needed. iOS and the case where analysis cannot keep up are revisited in the second term. Difference from §2.2: the text there ("lets the phone throttle when inference falls behind or the app is backgrounded") describes what the message allows; it is unchanged, but the app does not use it yet. The firmware MUST still implement STREAM_CONTROL as specified (Q2, Q3).
+- **D10 (2026-11-08, STREAM_CONTROL)** The app does not throttle the stream with STREAM_CONTROL in this iteration. Reason: on Android a foreground service and a wake lock keep the app running, so no throttling in the background is needed. iOS and the case where analysis cannot keep up are revisited in the second term. Difference from §2.2: the text there ("lets the phone throttle when inference falls behind or the app is backgrounded") describes what the message allows; it is unchanged, but the app does not use it yet. The firmware MUST still implement STREAM_CONTROL as specified (Q2, Q3). **Superseded in part by D10b.**
+- **D10b (2026-12-11, STREAM_CONTROL from the app)** The app now sends STREAM_CONTROL itself, but only to set its requested rate, not to throttle: `paused=0`, `fpsMax` = requested (default 15; developer screen offers 5 / 10 / 15), `jpegQuality` = the value the glasses last reported in STREAM_STATE (if none arrives within 1.5 s of connecting: 12, the bench firmware default; the app does not choose a quality). Sent once per (re)connection, after the first STREAM_STATE, and once when the user changes the rate. Never sent during the Critical SOS window (the glasses ignore it there; a pending request goes out once the window closes) and never in reply to a later STREAM_STATE, so a lower effective rate (thermal 5 fps cap, drop streak) is shown, not fought: no loop. The choice is kept in memory only (persisting it would need a settings schema bump). Code: `mobile_app/lib/application/device/stream_rate_controller.dart`. Not run against real firmware yet.
 - **D11 (2026-11-08, SSID case)** See §1: upper-case hex in the SSID; the app uses a typed SSID as is.
 - **D12 (2026-11-08, MODE_SET reply)** The phone treats only a MODE_STATE with `cause=1` (phone) or `cause=4` (sync, Q1) as the reply to its MODE_SET. MODE_STATE with `cause=0` (boot), `2` (button) or `3` (override) is a normal state update, also while a MODE_SET is waiting. No reply within 2 s, or a lost connection while waiting, means the request failed. Open point for the firmware owner: the cause of the reply to a MODE_SET that requests the current mode is not stated; the app accepts `phone` or `sync`.
 
@@ -237,7 +238,16 @@ Rules:
 - Decoders MUST accept a STATUS of 8 or more bytes and ignore bytes they do not know; the phone decoder already does (`device_protocol_v2.dart`, `_require` checks only a minimum length). A decoder that knows the extension treats a missing byte as "unknown".
 - Glasses with the extension send STATUS immediately when `thermalLevel` changes (in addition to the 5 s cadence and the `flags` rule of Q16).
 - Levels: the firmware owns the thresholds and hysteresis (`thermal_policy.h`); the phone MUST NOT recompute a level from the temperature.
-- Level actions (bench firmware): warming = no action since 2026-12-08 (level reported only; before: 5 fps and lower JPEG quality, `kWarmingThrottles` in `thermal_policy.h`); hot = no continuous stream, `CAPTURE_REQUEST` still answered; critical = camera off, AP and WebSocket up, STATUS continues, `CAPTURE_REQUEST` ignored without reply. STREAM_STATE reports the rate and quality really used.
+- Level actions (bench firmware, **2026-12-11, provisional, needs Cem's review and a flash**; details and reasons in `docs/thermal_calibration.md` §1):
+
+  | Level | Die temp (entry) | Action |
+  |---|---|---|
+  | 0 normal | < 70 C | stream at the requested fps |
+  | 1 warming | ≥ 70 C | stream capped at 5 fps, JPEG quality unchanged |
+  | 2 hot | ≥ 75 C | protection mode: stream off and camera off; `CAPTURE_REQUEST` ignored without reply |
+  | 3 critical | ≥ 80 C | same as hot (die still rising) |
+
+  In every level the AP, WebSocket, STATUS, BUTTON_EVENT and SOS stay up. Falling: one level at a time, 4 C below the entry threshold, held ≥ 30 s (unchanged). STREAM_STATE reports the rate and quality really used. Before 2026-12-11: 60 / 66 / 71 C, warming without action, camera off only at critical.
 - `flags` bit3 `cameraReady` is 0 while the camera is off.
 
 Open for Cem: byte offsets, whether `thermalLevel` should be carried in `flags` instead, and whether the extension belongs in `protocol_vectors.json` (not added; the shared vector file is unchanged).

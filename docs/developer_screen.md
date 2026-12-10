@@ -158,3 +158,22 @@ Davranış (`DevPhoneVisionController`, `devPhoneDetectorProvider`, `devPhoneCam
 Gözlük kaynağı: release'te kare önizlemesi ve kutular yalnız `developerMode` açık **ve** geliştirici ekranı açıkken görünür
 (`framePreviewEnabledProvider`); kullanıcı yüzündeki "Son kare" kartı release'te kapalı kalır. Kareler yalnız bellekte tutulur,
 diske ya da günlüğe yazılmaz; ekrandan çıkınca bırakılır.
+
+## Akış hızı ve ısı (yalnız `device` ortamı, geliştirici modu)
+"Canlı kamera + YOLO" kartında **Akış hızı: 5 / 10 / 15 fps** seçici (`DevStreamRatePanel`). Varsayılan 15 fps.
+- Telefon STREAM_CONTROL'ü bağlanınca bir kez ve seçim değişince bir kez gönderir (karar D10b, `device_protocol_v2.md` §7.8);
+  JPEG kalitesi gözlüğün STREAM_STATE'te bildirdiği değerdir. Kritik SOS penceresinde gönderilmez, döngü yoktur.
+- "İstenen: X fps / Gözlüğün kullandığı: Y fps": Y, STREAM_STATE'teki gerçek değer (ısınmada 5 fps görünür).
+- "Isı seviyesi: … , çip N °C": STATUS uzantısından; telefon seviye hesaplamaz. Eşikler ve davranış: `thermal_calibration.md` §1.
+- Seçim yalnız bellekte; uygulama yeniden başlayınca 15 fps'e döner.
+
+## Son çekim (geliştirici modu)
+OCR / barkod / nesne tanımaya **gerçekten verilen** son kare. Tek giriş noktası `captureFrame()` (`capture_frame.dart`):
+analizi adlandıran çağrılar (`CaptureMode.text`, `.barcode`, `.object`) kareyi `capturedFrameObserver` kancasına verir;
+kancayı yalnız `developerMode` açıkken `LastCaptureController` kurar. Gözlük CAPTURE karesi ve telefon kamerası kaynağı aynı yoldan geçer.
+- Her mod için yalnız son kare (JPEG baytları, zaman, mod, çözünürlük, bayt boyutu), **yalnız bellekte**; diske ve günlüğe yazılmaz.
+  Geliştirici modu kapanınca kareler silinir ve kanca kaldırılır.
+- Geliştirici ekranında "Son çekim" kartı (mod, kaynak gözlük/telefon, çözünürlük, bayt, "3 sn önce"); Metin ve barkod ekranında
+  küçük önizleme. Geliştirici modu kapalıyken hiçbiri görünmez.
+- Erişilebilirlik: kart tek etiket ("Son çekim önizlemesi, geliştirici modu"), görüntü ve ayrıntılar `ExcludeSemantics`; canlı bölge yok.
+- Elle "Tek kare çek" düğmesi analize gitmez, bu yüzden burada görünmez.
