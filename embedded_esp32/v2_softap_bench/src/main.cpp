@@ -266,7 +266,7 @@ void onCapture(uint8_t res, uint16_t requestId) {
     Serial.println("[cap] invalid request ignored");
     return;
   }
-  if (!cameraOn) {  // CRITICAL standby: no reply, like a camera failure
+  if (!cameraOn) {  // protection mode (HOT/CRITICAL): no reply, like a camera failure
     nCaptureFail++;
     Serial.println("[cap] camera off (thermal), no reply");
     return;
@@ -480,10 +480,10 @@ void thermalTick() {
   Serial.printf("[temp] %dC median level=%s\n", chipTempC, levelName(therm.level));
   if (changed) {
     Serial.printf("[thermal] %s -> %s at %dC\n", levelName(before), levelName(therm.level), chipTempC);
-    if (therm.level == thermal::kCritical) cameraOff();
+    if (thermal::cameraOffAt(therm.level)) cameraOff();  // protection mode (HOT and CRITICAL)
     nextStreamAt = millis();
   }
-  if (!cameraOn && therm.level != thermal::kCritical) {  // left CRITICAL: bring the camera back
+  if (!cameraOn && !thermal::cameraOffAt(therm.level)) {  // left protection mode: camera back
     if (!initCamera()) Serial.println("[thermal] camera re-init failed, retrying");
   }
   if (changed) {
