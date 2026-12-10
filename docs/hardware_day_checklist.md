@@ -16,7 +16,7 @@ Kaynaklar: `docs/device_protocol_v2.md` (şartname), `docs/device_mode_mock_plan
 | 0.3 | Telefon: Android, kamera ve bildirim izni, **Gözlük Wi-Fi bilgisi** kayıtlı (Ayarlar ya da kurulumun gözlük adımı: *Gözlük ağ adı (SSID)* ve *Gözlük Wi-Fi parolası* → *Gözlüğü kaydet*). Telefon **Android 10 (API 29) veya üstü** olmalı: daha eskisinde katılma "desteklenmiyor" hatası verir. **Kotlin değişiklikleri telefonda doğrulanmadı** (2026-11-08, `NetworkJoiner.kt`: eski API<29 yolu kaldırıldı, parola uzunluğu kontrolü, bekleyen isteğe `cancelled` yanıtı, ilk yanıttan önce ağ kaybı hata sayılır; `MainActivity` yok edilince ağ isteği bırakılır). Kaydetmeden önce **Bağlantıyı dene** (yalnızca Android ve `EYECON_ENV=device`; asistan durdurulmuşken; `EYECON_NET=none` iken devre dışı): tek katılma denemesi, sonra ağdan ayrılır; sistem onay penceresi çıkabilir; beklenen "Gözlük ağına bağlanıldı." (en çok 20 sn). **Telefonda doğrulanmadı.** SSID'yi gözlükteki gibi **büyük harf hex** ile girin (`EyeCon-A1B2`, bkz. `device_protocol_v2.md` §1). Ağ katılımı `WifiNetworkSpecifier` ile yapılır; ilk seferde sistem onay penceresi çıkar | [ ] |
 | 0.4 | Telefonda **acil kişi kayıtlı DEĞİL** (bkz. bölüm 3, SOS) | [ ] |
 | 0.5 | Gözlük şarjlı (>= %50), ToF sensörleri takılı, titreşim motorları bağlı | [ ] |
-| 0.6 | Telefon USB ile PC'de (günlük için), `adb` çalışıyor. SoftAP'a katılınca telefonun mobil verisi bağlı kalır mı: doğrulanmadı (S1 ağ deneyi hiç çalıştırılmadı: `mock_plan.md` §2, §10) | [ ] |
+| 0.6 | Telefon USB ile PC'de (günlük için), `adb` çalışıyor. SoftAP'a katılınca telefonun mobil verisi bağlı kalır mı: doğrulanmadı (S1 ağ deneyi hiç çalıştırılmadı: `mock_plan.md` §2, §10). Firmware artık DHCP'de ağ geçidi önermiyor: §17 | [ ] |
 | 0.7 | **Debug** derleme (günlükler için): `[FRAMES]`, `[TTS]`, `[POLICY]` satırları yalnızca debug'ta yazılır. Release derlemede aynı testi ayrıca tekrarlayın (özellikle düz `ws://` trafiği, `mock_plan.md` Q4) | [ ] |
 
 ## 1. Derleme ve çalıştırma komutları
@@ -295,3 +295,16 @@ Gözlük olmadan, `dev-next`'in `NetworkJoiner` yoluyla ağa katılma ve WebSock
 | 12 | Düz `ws://` (cleartext) engeli var mı | Release `EYECON_DEVICE_URI` kabul etmediği için hotspot'ta **profile** derleme (`flutter build apk --profile`, aynı ana manifest) kullanın; engel varsa **Çarşamba sonrası** cleartext ayarı eklenir. Gerçek gözlükle release doğrulaması §15 (a) |
 | 13 | **ATLANIR:** SOS araması sürerken ağ | Hücresel arama SIM ister; test telefonunda SIM yok. Gerçek arama zaten `EYECON_REAL_CALL` ve SIM'li cihaz ister |
 | 14 | **Elle:** günlük incelemesi | `adb logcat` ve uygulama günlüğünde ağ adı ve parola **aranarak** bulunmadığı kontrol edilir (otomatik değil) |
+
+## 17. SoftAP DHCP: ağ geçidi kapalı (eklendi 2026-12-11, **donanımda ve telefonda denenmedi**)
+
+Ne değişti: `v2_softap_bench` ve `glasses_v2_bridge` firmware'lerinde SoftAP'ın DHCP sunucusu artık varsayılan ağ geçidi (router, DHCP seçenek 3) **önermiyor**. Neden: iPhone gözlüğün ağına katılınca internet trafiğini interneti olmayan Wi-Fi'ye yönlendiriyordu; hiçbir uygulama mobil veri alamıyordu. SSID, parola, kanal, en çok 1 istemci, `192.168.4.1` ve WebSocket sunucusu aynı. Sınır: bu IDF sürümünde DHCP DNS seçeneği (6) kapatılamıyor; DNS olarak hâlâ `192.168.4.1` bildiriliyor (ayrıntı: `device_protocol_v2.md` §1).
+
+- [ ] (a) Seri günlükte açılışta `[boot] dhcp: router offer off` satırı var, `[boot] dhcp: ... FAILED` satırı yok.
+- [ ] (b) **iPhone** gözlüğün ağına katılır. Ayarlar → Wi-Fi → ağ ayrıntısında **Yönlendirici (Router) boş**. Safari'de bir web sitesi **mobil veriyle** açılır (SIM ve mobil veri açık olmalı).
+- [ ] (c) **Android** gözlüğün ağına katılır; ağ ayrıntısında ağ geçidi yok. Tarayıcıda bir web sitesi mobil veriyle açılır. "İnternet yok" uyarısı çıkıp çıkmadığını not edin.
+- [ ] (d) EyeCon ile bağlanın: `ws://192.168.4.1:8765/ws` açılır, "Gözlük bağlandı." söylenir (iPhone ve Android ayrı ayrı).
+- [ ] (e) WebSocket akışı sürer: HELLO/HELLO_ACK, `STATUS` (pil, sinyal) gelir; kare akışı çalışır.
+- [ ] (f) SOS (yalnız `glasses_v2_bridge`): §8 SOS deneme modunu tekrarlayın; uyarı ve iptal penceresi çalışır.
+- [ ] (g) Menzilden çıkın (ya da gözlüğü kapatın), sonra geri dönün: telefon ağa yeniden katılır, yeni DHCP kiralaması alır (yine ağ geçidi yok), EyeCon yeniden bağlanır ("Gözlük bağlandı.").
+- [ ] (h) Ağdayken ürün sorgusu (§13) mobil veriyle **bulundu** döner.

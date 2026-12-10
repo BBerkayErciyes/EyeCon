@@ -16,6 +16,8 @@
 #include <WebSocketsServer.h>
 #include <esp_camera.h>
 #include <esp_mac.h>
+#include <dhcpserver/dhcpserver.h>
+#include <esp_netif.h>
 #include <esp_wifi.h>
 
 #include "thermal_policy.h"
@@ -494,6 +496,46 @@ void thermalTick() {
 
 }  // namespace
 
+// The AP has no uplink, so its DHCP server must not offer itself as the default
+// gateway: otherwise iOS keeps Wi-Fi as the primary route and the phone loses
+// mobile data while joined. Clearing OFFER_ROUTER drops DHCP option 3; the phone
+// still reaches 192.168.4.1 over the local /24. The OFFER_DNS bit is cleared too,
+// but the IDF 4.4 DHCP server (Arduino-ESP32 2.0.17) always sends option 6 and then
+// names the AP itself; with no router it is not used for internet traffic.
+// Must run right after softAP(), before the first client gets a lease.
+static void disableDhcpRouterOffer() {
+  esp_netif_t* ap = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+  if (!ap) {
+    Serial.println("[boot] dhcp: AP netif not found FAILED");
+    return;
+  }
+  esp_err_t err = esp_netif_dhcps_stop(ap);
+  if (err != ESP_OK && err != ESP_ERR_ESP_NETIF_DHCP_ALREADY_STOPPED) {
+    Serial.printf("[boot] dhcp: stop FAILED err=0x%x\n", (unsigned)err);
+    return;  // server state unknown; leave it as it is
+  }
+  bool ok = true;
+  dhcps_offer_t offer = 0;  // OFFER_ROUTER and OFFER_DNS cleared
+  err = esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_ROUTER_SOLICITATION_ADDRESS, &offer,
+                               sizeof(offer));
+  if (err != ESP_OK) {
+    ok = false;
+    Serial.printf("[boot] dhcp: router option FAILED err=0x%x\n", (unsigned)err);
+  }
+  dhcps_offer_t dns = 0;
+  err = esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &dns, sizeof(dns));
+  if (err != ESP_OK) {
+    ok = false;
+    Serial.printf("[boot] dhcp: dns option FAILED err=0x%x\n", (unsigned)err);
+  }
+  err = esp_netif_dhcps_start(ap);  // always restart, even if an option failed
+  if (err != ESP_OK && err != ESP_ERR_ESP_NETIF_DHCP_ALREADY_STARTED) {
+    Serial.printf("[boot] dhcp: start FAILED err=0x%x\n", (unsigned)err);
+    return;
+  }
+  if (ok) Serial.println("[boot] dhcp: router offer off");
+}
+
 void setup() {
   Serial.begin(115200);
   delay(3000);
@@ -527,6 +569,7 @@ void setup() {
     Serial.println("[boot] softAP FAILED");
     return;
   }
+  disableDhcpRouterOffer();
   ws.begin();
   ws.onEvent(onEvent);
   Serial.printf("[ap] AP hazir ssid=%s channel=%u max_clients=1 port=%u path=/ws\n", ssid, kChannel,

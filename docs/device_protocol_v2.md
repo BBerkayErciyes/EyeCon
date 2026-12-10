@@ -24,6 +24,14 @@ SSID letter case (decision 2026-11-08, D11): the hex digits in `EyeCon-<last 2 M
 exactly as typed; when the join fails it SHOULD remind the user that letter case matters. Documented only: the app
 does not show that reminder yet.
 
+DHCP on the SoftAP (2026-12-11, `berkay/softap-no-gateway`): the AP has no internet uplink, so its DHCP server
+**does not offer a default gateway** (option 3 off, `OFFER_ROUTER` cleared). Reason: with the AP as gateway, iOS kept
+Wi-Fi as the primary route and no app had mobile data while joined. Without a router the phone keeps internet traffic
+on cellular and still reaches `192.168.4.1:8765` over the local /24 (AP IP, port, SSID, PSK, channel and
+`max_connection = 1` are unchanged). Limit: the IDF 4.4 DHCP server in the pinned framework (Arduino-ESP32 2.0.17)
+always sends option 6 (DNS) and then names the AP itself; the `OFFER_DNS` bit is cleared but cannot remove it. Boot log:
+`[boot] dhcp: router offer off`, or a `[boot] dhcp: ... FAILED err=0x..` line. Manual test: `hardware_day_checklist.md` §17.
+
 Distance fields: `0xFFFF` = no reading. Device clock `deviceMs` is diagnostic only (unchanged from v1).
 
 ## 2. Message table
