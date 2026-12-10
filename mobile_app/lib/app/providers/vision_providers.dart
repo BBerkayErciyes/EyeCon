@@ -154,6 +154,37 @@ final _rawDetectorProvider = Provider<ObjectDetectorPort>((ref) {
   );
 });
 
+/// Builds the YOLO model for a config (overridable in tests).
+final devVisionModelFactoryProvider =
+    Provider<ObjectDetectorPort Function(VisionConfig config)>(
+      (ref) =>
+          (config) => VisionModelManager(
+            config: config,
+            log: ref.read(metricsLogProvider),
+          ),
+    );
+
+/// The developer screen's own detector for the phone-camera YOLO test: the ACTIVE model
+/// ([visionConfigProvider]: profile, variant) with the active policy and confidence scale, like
+/// the assistant's, but a separate instance (the assistant's detector is never used or
+/// disposed). Rebuilt, so the new model is loaded, when the profile or variant changes.
+final devPhoneDetectorProvider = Provider.autoDispose<ObjectDetectorPort>((
+  ref,
+) {
+  final scale = ref.watch(activeConfidenceScaleProvider);
+  final model = ref.watch(devVisionModelFactoryProvider)(
+    ref.watch(visionConfigProvider),
+  );
+  final detector = PolicyDetector(
+    scale == 1.0 ? model : ScaledDetector(model, scale),
+    ref.watch(activePolicyProvider),
+  );
+
+  ref.onDispose(detector.dispose);
+
+  return detector;
+});
+
 /// Phone-Only modda dedektörü sarar ve tespitlerden sol/sağ mesafe okuması
 /// üretir. Hem dedektör hem mesafe sensörü olarak aynı örnek kullanılır.
 final visionDistanceEstimatorProvider = Provider<VisionBasedDistanceEstimator>((

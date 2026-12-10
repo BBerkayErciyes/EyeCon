@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show DeviceOrientation;
 
 import '../../domain/entities/camera_frame.dart';
 import '../../domain/entities/model_profile.dart';
+import '../../domain/ports/dev_camera_port.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/signal_source_port.dart';
 import '../../domain/ports/torch_port.dart';
@@ -192,7 +193,7 @@ class CameraPackageDriver
 /// getirilir (`jpegNormalizer`); `CameraFrame.width/height` dik karenin
 /// boyutudur. Sol/sağ ayrımı kutunun görüntüdeki yatay konumundan gelir.
 class PhoneCameraAdapter
-    implements FrameSourcePort, SignalSourcePort, TorchPort {
+    implements FrameSourcePort, SignalSourcePort, TorchPort, DevCameraPort {
   final PhoneCameraDriver _driver;
   final DateTime Function() _clock;
 
@@ -275,6 +276,7 @@ class PhoneCameraAdapter
   @override
   Future<void> get finished => _finished.future;
 
+  @override
   bool get isRunning => _running;
 
   @override
