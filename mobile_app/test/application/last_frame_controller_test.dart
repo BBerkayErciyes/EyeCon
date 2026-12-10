@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/device_ui_providers.dart';
 import 'package:mobile_app/app/providers/diagnostics_providers.dart';
+import 'package:mobile_app/app/providers/ui_mode_provider.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/application/device/last_frame_controller.dart';
@@ -77,6 +78,8 @@ class _Rig {
     AppEnvironment env = AppEnvironment.device,
     bool debugOrProfile = true,
     bool switchOn = true,
+    bool developerMode = false,
+    bool developerScreen = false,
     AssistantPhase phase = AssistantPhase.running,
   }) {
     container = makeContainer(
@@ -84,7 +87,15 @@ class _Rig {
         appEnvironmentProvider.overrideWithValue(env),
         debugOrProfileBuildProvider.overrideWithValue(debugOrProfile),
         userSettingsControllerProvider.overrideWith(
-          () => _Settings(UserSettings(framePreviewEnabled: switchOn)),
+          () => _Settings(
+            UserSettings(
+              framePreviewEnabled: switchOn,
+              developerMode: developerMode,
+            ),
+          ),
+        ),
+        uiModeProvider.overrideWith(
+          (ref) => developerScreen ? UiMode.developer : UiMode.user,
         ),
         deviceFrameStreamProvider.overrideWithValue(frames.stream),
         lastFrameReportsProvider.overrideWithValue(reports.stream),
@@ -109,19 +120,59 @@ void main() {
       AppEnvironment env = AppEnvironment.device,
       bool debugOrProfile = true,
       bool switchOn = true,
+      bool developerMode = false,
+      bool developerScreen = false,
     }) => _Rig(
       env: env,
       debugOrProfile: debugOrProfile,
       switchOn: switchOn,
+      developerMode: developerMode,
+      developerScreen: developerScreen,
     ).container.read(framePreviewEnabledProvider);
 
     test('debug/profile-like build, device, switch on: open', () {
       expect(gate(), isTrue);
     });
 
-    test('release-like build: closed even with the switch on', () {
+    test('release-like build: off unless developer mode is on', () {
       expect(gate(debugOrProfile: false, switchOn: true), isFalse);
+      expect(
+        gate(debugOrProfile: false, switchOn: true, developerScreen: true),
+        isFalse,
+        reason: 'developer screen without the saved developer mode',
+      );
+      expect(
+        gate(debugOrProfile: false, switchOn: true, developerMode: true),
+        isFalse,
+        reason: 'developer mode on, but the user face is showing',
+      );
     });
+
+    test(
+      'release-like build: developer mode on AND developer screen open: open',
+      () {
+        expect(
+          gate(
+            debugOrProfile: false,
+            switchOn: false,
+            developerMode: true,
+            developerScreen: true,
+          ),
+          isTrue,
+          reason: 'the saved preview switch does not matter here',
+        );
+        expect(
+          gate(
+            env: AppEnvironment.phone,
+            debugOrProfile: false,
+            developerMode: true,
+            developerScreen: true,
+          ),
+          isFalse,
+          reason: 'glasses frames exist only in the device environment',
+        );
+      },
+    );
 
     test('switch off closes it in a debug/profile-like build', () {
       expect(gate(switchOn: false), isFalse);
@@ -296,19 +347,48 @@ void main() {
   });
 
   group('closed gate', () {
-    test('release-like build: nothing is stored or subscribed', () {
-      fakeAsync((async) {
-        final rig = _Rig(debugOrProfile: false);
+    test(
+      'release-like build without developer mode: nothing is stored or subscribed',
+      () {
+        fakeAsync((async) {
+          final rig = _Rig(debugOrProfile: false);
 
-        expect(rig.frames.hasListener, isFalse);
+          expect(rig.frames.hasListener, isFalse);
 
-        rig.frames.add(_frame(1));
-        async.flushMicrotasks();
+          rig.frames.add(_frame(1));
+          async.flushMicrotasks();
 
-        expect(rig.state.frame, isNull);
-        expect(rig.frames.hasListener, isFalse);
-        expect(rig.reports.hasListener, isFalse);
-      });
-    });
+          expect(rig.state.frame, isNull);
+          expect(rig.frames.hasListener, isFalse);
+          expect(rig.reports.hasListener, isFalse);
+        });
+      },
+    );
+
+    test(
+      'release + developer mode: leaving the developer screen drops the frame',
+      () {
+        fakeAsync((async) {
+          final rig = _Rig(
+            debugOrProfile: false,
+            developerMode: true,
+            developerScreen: true,
+          );
+
+          rig.state;
+          rig.frames.add(_frame(1));
+          async.flushMicrotasks();
+
+          expect(rig.state.frame?.sequence, 1);
+
+          rig.container.read(uiModeProvider.notifier).state = UiMode.user;
+          async.flushMicrotasks();
+
+          expect(rig.state.frame, isNull);
+          expect(rig.frames.hasListener, isFalse);
+          expect(rig.reports.hasListener, isFalse);
+        });
+      },
+    );
   });
 }

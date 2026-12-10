@@ -59,20 +59,31 @@ final Provider<Stream<int>?> deviceJoinFailureStreakProvider =
       return source is DeviceSignalSource ? source.joinFailureStreak : null;
     });
 
-/// Single gate for the latest-glasses-frame preview: device environment, a debug or profile build
-/// ([debugOrProfileBuildProvider], overridable in tests) and the developer switch
-/// (`UserSettings.framePreviewEnabled`). Release is always off, whatever the switch says, so the
-/// preview code path is never built or subscribed there.
-final Provider<bool> framePreviewEnabledProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(appEnvironmentProvider) == AppEnvironment.device &&
-      ref.watch(debugOrProfileBuildProvider) &&
-      // The developer screen always shows the glasses frame, whatever the saved switch says.
-      (ref.watch(uiModeProvider) == UiMode.developer ||
-          ref.watch(
-            userSettingsControllerProvider.select((s) => s.framePreviewEnabled),
-          )),
-);
+/// Single gate for the latest-glasses-frame preview (device environment only):
+/// - debug or profile build ([debugOrProfileBuildProvider], overridable in tests): on while the
+///   developer screen is open, otherwise the developer switch (`UserSettings.framePreviewEnabled`);
+/// - release build: off, unless the user explicitly turned developer mode on
+///   (`UserSettings.developerMode`) AND the developer screen is open. The saved switch is ignored
+///   in release, so the user face never shows frames.
+/// Frames stay in memory only (never on disk or in a log); leaving the developer screen closes
+/// the gate and the last-frame controller drops them.
+final Provider<bool> framePreviewEnabledProvider = Provider<bool>((ref) {
+  if (ref.watch(appEnvironmentProvider) != AppEnvironment.device) return false;
+
+  final developerScreen = ref.watch(uiModeProvider) == UiMode.developer;
+
+  if (!ref.watch(debugOrProfileBuildProvider)) {
+    return developerScreen &&
+        ref.watch(
+          userSettingsControllerProvider.select((s) => s.developerMode),
+        );
+  }
+
+  return developerScreen ||
+      ref.watch(
+        userSettingsControllerProvider.select((s) => s.framePreviewEnabled),
+      );
+});
 
 /// Raw frames from the glasses (no acknowledgement side effects).
 final Provider<Stream<CameraFrame>> deviceFrameStreamProvider =
