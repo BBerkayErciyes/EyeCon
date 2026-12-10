@@ -117,6 +117,10 @@ class DevCameraPanel extends ConsumerWidget {
                   value: ModelProfile.accurate,
                   label: Text('Doğru'),
                 ),
+                ButtonSegment(
+                  value: ModelProfile.eyecon89,
+                  label: Text('EyeCon 89'),
+                ),
               ],
               selected: {settings.modelProfile},
               onSelectionChanged: (next) async {

@@ -62,7 +62,7 @@ class DeveloperTools extends ConsumerWidget {
             subtitle: Text(
               'Saver ve düşük pil: ${policy.modelProfiles[policy.profileForMode(OperatingMode.saver)]?.label}; '
               'Home/Full: ${policy.modelProfiles[policy.profileForMode(OperatingMode.full)]?.label}. '
-              'Asistan başlarken sabitlenir. "Doğru" yalnızca elle seçilir.',
+              'Asistan başlarken sabitlenir. "Doğru" ve "EyeCon 89" yalnızca elle seçilir.',
             ),
             value: settings.modelProfileAuto,
             onChanged: busy ? null : settingsController.setModelProfileAuto,

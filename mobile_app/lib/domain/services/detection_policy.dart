@@ -14,7 +14,7 @@ enum MediumStyle {
   generic,
 }
 
-/// Bir model profilinin (fast/balanced/accurate) model dosyası ve eşik geçersiz kılmaları.
+/// Bir model profilinin (fast/balanced/accurate/eyecon89) model dosyası ve eşik geçersiz kılmaları.
 /// `overrides` anahtarları: `modelConfidence`, `mediumConfidence`,
 /// `highConfidence`, `overlayMinConfidence`, `genericMinConfidence`, `visionOnlyMinConfidence`,
 /// `instantConfidence` (farklı model, farklı skor ölçeği demektir).
@@ -23,11 +23,32 @@ class ModelProfileConfig {
   final String modelPath;
   final Map<String, double> overrides;
 
+  /// Zipped Core ML package for iOS (`assets/models/ios/...mlpackage.zip`).
+  /// Null = the baseline iOS model. Not in the repo; if it is missing from the
+  /// bundle at runtime the baseline is used (see `VisionModelManager`).
+  final String? iosModelPath;
+
+  /// Classes this profile's model WAS trained on although the global
+  /// `untrainedClasses` lists them (the global list describes the other models).
+  /// For this profile only they are removed from `untrainedClasses` and added to
+  /// `obstacleClasses`. Data, not code: set in `detection_policy.json`.
+  final Set<String> trainedClasses;
+
+  /// Per-class "name is spoken" thresholds for this profile only; merged over
+  /// the global `classHighConfidence`.
+  final Map<String, double> classHighConfidence;
+
   const ModelProfileConfig({
     required this.label,
     required this.modelPath,
     this.overrides = const {},
+    this.iosModelPath,
+    this.trainedClasses = const {},
+    this.classHighConfidence = const {},
   });
+
+  bool get _changesClasses =>
+      trainedClasses.isNotEmpty || classHighConfidence.isNotEmpty;
 }
 
 /// Engel olarak duyurulacak tespitlerin TÜM eşikleri ve sınıf listeleri tek
@@ -115,7 +136,8 @@ class DetectionPolicy {
   final Map<ModelProfile, ModelProfileConfig> modelProfiles;
 
   /// Otomatik profil seçimi: `home`, `saver`, `full` (etkin mod) ve `lowBattery`
-  /// (düşük pil geçersiz kılması) -> profil. `accurate` buraya YAZILAMAZ (yalnızca elle).
+  /// (düşük pil geçersiz kılması) -> profil. `accurate` ve `eyecon89` buraya
+  /// YAZILAMAZ (yalnızca elle, [ModelProfile.isManualOnly]).
   final Map<String, ModelProfile> powerModeProfiles;
 
   /// Varyanta göre güven ölçeği (skor' = min(1, skor * ölçek)). Yalnızca
@@ -177,6 +199,7 @@ class DetectionPolicy {
       'variants/yolo26s_float16': 1.0,
       'variants/yolo26n_float32': 1.0,
       'variants/yolo26s_float32': 1.0,
+      'variants/yolo26n_eyecon89_w8a32_try4': 1.0,
     },
     this.modelProfiles = const {
       ModelProfile.fast: ModelProfileConfig(
@@ -190,6 +213,13 @@ class DetectionPolicy {
       ModelProfile.accurate: ModelProfileConfig(
         label: 'Doğru (yolo26s w8a32, elle)',
         modelPath: 'assets/models/variants/yolo26s_w8a32.tflite',
+      ),
+      // The class entries of this model (trainedClasses, per-class thresholds)
+      // are data in detection_policy.json only, like the other EyeCon classes.
+      ModelProfile.eyecon89: ModelProfileConfig(
+        label: 'EyeCon 89 sınıf (try4, elle)',
+        modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+        iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip',
       ),
     },
     this.powerModeProfiles = const {
@@ -206,14 +236,16 @@ class DetectionPolicy {
   static const DetectionPolicy defaults = DetectionPolicy();
 
   /// Güç moduna göre otomatik profil. Düşük pil geçersiz kılması modu ezer
-  /// (Saver ve Low-Battery: fast; Home/Full: balanced). Hiçbir zaman `accurate` dönmez.
+  /// (Saver ve Low-Battery: fast; Home/Full: balanced). Hiçbir zaman elle seçilen
+  /// bir profil (`accurate`, `eyecon89`) dönmez.
   ModelProfile profileForMode(
     OperatingMode mode, [
     ModeOverride override = ModeOverride.none,
   ]) {
     final key = override == ModeOverride.lowBattery ? 'lowBattery' : mode.name;
+    final profile = powerModeProfiles[key] ?? defaultModelProfile;
 
-    return powerModeProfiles[key] ?? defaultModelProfile;
+    return profile.isManualOnly ? ModelProfile.fallback : profile;
   }
 
   /// `assets/models/variants/` — geliştirici panelinden seçilebilen dosyalar.
@@ -228,6 +260,18 @@ class DetectionPolicy {
 
     return (modelProfiles[profile] ?? modelProfiles[defaultModelProfile]!)
         .modelPath;
+  }
+
+  /// The iOS Core ML asset of the profile whose model file is [modelPath]
+  /// (a profile path or a variant file with the same path); null = baseline.
+  String? iosModelPathFor(String modelPath) {
+    for (final config in modelProfiles.values) {
+      if (config.modelPath == modelPath && config.iosModelPath != null) {
+        return config.iosModelPath;
+      }
+    }
+
+    return null;
   }
 
   static const String modelsDirectory = 'assets/models/';
@@ -255,11 +299,14 @@ class DetectionPolicy {
     return confidenceScaleByModel[modelName] ?? defaultConfidenceScale;
   }
 
-  /// Profilin eşik geçersiz kılmaları uygulanmış politika.
+  /// Profilin eşik ve sınıf geçersiz kılmaları uygulanmış politika.
   DetectionPolicy forProfile(ModelProfile profile) {
-    final o = modelProfiles[profile]?.overrides ?? const <String, double>{};
+    final config = modelProfiles[profile];
+    final o = config?.overrides ?? const <String, double>{};
 
-    if (o.isEmpty) return this;
+    if (o.isEmpty && !(config?._changesClasses ?? false)) return this;
+
+    final trained = config?.trainedClasses ?? const <String>{};
 
     return DetectionPolicy(
       modelConfidence: o['modelConfidence'] ?? modelConfidence,
@@ -271,10 +318,13 @@ class DetectionPolicy {
       visionOnlyMinConfidence:
           o['visionOnlyMinConfidence'] ?? visionOnlyMinConfidence,
       dangerBypassMm: dangerBypassMm,
-      classHighConfidence: classHighConfidence,
-      obstacleClasses: obstacleClasses,
+      classHighConfidence: {
+        ...classHighConfidence,
+        ...?config?.classHighConfidence,
+      },
+      obstacleClasses: {...obstacleClasses, ...trained},
       ignoredClasses: ignoredClasses,
-      untrainedClasses: untrainedClasses,
+      untrainedClasses: untrainedClasses.difference(trained),
       hazardClasses: hazardClasses,
       hazardInstantConfidence: hazardInstantConfidence,
       hazardMinCenterY: hazardMinCenterY,
@@ -422,7 +472,8 @@ class DetectionPolicy {
     };
   }
 
-  /// `accurate` otomatik seçilemez: JSON'da yazılsa bile yok sayılır (varsayılan kalır).
+  /// `accurate` ve `eyecon89` otomatik seçilemez: JSON'da yazılsa bile yok sayılır
+  /// (varsayılan kalır).
   static Map<String, ModelProfile> _powerModes(
     Object? raw,
     Map<String, ModelProfile> fallback,
@@ -438,7 +489,7 @@ class DetectionPolicy {
 
       final profile = ModelProfile.values.where((p) => p.name == value);
 
-      if (profile.isEmpty || profile.single == ModelProfile.accurate) continue;
+      if (profile.isEmpty || profile.single.isManualOnly) continue;
 
       result[key] = profile.single;
     }
@@ -460,6 +511,11 @@ class DetectionPolicy {
       if (entry is! Map) continue;
 
       final overrides = entry['overrides'];
+      final trained = entry['trainedClasses'];
+      final perClass = entry['classHighConfidence'];
+      final iosPath = entry.containsKey('iosModelPath')
+          ? entry['iosModelPath']
+          : fallback[profile]?.iosModelPath;
 
       result[profile] = ModelProfileConfig(
         label: '${entry['label'] ?? fallback[profile]?.label ?? profile.name}',
@@ -469,6 +525,16 @@ class DetectionPolicy {
             ? {
                 for (final e in overrides.entries)
                   '${e.key}': (e.value as num).toDouble(),
+              }
+            : const {},
+        iosModelPath: iosPath is String && iosPath.isNotEmpty ? iosPath : null,
+        trainedClasses: trained is List
+            ? trained.map((e) => '$e').toSet()
+            : const {},
+        classHighConfidence: perClass is Map
+            ? {
+                for (final e in perClass.entries)
+                  if (e.value is num) '${e.key}': (e.value as num).toDouble(),
               }
             : const {},
       );

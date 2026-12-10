@@ -44,10 +44,11 @@ const Map<String, double> typicalObjectWidthsM = {
   'stairs_down': 1.2,
   'curb': 1.0,
   'pole': 0.15,
-  // UNTRAINED (84-88): dropped by policy.untrainedClasses, never used.
+  // UNTRAINED (84-86): dropped by policy.untrainedClasses, never used.
   'sign': 0.6,
   'pothole': 0.5,
   'open_manhole': 0.6,
+  // PLACEHOLDER (87-88): used only with the eyecon89 profile (try4).
   'barrier_bollard': 0.3,
   'trash_bin': 0.5,
 };
