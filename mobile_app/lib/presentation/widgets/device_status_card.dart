@@ -137,6 +137,30 @@ bool isDeviceBatteryLow(DeviceStatusState status) =>
   );
 }
 
+/// Visible thermal banner text, or `null` while nothing is limited (normal or unknown,
+/// e.g. old firmware without the STATUS extension). [protection] marks HOT/CRITICAL:
+/// the camera is off but the glasses are still connected. Pure; tested.
+({String text, bool protection})? describeThermalNotice(ThermalLevel? level) =>
+    switch (level) {
+      ThermalLevel.warming => (
+        text: tr(
+          'Gözlük ısındı: görüntü hızı düşürüldü (en çok 5 fps).',
+          'Glasses warm: video rate lowered (at most 5 fps).',
+        ),
+        protection: false,
+      ),
+      ThermalLevel.hot || ThermalLevel.critical => (
+        text: tr(
+          'Koruma modu: gözlük aşırı ısındı, kamera kapalı. Gözlük bağlı; '
+              'soğuyunca otomatik devam eder.',
+          'Protection mode: glasses too hot, camera off. Still connected; '
+              'resumes by itself when cool.',
+        ),
+        protection: true,
+      ),
+      _ => null,
+    };
+
 /// Camera stream line (developer screen). STREAM_STATE carries only on/off, so
 /// the reason is derived from the thermal level and the mode; when neither
 /// explains a stopped stream it says that no reason was reported. Pure; tested.
@@ -150,11 +174,15 @@ String describeGlassesStream(
     return 'Akış: bilinmiyor';
   }
 
-  if (stream.active) return 'Akış: çalışıyor';
+  if (stream.active) {
+    return status.thermalLevel == ThermalLevel.warming
+        ? 'Akış: çalışıyor (ısınma: en çok 5 fps)'
+        : 'Akış: çalışıyor';
+  }
 
   return switch (status.thermalLevel) {
-    ThermalLevel.critical => 'Akış: kapalı (kamera kapalı, kritik sıcaklık)',
-    ThermalLevel.hot => 'Akış: duraklatıldı (gözlük sıcak)',
+    ThermalLevel.critical ||
+    ThermalLevel.hot => 'Akış: kapalı (koruma modu, kamera kapalı)',
     _ when mode != OperatingMode.full => 'Akış: kapalı (Tam mod değil)',
     _ => 'Akış: durdu (neden bildirilmedi)',
   };

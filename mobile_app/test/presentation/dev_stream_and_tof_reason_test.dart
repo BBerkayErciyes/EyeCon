@@ -58,12 +58,16 @@ void main() {
   test('stream line says what is known, nothing more', () {
     expect(_line(_state(active: true)), 'Akış: çalışıyor');
     expect(
+      _line(_state(active: true, level: ThermalLevel.warming)),
+      'Akış: çalışıyor (ısınma: en çok 5 fps)',
+    );
+    expect(
       _line(_state(active: false, level: ThermalLevel.hot)),
-      'Akış: duraklatıldı (gözlük sıcak)',
+      'Akış: kapalı (koruma modu, kamera kapalı)',
     );
     expect(
       _line(_state(active: false, level: ThermalLevel.critical)),
-      'Akış: kapalı (kamera kapalı, kritik sıcaklık)',
+      'Akış: kapalı (koruma modu, kamera kapalı)',
     );
     expect(
       _line(

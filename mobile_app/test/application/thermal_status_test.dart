@@ -10,6 +10,7 @@ import 'package:mobile_app/application/status/device_status_controller.dart';
 import 'package:mobile_app/data/device/device_protocol_v2.dart';
 import 'package:mobile_app/domain/entities/device_events.dart';
 import 'package:mobile_app/domain/entities/thermal_level.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/ports/mode_ports.dart';
 import 'package:mobile_app/domain/services/thermal_announcement_policy.dart';
 import 'package:mobile_app/presentation/widgets/device_status_card.dart';
@@ -94,74 +95,152 @@ void main() {
 
   group('ThermalAnnouncementPolicy', () {
     late ThermalAnnouncementPolicy policy;
+    var now = DateTime(2026, 12, 11, 12);
 
-    setUp(() => policy = ThermalAnnouncementPolicy());
+    setUp(() {
+      policy = ThermalAnnouncementPolicy();
+      now = DateTime(2026, 12, 11, 12);
+    });
+
+    ThermalNotice? at(ThermalLevel? level, {int afterSeconds = 0}) {
+      now = now.add(Duration(seconds: afterSeconds));
+
+      return policy.noticeFor(level, now: now);
+    }
 
     test(
-      'speaks once on each rise to hot/critical and never repeats a level',
+      'one notice per entry: warming, then protection, nothing repeated',
       () {
-        expect(policy.update(ThermalLevel.normal), isNull);
-        expect(policy.update(ThermalLevel.warming), isNull);
-        expect(policy.update(ThermalLevel.warming), isNull);
+        expect(at(ThermalLevel.normal), isNull);
         expect(
-          policy.update(ThermalLevel.hot),
-          'Gözlük çok ısındı, sürekli görüntü akışı durduruldu.',
+          at(ThermalLevel.warming, afterSeconds: 5),
+          ThermalNotice.warming,
         );
-        expect(policy.update(ThermalLevel.hot), isNull);
+        expect(at(ThermalLevel.warming, afterSeconds: 5), isNull);
+        expect(at(ThermalLevel.hot, afterSeconds: 5), ThermalNotice.protection);
+        expect(at(ThermalLevel.hot, afterSeconds: 5), isNull);
         expect(
-          policy.update(ThermalLevel.critical),
-          'Gözlük çok ısındı, kamera kapatıldı.',
+          at(ThermalLevel.critical, afterSeconds: 5),
+          isNull,
+          reason: 'hot and critical are both protection mode',
         );
-        expect(policy.update(ThermalLevel.critical), isNull);
+        expect(at(ThermalLevel.critical, afterSeconds: 5), isNull);
+        expect(at(ThermalLevel.hot, afterSeconds: 40), isNull);
       },
     );
 
-    test('falling levels are silent; a new rise speaks again', () {
-      policy
-        ..update(ThermalLevel.critical)
-        ..update(ThermalLevel.hot);
+    test('leaving protection says the camera is back; then cooled', () {
+      at(ThermalLevel.critical);
 
-      expect(policy.update(ThermalLevel.hot), isNull);
-      expect(policy.update(ThermalLevel.warming), isNull);
-      expect(policy.update(ThermalLevel.normal), isNull);
-      expect(policy.update(ThermalLevel.hot), isNotNull);
+      expect(at(ThermalLevel.hot, afterSeconds: 31), isNull);
+      expect(
+        at(ThermalLevel.warming, afterSeconds: 31),
+        ThermalNotice.cameraBack,
+      );
+      expect(at(ThermalLevel.normal, afterSeconds: 31), ThermalNotice.cooled);
     });
 
-    // Decision 2026-12-08: the firmware keeps fps and quality at warming
-    // (kWarmingThrottles = false), so "akış yavaşlatıldı" would be false.
-    test('warming is silent on every path, even as the first STATUS', () {
-      expect(policy.update(ThermalLevel.warming), isNull);
-      expect(policy.update(ThermalLevel.normal), isNull);
-      expect(policy.update(ThermalLevel.warming), isNull);
-      expect(ThermalAnnouncementPolicy().update(ThermalLevel.warming), isNull);
+    test('a first STATUS already in protection is spoken; normal is not', () {
+      expect(at(ThermalLevel.hot), ThermalNotice.protection);
+      expect(
+        ThermalAnnouncementPolicy().noticeFor(ThermalLevel.normal, now: now),
+        isNull,
+      );
     });
 
-    test('a rise from warming to hot is still spoken', () {
-      policy.update(ThermalLevel.warming);
-
-      expect(policy.update(ThermalLevel.hot), isNotNull);
+    test('cooldown: a flickering warming level is spoken once per 60 s', () {
+      expect(at(ThermalLevel.warming), ThermalNotice.warming);
+      expect(at(ThermalLevel.normal, afterSeconds: 31), ThermalNotice.cooled);
+      expect(at(ThermalLevel.warming, afterSeconds: 10), isNull);
+      expect(at(ThermalLevel.normal, afterSeconds: 31), isNull);
+      expect(
+        at(ThermalLevel.warming, afterSeconds: 31),
+        ThermalNotice.warming,
+        reason: 'more than 60 s after the first warming notice',
+      );
     });
 
-    test('a first STATUS that is already hot is spoken', () {
-      expect(policy.update(ThermalLevel.hot), isNotNull);
+    test('protection mode is never held back by the cooldown', () {
+      expect(at(ThermalLevel.hot), ThermalNotice.protection);
+      expect(
+        at(ThermalLevel.warming, afterSeconds: 31),
+        ThermalNotice.cameraBack,
+      );
+      expect(at(ThermalLevel.hot, afterSeconds: 1), ThermalNotice.protection);
     });
 
     test('no extension (null level) changes nothing', () {
-      policy.update(ThermalLevel.warming);
+      at(ThermalLevel.warming);
 
-      expect(policy.update(null), isNull);
-      expect(policy.update(ThermalLevel.warming), isNull);
+      expect(at(null, afterSeconds: 100), isNull);
+      expect(
+        at(ThermalLevel.warming, afterSeconds: 100),
+        isNull,
+        reason: 'null did not reset the level',
+      );
+      expect(ThermalAnnouncementPolicy().noticeFor(null, now: now), isNull);
     });
 
-    test('no wording promises safety', () {
+    test('Turkish sentences, short, never promising safety', () {
+      expect(
+        ThermalAnnouncementPolicy.textFor(ThermalNotice.warming),
+        'Gözlük ısındı, görüntü hızı düşürüldü.',
+      );
+      expect(
+        ThermalAnnouncementPolicy.textFor(ThermalNotice.protection),
+        'Gözlük aşırı ısındı. Koruma modu: kamera kapatıldı. '
+        'Soğuyunca otomatik devam eder.',
+      );
+      expect(
+        ThermalAnnouncementPolicy.textFor(ThermalNotice.cameraBack),
+        'Gözlük soğudu, kamera tekrar açıldı.',
+      );
+
       final words = [
-        for (final level in ThermalLevel.values)
-          ThermalAnnouncementPolicy().update(level) ?? '',
+        for (final n in ThermalNotice.values)
+          ThermalAnnouncementPolicy.textFor(n),
       ].join(' ').toLowerCase();
 
       expect(words, isNot(contains('güvenli')));
-      expect(words, isNot(contains('yavaşlatıldı')));
     });
+
+    test('English variants follow the app language', () {
+      L10n.current = AppLanguage.en;
+      addTearDown(() => L10n.current = AppLanguage.tr);
+
+      expect(
+        ThermalAnnouncementPolicy.textFor(ThermalNotice.protection),
+        startsWith('The glasses are too hot.'),
+      );
+    });
+  });
+
+  group('describeThermalNotice (banner)', () {
+    test('no banner while normal or unknown (old firmware)', () {
+      expect(describeThermalNotice(null), isNull);
+      expect(describeThermalNotice(ThermalLevel.normal), isNull);
+    });
+
+    test('warming: visible, not protection', () {
+      final notice = describeThermalNotice(ThermalLevel.warming)!;
+
+      expect(notice.protection, isFalse);
+      expect(notice.text, contains('5 fps'));
+    });
+
+    test(
+      'hot and critical: protection, and it says the glasses are connected',
+      () {
+        for (final level in [ThermalLevel.hot, ThermalLevel.critical]) {
+          final notice = describeThermalNotice(level)!;
+
+          expect(notice.protection, isTrue);
+          expect(notice.text, startsWith('Koruma modu'));
+          expect(notice.text, contains('Gözlük bağlı'));
+          expect(notice.text.toLowerCase(), isNot(contains('koptu')));
+        }
+      },
+    );
   });
 
   group('describeGlassesThermal', () {
@@ -261,28 +340,42 @@ void main() {
       expect(state().thermalLevel, isNull);
     });
 
-    test('each rise is spoken once; repeats and falls are silent', () async {
-      bool thermalSpoken(String s) =>
-          s.contains('Gözlük') && s.contains('ısın');
-      int count() => tts.spoken.where(thermalSpoken).length;
+    test(
+      'one sentence per entry, recovery spoken, STATUS repeats silent',
+      () async {
+        bool thermalSpoken(String s) =>
+            s.contains('Gözlük') &&
+            (s.contains('ısındı') || s.contains('soğudu'));
+        List<String> spoken() => tts.spoken.where(thermalSpoken).toList();
 
-      await push(temp: 55, level: ThermalLevel.normal);
-      expect(count(), 0);
+        await push(temp: 55, level: ThermalLevel.normal);
+        expect(spoken(), isEmpty);
 
-      await push(temp: 62, level: ThermalLevel.warming);
-      await push(temp: 63, level: ThermalLevel.warming);
-      expect(count(), 0, reason: 'warming is silent (stream not slowed)');
+        await push(temp: 71, level: ThermalLevel.warming);
+        await push(temp: 72, level: ThermalLevel.warming);
+        await push(temp: 72, level: ThermalLevel.warming);
+        expect(spoken(), ['Gözlük ısındı, görüntü hızı düşürüldü.']);
 
-      await push(temp: 67, level: ThermalLevel.hot);
-      await push(temp: 68, level: ThermalLevel.hot);
-      expect(count(), 1);
+        await push(temp: 76, level: ThermalLevel.hot);
+        await push(temp: 81, level: ThermalLevel.critical);
+        await push(temp: 81, level: ThermalLevel.critical);
+        expect(spoken(), hasLength(2));
+        expect(spoken().last, startsWith('Gözlük aşırı ısındı. Koruma modu'));
 
-      await push(temp: 72, level: ThermalLevel.critical);
-      await push(temp: 73, level: ThermalLevel.critical);
-      expect(count(), 2);
+        await push(temp: 70, level: ThermalLevel.hot);
+        await push(temp: 70, level: ThermalLevel.warming);
+        expect(spoken().last, 'Gözlük soğudu, kamera tekrar açıldı.');
+        expect(spoken(), hasLength(3));
+      },
+    );
 
-      await push(temp: 60, level: ThermalLevel.hot);
-      expect(count(), 2, reason: 'falling is silent');
+    test('old firmware without the extension: nothing is spoken', () async {
+      for (var i = 0; i < 5; i++) {
+        await push();
+      }
+
+      expect(tts.spoken.where((s) => s.contains('Gözlük')), isEmpty);
+      expect(state().thermalLevel, isNull);
     });
   });
 }

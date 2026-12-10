@@ -19,7 +19,6 @@ import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/failure.dart';
 import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
-import '../../domain/entities/thermal_level.dart';
 import '../../domain/localization/app_language.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
@@ -599,9 +598,7 @@ class _HomeStatusCard extends ConsumerWidget {
   final device = ref.watch(deviceStatusControllerProvider);
   final mode = ref.watch(deviceModeStateProvider).valueOrNull;
   final low = isDeviceBatteryLow(device);
-  final hot =
-      device.thermalLevel == ThermalLevel.hot ||
-      device.thermalLevel == ThermalLevel.critical;
+  final thermal = describeThermalNotice(device.thermalLevel);
   final percent = device.batteryPercent;
   final note = device.charging
       ? tr(', şarj oluyor', ', charging')
@@ -618,10 +615,15 @@ class _HomeStatusCard extends ConsumerWidget {
       if (mode != null) _modeLine(mode),
       if (device.signal == SignalQuality.weak)
         tr('Sinyal zayıf', 'Signal weak'),
-      if (hot) describeGlassesThermal(device, showValue: false).text,
+      // Warming / protection mode: the glasses stay connected, only the camera is limited.
+      if (thermal != null) thermal.text,
       tr('Engel uyarısı açık', 'Obstacle warnings on'),
     ],
-    low || hot ? EyeConTone.warning : EyeConTone.ok,
+    thermal?.protection ?? false
+        ? EyeConTone.error
+        : low || thermal != null
+        ? EyeConTone.warning
+        : EyeConTone.ok,
   );
 }
 

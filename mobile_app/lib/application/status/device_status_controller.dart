@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/providers/device_providers.dart';
+import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/mode_providers.dart';
 import '../../app/providers/persistence_providers.dart';
 import '../../app/providers/speech_providers.dart';
@@ -111,7 +112,7 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
   BatteryFlag _overrideFlag = BatteryFlag.normal;
   bool _flagsSeen = false;
 
-  /// Speaks once per RISE of the glasses' thermal level (never repeats a level).
+  /// Speaks once per ENTRY into warming / protection mode, and when the glasses cool down.
   final ThermalAnnouncementPolicy _thermalPolicy = ThermalAnnouncementPolicy();
 
   StreamSubscription<DeviceStatus>? _statusSubscription;
@@ -236,8 +237,13 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
     }
   }
 
+  /// One sentence per thermal state entry. `high`, below SOS (`critical`), and
+  /// interruptible: an SOS sentence cuts it and is never queued behind it.
   void _announceThermal(ThermalLevel? level) {
-    final text = _thermalPolicy.update(level);
+    final text = _thermalPolicy.update(
+      level,
+      now: ref.read(diagnosticsClockProvider)(),
+    );
 
     if (text == null) return;
 
@@ -248,6 +254,7 @@ class DeviceStatusController extends Notifier<DeviceStatusState> {
             key: AnnouncementKeyFactory.shared.next('thermal'),
             text: text,
             priority: AnnouncementPriority.high,
+            interruptible: true,
           ),
         );
   }
