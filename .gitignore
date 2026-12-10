@@ -86,6 +86,9 @@ mobile_app/assets/models/variants/*
 !mobile_app/assets/models/variants/yolo26n_int8.tflite
 !mobile_app/assets/models/variants/yolo26n_w8a32.tflite
 !mobile_app/assets/models/variants/yolo26s_w8a32.tflite
+!mobile_app/assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite
+# iOS Core ML zips are built locally (docs/ios_build.md), never committed.
+mobile_app/assets/models/ios/
 
 # v2 SoftAP bench: AP password stays local (placeholder is tracked in bench_secrets.example.h)
 embedded_esp32/v2_softap_bench/src/bench_secrets.h
