@@ -72,12 +72,9 @@ class WsFrameSource implements FrameSourcePort {
     return id;
   }
 
-  /// STREAM_CONTROL (Full mod): işlem yetişmiyorsa ya da uygulama arka plana
-  /// geçince akışı kısmak için. Gönderildiyse true.
-  ///
-  /// Şimdilik çağıran yok, bilinçli (karar D10, docs/device_protocol_v2.md
-  /// §7.8): Android'de ön plan servisi ve wake lock olduğundan arka plan
-  /// kısması gerekmiyor; iOS ve işleme yetişememe ikinci dönemde ele alınacak.
+  /// STREAM_CONTROL (Full mod). Gönderildiyse true. Çağıran: `StreamRateController`
+  /// (bağlanınca ve kullanıcı akış hızını değiştirince; karar D10b,
+  /// docs/device_protocol_v2.md §7.8) ve geliştirici ekranındaki elle gönderme.
   bool setStream({
     required bool paused,
     required int fpsMax,
@@ -135,7 +132,11 @@ class WsStreamState implements StreamStatePort {
 
   @override
   Stream<DeviceStreamState> get streamStates => _link.streamStates.map(
-    (s) => DeviceStreamState(active: s.active, fpsMax: s.fpsMax),
+    (s) => DeviceStreamState(
+      active: s.active,
+      fpsMax: s.fpsMax,
+      jpegQuality: s.jpegQuality,
+    ),
   );
 }
 

@@ -14,6 +14,7 @@ import '../../../domain/entities/camera_frame.dart';
 import '../../../domain/entities/detection.dart';
 import '../../../domain/entities/model_profile.dart';
 import '../detection_overlay.dart';
+import 'dev_stream_rate_panel.dart';
 
 String fmt1(double? v) => v == null ? 'veri yok' : v.toStringAsFixed(1);
 
@@ -113,6 +114,7 @@ class DevCameraPanel extends ConsumerWidget {
                   : 'fps telefonda ölçülür (gelen FRAME ve rapor sayısı); çıkarım süresi asistanın son raporundandır.',
               style: theme.textTheme.bodySmall,
             ),
+            const DevStreamRatePanel(),
             const Divider(height: 24),
             Text('Model profili', style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),

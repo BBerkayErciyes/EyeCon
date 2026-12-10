@@ -49,8 +49,9 @@ abstract class HapticPort {
   Future<void> send(HapticCommand command);
 }
 
-/// STREAM_CONTROL (Full-mode stream throttle). Developer-screen tool only: the app itself
-/// does not throttle the stream (decision D10, docs/device_protocol_v2.md §7.8).
+/// STREAM_CONTROL (Full-mode stream rate). The app requests its fps once per connection and
+/// on a user change (`StreamRateController`, decision D10b, docs/device_protocol_v2.md §7.8);
+/// the developer screen can also send it by hand.
 abstract class StreamControlPort {
   /// `false` when nothing was sent (not connected, or this source has no such message).
   bool setStream({
