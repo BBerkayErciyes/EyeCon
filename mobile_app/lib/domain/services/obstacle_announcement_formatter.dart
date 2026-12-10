@@ -41,10 +41,12 @@ const Map<String, String> _turkishLabels = {
   'stairs_down': 'merdiven aşağı',
   'curb': 'kaldırım kenarı',
   'pole': 'direk',
-  // UNTRAINED (84-88): never spoken (policy.untrainedClasses); names kept for later.
+  // UNTRAINED (84-86): never spoken (policy.untrainedClasses); names kept for later.
   'sign': 'tabela',
   'pothole': 'çukur',
   'open_manhole': 'açık rögar',
+  // 87-88: trained in try4; spoken only with the eyecon89 profile
+  // (modelProfiles.eyecon89.trainedClasses), dropped for every other profile.
   'barrier_bollard': 'bariyer',
   'trash_bin': 'çöp kutusu',
 };

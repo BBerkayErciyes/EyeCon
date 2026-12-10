@@ -121,7 +121,7 @@ class _GlassesPageState extends ConsumerState<GlassesPage> {
   }
 }
 
-enum _Speed { auto, fast, balanced, accurate }
+enum _Speed { auto, fast, balanced, accurate, eyecon89 }
 
 class _RecognitionSpeed extends ConsumerWidget {
   const _RecognitionSpeed();
@@ -151,6 +151,7 @@ class _RecognitionSpeed extends ConsumerWidget {
                   ModelProfile.fast => _Speed.fast,
                   ModelProfile.balanced => _Speed.balanced,
                   ModelProfile.accurate => _Speed.accurate,
+                  ModelProfile.eyecon89 => _Speed.eyecon89,
                 },
           onChanged: (speed) => switch (speed) {
             _Speed.auto => controller.setModelProfileAuto(true),
@@ -160,6 +161,9 @@ class _RecognitionSpeed extends ConsumerWidget {
             ),
             _Speed.accurate => controller.setModelProfile(
               ModelProfile.accurate,
+            ),
+            _Speed.eyecon89 => controller.setModelProfile(
+              ModelProfile.eyecon89,
             ),
           },
           choices: [
@@ -181,6 +185,20 @@ class _RecognitionSpeed extends ConsumerWidget {
               label: tr('Doğru', 'Accurate'),
               description: tr('En yavaşı.', 'The slowest.'),
             ),
+            // Trial model: picked in the developer panel only; shown here only
+            // while it is the pinned profile, so the current choice is visible.
+            if (!auto && profile == ModelProfile.eyecon89)
+              EyeConChoice(
+                value: _Speed.eyecon89,
+                label: tr(
+                  'EyeCon 89 sınıf (deneme)',
+                  'EyeCon 89 classes (trial)',
+                ),
+                description: tr(
+                  'Geliştirici panelinden seçildi.',
+                  'Picked in the developer panel.',
+                ),
+              ),
           ],
         ),
       ],

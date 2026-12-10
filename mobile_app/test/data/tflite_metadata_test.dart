@@ -71,8 +71,9 @@ List<int> _u32(int v) => [
   (v >> 24) & 0xff,
 ];
 
+/// The eyecon89 profile model (try4); tracked in git like the other profile models.
 final _eyecon89File = File(
-  'assets/models/variants/yolo26n_eyecon89_w8a32_try2.tflite',
+  'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
 );
 
 void main() {
@@ -244,7 +245,7 @@ void main() {
       });
 
       test(
-        'EyeCon 89 sınıflı varyant (yerel kopya varsa): 640, 89 sınıf, w8a32, end2end=false',
+        'EyeCon 89 sınıflı try4 (eyecon89 profili): 640, 89 sınıf, w8a32, end2end=false',
         () {
           final meta = TfliteMetadata.parse(_eyecon89File.readAsBytesSync())!;
 
@@ -254,9 +255,6 @@ void main() {
           expect(meta.quantize, 'w8a32');
           expect(meta.version, '8.4.183');
         },
-        skip: _eyecon89File.existsSync()
-            ? false
-            : 'model file is a local, gitignored copy (not in the repo)',
       );
     },
   );

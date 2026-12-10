@@ -616,4 +616,117 @@ void main() {
       expect(_only(kept, 'person'), isNotNull);
     });
   });
+
+  group('try4 classes 87-88 (barrier_bollard, trash_bin): eyecon89 only', () {
+    const try4Trained = ['barrier_bollard', 'trash_bin'];
+    const neverTrained = ['sign', 'pothole', 'open_manhole'];
+    const otherProfiles = [
+      ModelProfile.fast,
+      ModelProfile.balanced,
+      ModelProfile.accurate,
+    ];
+    final eyecon = _policy.forProfile(ModelProfile.eyecon89);
+
+    List<Detection> sideBySide(List<String> names, double confidence) => [
+      for (var i = 0; i < names.length; i++)
+        _det(names[i], confidence, left: i * 0.19, right: i * 0.19 + 0.18),
+    ];
+
+    test('the global policy and the other profiles still drop all 5', () {
+      for (final profile in otherProfiles) {
+        final policy = _policy.forProfile(profile);
+
+        expect(policy.untrainedClasses, _untrained.toSet(), reason: '$profile');
+
+        for (final name in _untrained) {
+          expect(policy.isObstacleClass(name), isFalse, reason: '$profile');
+        }
+
+        final filter = ObstacleDetectionFilter(policy);
+
+        for (var frame = 0; frame < 3; frame++) {
+          expect(filter.apply(sideBySide(_untrained, 0.99)), isEmpty);
+        }
+      }
+    });
+
+    test('eyecon89: only 87-88 leave untrainedClasses, with 0.60', () {
+      expect(eyecon.untrainedClasses, neverTrained.toSet());
+
+      for (final name in try4Trained) {
+        expect(eyecon.isUntrained(name), isFalse, reason: name);
+        expect(eyecon.isObstacleClass(name), isTrue, reason: name);
+        expect(eyecon.isHazardClass(name), isFalse, reason: name);
+        expect(eyecon.highFor(name), 0.60, reason: name);
+      }
+
+      for (final name in neverTrained) {
+        expect(eyecon.isUntrained(name), isTrue, reason: name);
+        expect(eyecon.isObstacleClass(name), isFalse, reason: name);
+      }
+
+      // Everything else is the global policy unchanged.
+      for (final name in [..._trained, 'person', 'chair']) {
+        expect(eyecon.highFor(name), _policy.highFor(name), reason: name);
+        expect(eyecon.isObstacleClass(name), isTrue, reason: name);
+      }
+
+      expect(eyecon.hazardClasses, _policy.hazardClasses);
+      expect(eyecon.ignoredClasses, _policy.ignoredClasses);
+      expect(eyecon.highConfidence, _policy.highConfidence);
+      expect(eyecon.modelConfidence, _policy.modelConfidence);
+    });
+
+    test('eyecon89 filter: named >= 0.60, hedged below; 84-86 dropped', () {
+      final filter = ObstacleDetectionFilter(eyecon);
+
+      filter.apply(sideBySide([...try4Trained, ...neverTrained], 0.65));
+
+      final named = filter.apply(
+        sideBySide([...try4Trained, ...neverTrained], 0.65),
+      );
+
+      expect(named.map((d) => d.className).toSet(), try4Trained.toSet());
+      expect(named.every((d) => d.nameMode == NameMode.named), isTrue);
+
+      final hedgedFilter = ObstacleDetectionFilter(eyecon);
+
+      hedgedFilter.apply(sideBySide(try4Trained, 0.55));
+
+      final hedged = hedgedFilter.apply(sideBySide(try4Trained, 0.55));
+
+      expect(hedged, hasLength(2));
+      expect(hedged.every((d) => d.nameMode == NameMode.hedged), isTrue);
+    });
+
+    test('eyecon89 PolicyDetector keeps 87-88 and removes 84-86', () async {
+      final inner = FakeDetector()
+        ..autoResult = [
+          ..._untrained.map((n) => _det(n, 0.99)),
+          _det('person', 0.9),
+        ];
+      final result = (await PolicyDetector(
+        inner,
+        eyecon,
+      ).detect(Uint8List.fromList([1])))!;
+
+      expect(result.detections.map((d) => d.className).toSet(), {
+        'barrier_bollard',
+        'trash_bin',
+        'person',
+      });
+    });
+
+    test('spoken like the other EyeCon classes (Turkish names)', () {
+      const formatter = ObstacleAnnouncementFormatter();
+      expect(formatter.labelForClass('barrier_bollard'), 'bariyer');
+      expect(formatter.labelForClass('trash_bin'), 'çöp kutusu');
+    });
+
+    test('a profile without trainedClasses keeps forProfile identity', () {
+      for (final profile in otherProfiles) {
+        expect(_policy.forProfile(profile), same(_policy));
+      }
+    });
+  });
 }

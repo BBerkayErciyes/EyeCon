@@ -5,12 +5,19 @@
 /// - `balanced`: yolo26n w8a32 (varsayılan; Home/Full modlarında).
 /// - `accurate`: yolo26s w8a32; YALNIZCA elle seçilir, güç moduna göre asla
 ///   otomatik seçilmez.
+/// - `eyecon89`: 89-class EyeCon model (try4, COCO + 9 custom classes); manual
+///   selection only, like `accurate`.
 enum ModelProfile {
   fast,
   balanced,
-  accurate;
+  accurate,
+  eyecon89;
 
   static const ModelProfile fallback = ModelProfile.balanced;
+
+  /// Profiles that power mode / low battery may never pick automatically.
+  bool get isManualOnly =>
+      this == ModelProfile.accurate || this == ModelProfile.eyecon89;
 
   static ModelProfile parse(String? name) => ModelProfile.values.firstWhere(
     (p) => p.name == name,

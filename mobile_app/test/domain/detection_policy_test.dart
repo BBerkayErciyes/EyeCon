@@ -124,6 +124,10 @@ void main() {
             policy.modelPathFor(ModelProfile.accurate),
             'assets/models/variants/yolo26s_w8a32.tflite',
           );
+          expect(
+            policy.modelPathFor(ModelProfile.eyecon89),
+            'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+          );
         }
       },
     );
@@ -278,7 +282,101 @@ void main() {
       expect(ModelProfile.parse('nope'), ModelProfile.balanced);
       expect(ModelProfile.parse(null), ModelProfile.balanced);
       expect(ModelProfile.parse('accurate'), ModelProfile.accurate);
+      expect(ModelProfile.parse('eyecon89'), ModelProfile.eyecon89);
+      expect(ModelProfile.parse('EyeCon89'), ModelProfile.balanced);
     });
+
+    test(
+      'eyecon89: JSON label, try4 model, iOS zip; default stays balanced',
+      () {
+        final policy = DetectionPolicy.fromJsonString(
+          File('assets/config/detection_policy.json').readAsStringSync(),
+        );
+        final config = policy.modelProfiles[ModelProfile.eyecon89]!;
+
+        expect(config.label, 'EyeCon 89 sınıf (try4, elle)');
+        expect(
+          policy.modelPathFor(ModelProfile.eyecon89),
+          'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+        );
+        expect(
+          config.iosModelPath,
+          'assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip',
+        );
+        expect(config.overrides, isEmpty);
+        expect(policy.defaultModelProfile, ModelProfile.balanced);
+        expect(
+          policy.iosModelPathFor(
+            'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+          ),
+          config.iosModelPath,
+        );
+
+        for (final profile in [
+          ModelProfile.fast,
+          ModelProfile.balanced,
+          ModelProfile.accurate,
+        ]) {
+          expect(policy.modelProfiles[profile]!.iosModelPath, isNull);
+          expect(policy.modelProfiles[profile]!.trainedClasses, isEmpty);
+          expect(policy.modelProfiles[profile]!.classHighConfidence, isEmpty);
+          expect(policy.iosModelPathFor(policy.modelPathFor(profile)), isNull);
+        }
+
+        expect(
+          policy.confidenceScaleFor(
+            'variants/yolo26n_eyecon89_w8a32_try4',
+            enabled: true,
+          ),
+          1.0,
+        );
+      },
+    );
+
+    test('elle seçilen profiller (accurate, eyecon89) isManualOnly', () {
+      expect(ModelProfile.values.where((p) => p.isManualOnly).toSet(), {
+        ModelProfile.accurate,
+        ModelProfile.eyecon89,
+      });
+    });
+
+    test(
+      'eyecon89 hiçbir güç modundan otomatik seçilmez; JSON ya da kod yazsa bile',
+      () {
+        final tampered = DetectionPolicy.fromJson({
+          'powerModeProfiles': {
+            'home': 'eyecon89',
+            'full': 'eyecon89',
+            'saver': 'eyecon89',
+            'lowBattery': 'eyecon89',
+          },
+        });
+        const direct = DetectionPolicy(
+          powerModeProfiles: {
+            'home': ModelProfile.eyecon89,
+            'full': ModelProfile.accurate,
+            'saver': ModelProfile.eyecon89,
+            'lowBattery': ModelProfile.eyecon89,
+          },
+        );
+
+        for (final policy in [...profilePolicies(), tampered, direct]) {
+          for (final mode in OperatingMode.values) {
+            for (final override in ModeOverride.values) {
+              final picked = policy.profileForMode(mode, override);
+
+              expect(picked.isManualOnly, isFalse, reason: '$mode $override');
+            }
+          }
+        }
+
+        expect(tampered.profileForMode(OperatingMode.saver), ModelProfile.fast);
+        expect(
+          tampered.profileForMode(OperatingMode.home),
+          ModelProfile.balanced,
+        );
+      },
+    );
 
     test(
       'profil geçersiz kılmaları eşikleri değiştirir, geri kalanı korur',

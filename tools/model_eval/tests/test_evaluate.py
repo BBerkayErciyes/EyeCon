@@ -260,7 +260,7 @@ class MetricsTest(unittest.TestCase):
 class PolicyTest(unittest.TestCase):
     def test_loads_the_app_policy(self):
         p = ev.Policy.load(POLICY_PATH)
-        self.assertEqual(set(p.profiles), {"fast", "balanced", "accurate"})
+        self.assertEqual(set(p.profiles), {"fast", "balanced", "accurate", "eyecon89"})
         self.assertTrue(p.profiles["balanced"][1].endswith(".tflite"))
         self.assertIn("chair", p.obstacle_classes)
         # Every class the policy names exists in the model's label list.

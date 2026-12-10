@@ -1,6 +1,6 @@
 {
   "_note": "Tek esik kaynagi. Dart (DetectionPolicy) ve ai_vision_models/scripts/*.py ayni dosyayi okur. Skorlar INT8 yolo26n olcegindedir (ayni sahnede en yuksek guven ~0.69, float ~0.88). Uc ayri esik: modelConfidence = ham adaylar (fuzyon, gorsel-yalniz yedek, titresim bunlari kullanir); overlayMinConfidence = ekranda cizilen kutular (yalniz gosterim); medium/high = anons katmanlari. Katmanlar: guven >= highConfidence -> sinif adi; mediumConfidence <= guven < high -> 'muhtemelen X' (mediumStyle=hedged) ya da genel 'engel' (mediumStyle=generic); medium altinda sinif adi yok ve tespit engel sayilmaz. Izin listesi disindaki siniflar genericMinConfidence ustunde genel 'engel' olarak bildirilir (titresim dahil), sessizce dusurulmez.",
-  "_note_eyecon89": "PLACEHOLDER: the last 4 obstacleClasses (stairs_up, stairs_down, curb, pole) and their classHighConfidence values belong to the 89-class EyeCon model (variants/yolo26n_eyecon89_w8a32_try2.tflite, variant only, no profile uses it). Only classes 80-83 were trained; the values are guesses raised because the validation metrics are probably inflated (image-level split) and wait for PR curves (docs/vision_evaluation.md). untrainedClasses (sign, pothole, open_manhole, barrier_bollard, trash_bin = indices 84-88) saw NO training data: they are dropped before everything else (no announcement, no generic engel, no haptics, no box), stricter than ignoredClasses. hazardClasses (only stairs_down; a ToF cannot see a drop): vision-only Danger needs confidence >= the class high threshold AND box centre y >= hazardMinCenterY AND seen in smoothingRequired of smoothingWindow frames (or confidence >= hazardInstantConfidence); otherwise Warning, hedged ('muhtemelen') below the high threshold. COCO-only models never output these classes, so the rules are inert for them.",
+  "_note_eyecon89": "PLACEHOLDER: the last 4 obstacleClasses (stairs_up, stairs_down, curb, pole) and their classHighConfidence values belong to the 89-class EyeCon model, now variants/yolo26n_eyecon89_w8a32_try4.tflite used by the manual-only profile eyecon89 (try2 is retired). The values are guesses raised because the validation metrics are probably inflated (image-level split) and wait for PR curves and campus tests (docs/vision_evaluation.md). untrainedClasses (sign, pothole, open_manhole, barrier_bollard, trash_bin = indices 84-88) are dropped before everything else (no announcement, no generic engel, no haptics, no box), stricter than ignoredClasses. sign, pothole and open_manhole saw NO training data in any model. barrier_bollard and trash_bin ARE trained in try4: only modelProfiles.eyecon89.trainedClasses re-enables them, for that profile only, with its own conservative classHighConfidence (0.60). hazardClasses (only stairs_down; a ToF cannot see a drop): vision-only Danger needs confidence >= the class high threshold AND box centre y >= hazardMinCenterY AND seen in smoothingRequired of smoothingWindow frames (or confidence >= hazardInstantConfidence); otherwise Warning, hedged ('muhtemelen') below the high threshold. COCO-only models never output these classes, so the rules are inert for them.",
   "modelConfidence": 0.20,
   "overlayMinConfidence": 0.40,
   "mediumConfidence": 0.40,
@@ -50,12 +50,13 @@
       "variants/yolo26n_float16": 1.0,
       "variants/yolo26s_float16": 1.0,
       "variants/yolo26n_float32": 1.0,
-      "variants/yolo26s_float32": 1.0
+      "variants/yolo26s_float32": 1.0,
+      "variants/yolo26n_eyecon89_w8a32_try4": 1.0
     }
   },
   "defaultModelProfile": "balanced",
   "modelProfiles": {
-    "_note": "fast = kalibre yolo26n INT8 (~145 ms). balanced = yolo26n w8a32 (~195 ms, varsayilan). accurate = yolo26s w8a32 (~400 ms), YALNIZCA elle secilir. Geri almak icin yalniz modelPath satirlarini degistirin.",
+    "_note": "fast = kalibre yolo26n INT8 (~145 ms). balanced = yolo26n w8a32 (~195 ms, varsayilan). accurate = yolo26s w8a32 (~400 ms), YALNIZCA elle secilir. eyecon89 = 89 sinifli EyeCon try4 (w8a32), YALNIZCA elle secilir; trainedClasses bu profilde untrainedClasses listesinden cikarilip obstacleClasses'a eklenir, classHighConfidence yalniz bu profilde gecerlidir. iosModelPath: iOS Core ML zip (repoda yok, docs/ios_build.md); pakette yoksa baseline kullanilir. Geri almak icin yalniz modelPath satirlarini degistirin.",
     "fast": {
       "label": "Hızlı (yolo26n INT8)",
       "modelPath": "assets/models/variants/yolo26n_int8.tflite",
@@ -70,10 +71,21 @@
       "label": "Doğru (yolo26s w8a32, elle)",
       "modelPath": "assets/models/variants/yolo26s_w8a32.tflite",
       "overrides": {}
+    },
+    "eyecon89": {
+      "label": "EyeCon 89 sınıf (try4, elle)",
+      "modelPath": "assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite",
+      "iosModelPath": "assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip",
+      "overrides": {},
+      "trainedClasses": ["barrier_bollard", "trash_bin"],
+      "classHighConfidence": {
+        "barrier_bollard": 0.60,
+        "trash_bin": 0.60
+      }
     }
   },
   "powerModeProfiles": {
-    "_note": "Otomatik profil (asistan baslarken sabitlenir). Dusuk pil gecersiz kilmasi modu ezer. 'accurate' buraya yazilsa bile yok sayilir: yalnizca elle secilir.",
+    "_note": "Otomatik profil (asistan baslarken sabitlenir). Dusuk pil gecersiz kilmasi modu ezer. 'accurate' ve 'eyecon89' buraya yazilsa bile yok sayilir: yalnizca elle secilir.",
     "home": "balanced",
     "full": "balanced",
     "saver": "fast",

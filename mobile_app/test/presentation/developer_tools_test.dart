@@ -193,6 +193,36 @@ void main() {
     },
   );
 
+  testWidgets('eyecon89 (try4) segmentte görünür, elle seçilir ve kaydedilir', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    await tester.tap(
+      find.widgetWithText(SwitchListTile, 'Otomatik (güç moduna göre)'),
+    );
+    await tester.pumpAndSettle();
+
+    final segment = find.text('EyeCon 89 sınıf (try4, elle)');
+
+    expect(segment, findsOneWidget);
+
+    await tester.ensureVisible(segment);
+    await tester.tap(segment);
+    await tester.pumpAndSettle();
+
+    final saved = await repo.load();
+
+    expect(saved.modelProfile, ModelProfile.eyecon89);
+    expect(saved.modelProfileAuto, isFalse);
+    expect(
+      find.textContaining(
+        'Etkin profil: eyecon89 (elle) · Profil dosyası: assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('otomatik: kayıtlı Saver modu fast profilini gösterir', (
     tester,
   ) async {
@@ -467,13 +497,16 @@ void main() {
           isTrue,
         );
         expect(
-          logs.where((l) => RegExp(r'\[COMPARE\] \d/3 ').hasMatch(l)),
-          hasLength(3),
-          reason: 'fast + balanced varsayılanı + variants/yolo26n_int8',
+          logs.where((l) => RegExp(r'\[COMPARE\] \d/4 ').hasMatch(l)),
+          hasLength(4),
+          reason:
+              'fast + balanced varsayılanı + accurate + eyecon89 (variants/yolo26n_int8 = fast)',
         );
         expect(
           logs.any(
-            (l) => l.startsWith('[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70'),
+            (l) => l.startsWith(
+              '[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70 | 0.70',
+            ),
           ),
           isTrue,
         );
@@ -516,12 +549,12 @@ void main() {
         expect(
           logs.any(
             (l) => l.startsWith(
-              '[BENCH] sıra: ters | 3 model: variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
+              '[BENCH] sıra: ters | 4 model: variants/yolo26n_eyecon89_w8a32_try4 -> variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
             ),
           ),
           isTrue,
         );
-        expect(logs.any((l) => l.contains('sıra=ters 1/3')), isTrue);
+        expect(logs.any((l) => l.contains('sıra=ters 1/4')), isTrue);
       },
     );
 
@@ -534,7 +567,7 @@ void main() {
       expect(
         logs.any(
           (l) => l.startsWith(
-            '[BENCH] sıra: ileri | 3 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32',
+            '[BENCH] sıra: ileri | 4 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32 -> variants/yolo26n_eyecon89_w8a32_try4',
           ),
         ),
         isTrue,
