@@ -138,3 +138,23 @@ Bu istatistik düzeni **donanımda doğrulanmadı**.
 - CSV ve olay günlüğü: SSID, parola, IP yazılmaz (`CsvRedactor`). Ekranda yalnız ağ adı görünür.
 - Paylaşma: `share_plus` paketi eklenmedi (yeni paket kuralı). "Dışa aktar" CSV'yi uygulamaya özel klasöre yazar ve panoya kopyalar.
 - Mock: gözlük yokken açıkça "MOCK" işaretli kaynak mevcut senaryo motorundan benzetilmiş ToF, düğme ve kare üretir.
+
+## Gözlüksüz test: telefon kamerasıyla YOLO (release dahil)
+Release derlemesinde (`--dart-define=EYECON_ENV=device`) gözlük olmadan etkin model profilini (Hızlı / Dengeli / Doğru / EyeCon 89)
+telefon kamerasıyla denemek için:
+1. Ayarlar → **Sürüm** satırına 7 kez dokun (`developerMode` açılır), sonra **Geliştirici** yüzüne geç.
+2. "Canlı kamera + YOLO" kartında kaynağı **Telefon** yap. İlk kullanımda sistem kamera iznini sorar.
+3. Profili aynı karttaki "Model profili" düğmeleriyle değiştir; yeni model kamera kapanmadan yüklenir.
+
+Davranış (`DevPhoneVisionController`, `devPhoneDetectorProvider`, `devPhoneCameraProvider`):
+- Asistanın modeliyle aynı yapılandırma (`visionConfigProvider`, `activePolicyProvider`, güven ölçeği), ama **ayrı bir örnek**;
+  asistanın dedektörü ve durumu kullanılmaz, değiştirilmez.
+- En çok 4 çıkarım/sn (`kDevPhoneMinInferenceGap` 250 ms); aynı anda tek çıkarım, araya gelen kare onaylanıp atılır (kuyruk yok).
+- Kutular, sınıf, güven % ve `verdictFor` kararı karenin altında; çıkarım ms ve tespit fps bu kaynak için de gösterilir.
+- Anons, titreşim, SOS ve ToF füzyonu **yok**. Asistan çalışırken kamera açılmaz ("önce asistanı durdurun"); asistan başlarsa
+  kamera hemen bırakılır. Asistanın telefon kamerası açıksa ikinci oturum açılmaz.
+- Kaynak değişince, geliştirici ekranından çıkınca ya da uygulama arka plana geçince kamera kapanır ve kare bırakılır.
+
+Gözlük kaynağı: release'te kare önizlemesi ve kutular yalnız `developerMode` açık **ve** geliştirici ekranı açıkken görünür
+(`framePreviewEnabledProvider`); kullanıcı yüzündeki "Son kare" kartı release'te kapalı kalır. Kareler yalnız bellekte tutulur,
+diske ya da günlüğe yazılmaz; ekrandan çıkınca bırakılır.
