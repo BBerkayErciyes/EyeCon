@@ -28,7 +28,14 @@ final benchDetectorForPathProvider =
     Provider<ObjectDetectorPort Function(String assetPath)>(
       (ref) =>
           (assetPath) => VisionModelManager(
-            config: ref.read(visionConfigProvider).withModelPath(assetPath),
+            config: ref
+                .read(visionConfigProvider)
+                .withModelPath(
+                  assetPath,
+                  iosProfileModelPath: ref
+                      .read(detectionPolicyProvider)
+                      .iosModelPathFor(assetPath),
+                ),
             log: ref.read(metricsLogProvider),
           ),
     );

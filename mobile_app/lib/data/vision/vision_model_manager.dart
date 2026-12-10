@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:ultralytics_yolo/ultralytics_yolo.dart';
 
 import '../../domain/entities/bounding_box.dart';
@@ -33,6 +34,7 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
   late final ModelFileStager _stager;
   final DateTime Function() _clock;
   final bool _isIOS;
+  final Future<bool> Function(String assetPath) _assetExists;
 
   /// When and why the last load failed; null after a success.
   DateTime? _lastFailureAt;
@@ -50,18 +52,47 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     void Function(String line)? log,
     DateTime Function()? clock,
     bool? isIOS,
+    Future<bool> Function(String assetPath)? assetExists,
   }) : _log = log,
        _clock = clock ?? DateTime.now,
-       _isIOS = isIOS ?? Platform.isIOS {
+       _isIOS = isIOS ?? Platform.isIOS,
+       _assetExists = assetExists ?? _bundledAsset {
     _stager = stager ?? ModelFileStager.platform();
   }
 
-  /// iOS has no `.tflite`: anything that is not already a zipped Core ML
-  /// package maps to the baseline [VisionConfig.iosModelPath] asset.
-  static String iosPluginPathFor(String configuredPath) =>
-      configuredPath.endsWith(VisionConfig.iosModelSuffix)
-      ? configuredPath
-      : VisionConfig.iosModelPath;
+  /// iOS has no `.tflite`: a path that is already a zipped Core ML package is
+  /// used as is; otherwise the profile's own package ([profileIosPath]) when it
+  /// is bundled ([profileBundled]); anything else maps to the baseline
+  /// [VisionConfig.iosModelPath] asset.
+  static String iosPluginPathFor(
+    String configuredPath, {
+    String? profileIosPath,
+    bool profileBundled = true,
+  }) {
+    if (configuredPath.endsWith(VisionConfig.iosModelSuffix)) {
+      return configuredPath;
+    }
+
+    if (profileIosPath != null &&
+        profileBundled &&
+        profileIosPath.endsWith(VisionConfig.iosModelSuffix)) {
+      return profileIosPath;
+    }
+
+    return VisionConfig.iosModelPath;
+  }
+
+  /// Whether [assetPath] is in the app bundle (the iOS zips are local, not in
+  /// the repo). Any error counts as "missing".
+  static Future<bool> _bundledAsset(String assetPath) async {
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+
+      return manifest.listAssets().contains(assetPath);
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   LoadedModel? get loadedModel => _loadedModel;
@@ -112,7 +143,26 @@ class VisionModelManager implements ObjectDetectorPort, LoadedModelSource {
     if (_isIOS) {
       // iOS: the plugin loads the Core ML package straight from the Flutter
       // asset (a zipped .mlpackage); no asset-to-file copy is made here.
-      pluginPath = iosPluginPathFor(pluginPath);
+      final profileIos = config.iosProfileModelPath;
+      var bundled = true;
+
+      if (profileIos != null &&
+          !pluginPath.endsWith(VisionConfig.iosModelSuffix)) {
+        bundled = await _assetExists(profileIos);
+
+        if (!bundled) {
+          _log?.call(
+            '[MODEL] iOS: profil modeli pakette yok (${_fileName(profileIos)}), '
+            'baseline kullanılıyor: ${_fileName(VisionConfig.iosModelPath)}',
+          );
+        }
+      }
+
+      pluginPath = iosPluginPathFor(
+        pluginPath,
+        profileIosPath: profileIos,
+        profileBundled: bundled,
+      );
     } else if (pluginPath.startsWith('assets/')) {
       _loadedModel = await _stager.stage(pluginPath);
       pluginPath = _loadedModel!.filePath;
