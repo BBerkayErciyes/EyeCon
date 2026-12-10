@@ -10,8 +10,13 @@ class VisionConfig {
   static const String iosModelPath = 'assets/models/ios/yolo26n.mlpackage.zip';
   static const String iosModelSuffix = '.mlpackage.zip';
 
-  /// Android modeli. iOS'ta `VisionModelManager` bunun yerine [iosModelPath] kullanır.
+  /// Android modeli. iOS'ta `VisionModelManager` bunun yerine
+  /// [iosProfileModelPath] (varsa ve pakette bulunursa) ya da [iosModelPath] kullanır.
   final String modelPath;
+
+  /// The profile's own iOS Core ML zip (e.g. the eyecon89 model); null = the
+  /// baseline [iosModelPath]. Falls back to the baseline if not bundled.
+  final String? iosProfileModelPath;
 
   /// Redmi Note 9 ölçümünde CPU, GPU'dan hızlıydı (kare başına kopyalama maliyeti).
   final bool useGpu;
@@ -30,25 +35,31 @@ class VisionConfig {
     String? variantFile,
   }) {
     final effective = policy.forProfile(profile);
+    final modelPath = policy.modelPathFor(profile, variantFile: variantFile);
 
     return VisionConfig(
-      modelPath: policy.modelPathFor(profile, variantFile: variantFile),
+      modelPath: modelPath,
+      iosProfileModelPath: policy.iosModelPathFor(modelPath),
       confidenceThreshold: effective.modelConfidence,
     );
   }
 
   /// Aynı ayarlarla başka bir model dosyası (karşılaştırma/benchmark dizisi için).
-  VisionConfig withModelPath(String path) => VisionConfig(
-    modelPath: path,
-    useGpu: useGpu,
-    confidenceThreshold: confidenceThreshold,
-    iouThreshold: iouThreshold,
-    maxDetections: maxDetections,
-    warmupRuns: warmupRuns,
-  );
+  /// [iosProfileModelPath] belongs to [path] (null = iOS baseline).
+  VisionConfig withModelPath(String path, {String? iosProfileModelPath}) =>
+      VisionConfig(
+        modelPath: path,
+        iosProfileModelPath: iosProfileModelPath,
+        useGpu: useGpu,
+        confidenceThreshold: confidenceThreshold,
+        iouThreshold: iouThreshold,
+        maxDetections: maxDetections,
+        warmupRuns: warmupRuns,
+      );
 
   const VisionConfig({
     this.modelPath = 'assets/models/variants/yolo26n_w8a32.tflite',
+    this.iosProfileModelPath,
     this.useGpu = false,
     this.confidenceThreshold = 0.20,
     this.iouThreshold = 0.45,
