@@ -160,8 +160,40 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 | `fast` | `variants/yolo26n_int8.tflite` (INT8, 300+ image calibration) | ~145 ms | automatically in **Saver** and under the **low-battery** override |
 | `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
 | `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
+| `eyecon89` | `variants/yolo26n_eyecon89_w8a32_try4.tflite` (89 classes, w8a32) | not measured on phone | **manual only** (trial): never chosen automatically, see "EyeCon 89-class `try4`" below |
 
-**EyeCon 89-class variant `yolo26n_eyecon89_w8a32_try2` (not in the repo): status REJECTED for demo.** The model file is **not tracked** (a local,
+**EyeCon 89-class `try4` (profile `eyecon89`, manual only).**
+
+Same export as the baseline `yolo26n_w8a32` (Ultralytics 8.4.183, w8a32, imgsz 640, `end2end=false`), 2.9 MB, tracked in git like the
+other profile models. Classes: 0-79 COCO, 80 `stairs_up`, 81 `stairs_down`, 82 `curb`, 83 `pole`, 84 `sign`, 85 `pothole`,
+86 `open_manhole`, 87 `barrier_bollard`, 88 `trash_bin`. The default stays `balanced`; `eyecon89` is picked only in the developer panel.
+
+**COCO gate: passed.** COCO mean mAP50 0.559 (baseline) -> 0.530 (`try4`).
+
+New classes, validation mAP50 (reported by the teammate):
+
+| Index | Class | Spoken | mAP50 | `high` (eyecon89) |
+|---|---|---|---|---|
+| 80 | `stairs_up` | merdiven yukarı | 0.936 | 0.60 |
+| 81 | `stairs_down` | merdiven aşağı | 0.895 | 0.60 (hazard) |
+| 82 | `curb` | kaldırım kenarı | 0.769 | 0.60 |
+| 83 | `pole` | direk | 0.752 | 0.55 |
+| 87 | `barrier_bollard` | bariyer | 0.852 | 0.60 |
+| 88 | `trash_bin` | çöp kutusu | 0.853 | 0.60 |
+
+**Per-profile classes.** The global `untrainedClasses` still lists all five classes 84-88 (the other profiles' models never output them).
+`modelProfiles.eyecon89.trainedClasses` (`barrier_bollard`, `trash_bin`) takes them out of `untrainedClasses` and into `obstacleClasses`
+**for this profile only**, with its own `classHighConfidence` (0.60, conservative until campus tests). `sign`, `pothole` and `open_manhole`
+had no training data and stay dropped for every profile (`test/domain/hazard_classes_test.dart`).
+
+**Caveats.**
+- The validation split is image-level, so the numbers above are probably optimistic; thresholds stay conservative until campus testing.
+- `sign`, `pothole`, `open_manhole` are untrained.
+- **Licences:** all 20 training sources are Roboflow datasets whose original licences were not verified; most say CC BY 4.0, Ming Chuan
+  has no licence name, the lowbollard licence page could not be read. **Attribution and licence review is needed before any release.**
+- Not measured on a phone yet (latency, `[DETECT]` lines); not tried on iOS (the Core ML zip is local, see `docs/ios_build.md`).
+
+**EyeCon 89-class variant `yolo26n_eyecon89_w8a32_try2` (not in the repo): status REJECTED for demo; superseded by `try4` above.** The model file is **not tracked** (a local,
 gitignored copy only); this branch carries the infrastructure for a custom-class model, no model. Do not use `try2` as a default or a demo model.
 
 COCO regression of `try2` against the baseline `yolo26n_w8a32` (reported by the teammate, mAP50 per class):
@@ -182,7 +214,8 @@ COCO regression of `try2` against the baseline `yolo26n_w8a32` (reported by the 
 
 **How a new model is added (data, not code).** Drop the file into `assets/models/variants/` (it is a variant, no profile points at it), then edit only
 `assets/config/detection_policy.json`: `obstacleClasses` and `classHighConfidence` (trained classes), `untrainedClasses` (classes the model has names for
-but never trained: dropped before everything else), `hazardClasses` (vision-only drops). The compiled Dart defaults are COCO-only and need no change
+but never trained: dropped before everything else), `hazardClasses` (vision-only drops). Classes trained only in one profile's model go into that
+profile's `trainedClasses` and `classHighConfidence` (see `eyecon89`). The compiled Dart defaults are COCO-only and need no change
 (`test/domain/hazard_classes_test.dart` runs every rule on the JSON as the app loads it). A new class still needs its Turkish name in
 `obstacle_announcement_formatter.dart` and in `tools/model_eval/coco_classes.py`.
 
@@ -233,14 +266,15 @@ marked PLACEHOLDER until PR curves exist.
 `ai_vision_models/weights/yolo26n_int8.tflite` (used by `compare_models.py` as `n_int8`).
 
 **Automatic choice** (`powerModeProfiles` in the JSON, `DetectionPolicy.profileForMode`): `lowBattery` (battery override) wins over the mode;
-otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` (the value is ignored and tested). The panel switch
+otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` or `eyecon89` (`ModelProfile.isManualOnly`;
+the value is ignored and tested). The panel switch
 **Otomatik (güç moduna göre)** (stored in the settings DB, schema v4 `model_profile_auto`, default on) turns this off; then the three
 segments become active and the pinned profile (any of the three) is used. The resolved profile is **latched when the assistant starts**
 (mode taken from the stored last user mode and the current override) and released on stop: a mode change or low battery *while running* does not swap
 the model under the live pipeline; it applies on the next Start. `[DETECT] model:` prints `profil <name> [otomatik: mod=<mode>|elle]`.
 
 Each profile may override thresholds (`overrides`), because a different model has a different score scale (none do today). To revert the
-whole decision, change the three `modelPath` lines (and `defaultModelProfile` / `powerModeProfiles`) in the JSON; the three profile files are
+whole decision, change the `modelPath` lines (and `defaultModelProfile` / `powerModeProfiles`) in the JSON; the four profile files are
 the only variant files tracked by git (`.gitignore` exceptions), the rest of `variants/` stays local.
 
 **Variant selector** (same panel, "Model dosyası (varyant)"): lists the `.tflite` files that are *actually bundled* in

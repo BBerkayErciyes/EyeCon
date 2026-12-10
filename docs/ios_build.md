@@ -69,7 +69,23 @@ ditto -c -k --keepParent yolo26n.mlpackage yolo26n.mlpackage.zip
 3. Zip'i commit'leme (model dosyaları repoya eklenmez).
 
 iOS'ta `VisionModelManager` asset'i dosyaya kopyalamaz; zip'in asset yolunu doğrudan `ultralytics_yolo` eklentisine verir.
-Yapılandırma `.tflite` yolu gösterse bile iOS'ta bu baseline zip kullanılır. Android davranışı değişmedi.
+Yapılandırma `.tflite` yolu gösterse bile iOS'ta bu baseline zip kullanılır (profilin kendi `iosModelPath`'i yoksa). Android davranışı değişmedi.
+
+## CoreML modeli (EyeCon 89 sınıf, try4 — `eyecon89` profili)
+`eyecon89` profili `detection_policy.json` içinde kendi iOS yolunu taşır (`iosModelPath`). Zip repoda YOK; `best.pt` (try4) de
+commit'lenmez. Mac'te:
+```
+yolo export model=best.pt format=coreml imgsz=640 half=True nms=False
+mv best.mlpackage yolo26n_eyecon89_try4.mlpackage
+ditto -c -k --keepParent yolo26n_eyecon89_try4.mlpackage yolo26n_eyecon89_try4.mlpackage.zip
+```
+1. Zip'i `mobile_app/assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip` olarak koy (`assets/models/ios/` git'te yok sayılır).
+2. `pubspec.yaml` içindeki `- assets/models/ios/` satırı baseline'daki gibi **yerel** kalır; commit'leme.
+3. Zip pakette yoksa uygulama çökmez: `[MODEL] iOS: profil modeli pakette yok (...), baseline kullanılıyor: yolo26n.mlpackage.zip`
+   satırını yazar ve baseline COCO modelini yükler. Bu durumda merdiven/kaldırım/direk/bariyer/çöp kutusu sınıfları iPhone'da GELMEZ.
+4. Geliştirici panelinden `try4` `.tflite` dosyası varyant olarak seçilirse iOS yine bu zip'i kullanır (dosya yolu profille eşleşir).
+
+Mac'te henüz denenmedi: export, zip'in yüklenmesi ve sınıf adlarının Core ML çıktısında doğru gelmesi doğrulanmadı.
 
 ## Bilinen iOS sınırları
 - **SOS araması** iOS'ta doğrudan başlayamaz; sistem ekranında kullanıcı onayı (ekrana dokunma) gerekir.
