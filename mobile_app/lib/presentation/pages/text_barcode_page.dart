@@ -5,6 +5,7 @@ import '../../app/app_theme.dart';
 import '../../app/providers/product_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../../application/activity/recent_activity_controller.dart';
+import '../../application/capture/capture_frame.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/persistence.dart';
@@ -12,6 +13,7 @@ import '../../domain/entities/product_info.dart';
 import '../../domain/localization/app_language.dart';
 import '../../domain/services/activity_text.dart';
 import '../../domain/services/product_speech.dart';
+import '../widgets/dev/last_capture_card.dart';
 import '../widgets/eyecon_components.dart';
 import '../widgets/phone_actions.dart';
 import '../widgets/result_page_parts.dart';
@@ -160,6 +162,9 @@ class TextBarcodePage extends ConsumerWidget {
                 ?read,
                 if (pushed) const GoHomeButton(),
               ]),
+              // Developer mode only (nothing otherwise): the frames OCR / barcode got.
+              const LastCaptureThumbnail(mode: CaptureMode.text),
+              const LastCaptureThumbnail(mode: CaptureMode.barcode),
             ],
           ),
         ),

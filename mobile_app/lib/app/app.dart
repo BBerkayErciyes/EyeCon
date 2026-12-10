@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../application/capture/last_capture_controller.dart';
 import '../application/onboarding/onboarding_controller.dart';
 import '../application/settings/user_settings_controller.dart';
 import '../presentation/pages/app_shell.dart';
@@ -36,6 +37,10 @@ class _EyeConAppState extends ConsumerState<EyeConApp> {
     final language = ref.watch(
       userSettingsControllerProvider.select((s) => s.language),
     );
+
+    // Developer-mode "Son çekim": keeps the in-memory holder alive app-wide (it collects only
+    // while developer mode is on) without rebuilding the app on each capture.
+    ref.listen(lastCaptureProvider, (_, _) {});
 
     // `tr()` texts are not inherited widgets: rebuild every element once the
     // language changes. State and open screens are kept.
