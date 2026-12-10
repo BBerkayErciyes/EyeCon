@@ -15,6 +15,7 @@ import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../settings/user_settings_controller.dart';
+import '../device/stream_rate_controller.dart';
 import '../status/device_status_controller.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/entities/persistence.dart';
@@ -546,12 +547,14 @@ class AssistantController extends Notifier<AssistantState> {
     ref.read(buttonActionControllerProvider).start();
     ref.read(sosControllerProvider).start();
     ref.read(deviceStatusControllerProvider.notifier).start();
+    ref.read(streamRateControllerProvider)?.start();
     ref.read(protocolErrorMonitorProvider)?.start();
   }
 
   Future<void> _stopInteraction() async {
     try {
       await ref.read(protocolErrorMonitorProvider)?.stop();
+      await ref.read(streamRateControllerProvider)?.stop();
       await ref.read(deviceStatusControllerProvider.notifier).stop();
       await ref.read(sosControllerProvider).stop();
       await ref.read(buttonActionControllerProvider).stop();
