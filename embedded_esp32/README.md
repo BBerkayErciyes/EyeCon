@@ -83,3 +83,12 @@ motorlar yalnızca güvenlik görevine aittir.
 - Pil seviyesi okunmuyor (`STATUS` içinde `255` = bilinmiyor).
 - Mikrofon kullanılmıyor.
 - Protokol için masaüstü birim testi yok (`native` ortamı için derleyici gerekir).
+
+## v2 SoftAP: DHCP ağ geçidi kapalı (2026-12-11)
+
+`v2_softap_bench` ve `hw_bench/glasses_v2_bridge` (protokol v2, gözlük SoftAP + WebSocket sunucu) açılışta
+`WiFi.softAP()` sonrası DHCP sunucusunu durdurur, ağ geçidi önerisini kapatır (`OFFER_ROUTER` = 0) ve yeniden başlatır.
+Neden: AP'nin interneti yok; ağ geçidi önerilince iPhone ağa bağlıyken mobil veri kullanmıyordu. Seri günlük:
+`[boot] dhcp: router offer off` (hata: `[boot] dhcp: ... FAILED err=0x..`). DNS seçeneği bu IDF sürümünde (4.4,
+Arduino-ESP32 2.0.17) kapatılamıyor; `192.168.4.1` bildirilir. Derleniyor (`pio run`), **kartta ve telefonda denenmedi**.
+Elle test listesi: `docs/hardware_day_checklist.md` §17.
