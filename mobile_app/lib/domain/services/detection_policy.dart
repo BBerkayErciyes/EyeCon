@@ -200,6 +200,8 @@ class DetectionPolicy {
       'variants/yolo26n_float32': 1.0,
       'variants/yolo26s_float32': 1.0,
       'variants/yolo26n_eyecon89_w8a32_try4': 1.0,
+      'variants/yolo26n_eyecon89_w8a32_try6': 1.0,
+      'variants/yolo26n_eyecon89_w8a32_try7': 1.0,
     },
     this.modelProfiles = const {
       ModelProfile.fast: ModelProfileConfig(
@@ -220,6 +222,15 @@ class DetectionPolicy {
         label: 'EyeCon 89 sınıf (try4, elle)',
         modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
         iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip',
+      ),
+      // try6/try7: Android only (no Core ML package yet, so no iosModelPath).
+      ModelProfile.eyecon89Try6: ModelProfileConfig(
+        label: 'eyecon89 try6 (12 Ara)',
+        modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite',
+      ),
+      ModelProfile.eyecon89Try7: ModelProfileConfig(
+        label: 'eyecon89 try7 (13 Ara)',
+        modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite',
       ),
     },
     this.powerModeProfiles = const {
@@ -487,7 +498,7 @@ class DetectionPolicy {
 
       if (value is! String) continue;
 
-      final profile = ModelProfile.values.where((p) => p.name == value);
+      final profile = ModelProfile.values.where((p) => p.id == value);
 
       if (profile.isEmpty || profile.single.isManualOnly) continue;
 
@@ -506,7 +517,7 @@ class DetectionPolicy {
     final result = <ModelProfile, ModelProfileConfig>{...fallback};
 
     for (final profile in ModelProfile.values) {
-      final entry = raw[profile.name];
+      final entry = raw[profile.id];
 
       if (entry is! Map) continue;
 
@@ -518,7 +529,7 @@ class DetectionPolicy {
           : fallback[profile]?.iosModelPath;
 
       result[profile] = ModelProfileConfig(
-        label: '${entry['label'] ?? fallback[profile]?.label ?? profile.name}',
+        label: '${entry['label'] ?? fallback[profile]?.label ?? profile.id}',
         modelPath:
             '${entry['modelPath'] ?? fallback[profile]?.modelPath ?? ''}',
         overrides: overrides is Map

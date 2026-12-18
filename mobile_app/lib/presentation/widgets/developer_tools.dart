@@ -62,17 +62,17 @@ class DeveloperTools extends ConsumerWidget {
             subtitle: Text(
               'Saver ve düşük pil: ${policy.modelProfiles[policy.profileForMode(OperatingMode.saver)]?.label}; '
               'Home/Full: ${policy.modelProfiles[policy.profileForMode(OperatingMode.full)]?.label}. '
-              'Asistan başlarken sabitlenir. "Doğru" ve "EyeCon 89" yalnızca elle seçilir.',
+              'Asistan başlarken sabitlenir. "Doğru" ve eyecon89 profilleri yalnızca elle seçilir.',
             ),
             value: settings.modelProfileAuto,
             onChanged: busy ? null : settingsController.setModelProfileAuto,
           ),
           SegmentedButton<ModelProfile>(
             segments: [
-              for (final p in ModelProfile.values)
+              for (final p in ref.watch(availableModelProfilesProvider))
                 ButtonSegment(
                   value: p,
-                  label: Text(policy.modelProfiles[p]?.label ?? p.name),
+                  label: Text(policy.modelProfiles[p]?.label ?? p.id),
                 ),
             ],
             selected: {profile},
@@ -82,7 +82,7 @@ class DeveloperTools extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Etkin profil: ${profile.name} '
+            'Etkin profil: ${profile.id} '
             '(${settings.modelProfileAuto ? 'otomatik' : 'elle'}) · '
             'Profil dosyası: ${policy.modelPathFor(profile)}',
             style: Theme.of(context).textTheme.bodySmall,

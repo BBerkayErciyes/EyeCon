@@ -161,6 +161,13 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 | `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
 | `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
 | `eyecon89` | `variants/yolo26n_eyecon89_w8a32_try4.tflite` (89 classes, w8a32) | not measured on phone | **manual only** (trial): never chosen automatically, see "EyeCon 89-class `try4`" below |
+| `eyecon89_try6` | `variants/yolo26n_eyecon89_w8a32_try6.tflite` (89 classes, w8a32, trained 2026-12-12, sha256 `6255535c...`) | not measured on phone | **manual only** (trial), Android only until a Core ML package exists |
+| `eyecon89_try7` | `variants/yolo26n_eyecon89_w8a32_try7.tflite` (89 classes, w8a32, trained 2026-12-13, sha256 `73712d79...`) | not measured on phone | **manual only** (trial), Android only until a Core ML package exists |
+
+`try6` and `try7` have the same 89 classes in the same order as `try4` (checked in the embedded `metadata.json`), so the label list is unchanged and both
+reuse the `eyecon89` class settings (`trainedClasses`, `barrier_bollard`/`trash_bin` 0.60). No COCO gate or phone numbers yet. **The dataset licence
+review below still applies to `try6`/`try7`** (same eyecon89 data). On iOS the selector lists only profiles with a bundled Core ML model (4 profiles);
+a saved `eyecon89_try6`/`eyecon89_try7` resolves to `balanced` there (`ModelProfile.hasIosModel`, set it to true when the `.mlpackage` is added).
 
 **EyeCon 89-class `try4` (profile `eyecon89`, manual only).**
 
@@ -266,7 +273,7 @@ marked PLACEHOLDER until PR curves exist.
 `ai_vision_models/weights/yolo26n_int8.tflite` (used by `compare_models.py` as `n_int8`).
 
 **Automatic choice** (`powerModeProfiles` in the JSON, `DetectionPolicy.profileForMode`): `lowBattery` (battery override) wins over the mode;
-otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` or `eyecon89` (`ModelProfile.isManualOnly`;
+otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` or any `eyecon89*` profile (`ModelProfile.isManualOnly`;
 the value is ignored and tested). The panel switch
 **Otomatik (güç moduna göre)** (stored in the settings DB, schema v4 `model_profile_auto`, default on) turns this off; then the three
 segments become active and the pinned profile (any of the three) is used. The resolved profile is **latched when the assistant starts**

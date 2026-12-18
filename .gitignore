@@ -87,6 +87,8 @@ mobile_app/assets/models/variants/*
 !mobile_app/assets/models/variants/yolo26n_w8a32.tflite
 !mobile_app/assets/models/variants/yolo26s_w8a32.tflite
 !mobile_app/assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite
+!mobile_app/assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite
+!mobile_app/assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite
 # iOS Core ML zips are built locally (docs/ios_build.md), never committed.
 mobile_app/assets/models/ios/
 

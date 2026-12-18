@@ -497,15 +497,15 @@ void main() {
           isTrue,
         );
         expect(
-          logs.where((l) => RegExp(r'\[COMPARE\] \d/4 ').hasMatch(l)),
-          hasLength(4),
+          logs.where((l) => RegExp(r'\[COMPARE\] \d/6 ').hasMatch(l)),
+          hasLength(6),
           reason:
-              'fast + balanced varsayılanı + accurate + eyecon89 (variants/yolo26n_int8 = fast)',
+              'fast + balanced varsayılanı + accurate + eyecon89 + try6 + try7 (variants/yolo26n_int8 = fast)',
         );
         expect(
           logs.any(
             (l) => l.startsWith(
-              '[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70 | 0.70',
+              '[COMPARE] tablo: chair | 0.70 | 0.70 | 0.70 | 0.70 | 0.70 | 0.70',
             ),
           ),
           isTrue,
@@ -549,12 +549,12 @@ void main() {
         expect(
           logs.any(
             (l) => l.startsWith(
-              '[BENCH] sıra: ters | 4 model: variants/yolo26n_eyecon89_w8a32_try4 -> variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
+              '[BENCH] sıra: ters | 6 model: variants/yolo26n_eyecon89_w8a32_try7 -> variants/yolo26n_eyecon89_w8a32_try6 -> variants/yolo26n_eyecon89_w8a32_try4 -> variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
             ),
           ),
           isTrue,
         );
-        expect(logs.any((l) => l.contains('sıra=ters 1/4')), isTrue);
+        expect(logs.any((l) => l.contains('sıra=ters 1/6')), isTrue);
       },
     );
 
@@ -567,7 +567,7 @@ void main() {
       expect(
         logs.any(
           (l) => l.startsWith(
-            '[BENCH] sıra: ileri | 4 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32 -> variants/yolo26n_eyecon89_w8a32_try4',
+            '[BENCH] sıra: ileri | 6 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32 -> variants/yolo26n_eyecon89_w8a32_try4 -> variants/yolo26n_eyecon89_w8a32_try6 -> variants/yolo26n_eyecon89_w8a32_try7',
           ),
         ),
         isTrue,

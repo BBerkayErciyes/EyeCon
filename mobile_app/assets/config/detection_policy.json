@@ -51,12 +51,14 @@
       "variants/yolo26s_float16": 1.0,
       "variants/yolo26n_float32": 1.0,
       "variants/yolo26s_float32": 1.0,
-      "variants/yolo26n_eyecon89_w8a32_try4": 1.0
+      "variants/yolo26n_eyecon89_w8a32_try4": 1.0,
+      "variants/yolo26n_eyecon89_w8a32_try6": 1.0,
+      "variants/yolo26n_eyecon89_w8a32_try7": 1.0
     }
   },
   "defaultModelProfile": "balanced",
   "modelProfiles": {
-    "_note": "fast = kalibre yolo26n INT8 (~145 ms). balanced = yolo26n w8a32 (~195 ms, varsayilan). accurate = yolo26s w8a32 (~400 ms), YALNIZCA elle secilir. eyecon89 = 89 sinifli EyeCon try4 (w8a32), YALNIZCA elle secilir; trainedClasses bu profilde untrainedClasses listesinden cikarilip obstacleClasses'a eklenir, classHighConfidence yalniz bu profilde gecerlidir. iosModelPath: iOS Core ML zip (repoda yok, docs/ios_build.md); pakette yoksa baseline kullanilir. Geri almak icin yalniz modelPath satirlarini degistirin.",
+    "_note": "fast = kalibre yolo26n INT8 (~145 ms). balanced = yolo26n w8a32 (~195 ms, varsayilan). accurate = yolo26s w8a32 (~400 ms), YALNIZCA elle secilir. eyecon89 = 89 sinifli EyeCon try4 (w8a32), YALNIZCA elle secilir; eyecon89_try6 / eyecon89_try7 = ayni 89 sinifin sonraki egitimleri (try4 ile ayni etiket sirasi, ayni sinif ayarlari), YALNIZCA elle secilir, iOS'ta Core ML paketi eklenene kadar gizli; trainedClasses bu profilde untrainedClasses listesinden cikarilip obstacleClasses'a eklenir, classHighConfidence yalniz bu profilde gecerlidir. iosModelPath: iOS Core ML zip (repoda yok, docs/ios_build.md); pakette yoksa baseline kullanilir. Geri almak icin yalniz modelPath satirlarini degistirin.",
     "fast": {
       "label": "Hızlı (yolo26n INT8)",
       "modelPath": "assets/models/variants/yolo26n_int8.tflite",
@@ -82,10 +84,30 @@
         "barrier_bollard": 0.60,
         "trash_bin": 0.60
       }
+    },
+    "eyecon89_try6": {
+      "label": "eyecon89 try6 (12 Ara)",
+      "modelPath": "assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite",
+      "overrides": {},
+      "trainedClasses": ["barrier_bollard", "trash_bin"],
+      "classHighConfidence": {
+        "barrier_bollard": 0.60,
+        "trash_bin": 0.60
+      }
+    },
+    "eyecon89_try7": {
+      "label": "eyecon89 try7 (13 Ara)",
+      "modelPath": "assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite",
+      "overrides": {},
+      "trainedClasses": ["barrier_bollard", "trash_bin"],
+      "classHighConfidence": {
+        "barrier_bollard": 0.60,
+        "trash_bin": 0.60
+      }
     }
   },
   "powerModeProfiles": {
-    "_note": "Otomatik profil (asistan baslarken sabitlenir). Dusuk pil gecersiz kilmasi modu ezer. 'accurate' ve 'eyecon89' buraya yazilsa bile yok sayilir: yalnizca elle secilir.",
+    "_note": "Otomatik profil (asistan baslarken sabitlenir). Dusuk pil gecersiz kilmasi modu ezer. 'accurate' ve tum eyecon89* profilleri buraya yazilsa bile yok sayilir: yalnizca elle secilir.",
     "home": "balanced",
     "full": "balanced",
     "saver": "fast",

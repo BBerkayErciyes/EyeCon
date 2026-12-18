@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/app_environment.dart';
 import '../../../app/app_theme.dart';
 import '../../../app/providers/background_providers.dart';
+import '../../../app/providers/vision_providers.dart';
 import '../../../application/settings/device_pairing_controller.dart';
 import '../../../application/settings/user_settings_controller.dart';
 import '../../../application/status/device_status_controller.dart';
@@ -121,18 +122,27 @@ class _GlassesPageState extends ConsumerState<GlassesPage> {
   }
 }
 
-enum _Speed { auto, fast, balanced, accurate, eyecon89 }
+enum _Speed {
+  auto,
+  fast,
+  balanced,
+  accurate,
+  eyecon89,
+  eyecon89Try6,
+  eyecon89Try7,
+}
 
 class _RecognitionSpeed extends ConsumerWidget {
   const _RecognitionSpeed();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (auto, profile) = ref.watch(
+    final (auto, saved) = ref.watch(
       userSettingsControllerProvider.select(
         (s) => (s.modelProfileAuto, s.modelProfile),
       ),
     );
+    final profile = saved.resolvedFor(isIOS: ref.watch(isIosPlatformProvider));
     final controller = ref.read(userSettingsControllerProvider.notifier);
 
     return Column(
@@ -152,6 +162,8 @@ class _RecognitionSpeed extends ConsumerWidget {
                   ModelProfile.balanced => _Speed.balanced,
                   ModelProfile.accurate => _Speed.accurate,
                   ModelProfile.eyecon89 => _Speed.eyecon89,
+                  ModelProfile.eyecon89Try6 => _Speed.eyecon89Try6,
+                  ModelProfile.eyecon89Try7 => _Speed.eyecon89Try7,
                 },
           onChanged: (speed) => switch (speed) {
             _Speed.auto => controller.setModelProfileAuto(true),
@@ -164,6 +176,12 @@ class _RecognitionSpeed extends ConsumerWidget {
             ),
             _Speed.eyecon89 => controller.setModelProfile(
               ModelProfile.eyecon89,
+            ),
+            _Speed.eyecon89Try6 => controller.setModelProfile(
+              ModelProfile.eyecon89Try6,
+            ),
+            _Speed.eyecon89Try7 => controller.setModelProfile(
+              ModelProfile.eyecon89Try7,
             ),
           },
           choices: [
@@ -187,13 +205,19 @@ class _RecognitionSpeed extends ConsumerWidget {
             ),
             // Trial model: picked in the developer panel only; shown here only
             // while it is the pinned profile, so the current choice is visible.
-            if (!auto && profile == ModelProfile.eyecon89)
+            if (!auto &&
+                profile.isManualOnly &&
+                profile != ModelProfile.accurate)
               EyeConChoice(
-                value: _Speed.eyecon89,
-                label: tr(
-                  'EyeCon 89 sınıf (deneme)',
-                  'EyeCon 89 classes (trial)',
-                ),
+                value: _Speed.values.byName(profile.name),
+                label: switch (profile) {
+                  ModelProfile.eyecon89Try6 => 'eyecon89 try6 (12 Ara)',
+                  ModelProfile.eyecon89Try7 => 'eyecon89 try7 (13 Ara)',
+                  _ => tr(
+                    'EyeCon 89 sınıf (deneme)',
+                    'EyeCon 89 classes (trial)',
+                  ),
+                },
                 description: tr(
                   'Geliştirici panelinden seçildi.',
                   'Picked in the developer panel.',

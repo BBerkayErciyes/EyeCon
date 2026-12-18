@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/pipeline/detector_arbiter.dart';
@@ -28,6 +30,16 @@ final profileOverrideProvider = StateProvider<ModeOverride>(
   (ref) => ModeOverride.none,
 );
 
+/// True on iOS (Core ML models); tests override it.
+final isIosPlatformProvider = Provider<bool>((ref) => Platform.isIOS);
+
+/// Profiles whose model is bundled on this platform (the selector lists only
+/// these). iOS hides try6/try7 until their Core ML packages exist.
+final availableModelProfilesProvider = Provider<List<ModelProfile>>(
+  (ref) =>
+      ModelProfile.availableProfiles(isIOS: ref.watch(isIosPlatformProvider)),
+);
+
 /// Ayarlardan ve güç modundan ÇÖZÜLEN profil: otomatik açıkken
 /// `powerModeProfiles` (Saver/düşük pil: fast, Home/Full: balanced), kapalıyken
 /// elle sabitlenen profil. `accurate` yalnızca elle gelir.
@@ -39,7 +51,10 @@ final resolvedModelProfileProvider = Provider<ModelProfile>((ref) {
     userSettingsControllerProvider.select((s) => s.modelProfile),
   );
 
-  if (!auto) return pinned;
+  // A saved profile that is not bundled on this platform resolves to balanced.
+  if (!auto) {
+    return pinned.resolvedFor(isIOS: ref.watch(isIosPlatformProvider));
+  }
 
   return ref
       .watch(detectionPolicyProvider)

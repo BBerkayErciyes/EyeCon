@@ -18,6 +18,15 @@ import 'dev_stream_rate_panel.dart';
 
 String fmt1(double? v) => v == null ? 'veri yok' : v.toStringAsFixed(1);
 
+String _profileLabel(ModelProfile p) => switch (p) {
+  ModelProfile.fast => 'Hızlı',
+  ModelProfile.balanced => 'Dengeli',
+  ModelProfile.accurate => 'Doğru',
+  ModelProfile.eyecon89 => 'EyeCon 89',
+  ModelProfile.eyecon89Try6 => 'try6',
+  ModelProfile.eyecon89Try7 => 'try7',
+};
+
 /// Live frame with YOLO boxes plus inference time and the phone-measured fps.
 class DevCameraPanel extends ConsumerWidget {
   const DevCameraPanel({super.key});
@@ -120,22 +129,15 @@ class DevCameraPanel extends ConsumerWidget {
             const SizedBox(height: 4),
             SegmentedButton<ModelProfile>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: ModelProfile.fast, label: Text('Hızlı')),
-                ButtonSegment(
-                  value: ModelProfile.balanced,
-                  label: Text('Dengeli'),
-                ),
-                ButtonSegment(
-                  value: ModelProfile.accurate,
-                  label: Text('Doğru'),
-                ),
-                ButtonSegment(
-                  value: ModelProfile.eyecon89,
-                  label: Text('EyeCon 89'),
-                ),
+              segments: [
+                for (final p in ref.watch(availableModelProfilesProvider))
+                  ButtonSegment(value: p, label: Text(_profileLabel(p))),
               ],
-              selected: {settings.modelProfile},
+              selected: {
+                settings.modelProfile.resolvedFor(
+                  isIOS: ref.watch(isIosPlatformProvider),
+                ),
+              },
               onSelectionChanged: (next) async {
                 final controller = ref.read(
                   userSettingsControllerProvider.notifier,

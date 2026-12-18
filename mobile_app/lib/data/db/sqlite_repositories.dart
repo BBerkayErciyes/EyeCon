@@ -88,7 +88,7 @@ class SqliteSettingsRepository implements SettingsRepository {
       'emergency_number': settings.emergencyNumber,
       'emergency_verified_at':
           settings.emergencyVerifiedAt?.millisecondsSinceEpoch,
-      'model_profile': settings.modelProfile.name,
+      'model_profile': settings.modelProfile.id,
       'model_profile_auto': settings.modelProfileAuto ? 1 : 0,
       'capture_preset': settings.capturePreset.name,
       'model_variant': settings.modelVariant,

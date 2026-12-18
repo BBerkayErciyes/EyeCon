@@ -333,12 +333,17 @@ void main() {
       },
     );
 
-    test('elle seçilen profiller (accurate, eyecon89) isManualOnly', () {
-      expect(ModelProfile.values.where((p) => p.isManualOnly).toSet(), {
-        ModelProfile.accurate,
-        ModelProfile.eyecon89,
-      });
-    });
+    test(
+      'elle seçilen profiller (accurate, eyecon89, try6, try7) isManualOnly',
+      () {
+        expect(ModelProfile.values.where((p) => p.isManualOnly).toSet(), {
+          ModelProfile.accurate,
+          ModelProfile.eyecon89,
+          ModelProfile.eyecon89Try6,
+          ModelProfile.eyecon89Try7,
+        });
+      },
+    );
 
     test(
       'eyecon89 hiçbir güç modundan otomatik seçilmez; JSON ya da kod yazsa bile',
