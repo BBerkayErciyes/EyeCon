@@ -105,39 +105,45 @@ void main() {
     );
   });
 
-  test('VisionConfig.fromPolicy: yalnız eyecon89 bir iOS profil yolu taşır', () {
-    final policy = DetectionPolicy.fromJsonString(
-      File('assets/config/detection_policy.json').readAsStringSync(),
-    );
-
-    for (final profile in ModelProfile.values) {
-      final config = VisionConfig.fromPolicy(policy, profile);
-
-      expect(
-        config.iosProfileModelPath,
-        profile == ModelProfile.eyecon89 ? eyeconIos : isNull,
-        reason: '$profile',
+  test(
+    'VisionConfig.fromPolicy: yalnız eyecon89 ailesi bir iOS profil yolu taşır',
+    () {
+      final policy = DetectionPolicy.fromJsonString(
+        File('assets/config/detection_policy.json').readAsStringSync(),
       );
-    }
 
-    // A developer variant picks the iOS model of the file, not of the profile.
-    expect(
-      VisionConfig.fromPolicy(
-        policy,
-        ModelProfile.eyecon89,
-        variantFile: 'yolo26n_w8a32.tflite',
-      ).iosProfileModelPath,
-      isNull,
-    );
-    expect(
-      VisionConfig.fromPolicy(
-        policy,
-        ModelProfile.balanced,
-        variantFile: 'yolo26n_eyecon89_w8a32_try4.tflite',
-      ).iosProfileModelPath,
-      eyeconIos,
-    );
-  });
+      for (final profile in ModelProfile.values) {
+        final config = VisionConfig.fromPolicy(policy, profile);
+
+        expect(config.iosProfileModelPath, switch (profile) {
+          ModelProfile.eyecon89 => eyeconIos,
+          ModelProfile.eyecon89Try6 =>
+            'assets/models/ios/yolo26n_eyecon89_try6.mlpackage.zip',
+          ModelProfile.eyecon89Try7 =>
+            'assets/models/ios/yolo26n_eyecon89_try7.mlpackage.zip',
+          _ => isNull,
+        }, reason: '$profile');
+      }
+
+      // A developer variant picks the iOS model of the file, not of the profile.
+      expect(
+        VisionConfig.fromPolicy(
+          policy,
+          ModelProfile.eyecon89,
+          variantFile: 'yolo26n_w8a32.tflite',
+        ).iosProfileModelPath,
+        isNull,
+      );
+      expect(
+        VisionConfig.fromPolicy(
+          policy,
+          ModelProfile.balanced,
+          variantFile: 'yolo26n_eyecon89_w8a32_try4.tflite',
+        ).iosProfileModelPath,
+        eyeconIos,
+      );
+    },
+  );
 
   test(
     'iOS: zip pakette yoksa çökmez, baseline için açık bir günlük satırı yazılır',

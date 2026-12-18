@@ -8,8 +8,8 @@
 /// - `eyecon89`: 89-class EyeCon model (try4, COCO + 9 custom classes); manual
 ///   selection only, like `accurate`.
 /// - `eyecon89Try6` / `eyecon89Try7`: later trainings of the same 89 classes
-///   (same labels and order as try4); manual selection only. Android only
-///   until their Core ML packages exist (see [hasIosModel]).
+///   (same labels and order as try4); manual selection only. On iOS they use
+///   their own Core ML zips (`iosModelPath`), same as try4.
 ///
 /// Persisted and JSON name is [id] (not `name`), e.g. `eyecon89_try6`.
 enum ModelProfile {
@@ -17,17 +17,18 @@ enum ModelProfile {
   balanced('balanced'),
   accurate('accurate'),
   eyecon89('eyecon89'),
-  eyecon89Try6('eyecon89_try6', hasIosModel: false),
-  eyecon89Try7('eyecon89_try7', hasIosModel: false);
+  eyecon89Try6('eyecon89_try6'),
+  eyecon89Try7('eyecon89_try7');
 
+  // `hasIosModel` stays as an opt-out for a future profile without a Core ML zip.
+  // ignore: unused_element_parameter
   const ModelProfile(this.id, {this.hasIosModel = true});
 
   /// Stable key used in storage, `detection_policy.json` and diagnostics.
   final String id;
 
-  /// False while no Core ML package of this profile is bundled: iOS hides it
-  /// and resolves a saved choice to [fallback]. Set to true (remove the flag)
-  /// together with adding the profile's `.mlpackage`.
+  /// False for a profile with no Core ML package: iOS hides it and resolves a
+  /// saved choice to [fallback]. Every current profile has one.
   final bool hasIosModel;
 
   static const ModelProfile fallback = ModelProfile.balanced;
@@ -36,7 +37,12 @@ enum ModelProfile {
   bool get isManualOnly => this != fast && this != balanced;
 
   /// Whether the profile's model is bundled on the given platform.
-  bool availableOn({required bool isIOS}) => !isIOS || hasIosModel;
+  bool availableOn({required bool isIOS}) =>
+      availableWith(isIOS: isIOS, hasIosModel: hasIosModel);
+
+  /// The availability rule itself (testable without a profile lacking a model).
+  static bool availableWith({required bool isIOS, required bool hasIosModel}) =>
+      !isIOS || hasIosModel;
 
   /// The selectable profiles on the given platform, in display order.
   static List<ModelProfile> availableProfiles({required bool isIOS}) => [

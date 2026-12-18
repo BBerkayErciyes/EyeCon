@@ -85,6 +85,18 @@ ditto -c -k --keepParent yolo26n_eyecon89_try4.mlpackage yolo26n_eyecon89_try4.m
    satırını yazar ve baseline COCO modelini yükler. Bu durumda merdiven/kaldırım/direk/bariyer/çöp kutusu sınıfları iPhone'da GELMEZ.
 4. Geliştirici panelinden `try4` `.tflite` dosyası varyant olarak seçilirse iOS yine bu zip'i kullanır (dosya yolu profille eşleşir).
 
+### try6 / try7 (aynı 89 sınıf, aynı sınıf sırası)
+`eyecon89_try6` ve `eyecon89_try7` profilleri try4 ile aynı şekilde kendi zip'lerini bekler. İkisi de `best.pt` (89 sınıf, try4 ile aynı sıra) ile
+**try4 ile aynı ayarlarla** export edilmelidir: `format=coreml imgsz=640 half=True nms=False` (int8 YOK, nms KAPALI; uygulama NMS'i kendisi yapar).
+```
+yolo export model=best.pt format=coreml imgsz=640 half=True nms=False
+mv best.mlpackage yolo26n_eyecon89_try6.mlpackage        # try7 için try7
+ditto -c -k --keepParent yolo26n_eyecon89_try6.mlpackage yolo26n_eyecon89_try6.mlpackage.zip
+```
+Beklenen dosyalar (repoda YOK, `assets/models/ios/` git'te yok sayılır):
+`mobile_app/assets/models/ios/yolo26n_eyecon89_try6.mlpackage.zip` ve `mobile_app/assets/models/ios/yolo26n_eyecon89_try7.mlpackage.zip`.
+Zip yoksa davranış try4 ile aynıdır (baseline COCO'ya düşer, günlük satırı yazılır).
+
 Mac'te henüz denenmedi: export, zip'in yüklenmesi ve sınıf adlarının Core ML çıktısında doğru gelmesi doğrulanmadı.
 
 ## Bilinen iOS sınırları

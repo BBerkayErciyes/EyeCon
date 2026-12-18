@@ -140,7 +140,7 @@ Bu istatistik düzeni **donanımda doğrulanmadı**.
 - Mock: gözlük yokken açıkça "MOCK" işaretli kaynak mevcut senaryo motorundan benzetilmiş ToF, düğme ve kare üretir.
 
 ## Gözlüksüz test: telefon kamerasıyla YOLO (release dahil)
-Release derlemesinde (`--dart-define=EYECON_ENV=device`) gözlük olmadan etkin model profilini (Hızlı / Dengeli / Doğru / EyeCon 89 / try6 / try7; iOS'ta try6 ve try7 gizli, kayıtlı seçim Dengeli'ye düşer)
+Release derlemesinde (`--dart-define=EYECON_ENV=device`) gözlük olmadan etkin model profilini (Hızlı / Dengeli / Doğru / EyeCon 89 / try6 / try7; iOS'ta üçü de kendi Core ML zip'ini ister, zip pakette yoksa baseline COCO modeli yüklenir, bkz. `docs/ios_build.md`)
 telefon kamerasıyla denemek için:
 1. Ayarlar → **Sürüm** satırına 7 kez dokun (`developerMode` açılır), sonra **Geliştirici** yüzüne geç.
 2. "Canlı kamera + YOLO" kartında kaynağı **Telefon** yap. İlk kullanımda sistem kamera iznini sorar.

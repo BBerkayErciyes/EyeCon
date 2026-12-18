@@ -88,6 +88,7 @@
     "eyecon89_try6": {
       "label": "eyecon89 try6 (12 Ara)",
       "modelPath": "assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite",
+      "iosModelPath": "assets/models/ios/yolo26n_eyecon89_try6.mlpackage.zip",
       "overrides": {},
       "trainedClasses": ["barrier_bollard", "trash_bin"],
       "classHighConfidence": {
@@ -98,6 +99,7 @@
     "eyecon89_try7": {
       "label": "eyecon89 try7 (13 Ara)",
       "modelPath": "assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite",
+      "iosModelPath": "assets/models/ios/yolo26n_eyecon89_try7.mlpackage.zip",
       "overrides": {},
       "trainedClasses": ["barrier_bollard", "trash_bin"],
       "classHighConfidence": {

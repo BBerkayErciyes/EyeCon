@@ -27,12 +27,14 @@ void main() {
     expect(const UserSettings().modelProfile, ModelProfile.balanced);
   });
 
-  test('iOS lists only the 4 profiles with a bundled Core ML model', () {
+  test('iOS lists all 6 profiles (each has a Core ML zip path)', () {
     expect(ModelProfile.availableProfiles(isIOS: true).map((p) => p.id), [
       'fast',
       'balanced',
       'accurate',
       'eyecon89',
+      'eyecon89_try6',
+      'eyecon89_try7',
     ]);
   });
 
@@ -72,19 +74,21 @@ void main() {
     expect(ModelProfile.parse(null), ModelProfile.balanced);
   });
 
-  test('unavailable saved profile resolves to balanced on iOS only', () {
+  test('a profile without a Core ML model is unavailable on iOS only', () {
     expect(
-      ModelProfile.eyecon89Try7.resolvedFor(isIOS: true),
-      ModelProfile.balanced,
+      ModelProfile.availableWith(isIOS: true, hasIosModel: false),
+      isFalse,
     );
     expect(
-      ModelProfile.eyecon89Try7.resolvedFor(isIOS: false),
-      ModelProfile.eyecon89Try7,
+      ModelProfile.availableWith(isIOS: false, hasIosModel: false),
+      isTrue,
     );
-    expect(
-      ModelProfile.eyecon89.resolvedFor(isIOS: true),
-      ModelProfile.eyecon89,
-    );
+    expect(ModelProfile.availableWith(isIOS: true, hasIosModel: true), isTrue);
+    for (final p in ModelProfile.values) {
+      expect(p.hasIosModel, isTrue, reason: p.id);
+      expect(p.resolvedFor(isIOS: true), p, reason: p.id);
+      expect(p.resolvedFor(isIOS: false), p, reason: p.id);
+    }
   });
 
   test('JSON policy: try6/try7 entries parse and power modes ignore them', () {
@@ -102,7 +106,7 @@ void main() {
     expect(policy.profileForMode(OperatingMode.home), ModelProfile.balanced);
   });
 
-  test('resolved profile provider: iOS falls back, Android keeps it', () async {
+  test('resolved profile provider keeps try6 on iOS and Android', () async {
     for (final ios in [true, false]) {
       final c = makeContainer(
         overrides: [
@@ -121,10 +125,10 @@ void main() {
 
       expect(
         c.read(resolvedModelProfileProvider),
-        ios ? ModelProfile.balanced : ModelProfile.eyecon89Try6,
+        ModelProfile.eyecon89Try6,
         reason: 'ios=$ios',
       );
-      expect(c.read(availableModelProfilesProvider).length, ios ? 4 : 6);
+      expect(c.read(availableModelProfilesProvider).length, 6);
     }
   });
 }

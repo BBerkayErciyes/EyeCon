@@ -223,14 +223,16 @@ class DetectionPolicy {
         modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
         iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip',
       ),
-      // try6/try7: Android only (no Core ML package yet, so no iosModelPath).
+      // try6/try7: own Core ML zips (not in the repo, like try4).
       ModelProfile.eyecon89Try6: ModelProfileConfig(
         label: 'eyecon89 try6 (12 Ara)',
         modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite',
+        iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try6.mlpackage.zip',
       ),
       ModelProfile.eyecon89Try7: ModelProfileConfig(
         label: 'eyecon89 try7 (13 Ara)',
         modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite',
+        iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try7.mlpackage.zip',
       ),
     },
     this.powerModeProfiles = const {
