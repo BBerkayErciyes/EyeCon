@@ -89,26 +89,6 @@ void main() {
   });
 
   group('ana ekran', () {
-    testWidgets('Son sonuç: kaynak etiketi gözlük', (tester) async {
-      await pumpHome(
-        tester,
-        AppEnvironment.device,
-        last: _record(RecognitionTrigger.buttonSingle),
-      );
-
-      expect(find.textContaining('Nesne, gözlükten, '), findsOneWidget);
-    });
-
-    testWidgets('Son sonuç: kaynak etiketi telefon', (tester) async {
-      await pumpHome(
-        tester,
-        AppEnvironment.phone,
-        last: _record(RecognitionTrigger.ui),
-      );
-
-      expect(find.textContaining('Nesne, telefondan, '), findsOneWidget);
-    });
-
     testWidgets('Tekrar oku >= 56 dp (moved to the Nesne tanıma screen)', (
       tester,
     ) async {
@@ -143,7 +123,7 @@ void main() {
           .map((n) => n.getSemanticsData().label)
           .toList();
 
-      expect(labels, ['EyeCon', 'Son sonuç', 'Son etkinlikler']);
+      expect(labels, ['EyeCon']);
 
       handle.dispose();
     });

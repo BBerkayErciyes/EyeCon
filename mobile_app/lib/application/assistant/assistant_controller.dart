@@ -451,7 +451,7 @@ class AssistantController extends Notifier<AssistantState> {
         if (announce) {
           _say(
             'system:connected',
-            reconnected ? kGlassesReconnectedText : kGlassesConnectedText,
+            reconnected ? kGlassesReconnectedText : kGlassesFirstConnectedText,
             AnnouncementPriority.high,
             interruptible: true,
           );

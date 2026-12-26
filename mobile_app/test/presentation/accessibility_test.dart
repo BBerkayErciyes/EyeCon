@@ -36,8 +36,8 @@ import '../fakes/fakes.dart';
 /// Leaves setup step [step] (0-based) without doing it.
 Future<void> nextSetupStep(WidgetTester tester, int step) async {
   for (final label in [
-    step < 2 ? 'Devam' : 'Atla',
-    if (step == 5) 'Yine de atla',
+    step < 1 ? 'Devam' : 'Atla',
+    if (step == 4) 'Yine de atla',
   ]) {
     await tester.ensureVisible(find.text(label));
     await tester.tap(find.text(label));
@@ -145,7 +145,7 @@ void main() {
     testWidgets('kurulum: tüm adımlar', (tester) async {
       await pump(tester, OnboardingPage(onFinished: () {}), textScale: 2.0);
 
-      for (var step = 0; step < 6; step++) {
+      for (var step = 0; step < 5; step++) {
         expect(tester.takeException(), isNull, reason: 'adım ${step + 1}');
         await nextSetupStep(tester, step);
       }
@@ -175,12 +175,12 @@ void main() {
 
       await pump(tester, OnboardingPage(onFinished: () {}));
 
-      for (var step = 0; step < 7; step++) {
+      for (var step = 0; step < 6; step++) {
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-        if (step < 6) await nextSetupStep(tester, step);
+        if (step < 5) await nextSetupStep(tester, step);
       }
 
       handle.dispose();

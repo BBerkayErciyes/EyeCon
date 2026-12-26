@@ -84,7 +84,7 @@ import '../../domain/localization/app_language.dart';
 }
 
 /// Home screen SOS card: visible only while an SOS is active and for
-/// [lingerFor] after it ended (the event stays in "Son etkinlikler").
+/// [lingerFor] after it ended (the event stays in the event log).
 ///
 /// Accessibility: one semantics group read in reading order (the card is the
 /// first item on the screen). Not a live region and no forced focus: the

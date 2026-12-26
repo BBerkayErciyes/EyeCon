@@ -141,6 +141,10 @@ void main() {
     'Son analiz',
     'Tekrar oku',
     'Geliştirici',
+    'Son sonuç',
+    'Son etkinlikler',
+    'Nesne tanı',
+    'Metin oku',
   ];
 
   for (final env in [
@@ -162,12 +166,9 @@ void main() {
         'Başlat',
         'Hazır değil',
         'Son sonucu tekrar oku',
-        'Son etkinlikler',
       ]) {
         expect(find.text(text), findsWidgets, reason: text);
       }
-
-      expect(find.textContaining('Son sonuç'), findsOneWidget);
 
       for (final text in gone) {
         expect(find.textContaining(text), findsNothing, reason: text);

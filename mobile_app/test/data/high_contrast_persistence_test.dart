@@ -22,7 +22,7 @@ void main() {
     final repo = SqliteSettingsRepository(db);
 
     await repo.save(const UserSettings());
-    expect((await repo.load()).appearance, AppAppearance.dark);
+    expect((await repo.load()).appearance, AppAppearance.light);
 
     await repo.save(const UserSettings(appearance: AppAppearance.light));
     expect((await repo.load()).appearance, AppAppearance.light);
@@ -31,7 +31,7 @@ void main() {
     expect((await repo.load()).appearance, AppAppearance.dark);
   });
 
-  test('v8 -> v9: mevcut ayarlar korunur, görünüm koyu', () async {
+  test('v8 -> v9: mevcut ayarlar korunur, görünüm varsayılan (açık)', () async {
     final dir = await factory.getDatabasesPath();
     final path = '$dir/appearance_${DateTime.now().microsecondsSinceEpoch}.db';
 
@@ -70,13 +70,13 @@ void main() {
     expect(await v9.getVersion(), 10);
     expect(loaded.ttsRate, 0.9);
     expect(loaded.emergencyName, 'Ayşe');
-    expect(loaded.appearance, AppAppearance.dark);
+    expect(loaded.appearance, AppAppearance.light);
   });
 
   test('copyWith: seçim korunur, eşitlik görünümü içerir', () {
-    const base = UserSettings(appearance: AppAppearance.light);
+    const base = UserSettings(appearance: AppAppearance.dark);
 
-    expect(base.copyWith(ttsRate: 0.5).appearance, AppAppearance.light);
+    expect(base.copyWith(ttsRate: 0.5).appearance, AppAppearance.dark);
     expect(base == const UserSettings(), isFalse);
   });
 }
