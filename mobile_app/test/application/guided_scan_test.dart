@@ -13,6 +13,7 @@ import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/announcement.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
+import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/frame_quality_port.dart';
 import 'package:mobile_app/domain/ports/torch_port.dart';
 import 'package:mobile_app/domain/services/frame_quality.dart';
@@ -72,6 +73,10 @@ void main() {
     frames = source ?? FakeFrameSource();
     frames.onRequestCapture = () {
       requests++;
+      // The start sentence is over by the next frame (FakeTts never ends one).
+      if (tts.spoken.lastOrNull == TextReadingController.scanStartSpeech) {
+        tts.finishCurrent();
+      }
       frames.controller.add(frameAt(requests, DateTime.now()));
     };
     container = makeContainer(
@@ -91,6 +96,12 @@ void main() {
       ],
     );
   }
+
+  /// Everything spoken except the start sentence (it has its own test).
+  List<String> spoken() => [
+    for (final t in tts.spoken)
+      if (t != TextReadingController.scanStartSpeech) t,
+  ];
 
   TextReadingController controller() =>
       container.read(textReadingControllerProvider.notifier);
@@ -134,13 +145,83 @@ void main() {
       expect(barcodes.calls, 3);
       expect(requests, 3);
       expect(text.calls, 0);
-      expect(tts.spoken.single, startsWith('Barkod: 8 6 9 0'));
+      expect(spoken().single, startsWith('Barkod: 8 6 9 0'));
       expect(
         container.read(textReadingControllerProvider).kind.toString(),
         contains('barcode'),
       );
     },
   );
+
+  test('every guided scan starts with the spoken instruction', () async {
+    barcodes.hitOn = 3;
+    make();
+
+    for (var press = 1; press <= 2; press++) {
+      await controller().readText();
+      await pumpEventQueue();
+
+      expect(
+        tts.spoken.where((t) => t == TextReadingController.scanStartSpeech),
+        hasLength(press),
+      );
+      barcodes.hitOn = barcodes.calls + 3;
+      tts.finishCurrent();
+      await pumpEventQueue();
+    }
+
+    expect(tts.spoken.first, TextReadingController.scanStartSpeech);
+    expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+  });
+
+  test('no barcode: ONE large frame is taken and read as text', () async {
+    make();
+
+    await controller().readText();
+    await pumpEventQueue();
+
+    expect(frames.requested.last, CaptureResolution.uxga);
+    expect(
+      frames.requested.where((r) => r == CaptureResolution.uxga),
+      hasLength(1),
+    );
+    expect(frames.requested.first, CaptureResolution.svga);
+    // frameAt puts the request number into the bytes.
+    expect(text.seen.single, [requests % 256]);
+    expect(requests, barcodes.calls + 1, reason: 'not scanned for barcodes');
+  });
+
+  test('no reply to the large request: the last scan frame is read', () async {
+    final timeout = TextReadingController.textFrameTimeout;
+
+    TextReadingController.textFrameTimeout = const Duration(milliseconds: 30);
+    addTearDown(() => TextReadingController.textFrameTimeout = timeout);
+    make();
+
+    // Older glasses firmware: the unknown resolution is ignored.
+    final reply = frames.onRequestCapture!;
+
+    frames.onRequestCapture = () {
+      if (frames.requested.last != CaptureResolution.uxga) reply();
+    };
+
+    await controller().readText();
+    await pumpEventQueue();
+
+    expect(frames.requested.last, CaptureResolution.uxga);
+    expect(text.seen.single, [requests % 256]);
+    expect(requests, barcodes.calls);
+    expect(logs, contains(contains('buyuk_kare=yok')));
+  });
+
+  test('a found barcode never asks for the large frame', () async {
+    barcodes.hitOn = 2;
+    make();
+
+    await controller().readText();
+
+    expect(frames.requested, everyElement(CaptureResolution.svga));
+  });
 
   test(
     'the session reaches the developer observer with a frame table',
@@ -172,12 +253,12 @@ void main() {
 
       expect(barcodes.calls, greaterThan(1));
       expect(text.calls, 1);
-      expect(tts.spoken.first, kScanNotFoundSpeech);
+      expect(spoken().first, kScanNotFoundSpeech);
 
       tts.finishCurrent();
       await pumpEventQueue();
 
-      expect(tts.spoken, [kScanNotFoundSpeech, 'Metin: Etiket yazısı']);
+      expect(spoken(), [kScanNotFoundSpeech, 'Metin: Etiket yazısı']);
       expect(
         container.read(textReadingControllerProvider).text,
         'Etiket yazısı',
@@ -203,12 +284,12 @@ void main() {
       await controller().readText();
       await pumpEventQueue();
 
-      expect(tts.spoken.first, kScanHintTexts[ScanHint.dark]);
+      expect(spoken().first, kScanHintTexts[ScanHint.dark]);
 
       tts.finishCurrent();
       await pumpEventQueue();
 
-      expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+      expect(spoken().last, startsWith('Barkod: 8 6 9 0'));
       expect(
         interrupted.where((k) => k.startsWith('ocr:')),
         isEmpty,
@@ -242,9 +323,9 @@ void main() {
     tts.finishCurrent();
     await pumpEventQueue();
 
-    expect(tts.spoken, isNot(contains(kScanHintTexts[ScanHint.dark])));
-    expect(tts.spoken.first, 'Başka konuşma.');
-    expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+    expect(spoken(), isNot(contains(kScanHintTexts[ScanHint.dark])));
+    expect(spoken().first, 'Başka konuşma.');
+    expect(spoken().last, startsWith('Barkod: 8 6 9 0'));
   });
 
   test(
@@ -264,7 +345,7 @@ void main() {
 
       expect(before, greaterThan(0));
       expect(requests, before, reason: 'no frame is requested after cancel');
-      expect(tts.spoken, isEmpty);
+      expect(spoken(), isEmpty);
       expect(text.calls, 0);
       expect(
         container.read(textReadingControllerProvider).phase,
@@ -301,7 +382,7 @@ void main() {
     await controller().readText();
     await pumpEventQueue();
 
-    expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+    expect(spoken().last, startsWith('Barkod: 8 6 9 0'));
   });
 
   test(
@@ -330,7 +411,7 @@ void main() {
       await controller().readText();
       await pumpEventQueue();
 
-      expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+      expect(spoken().last, startsWith('Barkod: 8 6 9 0'));
     },
   );
 

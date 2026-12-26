@@ -40,12 +40,16 @@ class FakeFrameSource implements FrameSourcePort {
   /// `requestCapture`ın döndüreceği istek kimliği (null: kimlik kullanmayan kaynak).
   int? captureRequestId;
 
+  /// Every accepted `requestCapture` resolution, in order.
+  final List<CaptureResolution> requested = [];
+
   @override
   Future<int?> requestCapture(CaptureResolution resolution) async {
     final error = requestCaptureError;
 
     if (error != null) throw error;
 
+    requested.add(resolution);
     onRequestCapture?.call();
 
     return captureRequestId;

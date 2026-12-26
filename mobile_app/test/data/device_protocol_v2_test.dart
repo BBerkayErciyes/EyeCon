@@ -174,6 +174,15 @@ void main() {
       );
     });
 
+    test('CAPTURE_REQUEST uxga is code 3 (proposal)', () {
+      expect(DeviceProtocolV2.encodeCaptureRequest(CaptureResolution.uxga, 1), [
+        0x82,
+        3,
+        1,
+        0,
+      ]);
+    });
+
     test('FRAME_DONE', () {
       expect(DeviceProtocolV2.encodeFrameDone(7), vector('frame_done'));
     });
