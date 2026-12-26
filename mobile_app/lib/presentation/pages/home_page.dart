@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_environment.dart';
 import '../../app/app_theme.dart';
+import '../../app/providers/device_providers.dart'
+    show manualGlassesWifiJoinProvider;
 import '../../app/providers/device_ui_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../app/providers/mode_providers.dart';
@@ -551,12 +553,18 @@ class _HomeStatusCard extends ConsumerWidget {
           'The glasses are not connected. Warnings from them cannot be '
               'received.',
         ),
+        if (ref.watch(manualGlassesWifiJoinProvider))
+          kGlassesManualJoinHintText,
       ],
       EyeConTone.error,
     ),
     _HomeStatus.unreachable => (
       tr('Bağlantı hatası', 'Connection error'),
-      [kGlassesUnreachableText],
+      [
+        glassesUnreachableText(
+          manualWifiJoin: ref.watch(manualGlassesWifiJoinProvider),
+        ),
+      ],
       EyeConTone.error,
     ),
     _HomeStatus.networkFailed => (

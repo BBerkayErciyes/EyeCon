@@ -55,6 +55,9 @@ Uygulama iOS'ta Wi-Fi'a kendisi bağlanamaz (`NEHotspotConfiguration` eklenmedi)
 iPhone → Ayarlar → Wi-Fi'dan gözlüğün ağına **elle** bağlan, sonra uygulamaya dön. İnternet yok uyarısı normaldir;
 ağda kal.
 
+**Auto-Join yetmeyebilir:** iPhone o sırada başka bir Wi-Fi'a bağlıysa, gözlük ağında Auto-Join açık olsa bile
+iOS kendiliğinden geçiş yapmaz; gözlük ağını her seferinde Ayarlar → Wi-Fi'dan **elle** seç.
+
 ## CoreML modeli (baseline yolo26n)
 iOS, `.tflite` kullanmaz; Core ML paketi gerekir. Model dosyası repoda YOK, her geliştirici kendi Mac'inde üretir.
 ```

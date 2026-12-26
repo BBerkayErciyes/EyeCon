@@ -62,6 +62,9 @@ class AssistantController extends Notifier<AssistantState> {
     say: _say,
     clock: () => ref.read(diagnosticsClockProvider)(),
     onUnreachable: () => state = state.copyWith(glassesUnreachable: true),
+    unreachableText: () => glassesUnreachableText(
+      manualWifiJoin: ref.read(manualGlassesWifiJoinProvider),
+    ),
   );
 
   /// Voice guidance while the glasses cannot be reached (device environment). The

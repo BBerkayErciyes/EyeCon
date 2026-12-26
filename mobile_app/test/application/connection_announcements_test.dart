@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/app_environment.dart';
@@ -13,6 +14,7 @@ import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/application/assistant/connection_announcer.dart';
 import 'package:mobile_app/application/speech/announcement_queue.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 
 import '../fakes/fakes.dart';
@@ -38,11 +40,13 @@ class _Harness {
     AppEnvironment environment,
     DeviceConnectionState initial, {
     DateTime Function()? clock,
+    bool manualWifiJoin = false,
   }) {
     connection.state = initial;
     container = makeContainer(
       overrides: [
         appEnvironmentProvider.overrideWithValue(environment),
+        manualGlassesWifiJoinProvider.overrideWithValue(manualWifiJoin),
         ttsProvider.overrideWithValue(tts),
         objectDetectorProvider.overrideWithValue(FakeDetector()),
         deviceConnectionProvider.overrideWithValue(connection),
@@ -101,6 +105,59 @@ void main() {
 
         expect(h.count(kGlassesUnreachableText), 1);
       });
+    });
+
+    for (final (language, expected) in [
+      (
+        AppLanguage.tr,
+        'Gözlüğe bağlanılamadı. Ayarlar, Wi-Fi bölümünden gözlük ağına '
+            'bağlanın. Bağlıysanız EyeCon için Yerel Ağ iznini kontrol edin.',
+      ),
+      (
+        AppLanguage.en,
+        'Could not connect to the glasses. Join the glasses network in '
+            'Settings, under Wi-Fi. If you are already joined, check the Local '
+            'Network permission for EyeCon.',
+      ),
+    ]) {
+      test('elle katılım (iOS): yönlendirme tek sefer, ${language.name}', () {
+        L10n.current = language;
+        addTearDown(() => L10n.current = AppLanguage.tr);
+
+        fakeAsync((async) {
+          final h = _Harness(
+            AppEnvironment.device,
+            DeviceConnectionState.listening,
+            manualWifiJoin: true,
+          );
+
+          unawaited(h.assistant.start());
+          async.flushMicrotasks();
+          // The stored settings (Turkish) must not undo the language under test.
+          L10n.current = language;
+          async.elapse(const Duration(minutes: 2));
+
+          expect(h.count(expected), 1);
+          expect(h.count(kGlassesUnreachableText), 0);
+        });
+      });
+    }
+
+    test('manualGlassesWifiJoinProvider: yalnız iOS + gözlük ortamı', () {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      bool read(TargetPlatform platform, AppEnvironment environment) {
+        debugDefaultTargetPlatformOverride = platform;
+
+        return makeContainer(
+          overrides: [appEnvironmentProvider.overrideWithValue(environment)],
+        ).read(manualGlassesWifiJoinProvider);
+      }
+
+      expect(read(TargetPlatform.iOS, AppEnvironment.device), isTrue);
+      expect(read(TargetPlatform.android, AppEnvironment.device), isFalse);
+      expect(read(TargetPlatform.iOS, AppEnvironment.phone), isFalse);
+      expect(read(TargetPlatform.iOS, AppEnvironment.mock), isFalse);
     });
 
     test('bağlanınca durum sıfırlanır; sonraki kopma eski mantıkla', () {

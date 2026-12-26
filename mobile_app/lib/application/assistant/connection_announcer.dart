@@ -13,6 +13,21 @@ String get kGlassesUnreachableText => tr(
   'Could not connect to the glasses. Check that they are on and nearby.',
 );
 
+/// Shown where the app cannot join the glasses' Wi-Fi itself (iOS).
+String get kGlassesManualJoinHintText => tr(
+  'Ayarlar, Wi-Fi bölümünden gözlük ağına bağlanın. Bağlıysanız EyeCon için '
+      'Yerel Ağ iznini kontrol edin.',
+  'Join the glasses network in Settings, under Wi-Fi. If you are already '
+      'joined, check the Local Network permission for EyeCon.',
+);
+
+/// The "cannot be reached" sentence; with [manualWifiJoin] it tells the user
+/// what to do on the phone.
+String glassesUnreachableText({required bool manualWifiJoin}) => manualWifiJoin
+    ? '${tr('Gözlüğe bağlanılamadı.', 'Could not connect to the glasses.')} '
+          '$kGlassesManualJoinHintText'
+    : kGlassesUnreachableText;
+
 /// Drops counted inside [kFlapWindow]; MORE than [kFlapMaxDrops] make the link
 /// "unstable".
 const Duration kFlapWindow = Duration(minutes: 2);
@@ -60,13 +75,16 @@ typedef ConnectionSay =
 ///
 /// "Never connected" watch: after Start the link must reach `connected` within
 /// [kGlassesConnectGiveUpAfter]. If it is still waiting then, [say] speaks
-/// [kGlassesUnreachableText] ONCE; nothing repeats until [watch] is armed again
+/// [unreachableText] ONCE; nothing repeats until [watch] is armed again
 /// (a new Start or "Yeniden dene") or [onConnected] resets it. A state that
 /// already told the user something ([markTold]: network failed, incompatible)
 /// suppresses the sentence.
 class ConnectionAnnouncer {
   final ConnectionSay _say;
   final void Function() _onUnreachable;
+
+  /// Read when the sentence is spoken (language, platform); null = the default.
+  final String Function()? _unreachableText;
   final Duration giveUpAfter;
   final DateTime Function() _clock;
 
@@ -81,9 +99,11 @@ class ConnectionAnnouncer {
     required ConnectionSay say,
     required void Function() onUnreachable,
     DateTime Function()? clock,
+    String Function()? unreachableText,
     this.giveUpAfter = kGlassesConnectGiveUpAfter,
   }) : _say = say,
        _onUnreachable = onUnreachable,
+       _unreachableText = unreachableText,
        _clock = clock ?? DateTime.now;
 
   /// Arms the watch. [stillWaiting] is asked when the time is up: true while
@@ -191,7 +211,7 @@ class ConnectionAnnouncer {
     _onUnreachable();
     _say(
       'system:unreachable',
-      kGlassesUnreachableText,
+      _unreachableText?.call() ?? kGlassesUnreachableText,
       AnnouncementPriority.critical,
     );
   }

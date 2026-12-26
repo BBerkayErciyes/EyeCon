@@ -20,6 +20,7 @@ import 'package:mobile_app/application/status/device_status_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/voice_input_port.dart';
@@ -110,6 +111,7 @@ void main() {
     bool withResult = false,
     bool screenReader = false,
     bool actions = true,
+    bool manualWifiJoin = false,
     VoiceInputPort? voice,
     ThemeData? theme,
     Size size = const Size(411, 2600),
@@ -170,6 +172,7 @@ void main() {
       ProviderScope(
         overrides: [
           appEnvironmentProvider.overrideWithValue(env),
+          manualGlassesWifiJoinProvider.overrideWithValue(manualWifiJoin),
           voiceInputProvider.overrideWithValue(voice),
           phoneActionButtonsProvider.overrideWithValue(actions),
           ttsProvider.overrideWithValue(tts),
@@ -305,6 +308,72 @@ void main() {
     expect(labels[1], startsWith('Bağlantı hatası.'));
     expect(labels[2], startsWith('Yeniden dene'));
     handle.dispose();
+  });
+
+  group('manual Wi-Fi join guidance (iOS)', () {
+    const hintTr =
+        'Ayarlar, Wi-Fi bölümünden gözlük ağına bağlanın. Bağlıysanız EyeCon '
+        'için Yerel Ağ iznini kontrol edin.';
+    const hintEn =
+        'Join the glasses network in Settings, under Wi-Fi. If you are already '
+        'joined, check the Local Network permission for EyeCon.';
+
+    AssistantState listening({required bool unreachable}) => AssistantState(
+      phase: AssistantPhase.running,
+      connection: DeviceConnectionState.listening,
+      glassesUnreachable: unreachable,
+    );
+
+    for (final unreachable in [false, true]) {
+      testWidgets('card shows it, no live region (unreachable=$unreachable)', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+
+        await pumpHome(
+          tester,
+          state: listening(unreachable: unreachable),
+          manualWifiJoin: true,
+        );
+
+        expect(find.textContaining(hintTr), findsOneWidget);
+        expect(
+          find.semantics.byPredicate(
+            (n) => n.getSemanticsData().flagsCollection.isLiveRegion,
+          ),
+          findsNothing,
+        );
+        expect(announced, isEmpty);
+        handle.dispose();
+      });
+
+      testWidgets('not shown elsewhere (unreachable=$unreachable)', (
+        tester,
+      ) async {
+        await pumpHome(tester, state: listening(unreachable: unreachable));
+
+        expect(find.textContaining('Yerel Ağ'), findsNothing);
+        expect(
+          find.textContaining(
+            unreachable ? 'açık ve yakında' : 'Gözlük bağlı değil.',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('English', (tester) async {
+      L10n.current = AppLanguage.en;
+      addTearDown(() => L10n.current = AppLanguage.tr);
+
+      await pumpHome(
+        tester,
+        state: listening(unreachable: true),
+        manualWifiJoin: true,
+      );
+
+      expect(find.textContaining(hintEn), findsOneWidget);
+    });
   });
 
   testWidgets('low battery is a word, not only a colour', (tester) async {
