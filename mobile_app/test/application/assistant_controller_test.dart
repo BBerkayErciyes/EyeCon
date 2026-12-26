@@ -382,8 +382,8 @@ void main() {
 
   group('gözlük ağına katılınamadı (networkFailed)', () {
     const failed =
-        'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
-        'parolasını kontrol edin.';
+        'Gözlük ağına katılınamadı. Gözlükte bir düğmeye basın; gözlüğün '
+        'açık olduğunu ve Wi-Fi parolasını kontrol edin.';
 
     test(
       'bir kez söylenir ve günlüğe yazılır; aynı dönemde tekrar yok',

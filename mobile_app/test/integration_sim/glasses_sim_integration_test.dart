@@ -31,6 +31,16 @@ import '../../../tools/mock_esp32/lib/scenario.dart' as sim;
 import '../../../tools/mock_esp32/lib/server.dart' as sim;
 import '../fakes/fakes.dart';
 
+/// Speech ends at once: a pending SOS waits for its sentence before calling.
+class _InstantTts extends FakeTts {
+  @override
+  Future<void> speak(String text) {
+    spoken.add(text);
+
+    return Future<void>.value();
+  }
+}
+
 /// One simulator + one real link, wired over loopback.
 class Rig {
   final sim.MockServer server;
@@ -400,7 +410,7 @@ void main() {
         ],
       });
 
-      final tts = FakeTts();
+      final tts = _InstantTts();
       final queue = AnnouncementQueue(tts: tts);
       final call = FakeEmergencyCall();
       final controller = SosController(

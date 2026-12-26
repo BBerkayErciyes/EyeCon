@@ -9,16 +9,19 @@ const Duration kGlassesConnectGiveUpAfter = Duration(seconds: 20);
 
 /// Spoken once (critical) and shown in the status area.
 String get kGlassesUnreachableText => tr(
-  'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin.',
-  'Could not connect to the glasses. Check that they are on and nearby.',
+  'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin, '
+      'sonra gözlükte bir düğmeye basın.',
+  'Could not connect to the glasses. Check that they are on and nearby, then '
+      'press a button on the glasses.',
 );
 
 /// Shown where the app cannot join the glasses' Wi-Fi itself (iOS).
 String get kGlassesManualJoinHintText => tr(
-  'Ayarlar, Wi-Fi bölümünden gözlük ağına bağlanın. Bağlıysanız EyeCon için '
-      'Yerel Ağ iznini kontrol edin.',
-  'Join the glasses network in Settings, under Wi-Fi. If you are already '
-      'joined, check the Local Network permission for EyeCon.',
+  'Gözlükte bir düğmeye basın, sonra Ayarlar, Wi-Fi bölümünden gözlük ağına '
+      'bağlanın. Bağlıysanız EyeCon için Yerel Ağ iznini kontrol edin.',
+  'Press a button on the glasses, then join the glasses network in Settings, '
+      'under Wi-Fi. If you are already joined, check the Local Network '
+      'permission for EyeCon.',
 );
 
 /// The "cannot be reached" sentence; with [manualWifiJoin] it tells the user

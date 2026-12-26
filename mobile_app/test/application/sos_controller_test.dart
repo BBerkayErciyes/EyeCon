@@ -7,6 +7,8 @@ import 'package:mobile_app/application/speech/announcement_queue.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/device_events.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/ports/device_ports.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 
 import '../fakes/fakes.dart';
 
@@ -202,5 +204,67 @@ void main() {
 
     expect(entry.severity, EventSeverity.critical);
     expect(entry.payload['reason'], 'no_verified_contact');
+  });
+
+  group('pending SOS (arrives right after a new connection)', () {
+    late FakeConnection connection;
+    late SosController linked;
+
+    setUp(() async {
+      await controller.stop();
+      connection = FakeConnection()..state = DeviceConnectionState.listening;
+      linked = SosController(
+        events: device.sosEvents,
+        device: device,
+        call: call,
+        settings: settings,
+        announcements: queue,
+        connection: connection,
+        clock: () => now,
+        pendingSpeechWait: const Duration(milliseconds: 100),
+      )..start();
+      connection.emit(DeviceConnectionState.connected);
+      await pumpEventQueue();
+    });
+
+    tearDown(() => linked.stop());
+
+    for (final (language, sentence) in [
+      (AppLanguage.tr, 'Bekleyen SOS. Acil kişi aranıyor: Ayşe.'),
+      (AppLanguage.en, 'Pending SOS. Calling the emergency contact: Ayşe.'),
+    ]) {
+      test('announced first, then the call (${language.name})', () async {
+        L10n.current = language;
+        addTearDown(() => L10n.current = AppLanguage.tr);
+
+        device.sos();
+        await pumpEventQueue();
+
+        expect(tts.spoken, [sentence]);
+        expect(call.calls, isEmpty, reason: 'still being spoken');
+
+        tts.finishCurrent();
+        await pumpEventQueue();
+
+        expect(call.calls, hasLength(1));
+      });
+    }
+
+    test('speech that never ends does not block the call', () async {
+      device.sos();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(call.calls, hasLength(1));
+    });
+
+    test('a hold made on an established link is not pending', () async {
+      now = now.add(const Duration(seconds: 3));
+
+      device.sos();
+      await pumpEventQueue();
+
+      expect(tts.spoken.first, 'SOS. Acil kişi aranıyor: Ayşe.');
+      expect(call.calls, hasLength(1), reason: 'no waiting for speech');
+    });
   });
 }

@@ -510,9 +510,9 @@ class AssistantController extends Notifier<AssistantState> {
         _say(
           'system:network_failed',
           tr(
-            'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
-                'parolasını kontrol edin.',
-            'Could not join the glasses network. Check that the glasses are on and the Wi-Fi password is correct.',
+            'Gözlük ağına katılınamadı. Gözlükte bir düğmeye basın; gözlüğün '
+                'açık olduğunu ve Wi-Fi parolasını kontrol edin.',
+            'Could not join the glasses network. Press a button on the glasses, and check that they are on and the Wi-Fi password is correct.',
           ),
           AnnouncementPriority.critical,
         );

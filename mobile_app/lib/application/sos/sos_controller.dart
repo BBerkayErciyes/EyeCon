@@ -102,6 +102,11 @@ class SosStatus {
 /// placed gets no ACK of its own; the ACK goes out when the call returns, and the
 /// glasses keep retransmitting until then.
 ///
+/// PENDING SOS: a hold takes 3 s, so an SOS_EVENT that arrives within
+/// [pendingSosWindow] of a new connection was started before the phone was
+/// back. It is announced as pending, and the call waits until that sentence was
+/// spoken (at most [pendingSpeechWait]: the glasses stop repeating after 10 s).
+///
 /// [dryRun] (debug/profile only, `EYECON_SOS_DRY_RUN`): the call port is a
 /// logging fake, the contact check is skipped, the phone says
 /// "SOS deneme modu, arama yapılmadı" and ACKs `callPlaced`.
@@ -117,6 +122,8 @@ class SosController {
   final Duration duplicateAckWindow;
   final DeviceConnectionPort? _connection;
   final AnnouncementKeyFactory _keys;
+  final Duration pendingSosWindow;
+  final Duration pendingSpeechWait;
   final bool dryRun;
 
   /// Developer dry-run switch, read at every new SOS. When it returns true the call port is
@@ -140,6 +147,9 @@ class SosController {
 
   /// No connection port (tests, phone mode): always treated as connected.
   bool _connected = true;
+
+  /// When the link last came up while this controller was listening.
+  DateTime? _connectedAt;
 
   /// Read-only view for the SOS card. Emitted only where [_run] already
   /// decides something; duplicates, ACKs and the call rule are unaffected.
@@ -169,6 +179,8 @@ class SosController {
     DateTime Function()? clock,
     AnnouncementKeyFactory? keys,
     this.duplicateAckWindow = const Duration(seconds: 3),
+    this.pendingSosWindow = const Duration(seconds: 3),
+    this.pendingSpeechWait = const Duration(seconds: 5),
     DeviceConnectionPort? connection,
     this.dryRun = false,
     this.devDryRun,
@@ -203,7 +215,10 @@ class SosController {
   }
 
   void _onConnection(DeviceConnectionState state) {
-    _connected = state == DeviceConnectionState.connected;
+    final connected = state == DeviceConnectionState.connected;
+
+    if (connected && !_connected) _connectedAt = _clock();
+    _connected = connected;
 
     // A drop or a new connection: the episode's ACK has not been sent on the
     // current connection yet.
@@ -258,6 +273,11 @@ class SosController {
 
   Future<SosOutcome> _run(SosEvent event) async {
     final episode = _status.episode + 1;
+    final connectedAt = _connectedAt;
+    // Read now, before anything is awaited.
+    final pending =
+        connectedAt != null &&
+        _clock().difference(connectedAt) < pendingSosWindow;
 
     _publish(SosStatus(phase: SosPhase.received, episode: episode));
 
@@ -331,16 +351,17 @@ class SosController {
     }
 
     final name = settings.emergencyName.trim();
+    final head = pending ? tr('Bekleyen SOS.', 'Pending SOS.') : 'SOS.';
 
     _say(
       name.isEmpty
           ? tr(
-              'SOS. Acil kişi aranıyor.',
-              'SOS. Calling the emergency contact.',
+              '$head Acil kişi aranıyor.',
+              '$head Calling the emergency contact.',
             )
           : tr(
-              'SOS. Acil kişi aranıyor: $name.',
-              'SOS. Calling the emergency contact: $name.',
+              '$head Acil kişi aranıyor: $name.',
+              '$head Calling the emergency contact: $name.',
             ),
     );
     _publish(
@@ -350,6 +371,14 @@ class SosController {
         contactName: settings.emergencyName,
       ),
     );
+
+    if (pending) {
+      // The call takes over the audio: let the user hear why the phone dials.
+      await _announcements.whenIdle.timeout(
+        pendingSpeechWait,
+        onTimeout: () {},
+      );
+    }
 
     var outcome = await _call.call(settings.emergencyNumber);
     var noPermission = false;

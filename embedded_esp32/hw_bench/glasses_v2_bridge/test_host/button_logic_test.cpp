@@ -139,9 +139,43 @@ void millis_wraparound() {
   check(ev.size() == 1 && ev[0] == kSingle, "tap across the millis() wrap -> single");
 }
 
+// Like run(), but mutes on the first debounced press, as main.cpp does when that press wakes.
+template <typename F>
+std::vector<Event> runWake(F pressedAt, uint32_t untilMs) {
+  buttons::State s;
+  std::vector<Event> out;
+  bool woke = false;
+  for (uint32_t now = 1000; now <= 1000 + untilMs; now += kPeriod) {
+    const bool was = s.stable;
+    const uint8_t g = buttons::step(s, pressedAt(now - 1000), now, kT);
+    if (!woke && !was && s.stable) {
+      woke = true;
+      buttons::mute(s);
+    }
+    if (g != buttons::kNone) out.push_back({g, now - 1000});
+  }
+  return out;
+}
+
+void waking_press_is_swallowed() {
+  check(runWake(presses({{100, 250}}), 3000).empty(), "waking tap -> no gesture");
+  check(runWake(presses({{100, 200}, {350, 450}, {600, 700}}), 3000).empty(), "waking triple -> no mode cycle");
+  const auto ev = runWake(presses({{100, 200}, {2000, 2100}}), 4000);
+  check(ev.size() == 1 && ev[0].gesture == kSingle, "the press after the waking one is reported");
+}
+
+void waking_hold_still_sends_sos() {
+  const auto plain = run(presses({{100, 9000}}), 10000);
+  const auto woke = runWake(presses({{100, 9000}}), 10000);
+  check(plain.size() == 1 && woke.size() == 1 && woke[0].gesture == kHold && woke[0].at == plain[0].at,
+        "waking hold -> SOS at the same time as a normal hold");
+}
+
 }  // namespace
 
 int main() {
+  waking_press_is_swallowed();
+  waking_hold_still_sends_sos();
   single_tap();
   double_and_triple();
   taps_too_far_apart();

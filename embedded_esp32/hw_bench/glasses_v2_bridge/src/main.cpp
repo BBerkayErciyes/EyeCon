@@ -7,8 +7,8 @@
 // touches the network. `guard` (prio 6) forces both motors off if `safety` stalls > 100 ms.
 // The Arduino loop (prio 1) owns the WebSocket, camera and every network send.
 //
-// NOT implemented on purpose: battery, flash persistence of the mode, Saver triggers, SOS
-// retransmission/ACK (SOS_EVENT only behind SEND_SOS_EVENT=1), Critical window.
+// NOT implemented on purpose: battery, flash persistence of the mode, Saver triggers, Critical
+// window, light sleep (Offline-Reflex only switches the SoftAP and camera off).
 // The AP password comes from bench_secrets.h (git-ignored); neither it nor the SSID is printed.
 #include <Arduino.h>
 #include <VL53L1X.h>
@@ -24,6 +24,7 @@
 #include <math.h>
 
 #include "button_logic.h"
+#include "offline_policy.h"
 #include "thermal_policy.h"
 #include "tof_mode.h"
 
@@ -144,6 +145,15 @@ constexpr uint32_t kSosRetryMs = 1000;        // SOS_EVENT repeated every 1 s un
 constexpr uint8_t kSosMaxAttempts = 10;       // budget per connection
 constexpr uint32_t kSosCapMs = 60000;         // overall cap from the completed hold (kHoldMs)
 constexpr uint32_t kSosNoPhoneWaitMs = 5000;  // no connection at hold completion: wait this long
+// SOS started after the glasses slept and before the phone is back (team decision, differs from
+// Q6): the phone needs time to find the AP again. The cap leaves the 10 attempts after that wait.
+constexpr uint32_t kSosWokeWaitMs = 60000;
+constexpr uint32_t kSosWokeCapMs = kSosWokeWaitMs + kSosMaxAttempts * kSosRetryMs;
+constexpr uint32_t kSosWaitPulseEveryMs = 3000;  // while no phone is there
+// Internal haptic patterns, not the ones on the wire (0..3).
+constexpr uint8_t kPatternSosWait = 4;           // three short ticks
+constexpr uint16_t kSosWaitPulseMs = 320;
+constexpr uint8_t kRadioHapticLevel = 160;       // Wi-Fi off: one pulse; Wi-Fi on: two
 // SOS_ACK outcome haptics: the spec says "a distinct pattern per outcome" but does not define
 // them. These are FIRMWARE CHOICES (open question), played on both motors; reflex still wins.
 constexpr uint8_t kSosAckPlaced[3] = {3, 255, 0};   // outcome 0: continuous
@@ -178,6 +188,9 @@ volatile uint32_t beatMs = 0;       // safety task heartbeat
 volatile bool stalled = false;      // set by guard, handled by safety
 volatile bool sensorsUp = false;
 volatile bool tripped = false;      // 70 C latch
+volatile uint32_t nPress = 0;       // debounced press-downs (button task)
+volatile bool buttonHeld = false;   // button task
+volatile bool radioAsleep = false;  // loop task: Offline-Reflex, SoftAP off
 volatile float dieC = NAN;          // published by safety only (single temperature reader)
 volatile uint32_t dieAtMs = 0;
 volatile uint32_t sensorAnswerMs[2] = {0, 0};  // last time sensor i answered I2C (STATUS ok flags)
@@ -209,6 +222,13 @@ uint32_t nCapture = 0, nCaptureFail = 0, nStream = 0, nFrameDone = 0, nHaptic = 
 uint32_t nTofSent = 0, nBtnSent = 0, loopMaxUs = 0;
 // SOS state (loop task only)
 bool sosActive = false, sosSentOnce = false;
+bool sosAfterSleep = false;
+uint32_t sosPulseAtMs = 0;
+// Offline-Reflex (loop task only)
+offline::State radio;
+bool apConfigured = false;   // the AP started at boot; without it there is nothing to switch
+bool apUp = false;
+bool wokeNoPhoneYet = false; // woken from sleep and no handshake since
 uint32_t sosHoldAtMs = 0, sosLastTxMs = 0, nSosTx = 0, nSosAck = 0;
 uint8_t sosAttempt = 0;  // attempts sent on the CURRENT connection
 framesize_t curSize = FRAMESIZE_VGA;
@@ -259,6 +279,7 @@ bool patternOn(uint8_t pattern, uint32_t t) {
     case 1: return t < 100 || (t >= 180 && t < 280);            // doublePulse
     case 2: return (t % 120) < 60;                              // rapid
     case 3: return true;                                        // continuous
+    case kPatternSosWait: return t < 60 || (t >= 120 && t < 180) || (t >= 240 && t < 300);
     default: return false;
   }
 }
@@ -665,9 +686,15 @@ void emit(int i, uint8_t gesture) {
 void pollButtons() {
   const uint32_t now = millis();
   for (int i = 0; i < 2; i++) {
+    const bool was = btn[i].stable;
     const uint8_t g = buttons::step(btn[i], digitalRead(kButtonPin[i]) == LOW, now, kButtonTiming);
+    if (!was && btn[i].stable) {
+      nPress = nPress + 1;
+      if (radioAsleep) buttons::mute(btn[i]);  // this press only wakes (a hold still counts)
+    }
     if (g != buttons::kNone) emit(i, g);
   }
+  buttonHeld = btn[0].stable || btn[1].stable;
 }
 
 void dieTick() {
@@ -899,6 +926,8 @@ void sosStart(uint32_t holdAtMs) {
   sosAttempt = 0;
   sosHoldAtMs = millis();
   sosLastTxMs = 0;
+  sosAfterSleep = radioAsleep || wokeNoPhoneYet;
+  sosPulseAtMs = sosHoldAtMs - kSosWaitPulseEveryMs;  // first pulse at once if no phone is there
   (void)holdAtMs;
   Serial.printf("[sos] %lu ms hold complete: SOS started\n", (unsigned long)kHoldMs);
 #else
@@ -920,10 +949,18 @@ void sosOnAck(uint8_t outcome, bool simulated) {
 void sosTick() {
   if (!sosActive) return;
   const uint32_t now = millis();
-  if (now - sosHoldAtMs >= kSosCapMs) { sosGiveUp("60 s cap from the hold"); return; }
+  if (now - sosHoldAtMs >= (sosAfterSleep ? kSosWokeCapMs : kSosCapMs)) { sosGiveUp("cap from the hold"); return; }
   if (!handshaken) {
-    // Q6: no phone at hold completion: wait up to 5 s; after a drop it stays pending to the cap.
-    if (!sosSentOnce && now - sosHoldAtMs >= kSosNoPhoneWaitMs) sosGiveUp("no phone within 5 s");
+    // Q6: no phone at hold completion: wait up to 5 s (60 s after a sleep); after a drop it stays
+    // pending to the cap.
+    if (!sosSentOnce && now - sosHoldAtMs >= (sosAfterSleep ? kSosWokeWaitMs : kSosNoPhoneWaitMs)) {
+      sosGiveUp(sosAfterSleep ? "no phone within 60 s after sleep" : "no phone within 5 s");
+      return;
+    }
+    if (now - sosPulseAtMs >= kSosWaitPulseEveryMs) {
+      sosPulseAtMs = now;
+      applyHaptic(2, kPatternSosWait, 255, kSosWaitPulseMs);
+    }
     return;
   }
   if (sosAttempt == 0 || now - sosLastTxMs >= kSosRetryMs) {
@@ -1113,6 +1150,7 @@ void handleMessage(const uint8_t* d, size_t n) {
       return;
     }
     handshaken = true;
+    wokeNoPhoneYet = false;
     Serial.printf("[ws] handshake ok after %lu ms\n", (unsigned long)(millis() - connectedAt));
     sendModeState(everConnected ? 4 : 0);
     everConnected = true;
@@ -1226,13 +1264,13 @@ void housekeeping() {
     Serial.printf("[T] die=%.1fC\n", (double)dieC);
     Serial.printf("[stat] lvl=%u up=%lus heap=%u psram=%u client=%d mode=%u cap=%lu capfail=%lu stream=%lu "
                   "dropped=%lu framedone=%lu haptic=%lu unknown=%lu tofTx=%lu btnTx=%lu sosTx=%lu sosAck=%lu | loopMax=%.1fms "
-                  "safetyCycleMax=%.1fms stalls=%lu i2cErr=%lu tripped=%d sensorsUp=%d\n",
+                  "safetyCycleMax=%.1fms stalls=%lu i2cErr=%lu tripped=%d sensorsUp=%d ap=%d\n",
                   (unsigned)therm.level, (unsigned long)(now / 1000), ESP.getFreeHeap(), ESP.getFreePsram(),
                   handshaken ? 1 : 0, userMode, (unsigned long)nCapture, (unsigned long)nCaptureFail,
                   (unsigned long)nStream, (unsigned long)framesDropped, (unsigned long)nFrameDone,
                   (unsigned long)nHaptic, (unsigned long)nUnknown, (unsigned long)nTofSent,
                   (unsigned long)nBtnSent, (unsigned long)nSosTx, (unsigned long)nSosAck, loopMaxUs / 1000.0f, sCycleMaxUs / 1000.0f, (unsigned long)nStall,
-                  (unsigned long)nI2cErr, tripped ? 1 : 0, sensorsUp ? 1 : 0);
+                  (unsigned long)nI2cErr, tripped ? 1 : 0, sensorsUp ? 1 : 0, apUp ? 1 : 0);
     loopMaxUs = 0;
     sCycleMaxUs = 0;
   }
@@ -1296,8 +1334,9 @@ void thermalTick() {
     if (thermal::cameraOffAt(therm.level)) cameraOff();  // protection mode (HOT and CRITICAL)
     nextStreamAt = millis();
   }
-  if (!cameraOn && !thermal::cameraOffAt(therm.level)) {  // left protection mode: camera back
-    if (!initCamera()) Serial.println("[thermal] camera re-init failed, retrying");
+  // Left protection mode, or woken from Offline-Reflex: camera back.
+  if (!cameraOn && radio.radioOn && !thermal::cameraOffAt(therm.level)) {
+    if (!initCamera()) Serial.println("[cam] re-init failed, retrying");
   }
   if (changed) {
     sendStreamState();
@@ -1352,6 +1391,8 @@ void setup() {
   }
   ws.begin();
   ws.onEvent(onEvent);
+  apConfigured = apUp = true;
+  offline::reset(radio, millis());  // the 2 minutes also count from boot
   // The SSID is deliberately not printed.
   Serial.printf("[ap] AP hazir channel=%u max_clients=1 port=%u path=/ws\n", kChannel, kPort);
 }
@@ -1377,13 +1418,60 @@ void tofCalTick() {
   Serial.printf("[tofcal] %s | %s\n", line[0], line[1]);
 }
 
+// Offline-Reflex. Only the SoftAP, the WebSocket server and the camera are switched; the safety
+// and button tasks never notice.
+bool startAp() {
+  WiFi.mode(WIFI_AP);
+  if (!WiFi.softAP(ssid, BENCH_AP_PASSWORD, kChannel, 0, 1)) return false;
+  ws.begin();
+  return true;
+}
+
+void offlineTick() {
+  if (!apConfigured) return;
+  static uint32_t lastPress = 0, lastTry = 0, lastPoll = 0;
+  static bool station = false;
+  const uint32_t now = millis();
+  if (now - lastPoll >= 200) {
+    lastPoll = now;
+    station = apUp && WiFi.softAPgetStationNum() > 0;
+  }
+  const uint32_t presses = nPress;
+  const bool pressed = presses != lastPress;
+  lastPress = presses;
+
+  const offline::Action a = offline::step(radio, station || client >= 0, sosActive || buttonHeld, pressed, now);
+  if (a == offline::kTurnOff) {
+    radioAsleep = true;
+    ws.close();
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_OFF);
+    apUp = station = false;
+    cameraOff();
+    applyHaptic(2, 0, kRadioHapticLevel, 150);  // one pulse
+    Serial.printf("[offline] no client for %lu s: SoftAP and camera off (warnings unchanged)\n",
+                  (unsigned long)(offline::kIdleOffMs / 1000));
+  } else if (a == offline::kTurnOn) {
+    radioAsleep = false;
+    wokeNoPhoneYet = true;
+    lastTry = now - 2000;  // start the AP below, right now
+  }
+  if (radio.radioOn && !apUp && now - lastTry >= 2000) {
+    lastTry = now;
+    apUp = startAp();
+    if (apUp) applyHaptic(2, 1, kRadioHapticLevel, 280);  // two pulses
+    Serial.println(apUp ? "[offline] woken: SoftAP on" : "[offline] SoftAP start FAILED, retrying");
+  }
+}
+
 void loop() {
   static uint32_t lastUs = 0;
   const uint32_t us = micros();
   if (lastUs != 0 && us - lastUs > loopMaxUs) loopMaxUs = us - lastUs;
   lastUs = us;
 
-  ws.loop();
+  offlineTick();
+  if (apUp) ws.loop();
   if (apJoined) { apJoined = false; Serial.printf("[wifi] station joined rssi=%d dBm\n", stationRssi()); }
   if (apLeft) { apLeft = false; Serial.println("[wifi] station left"); }
   streamTick();

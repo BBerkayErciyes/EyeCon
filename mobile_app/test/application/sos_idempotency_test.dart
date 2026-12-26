@@ -359,6 +359,8 @@ void main() {
         async.flushMicrotasks();
         final first = connector.last..receive(helloBytes());
         async.flushMicrotasks();
+        // Past the pending window: a hold made while connected.
+        async.elapse(const Duration(seconds: 4));
 
         first.receive(sosBytes(1));
         async.flushMicrotasks();

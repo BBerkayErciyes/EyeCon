@@ -322,11 +322,12 @@ void main() {
 
   group('manual Wi-Fi join guidance (iOS)', () {
     const hintTr =
-        'Ayarlar, Wi-Fi bölümünden gözlük ağına bağlanın. Bağlıysanız EyeCon '
-        'için Yerel Ağ iznini kontrol edin.';
+        'Gözlükte bir düğmeye basın, sonra Ayarlar, Wi-Fi bölümünden gözlük '
+        'ağına bağlanın. Bağlıysanız EyeCon için Yerel Ağ iznini kontrol edin.';
     const hintEn =
-        'Join the glasses network in Settings, under Wi-Fi. If you are already '
-        'joined, check the Local Network permission for EyeCon.';
+        'Press a button on the glasses, then join the glasses network in '
+        'Settings, under Wi-Fi. If you are already joined, check the Local '
+        'Network permission for EyeCon.';
 
     AssistantState listening({required bool unreachable}) => AssistantState(
       phase: AssistantPhase.running,

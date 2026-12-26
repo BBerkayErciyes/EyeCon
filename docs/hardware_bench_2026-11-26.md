@@ -204,6 +204,13 @@ Kapsam: yukarıdaki 1. ve 2. testler. Tek kart, tek tekrar, Button 2, telefon ba
 - **Sınır:** Short'un menzili ~1,3 m (datasheet, beyaz hedef): güneşte uyarı 2 m'den değil, en iyi ihtimalle ~1,3 m'den başlar. Yoklama sırasında Short menzilindeki yeni bir engel ~150 ms geç algılanabilir (tahmin).
 - **Kalibrasyon:** seri hatta saniyede bir `[tofcal]` satırı (iki sensör: mod, ambient toplam ve SPAD başına, mesafe, range status, geçiş sayısı, son geçişin boşluk ve I2C süresi). İçeride, gölgede ve güneşte, boş ve 0,5 / 1 / 1,5 m'de hedefle kaydedin.
 
+### glasses_v2_bridge: Offline-Reflex (2026-12-26; yalnız build + host testi)
+
+- Wi-Fi'da kimse yokken 2 dk dolunca (boot'tan itibaren de) SoftAP ve kamera kapanır; ToF, refleks, motorlar ve düğmeler aynen çalışır. Light sleep YOK.
+- Düğmeye basılınca (bırakmayı beklemeden) AP açılır, kamera ~1 s içinde geri gelir. O basış (ve aynı tap dizisi) gesture üretmez; 3 s hold SOS'u aynı zamanlamayla çalışır.
+- Titreşim: Wi-Fi kapandı = tek darbe, açıldı = çift darbe; SOS telefon beklerken 3 s'de bir üç kısa tık. ToF anahtarı kapalıyken hiçbiri olmaz.
+- Kartta doğrulanacak: AP ve WebSocket sunucusunun kapat/aç döngüsü, kameranın yeniden başlaması, telefonun (Android / iOS) yeniden bağlanma süresi, uykudan SOS. Button 1 (GPIO9) bench'te çalışmıyordu: uyandırmayı iki düğmeyle de deneyin.
+
 ### glasses_v2_bridge: backlog (2026-12-08, kod yok)
 
 - **(a) Telefon bağlıyken loop görevi 2,4–2,6 s bloke oldu** (`loopMax=2381.6 / 2641.4 ms`, istemci RSSI −81 dBm, Full mod, `dropped` hızla arttı). Aynı anda I2C de çökmüştü; ağ gönderiminin (WebSocket, zayıf sinyal) mi yoksa başka bir şeyin mi bloke ettiği ölçülmedi. Etkisi: STATUS, SOS tekrarı ve düğme olaylarının telefona gönderimi loop görevinde.

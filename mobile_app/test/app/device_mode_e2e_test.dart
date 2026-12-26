@@ -247,7 +247,7 @@ void main() {
         expect(
           rig.tts.spoken,
           containsAll([
-            startsWith('SOS. Acil kişi aranıyor'),
+            startsWith('Bekleyen SOS. Acil kişi aranıyor'),
             'Arama başlatıldı.',
           ]),
         );

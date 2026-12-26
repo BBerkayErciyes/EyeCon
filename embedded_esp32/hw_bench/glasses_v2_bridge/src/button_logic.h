@@ -20,13 +20,16 @@ struct Timing {
 
 struct State {
   bool raw = false, stable = false, holdSent = false;  // true = pressed
+  bool muted = false;  // the current tap sequence only woke the glasses: report no tap gesture
   uint32_t changeMs = 0, pressMs = 0, lastReleaseMs = 0;
   uint8_t taps = 0;
 };
 
-// One sample of one button. `pressed` is the raw pin level (true = pressed), `now` in ms
-// (wrap-safe unsigned arithmetic). Returns a gesture code or kNone; at most one event per call.
-inline uint8_t step(State& b, bool pressed, uint32_t now, const Timing& t) {
+// Call right after the press that woke the glasses: that whole tap sequence gives no single,
+// double or triple. A hold still works, with the same timing.
+inline void mute(State& b) { b.muted = true; }
+
+inline uint8_t detect(State& b, bool pressed, uint32_t now, const Timing& t) {
   uint8_t event = kNone;
   if (pressed != b.raw) {
     b.raw = pressed;
@@ -60,6 +63,15 @@ inline uint8_t step(State& b, bool pressed, uint32_t now, const Timing& t) {
     b.taps = 0;
   }
   return event;
+}
+
+// One sample of one button. `pressed` is the raw pin level (true = pressed), `now` in ms
+// (wrap-safe unsigned arithmetic). Returns a gesture code or kNone; at most one event per call.
+inline uint8_t step(State& b, bool pressed, uint32_t now, const Timing& t) {
+  const uint8_t event = detect(b, pressed, now, t);
+  if (!b.muted) return event;
+  if (!b.stable && !b.raw && b.taps == 0) b.muted = false;  // the sequence is over
+  return event == kHold ? event : kNone;
 }
 
 }  // namespace buttons

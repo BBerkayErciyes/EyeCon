@@ -27,6 +27,7 @@ Her not: SRS referansı, sistemin şimdiki davranışı, önerilen SRS metni.
   - SOS_EVENT gönderildikten sonra ama SOS_ACK gelmeden bağlantı koparsa SOS beklemede kalır; yeniden bağlanınca (yeni HELLO_ACK) `attempt=1` ile ve yeni
     10 denemelik bütçeyle sürer. Genel üst sınır, 3 sn basışın tamamlanmasından itibaren **60 sn**; süre dolunca ya da yeni bağlantıdaki 10 deneme ACK'sız biterse "başarısız" titreşimi çalar ve gözlük bırakır. Kopma olmadan 10 deneme ACK'sız biterse de aynı: titreşim, hiçbir şey beklemede kalmaz.
   - Kritik pilde SOS penceresi açıkken telefon 2 sn'de bir, en çok 60 sn yeniden bağlanmayı dener.
+  - **İstisna (ekip kararı, 2026-12-26):** SOS, gözlük Wi-Fi'ı kapatıp uyuduktan sonra ve telefon henüz dönmeden başlarsa bekleme 5 sn değil **60 sn**'dir (üst sınır 70 sn); beklerken 3 sn'de bir titreşim verilir. Bekleyen SOS'u telefon sesle duyurup arar. Gözlükte de uygulamada da SOS iptali yoktur.
 - **Önerilen SRS metni:** "2a. Telefonla bağlantı yoksa gözlük 5 sn bağlantı bekler; bağlantı kurulmazsa kullanıcıya başarısızlık titreşimi verir. Bağlantı
   SOS iletildikten sonra kesilirse sistem, SOS'un ilk 3 sn basışından itibaren 60 sn boyunca iletmeyi sürdürür."
 

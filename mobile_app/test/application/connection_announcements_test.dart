@@ -115,14 +115,15 @@ void main() {
     for (final (language, expected) in [
       (
         AppLanguage.tr,
-        'Gözlüğe bağlanılamadı. Ayarlar, Wi-Fi bölümünden gözlük ağına '
-            'bağlanın. Bağlıysanız EyeCon için Yerel Ağ iznini kontrol edin.',
+        'Gözlüğe bağlanılamadı. Gözlükte bir düğmeye basın, sonra Ayarlar, '
+            'Wi-Fi bölümünden gözlük ağına bağlanın. Bağlıysanız EyeCon için '
+            'Yerel Ağ iznini kontrol edin.',
       ),
       (
         AppLanguage.en,
-        'Could not connect to the glasses. Join the glasses network in '
-            'Settings, under Wi-Fi. If you are already joined, check the Local '
-            'Network permission for EyeCon.',
+        'Could not connect to the glasses. Press a button on the glasses, '
+            'then join the glasses network in Settings, under Wi-Fi. If you are '
+            'already joined, check the Local Network permission for EyeCon.',
       ),
     ]) {
       test('elle katılım (iOS): yönlendirme tek sefer, ${language.name}', () {
