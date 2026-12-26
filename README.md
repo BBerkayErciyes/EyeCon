@@ -338,7 +338,7 @@ There is no continuous integration; run the tests before opening a pull request.
 - The firmware is a bench build. Battery measurement, sleep and Saver bursts are missing.
 - Temperature limits are provisional and not calibrated against the surface that touches the skin: [thermal calibration](docs/thermal_calibration.md).
 - Both motors stop at a chip temperature of 70 °C and stay off until the glasses restart.
-- Button 1 did not work in the last recorded bench test, and the cause was not found: [bench report](docs/hardware_bench_2026-11-26.md).
+- Both buttons work now. In an earlier bench test (2026-12-06) button 1 did not register, and the cause was not recorded: [bench report](docs/hardware_bench_2026-11-26.md).
 - An I2C fault can block sensor reading for about 3 seconds. The firmware switches the motors off during that time, so there is no obstacle vibration.
 - The firmware's obstacle thresholds differ from the values in the protocol document.
 
