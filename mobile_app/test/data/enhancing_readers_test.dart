@@ -43,12 +43,12 @@ class _Texts implements TextReaderPort {
   _Texts(this.original, this.enhanced);
 
   @override
-  Future<String> readText(Uint8List jpegBytes) async {
-    if (!identical(jpegBytes, _enhanced)) return original;
+  Future<OcrReading> readText(Uint8List jpegBytes) async {
+    if (!identical(jpegBytes, _enhanced)) return OcrReading(original);
 
     final result = enhanced;
 
-    return result is String ? result : throw result;
+    return result is String ? OcrReading(result) : throw result;
   }
 
   @override
@@ -114,11 +114,11 @@ void main() {
   });
 
   group('text', () {
-    Future<String> read(String original, Object enhanced) =>
-        EnhancingTextReader(
+    Future<String> read(String original, Object enhanced) async =>
+        (await EnhancingTextReader(
           _Texts(original, enhanced),
           enhance: _enhance,
-        ).readText(_original);
+        ).readText(_original)).text;
 
     test('clearly more words win', () async {
       expect(await read('', 'İçindekiler süt'), 'İçindekiler süt');

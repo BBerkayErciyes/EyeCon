@@ -58,6 +58,9 @@ class FakeFrameSource implements FrameSourcePort {
 
 class FakeTextReader implements TextReaderPort {
   String result = '';
+
+  /// All lines, also the unsure ones; null: the same as [result].
+  String? allText;
   Object? failWith;
   int calls = 0;
   final List<Uint8List> seen = [];
@@ -66,7 +69,7 @@ class FakeTextReader implements TextReaderPort {
   Completer<void>? gate;
 
   @override
-  Future<String> readText(Uint8List jpegBytes) async {
+  Future<OcrReading> readText(Uint8List jpegBytes) async {
     calls++;
     seen.add(jpegBytes);
 
@@ -76,7 +79,7 @@ class FakeTextReader implements TextReaderPort {
 
     if (error != null) throw error;
 
-    return result;
+    return OcrReading(result, allText: allText);
   }
 
   @override

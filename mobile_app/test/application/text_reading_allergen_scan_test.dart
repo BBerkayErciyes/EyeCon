@@ -105,6 +105,39 @@ void main() {
     ]);
   });
 
+  test('allergen word in an UNSURE line is still announced', () async {
+    reader.result = 'İçindekiler: şeker';
+    reader.allText = 'İçindekiler: şeker SÜT tozu xqv';
+    await start(profile: ['en:milk']);
+    await read();
+
+    expect(tts.spoken, [
+      'İçindekiler: şeker',
+      startsWith('Metinde şu alerjenlerle ilgili sözcükler geçiyor: süt.'),
+      TextReadingController.partlyUnclearSpeech,
+    ]);
+  });
+
+  test('only unsure lines: says so, and the allergen is announced', () async {
+    reader.allText = 'SÜT tozu xqv';
+    await start(profile: ['en:milk']);
+    await read();
+
+    expect(tts.spoken, [
+      TextReadingController.unclearTextSpeech,
+      startsWith('Metinde şu alerjenlerle ilgili sözcükler geçiyor: süt.'),
+    ]);
+  });
+
+  test('unsure noise without words is not mentioned', () async {
+    reader.result = 'Islak havlu';
+    reader.allText = 'Islak havlu | , i';
+    await start(profile: []);
+    await read();
+
+    expect(tts.spoken, ['Islak havlu']);
+  });
+
   test('ingredient list without a match: check-it-yourself sentence', () async {
     reader.result = 'İçindekiler: şeker, tuz';
     await start(profile: ['en:milk']);

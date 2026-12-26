@@ -324,20 +324,37 @@ class TextReadingController extends Notifier<TextReadingState> {
         return;
       }
 
-      final raw = await ref.read(textReaderProvider).readText(frame.jpegBytes);
-      final text = _clean(raw);
+      final reading = await ref
+          .read(textReaderProvider)
+          .readText(frame.jpegBytes);
+      final text = _clean(reading.text);
+      // Also looks at the lines that are not read aloud: an allergen word in an
+      // unsure line must not be lost.
+      final note = allergenTextNote(
+        _clean(reading.allText),
+        ref.read(userSettingsControllerProvider).allergenProfile,
+      );
 
       _log(
         'kare=${frame.width}x${frame.height} ${frame.jpegBytes.length}B '
-        'ham=${raw.length} temiz=${text.length}',
+        'ham=${reading.allText.length} temiz=${text.length}',
       );
 
       if (text.isEmpty) {
-        state = const TextReadingState(
+        final message = reading.hasUnclear
+            ? unclearTextSpeech
+            : 'Metin bulunamadı.';
+
+        state = TextReadingState(
           phase: TextReadingPhase.done,
-          message: 'Metin bulunamadı.',
+          message: message,
         );
-        _speakThenRelease('Metin bulunamadı.', release);
+        _speakThenRelease(
+          message,
+          release,
+          followUp: note == null ? null : () async => note,
+          followUpSource: 'alerjen',
+        );
         return;
       }
 
@@ -350,11 +367,6 @@ class TextReadingController extends Notifier<TextReadingState> {
       // scan is the only allergen hint here (no double announcement with a
       // product lookup, which only exists on the barcode path). The text and the
       // profile are not logged.
-      final note = allergenTextNote(
-        text,
-        ref.read(userSettingsControllerProvider).allergenProfile,
-      );
-
       // A date read from the same text is added AFTER the reading (and after
       // the allergen note); it never cuts or replaces the reading.
       final expiry = _expiryNote(text);
@@ -365,7 +377,10 @@ class TextReadingController extends Notifier<TextReadingState> {
         source: 'ocr',
         followUp: note == null ? null : () async => note,
         followUpSource: 'alerjen',
-        extraNotes: [if (expiry != null) (text: expiry, source: 'skt')],
+        extraNotes: [
+          if (expiry != null) (text: expiry, source: 'skt'),
+          if (reading.hasUnclear) (text: partlyUnclearSpeech, source: 'ocr'),
+        ],
       );
       _record(trigger, frame, text);
     } catch (error) {
@@ -379,6 +394,14 @@ class TextReadingController extends Notifier<TextReadingState> {
       _speakThenRelease(message, release);
     }
   }
+
+  /// Text was seen, but no line was sure enough to read aloud.
+  static const String unclearTextSpeech =
+      'Yazı net okunamadı. Ürünü kameraya yaklaştırıp tekrar deneyin.';
+
+  /// After a reading that left out unsure lines: silence would sound like the
+  /// whole label was read.
+  static const String partlyUnclearSpeech = 'Bazı satırlar net okunamadı.';
 
   static const String _hintKeyPrefix = 'scan:hint:';
 
