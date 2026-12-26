@@ -378,6 +378,10 @@ class TextReadingController extends Notifier<TextReadingState> {
 
   static const String _hintKeyPrefix = 'scan:hint:';
 
+  /// Spoken as soon as a guided scan starts, so the user knows the press worked
+  /// and what to do. A found barcode cuts it, so it never delays a result.
+  static const String scanStartSpeech = 'Barkod taranıyor, sabit tutun.';
+
   /// Runs the guided scan (see [ScanSession]) and keeps it cancellable. Hints
   /// are only SPOKEN (through the queue, normal priority, interruptible): they
   /// never cut a result, and they are not put into any live region, so a screen
@@ -421,6 +425,14 @@ class TextReadingController extends Notifier<TextReadingState> {
     );
 
     _activeScan = session;
+    queue.enqueue(
+      Announcement(
+        key: AnnouncementKeyFactory.shared.next('${_hintKeyPrefix}basla'),
+        text: scanStartSpeech,
+        priority: AnnouncementPriority.normal,
+        interruptible: true,
+      ),
+    );
 
     try {
       return await session.run();

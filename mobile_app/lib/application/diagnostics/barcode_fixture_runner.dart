@@ -101,7 +101,10 @@ class BarcodeFixtureRunner {
 
     if (decoded == null) throw const FormatException('png');
 
-    return Uint8List.fromList(img.encodeJpg(decoded, quality: 90));
+    // Three channels: encodeJpg writes a 1-channel (grey) image as pure red.
+    return Uint8List.fromList(
+      img.encodeJpg(decoded.convert(numChannels: 3), quality: 90),
+    );
   }
 
   /// Null when there is no usable manifest (nothing was pushed to the phone).
