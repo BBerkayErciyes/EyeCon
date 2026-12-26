@@ -16,8 +16,8 @@ String modeLabel(OperatingMode mode) => switch (mode) {
 
 String modeDescription(OperatingMode mode) => switch (mode) {
   OperatingMode.home => tr(
-    'Kamera kapalı; yalnızca mesafe sensörü uyarır.',
-    'Camera off; only the distance sensor warns.',
+    'Kamera ve engel uyarısı kapalı.',
+    'Camera and obstacle warning off.',
   ),
   OperatingMode.saver => tr(
     'Yakın engelde görüntü alınır.',

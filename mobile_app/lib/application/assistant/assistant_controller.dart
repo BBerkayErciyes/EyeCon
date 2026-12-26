@@ -364,7 +364,7 @@ class AssistantController extends Notifier<AssistantState> {
     final settings = ref.read(userSettingsControllerProvider);
     final profile = ref.read(modelProfileProvider);
     final how = settings.modelProfileAuto
-        ? 'otomatik: mod=${settings.lastUserMode.name}'
+        ? 'otomatik: mod=${(settings.lastUserMode ?? OperatingMode.home).name}'
               '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
         : 'elle';
 
@@ -473,7 +473,12 @@ class AssistantController extends Notifier<AssistantState> {
         if (_announcer.onDropped() == DropVerdict.normal) {
           _say(
             'system:disconnected',
-            kGlassesLostText,
+            glassesWarningOff(
+                  ref.read(appEnvironmentProvider),
+                  ref.read(modePortProvider).state,
+                )
+                ? kGlassesLostHomeText
+                : kGlassesLostText,
             AnnouncementPriority.critical,
           );
         }

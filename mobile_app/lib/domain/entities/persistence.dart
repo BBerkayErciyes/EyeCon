@@ -16,7 +16,9 @@ class UserSettings {
   /// Titreşim şiddeti çarpanı, yüzde (10..100).
   final int hapticIntensity;
 
-  final OperatingMode lastUserMode;
+  /// `null` = the user never picked a mode: the app then sends none to the glasses, which
+  /// boot in Saver (obstacle warnings on).
+  final OperatingMode? lastUserMode;
 
   final String emergencyName;
   final String emergencyNumber;
@@ -79,7 +81,7 @@ class UserSettings {
     this.ttsRate = 0.65,
     this.ttsVolume = 1.0,
     this.hapticIntensity = 100,
-    this.lastUserMode = OperatingMode.home,
+    this.lastUserMode,
     this.emergencyName = '',
     this.emergencyNumber = '',
     this.emergencyVerifiedAt,

@@ -112,6 +112,7 @@ void main() {
     bool screenReader = false,
     bool actions = true,
     bool manualWifiJoin = false,
+    OperatingMode mode = OperatingMode.saver,
     VoiceInputPort? voice,
     ThemeData? theme,
     Size size = const Size(411, 2600),
@@ -197,9 +198,9 @@ void main() {
           ),
           deviceModeStateProvider.overrideWith(
             (ref) => Stream.value(
-              const ModeState(
-                userMode: OperatingMode.saver,
-                effective: OperatingMode.saver,
+              ModeState(
+                userMode: mode,
+                effective: mode,
                 power: PowerState.active,
               ),
             ),
@@ -232,6 +233,15 @@ void main() {
     for (final n in tester.semantics.simulatedAccessibilityTraversal())
       n.getSemanticsData().label.replaceAll('\n', ' '),
   ];
+
+  testWidgets('Home mode: the card says the obstacle warning is off', (
+    tester,
+  ) async {
+    await pumpHome(tester, state: _running, mode: OperatingMode.home);
+
+    expect(find.textContaining('Engel uyarısı kapalı'), findsOneWidget);
+    expect(find.textContaining('Engel uyarısı açık'), findsNothing);
+  });
 
   testWidgets('reading order, running, no contact', (tester) async {
     final handle = tester.ensureSemantics();

@@ -196,7 +196,11 @@ class HomePage extends ConsumerWidget {
                       FailureComponent.detector,
                       glasses:
                           isDevice &&
-                          state.connection == DeviceConnectionState.connected,
+                          state.connection == DeviceConnectionState.connected &&
+                          !_glassesWarningOff(
+                            ref,
+                            ref.watch(deviceModeStateProvider).valueOrNull,
+                          ),
                     ),
                   ),
                 const SizedBox(height: EyeConSpace.s),
@@ -429,6 +433,17 @@ class _SessionButton extends ConsumerWidget {
       ),
     };
     final glasses = ref.watch(appEnvironmentProvider) != AppEnvironment.phone;
+    final warningOff =
+        glasses &&
+        _glassesWarningOff(ref, ref.watch(deviceModeStateProvider).valueOrNull);
+    // Before Start the glasses' mode is unknown: the saved one is what gets restored.
+    final savedHome =
+        ref.watch(appEnvironmentProvider) == AppEnvironment.device &&
+        ref.watch(
+          userSettingsControllerProvider.select(
+            (s) => s.lastUserMode == OperatingMode.home,
+          ),
+        );
 
     return EyeConButton(
       label: label,
@@ -437,7 +452,17 @@ class _SessionButton extends ConsumerWidget {
       size: EyeConButtonSize.critical,
       // Always a hint, so the widget keeps its shape (and focus) on a change.
       hint: phase != AssistantPhase.running
-          ? tr('Engel uyarılarını açar', 'Turns on obstacle warnings')
+          ? savedHome
+                ? tr(
+                    'Ev modunda engel uyarısı kapalıdır',
+                    'In Home mode the obstacle warning is off',
+                  )
+                : tr('Engel uyarılarını açar', 'Turns on obstacle warnings')
+          : warningOff
+          ? tr(
+              'Gözlük Ev modunda, engel uyarısı kapalı',
+              'The glasses are in Home mode, the obstacle warning is off',
+            )
           : glasses
           ? tr(
               'Gözlüğün engel titreşimi çalışmaya devam eder',
@@ -625,15 +650,24 @@ class _HomeStatusCard extends ConsumerWidget {
         tr('Sinyal zayıf', 'Signal weak'),
       // Warming / protection mode: the glasses stay connected, only the camera is limited.
       if (thermal != null) thermal.text,
-      tr('Engel uyarısı açık', 'Obstacle warnings on'),
+      _glassesWarningOff(ref, mode)
+          ? tr('Engel uyarısı kapalı', 'Obstacle warnings off')
+          : tr('Engel uyarısı açık', 'Obstacle warnings on'),
     ],
     thermal?.protection ?? false
         ? EyeConTone.error
-        : low || thermal != null
+        : low || thermal != null || _glassesWarningOff(ref, mode)
         ? EyeConTone.warning
         : EyeConTone.ok,
   );
 }
+
+/// [streamed] is null until the port publishes a change; the port knows the current state.
+bool _glassesWarningOff(WidgetRef ref, ModeState? streamed) =>
+    glassesWarningOff(
+      ref.watch(appEnvironmentProvider),
+      streamed ?? ref.read(modePortProvider).state,
+    );
 
 String _modeLine(ModeState mode) {
   final name = modeLabel(mode.effective);

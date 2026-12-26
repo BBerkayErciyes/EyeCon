@@ -239,7 +239,10 @@ void main() {
       // 11 sn: üçlü basış -> Ev, akış durur.
       await h.advance(2.2);
       expect(h.mode.effective, OperatingMode.home);
-      expect(h.tts.spoken, contains('Ev modu. Kamera kapalı.'));
+      expect(
+        h.tts.spoken,
+        contains('Ev modu. Kamera kapalı, engel uyarısı kapalı.'),
+      );
 
       final homeFrom = h.now;
       await h.advance(1.0);

@@ -100,8 +100,9 @@ class _SoundPageState extends ConsumerState<SoundPage> {
         SettingsSwitch(
           title: tr('Titreşim', 'Vibration'),
           description: tr(
-            'Gözlüğün kendi engel titreşimi her zaman açıktır.',
-            "The glasses' own obstacle vibration is always on.",
+            'Gözlüğün kendi engel titreşimi bu ayardan etkilenmez; Ev '
+                'modunda kapalıdır.',
+            "This setting does not change the glasses' own obstacle vibration; it is off in Home mode.",
           ),
           value: settings.vibrationEnabled,
           onChanged: _controller.setVibrationEnabled,

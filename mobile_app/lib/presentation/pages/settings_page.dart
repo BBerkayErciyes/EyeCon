@@ -10,6 +10,7 @@ import '../../app/providers/product_providers.dart';
 import '../../app/providers/ui_mode_provider.dart';
 import '../../application/settings/device_pairing_controller.dart';
 import '../../application/settings/user_settings_controller.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/persistence.dart';
 import '../../domain/localization/app_language.dart';
 import '../widgets/eyecon_components.dart';
@@ -115,8 +116,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           value: [
             pairing.ssid ?? tr('Kayıtlı değil', 'Not saved'),
             tr(
-              '${modeLabel(settings.lastUserMode)} modu',
-              '${modeLabel(settings.lastUserMode)} mode',
+              '${modeLabel(settings.lastUserMode ?? OperatingMode.saver)} modu',
+              '${modeLabel(settings.lastUserMode ?? OperatingMode.saver)} mode',
             ),
           ].join(', '),
           onTap: () => openPage(context, const GlassesPage()),

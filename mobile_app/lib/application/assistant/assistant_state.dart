@@ -54,9 +54,9 @@ enum AssistantIssue {
         );
       case AssistantIssue.visionModelUnavailable:
         return tr(
-          'Görüntü analiz modeli yüklenemedi. Mesafe sensörüne dayalı '
-              'titreşim uyarıları çalışıyor; nesne adı söylenmeyecek.',
-          'The vision model could not be loaded. Vibration warnings from the distance sensor still work; object names will not be spoken.',
+          'Görüntü analiz modeli yüklenemedi; nesne adı söylenmeyecek. '
+              'Mesafe sensörünün titreşim uyarısı Ev modunda kapalıdır.',
+          'The vision model could not be loaded; object names will not be spoken. The vibration warning of the distance sensor is off in Home mode.',
         );
       case AssistantIssue.persistenceUnavailable:
         return tr(

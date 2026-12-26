@@ -17,6 +17,7 @@ class ModeObserver {
   final EventLogger? _logger;
   final SettingsRepository? _settings;
 
+  final bool _announceHomeOnConnect;
   ModeState? _previous;
   StreamSubscription<ModeState>? _subscription;
 
@@ -25,7 +26,9 @@ class ModeObserver {
     required AnnouncementQueue announcements,
     EventLogger? logger,
     SettingsRepository? settings,
-  }) : _mode = mode,
+    bool announceHomeOnConnect = false,
+  }) : _announceHomeOnConnect = announceHomeOnConnect,
+       _mode = mode,
        _announcements = announcements,
        _logger = logger,
        _settings = settings;
@@ -45,7 +48,9 @@ class ModeObserver {
     try {
       final saved = (await settings.load()).lastUserMode;
 
-      if (saved != _mode.state.userMode) await _mode.setMode(saved);
+      if (saved != null && saved != _mode.state.userMode) {
+        await _mode.setMode(saved);
+      }
     } catch (_) {
       // Kayıtlı mod okunamazsa mevcut mod korunur.
     }
@@ -83,7 +88,9 @@ class ModeObserver {
       try {
         final saved = (await settings.load()).lastUserMode;
 
-        if (saved != _mode.state.userMode) await _mode.setMode(saved);
+        if (saved != null && saved != _mode.state.userMode) {
+          await _mode.setMode(saved);
+        }
       } catch (_) {
         // Geri yükleme başarısızsa gözlüğün modu kalır.
       }
@@ -162,8 +169,15 @@ class ModeObserver {
     }
 
     final shown = _shown(next);
+    // Real glasses already in Home when the link comes up: nothing changed, but the user
+    // must still hear that there is no obstacle warning.
+    final connectedInHome =
+        _announceHomeOnConnect &&
+        previous.power == PowerState.grace &&
+        next.power == PowerState.active &&
+        next.obstacleWarningOff;
 
-    if (_shown(previous) != shown) {
+    if (_shown(previous) != shown || connectedInHome) {
       _say('mode:${shown.name}', _modeText(shown), AnnouncementPriority.high);
     }
   }
@@ -198,20 +212,31 @@ class ModeObserver {
       case ModeOverride.critical:
         _say(
           'override:critical',
-          tr(
-            'Pil kritik. Bağlantı kapatıldı, yalnızca engel uyarısı açık. '
-                'Acil durum için düğmeyi basılı tutun.',
-            'Battery critical. The connection is closed; only obstacle warnings are on. For an emergency, press and hold the button.',
-          ),
+          next.obstacleWarningOff
+              ? tr(
+                  'Pil kritik. Bağlantı kapatıldı. Ev modunda engel uyarısı '
+                      'kapalı. Acil durum için düğmeyi basılı tutun.',
+                  'Battery critical. The connection is closed. In Home mode the obstacle warning is off. For an emergency, press and hold the button.',
+                )
+              : tr(
+                  'Pil kritik. Bağlantı kapatıldı, yalnızca engel uyarısı açık. '
+                      'Acil durum için düğmeyi basılı tutun.',
+                  'Battery critical. The connection is closed; only obstacle warnings are on. For an emergency, press and hold the button.',
+                ),
           AnnouncementPriority.critical,
         );
       case ModeOverride.offlineReflex:
         _say(
           'override:offline',
-          tr(
-            'Telefon bağlantısı yok. Yalnızca engel uyarısı açık.',
-            'No phone connection. Only obstacle warnings are on.',
-          ),
+          next.obstacleWarningOff
+              ? tr(
+                  'Telefon bağlantısı yok. Ev modunda engel uyarısı kapalı.',
+                  'No phone connection. In Home mode the obstacle warning is off.',
+                )
+              : tr(
+                  'Telefon bağlantısı yok. Yalnızca engel uyarısı açık.',
+                  'No phone connection. Only obstacle warnings are on.',
+                ),
           AnnouncementPriority.high,
         );
       case ModeOverride.none:
@@ -246,7 +271,10 @@ class ModeObserver {
   String _modeText(OperatingMode mode) {
     switch (mode) {
       case OperatingMode.home:
-        return tr('Ev modu. Kamera kapalı.', 'Home mode. Camera off.');
+        return tr(
+          'Ev modu. Kamera kapalı, engel uyarısı kapalı.',
+          'Home mode. Camera off, obstacle warning off.',
+        );
       case OperatingMode.saver:
         return tr(
           'Tasarruf modu. Yakın engelde görüntü alınır.',

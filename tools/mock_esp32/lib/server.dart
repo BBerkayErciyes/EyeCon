@@ -909,6 +909,7 @@ class _Session {
   }
 
   void _sendTofMessages() {
+    if (_g.userMode == 0) return; // Home: no obstacle warning, no TOF (spec §4)
     _send(
       Tof(
         side: 0,
@@ -1310,8 +1311,8 @@ class _Session {
       Frame(
         seq: seq,
         deviceMs: _server.deviceMs,
-        tofLeftMm: tofLeftMm,
-        tofRightMm: tofRightMm,
+        tofLeftMm: _g.userMode == 0 ? 0xFFFF : tofLeftMm,
+        tofRightMm: _g.userMode == 0 ? 0xFFFF : tofRightMm,
         width: sampleJpegWidth,
         height: sampleJpegHeight,
         reason: reason,

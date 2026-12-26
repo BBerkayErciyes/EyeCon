@@ -6,7 +6,9 @@ import 'device_providers.dart';
 import '../../application/resilience/global_error_handler.dart';
 import '../../domain/entities/failure.dart';
 import '../../domain/entities/persistence.dart';
+import '../app_environment.dart';
 import 'diagnostics_providers.dart';
+import 'mode_providers.dart';
 import 'persistence_providers.dart';
 import 'speech_providers.dart';
 
@@ -16,37 +18,42 @@ final Provider<bool> persistenceDegradedProvider = Provider<bool>(
   (ref) => false,
 );
 
-final Provider<FailureReporter> failureReporterProvider =
-    Provider<FailureReporter>((ref) {
-      final reporter = FailureReporter(
-        clock: ref.watch(diagnosticsClockProvider),
-        // Glasses-only sentences are spoken only with real glasses connected.
-        glassesConnected: () =>
-            ref.read(glassesEnvironmentProvider) &&
-            ref.read(deviceConnectionProvider).state ==
-                DeviceConnectionState.connected,
-        announce: (a) => ref.read(announcementQueueProvider).enqueue(a),
-        record: (component, kind) {
-          // Coarse labels only: never the error object or its text.
-          final payload = {'component': component.name, 'kind': kind.name};
+final Provider<FailureReporter>
+failureReporterProvider = Provider<FailureReporter>((ref) {
+  final reporter = FailureReporter(
+    clock: ref.watch(diagnosticsClockProvider),
+    // Glasses-only sentences ("warnings continue") are spoken only with real glasses
+    // connected and not in Home, where they give no warning.
+    glassesConnected: () =>
+        ref.read(glassesEnvironmentProvider) &&
+        ref.read(deviceConnectionProvider).state ==
+            DeviceConnectionState.connected &&
+        !glassesWarningOff(
+          ref.read(appEnvironmentProvider),
+          ref.read(modePortProvider).state,
+        ),
+    announce: (a) => ref.read(announcementQueueProvider).enqueue(a),
+    record: (component, kind) {
+      // Coarse labels only: never the error object or its text.
+      final payload = {'component': component.name, 'kind': kind.name};
 
-          ref
-              .read(eventLoggerProvider)
-              .log(
-                EventType.error,
-                severity: EventSeverity.warning,
-                payload: payload,
-              );
-          ref
-              .read(diagnosticsLogProvider)
-              .add('hata', '${component.name}: ${kind.name}');
-        },
-      );
+      ref
+          .read(eventLoggerProvider)
+          .log(
+            EventType.error,
+            severity: EventSeverity.warning,
+            payload: payload,
+          );
+      ref
+          .read(diagnosticsLogProvider)
+          .add('hata', '${component.name}: ${kind.name}');
+    },
+  );
 
-      ref.onDispose(reporter.dispose);
+  ref.onDispose(reporter.dispose);
 
-      return reporter;
-    });
+  return reporter;
+});
 
 final Provider<GlobalErrorHandler> globalErrorHandlerProvider =
     Provider<GlobalErrorHandler>(

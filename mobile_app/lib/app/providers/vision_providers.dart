@@ -59,7 +59,10 @@ final resolvedModelProfileProvider = Provider<ModelProfile>((ref) {
   return ref
       .watch(detectionPolicyProvider)
       .profileForMode(
-        ref.watch(userSettingsControllerProvider.select((s) => s.lastUserMode)),
+        ref.watch(
+              userSettingsControllerProvider.select((s) => s.lastUserMode),
+            ) ??
+            OperatingMode.home, // nothing picked: the balanced profile
         ref.watch(profileOverrideProvider),
       );
 });

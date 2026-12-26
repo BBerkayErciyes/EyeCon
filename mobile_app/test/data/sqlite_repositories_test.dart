@@ -48,6 +48,19 @@ void main() {
     });
 
     test(
+      'a never-picked user mode stays unpicked; a picked Home stays Home',
+      () async {
+        final repo = SqliteSettingsRepository(db);
+
+        await repo.save(const UserSettings(ttsRate: 0.7));
+        expect((await repo.load()).lastUserMode, isNull);
+
+        await repo.save(const UserSettings(lastUserMode: OperatingMode.home));
+        expect((await repo.load()).lastUserMode, OperatingMode.home);
+      },
+    );
+
+    test(
       'v4: model_profile_auto varsayılan 1; otomatik/elle profil kaydedilir ve okunur',
       () async {
         final repo = SqliteSettingsRepository(db);

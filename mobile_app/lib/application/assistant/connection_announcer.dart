@@ -49,6 +49,12 @@ String get kGlassesLostText => tr(
   'Glasses disconnected. The obstacle vibration of the glasses keeps working.',
 );
 
+/// Same drop, but the glasses were last in Home: they give no obstacle warning.
+String get kGlassesLostHomeText => tr(
+  'Gözlük bağlantısı koptu. Gözlük Ev modundaydı, engel uyarısı kapalı.',
+  'Glasses disconnected. They were in Home mode; the obstacle warning is off.',
+);
+
 /// What to do with a drop of an established connection.
 enum DropVerdict {
   /// Speak the usual "Gözlük bağlantısı koptu.".

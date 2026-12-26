@@ -8,14 +8,17 @@ import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/device_providers.dart';
 import 'package:mobile_app/app/providers/diagnostics_providers.dart';
 import 'package:mobile_app/app/providers/metrics_providers.dart';
+import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/application/assistant/connection_announcer.dart';
 import 'package:mobile_app/application/speech/announcement_queue.dart';
+import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
+import 'package:mobile_app/domain/ports/mode_ports.dart';
 
 import '../fakes/fakes.dart';
 import '../support/test_container.dart';
@@ -41,6 +44,7 @@ class _Harness {
     DeviceConnectionState initial, {
     DateTime Function()? clock,
     bool manualWifiJoin = false,
+    ModePort? modes,
   }) {
     connection.state = initial;
     container = makeContainer(
@@ -52,6 +56,7 @@ class _Harness {
         deviceConnectionProvider.overrideWithValue(connection),
         signalSourceProvider.overrideWithValue(source),
         metricsLogProvider.overrideWithValue((_) {}),
+        if (modes != null) modePortProvider.overrideWithValue(modes),
         if (clock != null) ...[
           diagnosticsClockProvider.overrideWithValue(clock),
           // The queue's 4 s per-key cooldown must follow the fake time too.
@@ -185,6 +190,32 @@ void main() {
         expect(h.count(kGlassesUnreachableText), 1);
       });
     });
+
+    test(
+      'drop while the glasses are in Home: no "vibration keeps working"',
+      () {
+        fakeAsync((async) {
+          final modes = FakeModePort()
+            ..state = const ModeState(
+              power: PowerState.active,
+              cause: ModeCause.phone,
+            );
+          final h = _Harness(
+            AppEnvironment.device,
+            DeviceConnectionState.connected,
+            modes: modes,
+          );
+
+          unawaited(h.assistant.start());
+          async.flushMicrotasks();
+          h.connection.emit(DeviceConnectionState.listening);
+          async.flushMicrotasks();
+
+          expect(h.count(kGlassesLostHomeText), 1);
+          expect(h.count(kGlassesLostText), 0);
+        });
+      },
+    );
 
     test('Start anında zaten bağlıysa hiç söylenmez', () {
       run(AppEnvironment.device, DeviceConnectionState.connected, (h, async) {

@@ -177,12 +177,18 @@ volatile float dieC = NAN;          // published by safety only (single temperat
 volatile uint32_t dieAtMs = 0;
 volatile uint32_t sensorAnswerMs[2] = {0, 0};  // last time sensor i answered I2C (STATUS ok flags)
 volatile uint32_t sCycleMaxUs = 0, nStall = 0, nI2cErr = 0;
+// User-selected mode: 0 Home, 1 Saver, 2 Full. Written by the loop task, read by the safety task.
+// RAM only (spec Q8 flash persistence not done), so every boot starts in Saver: warnings on.
+constexpr uint8_t kModeHome = 0, kModeSaver = 1;
+volatile uint8_t userMode = kModeSaver;
+// Home = no obstacle warning: no reflex, no TOF messages, no distances in FRAME. Gated on the
+// USER mode on purpose, never on an effective mode a (future) battery override may force.
+inline bool obstacleWarningOn() { return userMode != kModeHome; }
 
 // ===== Session (loop task only) =====
 int8_t client = -1;
 bool handshaken = false, everConnected = false;
 uint32_t connectedAt = 0, lastRx = 0, lastPing = 0, lastStatus = 0, lastStat = 0, lastTofSend = 0;
-uint8_t userMode = 0;  // 0 Home, 1 Saver, 2 Full. RAM only (spec Q8 flash persistence not done)
 uint8_t streamFps = 10, streamQuality = kQualityDefault;
 bool streamPaused = false;
 uint32_t seq = 0, nextStreamAt = 0, framesDropped = 0;
@@ -597,6 +603,7 @@ void safetyTask(void*) {
   if (!sensorsUp) powerLost("(none at boot)");
   lastReadMs[0] = lastReadMs[1] = millis();
   lastDieMs = 0;
+  bool warningWasOn = true;
   for (;;) {
     const uint32_t t0 = micros();
     beat();
@@ -615,6 +622,14 @@ void safetyTask(void*) {
       }
     } else {
       sensorsStep();
+    }
+    // Home: the sensors are still read (health, instant return to warning) but the reflex is
+    // dropped before it reaches the motors. HAPTIC commands (SOS, phone) still play.
+    const bool warningOn = obstacleWarningOn();
+    if (!warningOn) duty[0] = duty[1] = 0;
+    if (warningOn != warningWasOn) {
+      warningWasOn = warningOn;
+      Serial.printf("[safety] obstacle warning %s\n", warningOn ? "ON" : "OFF (Home mode)");
     }
     applyMotors(millis());
     const uint32_t us = micros() - t0;
@@ -729,7 +744,7 @@ void sendStatus() {
 // TOF per spec: [0x02][side][status][mm lo][mm hi][deviceMs x4] = 9 bytes. status 1/2 => mm 0xFFFF.
 void tofSendTick() {
   const uint32_t now = millis();
-  if (!handshaken || now - lastTofSend < kTofSendMs) return;
+  if (!handshaken || !obstacleWarningOn() || now - lastTofSend < kTofSendMs) return;
   lastTofSend = now;
   for (int i = 0; i < 2; i++) {
     TofSample s;
@@ -925,6 +940,7 @@ camera_fb_t* grab(int discard) {
 // FRAME carries the real ToF distances in the header (mm, 0xFFFF = no reading).
 void currentTofForFrame(uint16_t& leftMm, uint16_t& rightMm) {
   leftMm = rightMm = kNoDistance;
+  if (!obstacleWarningOn()) return;  // Home: no reading in the header
   const uint32_t now = millis();
   for (int i = 0; i < 2; i++) {
     TofSample s;
@@ -1198,6 +1214,7 @@ void setup() {
   delay(2500);
   Serial.println("==== GLASSES V2 BRIDGE ====");
   Serial.printf("[boot] heap=%u psram=%u\n", ESP.getFreeHeap(), ESP.getFreePsram());
+  Serial.printf("[mode] boot user mode=%u\n", userMode);
 
   btnQueue = xQueueCreate(16, sizeof(BtnEvt));
   beatMs = millis();

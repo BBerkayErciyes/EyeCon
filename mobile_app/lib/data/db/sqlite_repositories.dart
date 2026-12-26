@@ -50,7 +50,7 @@ class SqliteSettingsRepository implements SettingsRepository {
       hapticIntensity: row['haptic_intensity'] as int,
       lastUserMode: modeIndex >= 0 && modeIndex < OperatingMode.values.length
           ? OperatingMode.values[modeIndex]
-          : OperatingMode.home,
+          : null,
       emergencyName: row['emergency_name'] as String,
       emergencyNumber: row['emergency_number'] as String,
       emergencyVerifiedAt: verified == null
@@ -83,7 +83,8 @@ class SqliteSettingsRepository implements SettingsRepository {
       'tts_rate': settings.ttsRate,
       'tts_volume': settings.ttsVolume,
       'haptic_intensity': settings.hapticIntensity,
-      'last_user_mode': settings.lastUserMode.index,
+      // -1 = never picked (the column is NOT NULL).
+      'last_user_mode': settings.lastUserMode?.index ?? -1,
       'emergency_name': settings.emergencyName,
       'emergency_number': settings.emergencyNumber,
       'emergency_verified_at':

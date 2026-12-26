@@ -5,6 +5,7 @@ import 'package:mobile_app/application/speech/announcement_queue.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/operating_mode.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 
 import '../fakes/fakes.dart';
 
@@ -60,6 +61,72 @@ void main() {
     );
   }
 
+  group('Ev modu: engel uyarısı kapalı', () {
+    test('the announcement says so in English too', () async {
+      L10n.current = AppLanguage.en;
+      addTearDown(() => L10n.current = AppLanguage.tr);
+
+      mode.emit(state(user: OperatingMode.saver));
+      await settle();
+      mode.emit(state());
+      await settle();
+
+      expect(tts.spoken.last, 'Home mode. Camera off, obstacle warning off.');
+    });
+
+    for (final onConnect in [true, false]) {
+      test(
+        'glasses already in Home at connect (announce=$onConnect)',
+        () async {
+          await observer.stop();
+          mode.state = const ModeState(power: PowerState.grace);
+
+          final other = ModeObserver(
+            mode: mode,
+            announcements: queue,
+            announceHomeOnConnect: onConnect,
+          );
+          addTearDown(other.stop);
+          await other.start();
+
+          mode.emit(state(cause: ModeCause.sync));
+          await settle();
+
+          expect(
+            tts.spoken,
+            onConnect
+                ? ['Ev modu. Kamera kapalı, engel uyarısı kapalı.']
+                : isEmpty,
+          );
+        },
+      );
+    }
+
+    test(
+      'fresh install: no mode is sent to the glasses, none is saved',
+      () async {
+        mode.emit(state(user: OperatingMode.saver, cause: ModeCause.boot));
+        await settle();
+
+        expect(mode.setModes, isEmpty);
+        expect((await settings.load()).lastUserMode, isNull);
+      },
+    );
+
+    test('the placeholder state before any report is not "warning off"', () {
+      expect(const ModeState().obstacleWarningOff, isFalse);
+      expect(state(cause: ModeCause.boot).obstacleWarningOff, isTrue);
+      expect(
+        state(
+          power: PowerState.grace,
+          cause: ModeCause.sync,
+        ).obstacleWarningOff,
+        isTrue,
+      );
+      expect(state(user: OperatingMode.saver).obstacleWarningOff, isFalse);
+    });
+  });
+
   group('mod bildirimleri', () {
     test('Home -> Saver -> Full -> Home', () async {
       mode.emit(state(user: OperatingMode.saver));
@@ -72,7 +139,7 @@ void main() {
       expect(tts.spoken, [
         'Tasarruf modu. Yakın engelde görüntü alınır.',
         'Tam mod. Kamera sürekli açık.',
-        'Ev modu. Kamera kapalı.',
+        'Ev modu. Kamera kapalı, engel uyarısı kapalı.',
       ]);
     });
 
