@@ -125,14 +125,14 @@ More diagrams: [`docs/sdd/`](docs/sdd/README.md).
 | VL53L1X distance sensor | 2 | One per side, on a shared I2C bus. |
 | DRV8833-style dual motor driver | 1 | Drives both motors. |
 | Coin vibration motor | 2 | One per side. |
-| Push button | 2 | Both have the same function. |
+| Push button | 2 | Both are mounted on the top and have the same function. |
 | Android phone or iPhone | 1 | iPhone needs iOS 15.5 or later. |
 
 ### Pin table
 
 These pins belong to the current firmware, [`glasses_v2_bridge`](embedded_esp32/hw_bench/glasses_v2_bridge/src/main.cpp). The older firmware in `embedded_esp32/src/` uses **different** motor pins.
 
-| Signal | XIAO pin | GPIO | Side |
+| Signal | XIAO pin | GPIO | Position |
 |---|---|---|---|
 | I2C SDA, both sensors | D4 | 5 | |
 | I2C SCL, both sensors | D5 | 6 | |
@@ -140,8 +140,8 @@ These pins belong to the current firmware, [`glasses_v2_bridge`](embedded_esp32/
 | Distance sensor B, XSHUT | D1 | 2 | Left |
 | Motor A, driver AIN1 (PWM) | D3 | 4 | Right |
 | Motor B, driver BIN1 (PWM) | D8 | 7 | Left |
-| Button 1, to GND | D10 | 9 | Not verified |
-| Button 2, to GND | D9 | 8 | Not verified |
+| Button 1, to GND | D10 | 9 | Top |
+| Button 2, to GND | D9 | 8 | Top |
 
 - Driver inputs AIN2 and BIN2 are wired to GND.
 - The buttons use the internal pull-ups, so a pressed button reads LOW.
