@@ -34,11 +34,14 @@ aşağıdaki adımların hiçbiri henüz Mac'te denenmedi.
 cd mobile_app
 flutter devices          # iPhone listede görünmeli
 flutter run --release -d <iphone-id> \
-  --dart-define=EYECON_ENV=device \
-  --dart-define=EYECON_SOS_DRY_RUN=true
+  --dart-define=EYECON_ENV=device
 ```
-`EYECON_SOS_DRY_RUN=true` SOS'un gerçek arama yapmasını engeller; gerçek aramayı yalnız bilerek ve kimseyi
-rahatsız etmeyecek şekilde dene. `EYECON_CONTACT` gerekiyorsa yalnız `--dart-define` ile ver, dosyaya yazma.
+**Dikkat, SOS gerçektir:** `EYECON_SOS_DRY_RUN` release derlemesinde **yok sayılır**. Release derlemesinde SOS, kayıtlı acil
+kişi için gerçek arama ekranını açar; "Ara"ya basılırsa arama yapılır. SOS'u yalnız acil kişi olarak bir ekip üyesinin
+kendi numarası kayıtlıyken dene. Aramasız deneme için `--release` yerine `--profile` kullan ve
+`--dart-define=EYECON_SOS_DRY_RUN=true` ekle (bayrak yalnız debug ve profile derlemelerinde çalışır).
+
+`EYECON_CONTACT` gerekiyorsa yalnız `--dart-define` ile ver, dosyaya yazma.
 
 İlk kurulumda uygulama açılırken "Güvenilmeyen Geliştirici" uyarısı çıkabilir:
 iPhone → Ayarlar → Genel → **VPN ve Cihaz Yönetimi** → Geliştirici Uygulaması altındaki Apple ID'ni seç → **Güven**.
