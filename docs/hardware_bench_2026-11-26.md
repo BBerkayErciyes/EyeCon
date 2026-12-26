@@ -196,6 +196,14 @@ Kapsam: yukarıdaki 1. ve 2. testler. Tek kart, tek tekrar, Button 2, telefon ba
 
 **Açık kalanlar:** (1) **Button 1 (GPIO9) hâlâ test edilmedi**; önceki bench'te çalışmıyordu, bu testler yalnız Button 2. (2) Hold zamanlaması ±50 ms ölçülmedi (yukarıda). (3) `gave up` 6,29 sn anomalisi. (4) Telefon bağlıyken davranış (SOS_EVENT/ACK, `btnTx`) bu testlerde yok. (5) Test 3 (SDA kablosu) ve 4 (XSHUT) ertelendi.
 
+### glasses_v2_bridge: otomatik ToF mesafe modu (2026-12-26; yalnız build + host testi)
+
+- **Neden:** güneşte Medium ile algılama ~60 cm'ye düşüyor (saha gözlemi). Her sensör ayrı olarak Short / Medium (varsayılan) seçer; Long kullanılmaz. Zamanlama değişmedi (33 ms bütçe, 66 ms periyot). Uyarı eşikleri (`kDFar`, `kDNear`, `kDOff`) değişmedi.
+- **Kurallar (`src/tof_mode.h`; eşikler KALİBRE EDİLMEDİ):** Medium → Short: ortam ışığı ≥ 40 kcps/SPAD ve 10 okuma boyunca geçerli mesafe yok. Short → Medium: 30 okuma boyunca < 20 kcps/SPAD. Short hiçbir şey görmüyorsa 2 s'de bir Medium yoklaması (2 okuma). En az kalma süresi 2 s.
+- **Geçiş:** döngü başına en fazla bir sensör; yeniden başlatmadan sonraki ilk okuma atılır; motor son durumunu en fazla 200 ms tutar.
+- **Sınır:** Short'un menzili ~1,3 m (datasheet, beyaz hedef): güneşte uyarı 2 m'den değil, en iyi ihtimalle ~1,3 m'den başlar. Yoklama sırasında Short menzilindeki yeni bir engel ~150 ms geç algılanabilir (tahmin).
+- **Kalibrasyon:** seri hatta saniyede bir `[tofcal]` satırı (iki sensör: mod, ambient toplam ve SPAD başına, mesafe, range status, geçiş sayısı, son geçişin boşluk ve I2C süresi). İçeride, gölgede ve güneşte, boş ve 0,5 / 1 / 1,5 m'de hedefle kaydedin.
+
 ### glasses_v2_bridge: backlog (2026-12-08, kod yok)
 
 - **(a) Telefon bağlıyken loop görevi 2,4–2,6 s bloke oldu** (`loopMax=2381.6 / 2641.4 ms`, istemci RSSI −81 dBm, Full mod, `dropped` hızla arttı). Aynı anda I2C de çökmüştü; ağ gönderiminin (WebSocket, zayıf sinyal) mi yoksa başka bir şeyin mi bloke ettiği ölçülmedi. Etkisi: STATUS, SOS tekrarı ve düğme olaylarının telefona gönderimi loop görevinde.

@@ -25,6 +25,7 @@
 
 #include "button_logic.h"
 #include "thermal_policy.h"
+#include "tof_mode.h"
 
 #if __has_include("bench_secrets.h")
 #include "bench_secrets.h"
@@ -114,6 +115,10 @@ constexpr uint32_t kStaleMs = 500;      // no new measurement for this long = no
 constexpr uint32_t kI2cFailMs = 100;    // I2C errors lasting this long = power loss
 constexpr uint32_t kRetryMs = 1000;     // recovery backoff
 constexpr uint32_t kI2cLogEveryMs = 100;
+// Automatic distance mode (thresholds in tof_mode.h). While a sensor restarts in its new mode its
+// motor keeps the last duty, but no longer than this. NOT CALIBRATED.
+constexpr uint32_t kSwitchHoldMs = 200;
+constexpr uint32_t kTofCalMs = 1000;  // [tofcal] line period
 constexpr int kDutyMin = 40, kDutyMax = 100;  // percent
 constexpr float kDFar = 2.0f, kDNear = 0.2f, kDOff = 2.5f;  // m
 constexpr int kDutyStepMin = 2;                // rewrite duty only when it moves this much
@@ -177,6 +182,14 @@ volatile float dieC = NAN;          // published by safety only (single temperat
 volatile uint32_t dieAtMs = 0;
 volatile uint32_t sensorAnswerMs[2] = {0, 0};  // last time sensor i answered I2C (STATUS ok flags)
 volatile uint32_t sCycleMaxUs = 0, nStall = 0, nI2cErr = 0;
+// Last reading of each sensor for the [tofcal] line (safety writes, loop prints). Guarded by mux.
+struct TofCal {
+  uint8_t mode, rangeStatus;
+  bool probing;
+  uint16_t mm, switches, gapMs, i2cMs;  // gapMs/i2cMs: last mode switch
+  float ambientMcps, spads, ambientPerSpad;  // MCPS total, SPAD count, kcps per SPAD
+};
+TofCal cal[2] = {};
 // User-selected mode: 0 Home, 1 Saver, 2 Full. Written by the loop task, read by the safety task.
 // RAM only (spec Q8 flash persistence not done), so every boot starts in Saver: warnings on.
 constexpr uint8_t kModeHome = 0, kModeSaver = 1;
@@ -225,6 +238,10 @@ uint32_t outageStartMs = 0, lastErrAnyMs = 0, lossMs = 0, lastRetryMs = 0, recov
 bool awaitFirstValid = false;
 uint32_t lastPwm[2] = {0xFFFFFFFF, 0xFFFFFFFF};
 uint32_t lastDieMs = 0;
+tofmode::State distMode[2];
+uint32_t switchAtMs[2] = {0, 0};  // != 0: restarted in a new mode, no usable reading yet
+bool dropFirst[2] = {false, false};
+uint16_t nSwitch[2] = {0, 0}, lastGapMs[2] = {0, 0}, lastSwitchI2cMs[2] = {0, 0};
 
 inline void beat() { beatMs = millis(); }
 char sideName(int i) { return i == 0 ? 'A' : 'B'; }
@@ -391,6 +408,9 @@ bool bringUp() {
     tof[i].setDistanceMode(VL53L1X::Medium);
     tof[i].setMeasurementTimingBudget(kBudgetUs);
     tof[i].startContinuous(kPeriodMs);
+    tofmode::reset(distMode[i], millis());
+    switchAtMs[i] = 0;
+    dropFirst[i] = false;
 #if SAFETY_DIAG
     dbu.cfgUs[i] = micros() - d0;
 #endif
@@ -470,8 +490,61 @@ uint8_t tofStatusOf(VL53L1X::RangeStatus s) {
   return kTofInvalid;
 }
 
+// Restarts sensor i in another distance mode. Register writes only (no delay, no blocking read).
+// duty[i] is left alone: the motor holds its state until the first usable reading, or until
+// kSwitchHoldMs. Any I2C error re-initialises both sensors, so none keeps a half-written mode.
+void switchMode(int i, tofmode::Mode m, bool log) {
+  const uint32_t t0 = millis();
+  beat();
+  tof[i].stopContinuous();
+  bool ok = tof[i].last_status == 0;
+  beat();
+  ok = tof[i].setDistanceMode(m == tofmode::kShort ? VL53L1X::Short : VL53L1X::Medium) && ok;
+  ok = tof[i].last_status == 0 && ok;
+  beat();
+  tof[i].startContinuous(kPeriodMs);
+  ok = tof[i].last_status == 0 && ok;
+  beat();
+  if (!ok) {
+    onI2cError(i, "mode switch");
+    powerLost(i == 0 ? "A" : "B");
+    return;
+  }
+  const uint32_t now = millis();
+  switchAtMs[i] = now ? now : 1;
+  dropFirst[i] = true;
+  lastReadMs[i] = now;
+  lastSwitchI2cMs[i] = (uint16_t)(now - t0);
+  nSwitch[i]++;
+  if (log) {
+    Serial.printf("[tofmode] %c -> %s (i2c %u ms)\n", sideName(i), m == tofmode::kShort ? "Short" : "Medium",
+                  (unsigned)lastSwitchI2cMs[i]);
+  }
+}
+
+// Ambient light of the reading just taken, for the mode decision and the [tofcal] line. Returns
+// kcps per enabled SPAD, or -1 if unknown.
+float noteReading(int i) {
+  const float mcps = tof[i].ranging_data.ambient_count_rate_MCPS;
+  const uint16_t raw = tof[i].readReg16Bit(VL53L1X::RESULT__DSS_ACTUAL_EFFECTIVE_SPADS_SD0);  // 8.8 fixed
+  if (tof[i].last_status != 0) {
+    onI2cError(i, "spads");
+    return -1.0f;
+  }
+  const float spads = raw / 256.0f;
+  const float perSpad = spads > 0 ? mcps * 1000.0f / spads : -1.0f;
+  portENTER_CRITICAL(&mux);
+  cal[i] = {(uint8_t)distMode[i].mode, (uint8_t)tof[i].ranging_data.range_status, distMode[i].probing,
+            tof[i].ranging_data.range_mm, nSwitch[i], lastGapMs[i], lastSwitchI2cMs[i], mcps, spads, perSpad};
+  portEXIT_CRITICAL(&mux);
+  return perSpad;
+}
+
 void sensorsStep() {
   bool any = false;
+  int switchSensor = -1;  // at most one mode switch per cycle
+  tofmode::Mode switchTo = tofmode::kMedium;
+  bool switchLog = false;
   for (int i = 0; i < 2 && sensorsUp; i++) {
 #if SAFETY_DIAG
     uint32_t d0 = micros();
@@ -509,10 +582,21 @@ void sensorsStep() {
         beat();
         if (tof[i].last_status != 0) {
           onI2cError(i, "read");
+        } else if (dropFirst[i] || (switchAtMs[i] != 0 && tof[i].ranging_data.range_status ==
+                                                              VL53L1X::RangeValidNoWrapCheckFail)) {
+          // The first result after a restart has no wrap check: it reads as "invalid" even with an
+          // obstacle there. Ignore it, so a mode switch never looks like "path clear".
+          errSinceMs[i] = 0;
+          dropFirst[i] = false;
+          lastReadMs[i] = millis();
         } else {
           errSinceMs[i] = 0;
           const uint32_t now = millis();
           lastReadMs[i] = now;
+          if (switchAtMs[i] != 0) {
+            lastGapMs[i] = (uint16_t)(now - switchAtMs[i]);
+            switchAtMs[i] = 0;
+          }
           const uint8_t st = tofStatusOf(tof[i].ranging_data.range_status);
           valid[i] = st == kTofValid;
           if (valid[i]) {
@@ -529,9 +613,31 @@ void sensorsStep() {
             duty[i] = 0;  // not a valid range: motor off
             publish(i, st, kNoDistance);
           }
+          const float ambient = noteReading(i);
+          const tofmode::State before = distMode[i];
+          const tofmode::Mode next = tofmode::step(distMode[i], st == kTofValid, ambient, now);
+          if (before.probing && !distMode[i].probing && next == tofmode::kMedium) {
+            Serial.printf("[tofmode] %c stays Medium (the probe saw something or it is dim)\n", sideName(i));
+          }
+          if (next != before.mode) {
+            if (switchSensor < 0) {
+              switchSensor = i;
+              switchTo = next;
+              // Probes come every 2 s in sunlight: only real mode changes are printed.
+              switchLog = !distMode[i].probing && !before.probing;
+            } else {
+              distMode[i] = before;  // the other sensor switches this cycle; decide again next time
+            }
+          }
           any = true;
         }
       }
+    }
+    // No usable reading soon enough after a switch: stop holding, motor off, sample invalid.
+    if (switchAtMs[i] != 0 && millis() - switchAtMs[i] > kSwitchHoldMs && (duty[i] > 0 || valid[i])) {
+      duty[i] = 0;
+      valid[i] = false;
+      publish(i, kTofInvalid, kNoDistance);
     }
     const uint32_t t = millis();
     if ((errSinceMs[i] != 0 && t - errSinceMs[i] >= kI2cFailMs) || t - lastReadMs[i] > kStaleMs) {
@@ -539,6 +645,7 @@ void sensorsStep() {
     }
   }
   (void)any;
+  if (switchSensor >= 0 && sensorsUp) switchMode(switchSensor, switchTo, switchLog);
   if (sensorsUp && errSinceMs[0] == 0 && errSinceMs[1] == 0 && !awaitFirstValid && outageStartMs != 0 &&
       millis() - lastErrAnyMs > 1000) {
     outageStartMs = 0;
@@ -1249,6 +1356,27 @@ void setup() {
   Serial.printf("[ap] AP hazir channel=%u max_clients=1 port=%u path=/ws\n", kChannel, kPort);
 }
 
+// About once a second: what the distance-mode decision saw, for calibrating tof_mode.h.
+// rs = VL53L1X range status (0 = valid); d is meaningful only when rs = 0.
+void tofCalTick() {
+  static uint32_t last = 0;
+  const uint32_t now = millis();
+  if (now - last < kTofCalMs || !sensorsUp) return;
+  last = now;
+  TofCal c[2];
+  portENTER_CRITICAL(&mux);
+  c[0] = cal[0];
+  c[1] = cal[1];
+  portEXIT_CRITICAL(&mux);
+  char line[2][128];
+  for (int i = 0; i < 2; i++) {
+    snprintf(line[i], sizeof(line[i]), "%c mode=%c%s amb=%.2fMcps spads=%.0f ambSpad=%.1fkcps d=%umm rs=%u sw=%u gap=%ums i2c=%ums",
+             sideName(i), c[i].mode == tofmode::kShort ? 'S' : 'M', c[i].probing ? "(probe)" : "", c[i].ambientMcps,
+             c[i].spads, c[i].ambientPerSpad, c[i].mm, c[i].rangeStatus, c[i].switches, c[i].gapMs, c[i].i2cMs);
+  }
+  Serial.printf("[tofcal] %s | %s\n", line[0], line[1]);
+}
+
 void loop() {
   static uint32_t lastUs = 0;
   const uint32_t us = micros();
@@ -1260,6 +1388,7 @@ void loop() {
   if (apLeft) { apLeft = false; Serial.println("[wifi] station left"); }
   streamTick();
   tofSendTick();
+  tofCalTick();
   buttonTick();
   sosTick();
   housekeeping();
