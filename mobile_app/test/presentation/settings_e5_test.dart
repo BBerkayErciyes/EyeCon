@@ -154,7 +154,7 @@ void main() {
       'Ayarlar',
       'Uyarı. Acil kişi kayıtlı değil. SOS arama yapamaz.. Ekle',
       'Ses ve titreşim. Hız 1,3 kat, titreşim açık',
-      'Görünüm ve dil. Koyu, Türkçe',
+      'Görünüm ve dil. Açık, Türkçe',
       'Gözlük. Kayıtlı değil, Tasarruf modu',
       'Acil kişi. Kayıtlı değil',
       'Ürün bilgisi. Sorgu kapalı',

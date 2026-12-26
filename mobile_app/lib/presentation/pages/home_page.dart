@@ -17,14 +17,11 @@ import '../../application/assistant/connection_announcer.dart';
 import '../../application/resilience/failure_reporter.dart';
 import '../../application/settings/user_settings_controller.dart';
 import '../../application/status/device_status_controller.dart';
-import '../../application/text/text_reading_controller.dart';
 import '../../domain/entities/failure.dart';
 import '../../domain/entities/operating_mode.dart';
-import '../../domain/entities/persistence.dart';
 import '../../domain/localization/app_language.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
-import '../widgets/activity_cards.dart';
 import '../widgets/device_extras.dart';
 import '../widgets/device_status_card.dart';
 import '../widgets/eyecon_components.dart';
@@ -38,8 +35,6 @@ import '../widgets/voice_command_button.dart';
 import 'settings/contact_page.dart';
 import 'settings/help_page.dart';
 import 'settings_page.dart';
-
-export '../widgets/phone_actions.dart' show phoneActionButtonsProvider;
 
 enum _HomeStatus {
   idle,
@@ -91,9 +86,11 @@ String get persistenceDegradedBannerText => tr(
       'pairing will not be saved.',
 );
 
-/// UI-01 Ana ekran. Top to bottom (also the screen-reader order): title, status,
-/// warnings, Başlat/Durdur, actions, last result, recent activity; Settings
-/// (device environment only, elsewhere it is a tab) is read last.
+/// UI-01 Ana ekran. Top to bottom (also the screen-reader order): title, a
+/// running SOS, Başlat/Durdur, status, warnings, voice command, repeat; Settings
+/// and Help (device environment only, elsewhere Settings is a tab) stay at the
+/// bottom of the screen and are read last. Recognition and reading start from
+/// the glasses buttons.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 
@@ -142,8 +139,9 @@ class HomePage extends ConsumerWidget {
         );
 
     return Scaffold(
-      appBar: _HomeHeader(showSettings: isDevice),
-      // One group between the title and the Settings button of the header.
+      appBar: const _HomeHeader(),
+      bottomNavigationBar: isDevice ? const _HomeFooter() : null,
+      // One group between the title and the buttons at the bottom.
       body: Semantics(
         container: true,
         explicitChildNodes: true,
@@ -161,6 +159,10 @@ class HomePage extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SosStatusCard(),
+                // Above everything that comes and goes, so it never moves (only a
+                // running SOS pushes it down).
+                _SessionButton(phase: state.phase),
+                const SizedBox(height: EyeConSpace.s),
                 _HomeStatusCard(status: status, stopReason: state.stopReason),
                 if (isDevice && linkError) ...const [
                   ConnectionRetryButton(),
@@ -203,47 +205,9 @@ class HomePage extends ConsumerWidget {
                           ),
                     ),
                   ),
-                const SizedBox(height: EyeConSpace.s),
-                _SessionButton(phase: state.phase),
-                if (ref.watch(phoneActionButtonsProvider)) ...[
-                  const SizedBox(height: EyeConSpace.betweenTargets),
-                  EyeConButton(
-                    label: tr('Nesne tanı', 'Recognize objects'),
-                    icon: Icons.center_focus_strong,
-                    hint: tr(
-                      'Gözlükteki tek basışla aynı işi yapar',
-                      'Does the same as a single press on the glasses',
-                    ),
-                    onPressed: () => runWhenReady(
-                      context,
-                      ref,
-                      () => ref
-                          .read(recognitionControllerProvider)
-                          .recognise(trigger: RecognitionTrigger.ui),
-                    ),
-                  ),
-                  const SizedBox(height: EyeConSpace.betweenTargets),
-                  EyeConButton(
-                    label: tr('Metin oku', 'Read text'),
-                    icon: Icons.text_fields,
-                    hint: tr(
-                      'Gözlükteki çift basışla aynı işi yapar',
-                      'Does the same as a double press on the glasses',
-                    ),
-                    onPressed: () => runWhenReady(
-                      context,
-                      ref,
-                      () => ref
-                          .read(textReadingControllerProvider.notifier)
-                          .readText(),
-                    ),
-                  ),
-                ],
                 _VoiceCommand(status: status, stopReason: state.stopReason),
                 const SizedBox(height: EyeConSpace.betweenTargets),
                 const _RepeatButton(),
-                const LastResultCard(),
-                const RecentActivityCard(),
                 // Developer aid (debug/profile + switch); builds nothing otherwise.
                 if (isDevice) const LastFrameCard(),
               ],
@@ -300,13 +264,10 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-/// Title and, in the device environment, the Help and Settings buttons. Not an [AppBar]:
-/// that is one semantics group, and Settings has to be read after the body.
-/// Text grows up to 1.3x here, as in an AppBar, so the header keeps its height.
+/// The title, read first. Text grows up to 1.3x here, as in an AppBar, so the
+/// header keeps its height.
 class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
-  final bool showSettings;
-
-  const _HomeHeader({required this.showSettings});
+  const _HomeHeader();
 
   @override
   Size get preferredSize => const Size.fromHeight(EyeConTargets.action);
@@ -321,39 +282,15 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: EyeConSpace.screen),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  namesRoute: true,
-                  sortKey: const OrdinalSortKey(0),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'EyeCon',
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                  ),
-                ),
-              ),
-              if (showSettings) ...[
-                _HeaderButton(
-                  label: tr('Yardım', 'Help'),
-                  icon: Icons.help_outline,
-                  order: 2,
-                  page: const HelpPage(),
-                ),
-                const SizedBox(width: EyeConSpace.s),
-                _HeaderButton(
-                  label: tr('Ayarlar', 'Settings'),
-                  icon: Icons.settings,
-                  order: 3,
-                  page: const SettingsPage(),
-                ),
-              ],
-            ],
+          child: Semantics(
+            header: true,
+            namesRoute: true,
+            sortKey: const OrdinalSortKey(0),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('EyeCon', style: theme.textTheme.headlineMedium),
+            ),
           ),
         ),
       ),
@@ -361,13 +298,58 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-class _HeaderButton extends StatelessWidget {
+/// Settings and Help, always at the bottom of the screen. Text grows up to 1.3x,
+/// so on a small screen the bar does not cover the page.
+class _HomeFooter extends StatelessWidget {
+  const _HomeFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.surfaceContainer,
+      shape: Border(top: BorderSide(color: scheme.outlineVariant)),
+      child: SafeArea(
+        top: false,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: EyeConSpace.screen,
+              vertical: EyeConSpace.xs,
+            ),
+            child: Row(
+              children: [
+                _FooterButton(
+                  label: tr('Ayarlar', 'Settings'),
+                  icon: Icons.settings,
+                  order: 2,
+                  page: const SettingsPage(),
+                ),
+                const SizedBox(width: EyeConSpace.betweenTargets),
+                _FooterButton(
+                  label: tr('Yardım', 'Help'),
+                  icon: Icons.help_outline,
+                  order: 3,
+                  page: const HelpPage(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FooterButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final double order;
   final Widget page;
 
-  const _HeaderButton({
+  const _FooterButton({
     required this.label,
     required this.icon,
     required this.order,
@@ -376,24 +358,20 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    flex: 2,
     child: Semantics(
       sortKey: OrdinalSortKey(order),
-      child: TextButton(
-        style: TextButton.styleFrom(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: EyeConSpace.xs),
-          minimumSize: const Size.square(EyeConTargets.min),
+          minimumSize: const Size.square(EyeConTargets.action),
         ),
         onPressed: () => openPage(context, page),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             children: [
-              // A narrow screen needs the room for the word.
-              if (MediaQuery.sizeOf(context).width >= 400) ...[
-                Icon(icon),
-                const SizedBox(width: EyeConSpace.xs),
-              ],
+              Icon(icon),
+              const SizedBox(width: EyeConSpace.xs),
               Text(label),
             ],
           ),
@@ -565,11 +543,7 @@ class _HomeStatusCard extends ConsumerWidget {
     _HomeStatus.running =>
       hasGlasses
           ? _describeGlasses(ref)
-          : (
-              tr('Çalışıyor', 'Running'),
-              [tr('Engel uyarısı açık', 'Obstacle warnings on')],
-              EyeConTone.ok,
-            ),
+          : (tr('Çalışıyor', 'Running'), const <String>[], EyeConTone.ok),
     _HomeStatus.disconnected => (
       tr('Bağlantı hatası', 'Connection error'),
       [
@@ -625,8 +599,8 @@ class _HomeStatusCard extends ConsumerWidget {
   };
 }
 
-/// "Gözlük bağlı / Pil %72 / Tasarruf modu / Engel uyarısı açık"; signal and
-/// temperature only when they are a problem.
+/// "Gözlük bağlı / Pil %72 / Tasarruf modu"; signal, temperature and the
+/// obstacle warning only when they are a problem.
 (String, List<String>, EyeConTone) _describeGlasses(WidgetRef ref) {
   final device = ref.watch(deviceStatusControllerProvider);
   final mode = ref.watch(deviceModeStateProvider).valueOrNull;
@@ -650,9 +624,9 @@ class _HomeStatusCard extends ConsumerWidget {
         tr('Sinyal zayıf', 'Signal weak'),
       // Warming / protection mode: the glasses stay connected, only the camera is limited.
       if (thermal != null) thermal.text,
-      _glassesWarningOff(ref, mode)
-          ? tr('Engel uyarısı kapalı', 'Obstacle warnings off')
-          : tr('Engel uyarısı açık', 'Obstacle warnings on'),
+      // Only when it is OFF: nobody may rely on a warning that will not come.
+      if (_glassesWarningOff(ref, mode))
+        tr('Engel uyarısı kapalı', 'Obstacle warnings off'),
     ],
     thermal?.protection ?? false
         ? EyeConTone.error

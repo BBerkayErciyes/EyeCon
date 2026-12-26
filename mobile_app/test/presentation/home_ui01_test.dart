@@ -56,12 +56,12 @@ void main() {
   }
 
   for (final env in [AppEnvironment.phone, AppEnvironment.mock]) {
-    testWidgets('${env.name}: the read action is also on its tab', (
+    testWidgets('${env.name}: the read action is only on its tab', (
       tester,
     ) async {
       await pumpHome(tester, env, home: const AppShell());
 
-      expect(find.text('Metin oku'), findsOneWidget);
+      expect(find.text('Metin oku'), findsNothing);
       expect(find.text('Başlat'), findsOneWidget);
 
       await tester.tap(

@@ -69,9 +69,8 @@ Report anything that differs; a few log lines are enough.
       ([`manual_test_sos_background.md`](manual_test_sos_background.md)).
 
 ## 6. Home screen and settings
-- [ ] "Son sonuç" shows the last object/text/barcode result; **Tekrar oku** repeats it.
-- [ ] "Son etkinlikler" lists the latest events with times.
-- [ ] TalkBack reads every card and big button sensibly (status card, last result, activity, buttons).
+- [ ] **Son sonucu tekrar oku** repeats the last object/text/barcode result.
+- [ ] TalkBack reads every card and big button sensibly (Başlat/Durdur, status card, warnings, repeat).
 - [ ] Settings -> **Çalışma modu**: Ev/Tasarruf/Tam; a rejected choice is explained.
 
 ## 7. Glasses (only when firmware v2 exists)

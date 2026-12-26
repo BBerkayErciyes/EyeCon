@@ -1,14 +1,14 @@
 /// Screen appearance chosen by the user. Both are high contrast (at least
-/// 7:1 for text); dark is the default because it scatters less light for
-/// cataract, glaucoma and light-sensitive users, and light suits users whose
-/// eyes blur light text on dark (astigmatism).
+/// 7:1 for text). Light is the default (team decision, 2026-12-26) and suits
+/// users whose eyes blur light text on dark (astigmatism); dark scatters less
+/// light for cataract, glaucoma and light-sensitive users.
 enum AppAppearance {
   dark,
   light;
 
-  /// Stored value, or [dark] when unknown or not chosen yet.
+  /// Stored value, or [light] when unknown or not chosen yet.
   static AppAppearance parse(String? value) => switch (value) {
-    'light' => AppAppearance.light,
-    _ => AppAppearance.dark,
+    'dark' => AppAppearance.dark,
+    _ => AppAppearance.light,
   };
 }

@@ -163,21 +163,21 @@ void _appearanceGroup() {
     return group.groupValue == value;
   }
 
-  testWidgets('Görünüm: varsayılan Koyu; Açık seçilince kaydedilir', (
+  testWidgets('Görünüm: varsayılan Açık; Koyu seçilince kaydedilir', (
     tester,
   ) async {
     await pump(tester);
 
     expect(find.text('Görünüm'), findsOneWidget);
     expect(find.text('Yüksek karşıtlık'), findsNothing);
-    expect(selected(tester, 'Koyu'), isTrue);
-    expect(selected(tester, 'Açık'), isFalse);
+    expect(selected(tester, 'Açık'), isTrue);
+    expect(selected(tester, 'Koyu'), isFalse);
 
-    await tester.tap(find.text('Açık'));
+    await tester.tap(find.text('Koyu'));
     await tester.pumpAndSettle();
 
-    expect(selected(tester, 'Açık'), isTrue);
-    expect((await repository.load()).appearance, AppAppearance.light);
+    expect(selected(tester, 'Koyu'), isTrue);
+    expect((await repository.load()).appearance, AppAppearance.dark);
   });
 
   testWidgets('sistem yüksek karşıtlık bayrağı seçimi değiştirmez', (
@@ -185,6 +185,6 @@ void _appearanceGroup() {
   ) async {
     await pump(tester, systemHighContrast: true);
 
-    expect(selected(tester, 'Koyu'), isTrue);
+    expect(selected(tester, 'Açık'), isTrue);
   });
 }
