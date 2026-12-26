@@ -103,6 +103,9 @@ class TextReadingController extends Notifier<TextReadingState> {
   /// Yakalama isteğinden sonra kare için beklenecek en uzun süre (testlerde kısaltılır).
   static Duration frameTimeout = kTextCaptureTimeout;
 
+  /// Wait for the one large text frame; afterwards the last scan frame is read.
+  static Duration textFrameTimeout = const Duration(seconds: 3);
+
   /// Çok uzun metinler tehlike uyarılarını uzun süre bekletmesin diye sesli
   /// okuma bu kadar karakterle sınırlıdır; tam metin ekranda kalır.
   static const int maxSpokenCharacters = 500;
@@ -192,7 +195,6 @@ class TextReadingController extends Notifier<TextReadingState> {
 
         if (last == null) throw TimeoutException('no frame');
 
-        frame = last;
         hit = outcome.hit;
         scanned = outcome.frames.length;
         frameTable = outcome.frames;
@@ -203,8 +205,10 @@ class TextReadingController extends Notifier<TextReadingState> {
           ref
               .read(announcementQueueProvider)
               .dropPending((a) => !a.key.startsWith(_hintKeyPrefix));
+          frame = last;
         } else {
           _enqueueNotFound();
+          frame = await _captureTextFrame(session) ?? last;
         }
       } else {
         var captureWatch = Stopwatch()..start();
@@ -438,6 +442,36 @@ class TextReadingController extends Notifier<TextReadingState> {
       return await session.run();
     } finally {
       if (identical(_activeScan, session)) _activeScan = null;
+    }
+  }
+
+  /// ONE large frame for the OCR: small print needs the pixels, and a single
+  /// frame costs the glasses little heat and airtime (the barcode scan stays
+  /// SVGA). Null when none came (older glasses firmware ignores the request,
+  /// weak Wi-Fi, camera off): the caller reads the last scan frame.
+  Future<CameraFrame?> _captureTextFrame(int session) async {
+    final watch = Stopwatch()..start();
+
+    try {
+      final frame = await captureFrame(
+        ref.read(frameSourceProvider),
+        CaptureResolution.uxga,
+        timeout: textFrameTimeout,
+      );
+
+      _devLog(
+        '[OCR] oturum=$session buyuk_kare=${frame.width}x${frame.height} '
+        '${frame.jpegBytes.length}B ms=${watch.elapsedMilliseconds}',
+      );
+
+      return frame;
+    } catch (error) {
+      _devLog(
+        '[OCR] oturum=$session buyuk_kare=yok neden=${error.runtimeType} '
+        'ms=${watch.elapsedMilliseconds}',
+      );
+
+      return null;
     }
   }
 

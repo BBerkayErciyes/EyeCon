@@ -13,6 +13,7 @@ import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/announcement.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
+import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/frame_quality_port.dart';
 import 'package:mobile_app/domain/ports/torch_port.dart';
 import 'package:mobile_app/domain/services/frame_quality.dart';
@@ -171,6 +172,55 @@ void main() {
 
     expect(tts.spoken.first, TextReadingController.scanStartSpeech);
     expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
+  });
+
+  test('no barcode: ONE large frame is taken and read as text', () async {
+    make();
+
+    await controller().readText();
+    await pumpEventQueue();
+
+    expect(frames.requested.last, CaptureResolution.uxga);
+    expect(
+      frames.requested.where((r) => r == CaptureResolution.uxga),
+      hasLength(1),
+    );
+    expect(frames.requested.first, CaptureResolution.svga);
+    // frameAt puts the request number into the bytes.
+    expect(text.seen.single, [requests % 256]);
+    expect(requests, barcodes.calls + 1, reason: 'not scanned for barcodes');
+  });
+
+  test('no reply to the large request: the last scan frame is read', () async {
+    final timeout = TextReadingController.textFrameTimeout;
+
+    TextReadingController.textFrameTimeout = const Duration(milliseconds: 30);
+    addTearDown(() => TextReadingController.textFrameTimeout = timeout);
+    make();
+
+    // Older glasses firmware: the unknown resolution is ignored.
+    final reply = frames.onRequestCapture!;
+
+    frames.onRequestCapture = () {
+      if (frames.requested.last != CaptureResolution.uxga) reply();
+    };
+
+    await controller().readText();
+    await pumpEventQueue();
+
+    expect(frames.requested.last, CaptureResolution.uxga);
+    expect(text.seen.single, [requests % 256]);
+    expect(requests, barcodes.calls);
+    expect(logs, contains(contains('buyuk_kare=yok')));
+  });
+
+  test('a found barcode never asks for the large frame', () async {
+    barcodes.hitOn = 2;
+    make();
+
+    await controller().readText();
+
+    expect(frames.requested, everyElement(CaptureResolution.svga));
   });
 
   test(

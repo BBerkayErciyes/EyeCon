@@ -19,7 +19,10 @@ enum DeviceConnectionState {
   networkFailed,
 }
 
-enum CaptureResolution { qvga, vga, svga }
+/// The index is the CAPTURE_REQUEST code. [uxga] (1600x1200) is a proposal for
+/// text reading: glasses without it send no reply, so the caller needs a
+/// fallback.
+enum CaptureResolution { qvga, vga, svga, uxga }
 
 abstract class DeviceConnectionPort {
   DeviceConnectionState get state;

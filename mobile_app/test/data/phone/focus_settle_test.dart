@@ -62,6 +62,12 @@ void main() {
     },
   );
 
+  test('large text request (uxga) settles too', () async {
+    await adapter.requestCapture(CaptureResolution.uxga);
+
+    expect(driver.calls, ['settle', 'capture']);
+  });
+
   test('object recognition request (vga) does not wait for focus', () async {
     await adapter.requestCapture(CaptureResolution.vga);
 

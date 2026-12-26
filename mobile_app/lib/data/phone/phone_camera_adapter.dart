@@ -345,11 +345,12 @@ class PhoneCameraAdapter
   Future<int?> requestCapture(CaptureResolution resolution) async {
     if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
 
-    // Text/barcode stills (svga request) get a short refocus first; object
+    // Text/barcode stills (svga and up) get a short refocus first; object
     // recognition (vga) does not wait.
     final driver = _driver;
 
-    if (resolution == CaptureResolution.svga && driver is FocusSettling) {
+    if (resolution.index >= CaptureResolution.svga.index &&
+        driver is FocusSettling) {
       await (driver as FocusSettling).settleFocus();
 
       if (!_running) throw StateError('Telefon kamerası çalışmıyor.');

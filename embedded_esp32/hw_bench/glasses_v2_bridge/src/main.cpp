@@ -84,7 +84,8 @@ constexpr uint32_t kTofSendMs = 100;  // spec Q15: each side every 100 ms
 // ===== Camera (same as v2_softap_bench) =====
 constexpr int kQualityDefault = 12;
 constexpr int kDiscardOnCapture = 3;
-constexpr size_t kTxBytes = 21 + 160 * 1024;
+// One UXGA JPEG (1600x1200): the camera driver itself allows width * height / 5 = 375 KB.
+constexpr size_t kTxBytes = 21 + 400 * 1024;
 
 // ===== Pins =====
 constexpr int kSdaPin = 5, kSclPin = 6;           // D4, D5
@@ -780,7 +781,7 @@ bool initCamera() {
   c.pin_pwdn = -1; c.pin_reset = -1;
   c.xclk_freq_hz = 20000000;
   c.pixel_format = PIXFORMAT_JPEG;
-  c.frame_size = FRAMESIZE_SVGA;
+  c.frame_size = FRAMESIZE_UXGA;  // sizes the PSRAM JPEG buffers; the sensor drops to VGA below
   c.jpeg_quality = kQualityDefault;
   c.fb_count = 2; c.fb_location = CAMERA_FB_IN_PSRAM; c.grab_mode = CAMERA_GRAB_LATEST;
   if (esp_camera_init(&c) != ESP_OK) return false;
@@ -800,9 +801,13 @@ void cameraOff() {
 }
 
 void setSize(uint8_t res) {
-  const framesize_t fs = res == 0 ? FRAMESIZE_QVGA : res == 2 ? FRAMESIZE_SVGA : FRAMESIZE_VGA;
-  curW = res == 0 ? 320 : res == 2 ? 800 : 640;
-  curH = res == 0 ? 240 : res == 2 ? 600 : 480;
+  // CAPTURE_REQUEST codes: 0 QVGA, 1 VGA, 2 SVGA, 3 UXGA (3 is a proposal, text reading only).
+  const framesize_t fs = res == 0   ? FRAMESIZE_QVGA
+                         : res == 2 ? FRAMESIZE_SVGA
+                         : res == 3 ? FRAMESIZE_UXGA
+                                    : FRAMESIZE_VGA;
+  curW = resolution[fs].width;
+  curH = resolution[fs].height;
   if (fs != curSize) {
     sensor_t* s = esp_camera_sensor_get();
     s->set_framesize(s, fs);
@@ -860,15 +865,27 @@ bool sendFrame(camera_fb_t* f, uint8_t reason, uint16_t requestId) {
 }
 
 void onCapture(uint8_t res, uint16_t requestId) {
-  if (requestId == 0 || res > 2) { nCaptureFail++; Serial.println("[cap] invalid request ignored"); return; }
+  if (requestId == 0 || res > 3) { nCaptureFail++; Serial.println("[cap] invalid request ignored"); return; }
   if (!cameraOn) { nCaptureFail++; Serial.println("[cap] camera off (thermal), no reply"); return; }
   setSize(res);
   setQuality(kQualityDefault);
+  const uint32_t t0 = millis();
   camera_fb_t* f = grab(kDiscardOnCapture);
-  if (!f) { nCaptureFail++; Serial.println("[cap] camera failure, no reply"); return; }
+  if (!f) {
+    nCaptureFail++;
+    Serial.println("[cap] camera failure, no reply");
+    if (res == 3) setSize(1);
+    return;
+  }
+  const uint32_t t1 = millis();
   const bool ok = sendFrame(f, 2, requestId);
+  Serial.printf("[cap] %ux%u bytes=%u grab_ms=%lu send_ms=%lu die=%.1f ok=%d\n", (unsigned)f->width,
+                (unsigned)f->height, (unsigned)f->len, (unsigned long)(t1 - t0),
+                (unsigned long)(millis() - t1), (float)dieC, ok ? 1 : 0);
   esp_camera_fb_return(f);
   if (ok) nCapture++; else nCaptureFail++;
+  // Without a stream nothing else would take the sensor back from UXGA.
+  if (res == 3) setSize(1);
 }
 
 void streamTick() {
