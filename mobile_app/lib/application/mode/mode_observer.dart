@@ -7,6 +7,7 @@ import '../../domain/ports/mode_ports.dart';
 import '../../domain/ports/repositories.dart';
 import '../logging/event_logger.dart';
 import '../speech/announcement_queue.dart';
+import '../../domain/localization/app_language.dart';
 
 /// `ModePort` durum değişimlerini kullanıcıya sesli bildirir, olay günlüğüne
 /// yazar ve son kullanıcı modunu kalıcılaştırır.
@@ -16,6 +17,7 @@ class ModeObserver {
   final EventLogger? _logger;
   final SettingsRepository? _settings;
 
+  final bool _announceHomeOnConnect;
   ModeState? _previous;
   StreamSubscription<ModeState>? _subscription;
 
@@ -24,7 +26,9 @@ class ModeObserver {
     required AnnouncementQueue announcements,
     EventLogger? logger,
     SettingsRepository? settings,
-  }) : _mode = mode,
+    bool announceHomeOnConnect = false,
+  }) : _announceHomeOnConnect = announceHomeOnConnect,
+       _mode = mode,
        _announcements = announcements,
        _logger = logger,
        _settings = settings;
@@ -44,7 +48,9 @@ class ModeObserver {
     try {
       final saved = (await settings.load()).lastUserMode;
 
-      if (saved != _mode.state.userMode) await _mode.setMode(saved);
+      if (saved != null && saved != _mode.state.userMode) {
+        await _mode.setMode(saved);
+      }
     } catch (_) {
       // Kayıtlı mod okunamazsa mevcut mod korunur.
     }
@@ -82,7 +88,9 @@ class ModeObserver {
       try {
         final saved = (await settings.load()).lastUserMode;
 
-        if (saved != _mode.state.userMode) await _mode.setMode(saved);
+        if (saved != null && saved != _mode.state.userMode) {
+          await _mode.setMode(saved);
+        }
       } catch (_) {
         // Geri yükleme başarısızsa gözlüğün modu kalır.
       }
@@ -151,15 +159,25 @@ class ModeObserver {
     if (previous.power != next.power && next.power == PowerState.sosWindow) {
       _say(
         'power:sos',
-        'Acil durum penceresi açık. SOS için düğmeyi basılı tutun.',
+        tr(
+          'Acil durum penceresi açık. SOS için düğmeyi basılı tutun.',
+          'The emergency window is open. Press and hold the button for SOS.',
+        ),
         AnnouncementPriority.critical,
       );
       return;
     }
 
     final shown = _shown(next);
+    // Real glasses already in Home when the link comes up: nothing changed, but the user
+    // must still hear that there is no obstacle warning.
+    final connectedInHome =
+        _announceHomeOnConnect &&
+        previous.power == PowerState.grace &&
+        next.power == PowerState.active &&
+        next.obstacleWarningOff;
 
-    if (_shown(previous) != shown) {
+    if (_shown(previous) != shown || connectedInHome) {
       _say('mode:${shown.name}', _modeText(shown), AnnouncementPriority.high);
     }
   }
@@ -171,8 +189,11 @@ class ModeObserver {
           // Kritikten çıkış %8'de olur; pil hâlâ düşük bölgededir.
           _say(
             'override:recovered',
-            'Pil kritik seviyeden çıktı ama hâlâ düşük. '
-                'Gözlük yeniden bağlanıyor.',
+            tr(
+              'Pil kritik seviyeden çıktı ama hâlâ düşük. '
+                  'Gözlük yeniden bağlanıyor.',
+              'The battery is no longer critical but still low. The glasses are reconnecting.',
+            ),
             AnnouncementPriority.high,
           );
           return;
@@ -181,21 +202,41 @@ class ModeObserver {
         _say(
           'override:low',
           next.userMode == OperatingMode.full
-              ? 'Pil düşük. Tam mod yerine tasarruf modu kullanılıyor.'
-              : 'Pil düşük.',
+              ? tr(
+                  'Pil düşük. Tam mod yerine tasarruf modu kullanılıyor.',
+                  'Battery low. Using saver mode instead of full mode.',
+                )
+              : tr('Pil düşük.', 'Battery low.'),
           AnnouncementPriority.high,
         );
       case ModeOverride.critical:
         _say(
           'override:critical',
-          'Pil kritik. Bağlantı kapatıldı, yalnızca engel uyarısı açık. '
-              'Acil durum için düğmeyi basılı tutun.',
+          next.obstacleWarningOff
+              ? tr(
+                  'Pil kritik. Bağlantı kapatıldı. Ev modunda engel uyarısı '
+                      'kapalı. Acil durum için düğmeyi basılı tutun.',
+                  'Battery critical. The connection is closed. In Home mode the obstacle warning is off. For an emergency, press and hold the button.',
+                )
+              : tr(
+                  'Pil kritik. Bağlantı kapatıldı, yalnızca engel uyarısı açık. '
+                      'Acil durum için düğmeyi basılı tutun.',
+                  'Battery critical. The connection is closed; only obstacle warnings are on. For an emergency, press and hold the button.',
+                ),
           AnnouncementPriority.critical,
         );
       case ModeOverride.offlineReflex:
         _say(
           'override:offline',
-          'Telefon bağlantısı yok. Yalnızca engel uyarısı açık.',
+          next.obstacleWarningOff
+              ? tr(
+                  'Telefon bağlantısı yok. Ev modunda engel uyarısı kapalı.',
+                  'No phone connection. In Home mode the obstacle warning is off.',
+                )
+              : tr(
+                  'Telefon bağlantısı yok. Yalnızca engel uyarısı açık.',
+                  'No phone connection. Only obstacle warnings are on.',
+                ),
           AnnouncementPriority.high,
         );
       case ModeOverride.none:
@@ -203,15 +244,22 @@ class ModeObserver {
           case ModeOverride.critical:
             _say(
               'override:recovered',
-              'Pil yeterli. Gözlük yeniden bağlanıyor.',
+              tr(
+                'Pil yeterli. Gözlük yeniden bağlanıyor.',
+                'Battery is sufficient. The glasses are reconnecting.',
+              ),
               AnnouncementPriority.high,
             );
           case ModeOverride.offlineReflex:
-            _say('override:awake', 'Gözlük uyandı.', AnnouncementPriority.high);
+            _say(
+              'override:awake',
+              tr('Gözlük uyandı.', 'The glasses woke up.'),
+              AnnouncementPriority.high,
+            );
           case ModeOverride.lowBattery:
             _say(
               'override:recovered',
-              'Pil yeterli.',
+              tr('Pil yeterli.', 'Battery is sufficient.'),
               AnnouncementPriority.normal,
             );
           case ModeOverride.none:
@@ -223,11 +271,20 @@ class ModeObserver {
   String _modeText(OperatingMode mode) {
     switch (mode) {
       case OperatingMode.home:
-        return 'Ev modu. Kamera kapalı.';
+        return tr(
+          'Ev modu. Kamera kapalı, engel uyarısı kapalı.',
+          'Home mode. Camera off, obstacle warning off.',
+        );
       case OperatingMode.saver:
-        return 'Tasarruf modu. Yakın engelde görüntü alınır.';
+        return tr(
+          'Tasarruf modu. Yakın engelde görüntü alınır.',
+          'Saver mode. An image is taken when an obstacle is close.',
+        );
       case OperatingMode.full:
-        return 'Tam mod. Kamera sürekli açık.';
+        return tr(
+          'Tam mod. Kamera sürekli açık.',
+          'Full mode. Camera always on.',
+        );
     }
   }
 

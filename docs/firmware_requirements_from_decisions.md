@@ -55,13 +55,13 @@ Tick a line when the firmware does it and a test or a hardware run shows it.
 
 ## SOS
 
-- [ ] 5 s hold completes with **no phone connected**: wait up to 5 s for a connection (handshake in progress, Wi-Fi blip); if none: failed haptic, no call, nothing pending. (Q6, D2, SRS UC-02 2a)
-- [ ] A hold that reaches 5 s during the handshake is sent after HELLO_ACK(ok). (Q6)
+- [ ] 3 s hold completes with **no phone connected**: wait up to 5 s for a connection (handshake in progress, Wi-Fi blip); if none: failed haptic, no call, nothing pending. (Q6, D2, SRS UC-02 2a)
+- [ ] A hold that reaches 3 s during the handshake is sent after HELLO_ACK(ok). (Q6)
 - [ ] Link drops **after SOS_EVENT was sent but before SOS_ACK**: the SOS stays pending; after the next HELLO_ACK(ok) restart at attempt 1 with a new budget of 10 attempts (1 s apart). (Q6, D2)
-- [ ] Overall cap: 60 s from the moment the hold reached 5 s; when it runs out (also while disconnected): failed haptic (outcome 2 pattern) and stop. (Q6, Q10, D2)
+- [ ] Overall cap: 60 s from the moment the hold reached 3 s; when it runs out (also while disconnected): failed haptic (outcome 2 pattern) and stop. (Q6, Q10, D2)
 - [ ] The budget of 10 attempts is **per connection**: 10 attempts without SOS_ACK on a stable connection: stop sending, failed haptic, back to normal, nothing pending (a later reconnect sends no SOS). The new budget after a resume (attempt 1) ends the same way when spent. (Q10, D2)
 - [ ] Critical SOS window (opened by a button press): while an SOS is active the 30 s idle timer is **paused**; the window closes at the latest 60 s after the hold completed. With no SOS: 30 s after the last press/traffic. (Q12, D5)
-- [ ] For information: the phone does not use `attempt` to find duplicates. An SOS_EVENT is a duplicate (same SOS_ACK again, no second call) iff its SOS_ACK has not been sent yet on the current connection or was sent less than 3 s ago; otherwise it is a new SOS and the phone calls again (another 5 s hold = another call, SRS UC-02 4a). The phone retries the connection every 2 s after it saw `override=2`. (Q6, Q12, D2)
+- [ ] For information: the phone does not use `attempt` to find duplicates. An SOS_EVENT is a duplicate (same SOS_ACK again, no second call) iff its SOS_ACK has not been sent yet on the current connection or was sent less than 3 s ago; otherwise it is a new SOS and the phone calls again (another 3 s hold = another call, SRS UC-02 4a). The phone retries the connection every 2 s after it saw `override=2`. (Q6, Q12, D2)
 
 ## ToF
 

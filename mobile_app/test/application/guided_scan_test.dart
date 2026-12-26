@@ -12,6 +12,7 @@ import 'package:mobile_app/application/diagnostics/scan_observers.dart';
 import 'package:mobile_app/application/text/text_reading_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/announcement.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/frame_quality_port.dart';
@@ -174,6 +175,15 @@ void main() {
     expect(tts.spoken.last, startsWith('Barkod: 8 6 9 0'));
   });
 
+  test('English: the start sentence and the unclear notes', () {
+    L10n.current = AppLanguage.en;
+    addTearDown(() => L10n.current = AppLanguage.tr);
+
+    expect(TextReadingController.scanStartSpeech, startsWith('Scanning'));
+    expect(TextReadingController.unclearTextSpeech, contains('not clear'));
+    expect(TextReadingController.partlyUnclearSpeech, contains('not clear'));
+  });
+
   test('no barcode: ONE large frame is taken and read as text', () async {
     make();
 
@@ -258,7 +268,7 @@ void main() {
       tts.finishCurrent();
       await pumpEventQueue();
 
-      expect(spoken(), [kScanNotFoundSpeech, 'Etiket yazısı']);
+      expect(spoken(), [kScanNotFoundSpeech, 'Metin: Etiket yazısı']);
       expect(
         container.read(textReadingControllerProvider).text,
         'Etiket yazısı',
@@ -446,7 +456,7 @@ void main() {
     );
     expect(
       container.read(textReadingControllerProvider).message,
-      'Önce asistanı başlatın.',
+      "Önce Başlat'a basın.",
     );
   });
 }

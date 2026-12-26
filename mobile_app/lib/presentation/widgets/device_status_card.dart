@@ -10,6 +10,7 @@ import '../../domain/entities/operating_mode.dart';
 import '../../domain/entities/thermal_level.dart';
 import '../../domain/ports/device_ports.dart';
 import '../../domain/services/battery_warning_policy.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Gözlük durumu: bağlantı, pil yüzdesi (şarj) ve Wi-Fi sinyal kalitesi.
 /// Telefon modunda (gözlük yok) görünmez. Tek bir okunabilir etiketle
@@ -51,10 +52,10 @@ class DeviceStatusCard extends ConsumerWidget {
         container: true,
         header: true,
         label:
-            'Gözlük durumu. ${summary.spoken}'
+            '${tr('Gözlük durumu', 'Glasses status')}. ${summary.spoken}'
             '. ${thermal.spoken}'
             '${stream == null ? '' : '. $stream'}'
-            '${ssid == null ? '' : '. Gözlük ağı: $ssid'}',
+            '${ssid == null ? '' : '. ${tr('Gözlük ağı', 'Glasses network')}: $ssid'}',
         child: ExcludeSemantics(
           child: Card(
             color: low ? scheme.errorContainer : null,
@@ -120,18 +121,45 @@ bool isDeviceBatteryLow(DeviceStatusState status) =>
 }) {
   final level = status.thermalLevel;
   final word = switch (level) {
-    ThermalLevel.normal => 'Normal',
-    ThermalLevel.warming => 'Isınıyor',
-    ThermalLevel.hot => 'Sıcak',
-    ThermalLevel.critical => 'Kritik',
-    null => 'bilinmiyor',
+    ThermalLevel.normal => tr('Normal', 'Normal'),
+    ThermalLevel.warming => tr('Isınıyor', 'Warming'),
+    ThermalLevel.hot => tr('Sıcak', 'Hot'),
+    ThermalLevel.critical => tr('Kritik', 'Critical'),
+    null => tr('bilinmiyor', 'unknown'),
   };
   final temp = status.chipTempC;
   final value = showValue && level != null && temp != null ? '$temp °C, ' : '';
-  final text = 'Gözlük sıcaklığı: $value$word';
+  final text = '${tr('Gözlük sıcaklığı', 'Glasses temperature')}: $value$word';
 
-  return (text: text, spoken: text.replaceAll(' °C', ' derece'));
+  return (
+    text: text,
+    spoken: text.replaceAll(' °C', tr(' derece', ' degrees')),
+  );
 }
+
+/// Visible thermal banner text, or `null` while nothing is limited (normal or unknown,
+/// e.g. old firmware without the STATUS extension). [protection] marks HOT/CRITICAL:
+/// the camera is off but the glasses are still connected. Pure; tested.
+({String text, bool protection})? describeThermalNotice(ThermalLevel? level) =>
+    switch (level) {
+      ThermalLevel.warming => (
+        text: tr(
+          'Gözlük ısındı: görüntü hızı düşürüldü (en çok 5 fps).',
+          'Glasses warm: video rate lowered (at most 5 fps).',
+        ),
+        protection: false,
+      ),
+      ThermalLevel.hot || ThermalLevel.critical => (
+        text: tr(
+          'Koruma modu: gözlük aşırı ısındı, kamera kapalı. Gözlük bağlı; '
+              'soğuyunca otomatik devam eder.',
+          'Protection mode: glasses too hot, camera off. Still connected; '
+              'resumes by itself when cool.',
+        ),
+        protection: true,
+      ),
+      _ => null,
+    };
 
 /// Camera stream line (developer screen). STREAM_STATE carries only on/off, so
 /// the reason is derived from the thermal level and the mode; when neither
@@ -146,11 +174,15 @@ String describeGlassesStream(
     return 'Akış: bilinmiyor';
   }
 
-  if (stream.active) return 'Akış: çalışıyor';
+  if (stream.active) {
+    return status.thermalLevel == ThermalLevel.warming
+        ? 'Akış: çalışıyor (ısınma: en çok 5 fps)'
+        : 'Akış: çalışıyor';
+  }
 
   return switch (status.thermalLevel) {
-    ThermalLevel.critical => 'Akış: kapalı (kamera kapalı, kritik sıcaklık)',
-    ThermalLevel.hot => 'Akış: duraklatıldı (gözlük sıcak)',
+    ThermalLevel.critical ||
+    ThermalLevel.hot => 'Akış: kapalı (koruma modu, kamera kapalı)',
     _ when mode != OperatingMode.full => 'Akış: kapalı (Tam mod değil)',
     _ => 'Akış: durdu (neden bildirilmedi)',
   };
@@ -162,29 +194,37 @@ String describeGlassesStream(
   DeviceStatusState status,
 ) {
   final link = switch (status.link) {
-    DeviceConnectionState.connected => 'Bağlı',
-    DeviceConnectionState.incompatible => 'Uyumsuz yazılım',
-    _ => 'Bağlı değil',
+    DeviceConnectionState.connected => tr('Bağlı', 'Connected'),
+    DeviceConnectionState.incompatible => tr(
+      'Uyumsuz yazılım',
+      'Incompatible software',
+    ),
+    _ => tr('Bağlı değil', 'Not connected'),
   };
   final note = status.charging
-      ? ' (şarj oluyor)'
+      ? tr(' (şarj oluyor)', ' (charging)')
       : isDeviceBatteryLow(status)
-      ? ' (düşük)'
+      ? tr(' (düşük)', ' (low)')
       : '';
   final battery = status.batteryPercent == null
-      ? 'Pil bilinmiyor'
-      : 'Pil %${status.batteryPercent}$note';
+      ? tr('Pil bilinmiyor', 'Battery unknown')
+      : tr(
+          'Pil %${status.batteryPercent}$note',
+          'Battery ${status.batteryPercent}%$note',
+        );
   final signal = switch (status.signal) {
-    SignalQuality.good => 'Sinyal iyi',
-    SignalQuality.fair => 'Sinyal orta',
-    SignalQuality.weak => 'Sinyal zayıf',
-    SignalQuality.unknown => 'Sinyal bilinmiyor',
+    SignalQuality.good => tr('Sinyal iyi', 'Signal good'),
+    SignalQuality.fair => tr('Sinyal orta', 'Signal fair'),
+    SignalQuality.weak => tr('Sinyal zayıf', 'Signal weak'),
+    SignalQuality.unknown => tr('Sinyal bilinmiyor', 'Signal unknown'),
   };
   final text = '$link · $battery · $signal';
 
   return (
     text: text,
-    spoken: text.replaceAll('%', 'yüzde ').replaceAll(' · ', '. '),
+    spoken: text
+        .replaceAll('%', L10n.isEnglish ? ' percent' : 'yüzde ')
+        .replaceAll(' · ', '. '),
     icon: status.link == DeviceConnectionState.connected
         ? Icons.wifi
         : Icons.wifi_off,

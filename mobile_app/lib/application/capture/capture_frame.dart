@@ -18,6 +18,23 @@ const Duration kSrsCaptureTarget = Duration(seconds: 2);
 /// olup olmadığı. Davranışı etkilemez; null ise hiçbir şey yapılmaz.
 void Function(Duration elapsed, bool timedOut)? captureObserver;
 
+/// The analysis a captured frame is sent into.
+enum CaptureMode {
+  /// Text reading (OCR; the same frame is first checked for a barcode).
+  text,
+
+  /// Guided barcode scan.
+  barcode,
+
+  /// Object recognition.
+  object,
+}
+
+/// Developer-mode observation hook: every frame [captureFrame] hands to an analysis that
+/// named its [CaptureMode]. Installed only while developer mode is on
+/// (`LastCaptureController`); kept in memory there, never logged or written to disk.
+void Function(CameraFrame frame, CaptureMode mode)? capturedFrameObserver;
+
 /// İstenen tek kareyi yakalar.
 ///
 /// Kaynak istek kimliği döndürüyorsa (gözlük, protokol v2) yalnızca o kimliği
@@ -32,6 +49,7 @@ Future<CameraFrame> captureFrame(
   FrameSourcePort source,
   CaptureResolution resolution, {
   required Duration timeout,
+  CaptureMode? mode,
 }) async {
   final completer = Completer<CameraFrame>();
   final early = <CameraFrame>[];
@@ -64,6 +82,7 @@ Future<CameraFrame> captureFrame(
     final result = await completer.future.timeout(timeout);
 
     captureObserver?.call(watch.elapsed, false);
+    if (mode != null) capturedFrameObserver?.call(result, mode);
 
     return result;
   } on TimeoutException {

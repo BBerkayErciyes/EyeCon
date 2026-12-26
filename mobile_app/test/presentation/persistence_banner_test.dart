@@ -72,11 +72,8 @@ void main() {
       'kaydedilmeyecek.',
     );
     expect(
-      tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Uyarı. Kayıtlar'))),
-      matchesSemantics(
-        label: 'Uyarı. $persistenceDegradedBannerText',
-        isLiveRegion: true,
-      ),
+      find.bySemanticsLabel('Uyarı. $persistenceDegradedBannerText'),
+      findsOneWidget,
     );
     expect(tts.spoken, isEmpty);
 

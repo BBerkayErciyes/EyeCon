@@ -1,14 +1,32 @@
 import 'dart:async';
 
 import '../../domain/entities/announcement.dart';
+import '../../domain/localization/app_language.dart';
 
 /// How long the glasses get to reach `connected` after Start (device
 /// environment) before the user is told once that the connection failed.
 const Duration kGlassesConnectGiveUpAfter = Duration(seconds: 20);
 
 /// Spoken once (critical) and shown in the status area.
-const String kGlassesUnreachableText =
-    'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin.';
+String get kGlassesUnreachableText => tr(
+  'Gözlüğe bağlanılamadı. Gözlüğün açık ve yakında olduğunu kontrol edin.',
+  'Could not connect to the glasses. Check that they are on and nearby.',
+);
+
+/// Shown where the app cannot join the glasses' Wi-Fi itself (iOS).
+String get kGlassesManualJoinHintText => tr(
+  'Ayarlar, Wi-Fi bölümünden gözlük ağına bağlanın. Bağlıysanız EyeCon için '
+      'Yerel Ağ iznini kontrol edin.',
+  'Join the glasses network in Settings, under Wi-Fi. If you are already '
+      'joined, check the Local Network permission for EyeCon.',
+);
+
+/// The "cannot be reached" sentence; with [manualWifiJoin] it tells the user
+/// what to do on the phone.
+String glassesUnreachableText({required bool manualWifiJoin}) => manualWifiJoin
+    ? '${tr('Gözlüğe bağlanılamadı.', 'Could not connect to the glasses.')} '
+          '$kGlassesManualJoinHintText'
+    : kGlassesUnreachableText;
 
 /// Drops counted inside [kFlapWindow]; MORE than [kFlapMaxDrops] make the link
 /// "unstable".
@@ -19,8 +37,23 @@ const int kFlapMaxDrops = 3;
 /// before normal drop/connect sentences come back.
 const Duration kFlapStableFor = Duration(seconds: 30);
 
-const String kGlassesUnstableText = 'Gözlük bağlantısı kararsız.';
-const String kGlassesConnectedText = 'Gözlük bağlandı.';
+String get kGlassesUnstableText =>
+    tr('Gözlük bağlantısı kararsız.', 'The glasses connection is unstable.');
+String get kGlassesConnectedText =>
+    tr('Gözlük bağlandı.', 'Glasses connected.');
+
+String get kGlassesReconnectedText =>
+    tr('Gözlük yeniden bağlandı.', 'Glasses reconnected.');
+String get kGlassesLostText => tr(
+  'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.',
+  'Glasses disconnected. The obstacle vibration of the glasses keeps working.',
+);
+
+/// Same drop, but the glasses were last in Home: they give no obstacle warning.
+String get kGlassesLostHomeText => tr(
+  'Gözlük bağlantısı koptu. Gözlük Ev modundaydı, engel uyarısı kapalı.',
+  'Glasses disconnected. They were in Home mode; the obstacle warning is off.',
+);
 
 /// What to do with a drop of an established connection.
 enum DropVerdict {
@@ -48,13 +81,16 @@ typedef ConnectionSay =
 ///
 /// "Never connected" watch: after Start the link must reach `connected` within
 /// [kGlassesConnectGiveUpAfter]. If it is still waiting then, [say] speaks
-/// [kGlassesUnreachableText] ONCE; nothing repeats until [watch] is armed again
+/// [unreachableText] ONCE; nothing repeats until [watch] is armed again
 /// (a new Start or "Yeniden dene") or [onConnected] resets it. A state that
 /// already told the user something ([markTold]: network failed, incompatible)
 /// suppresses the sentence.
 class ConnectionAnnouncer {
   final ConnectionSay _say;
   final void Function() _onUnreachable;
+
+  /// Read when the sentence is spoken (language, platform); null = the default.
+  final String Function()? _unreachableText;
   final Duration giveUpAfter;
   final DateTime Function() _clock;
 
@@ -69,9 +105,11 @@ class ConnectionAnnouncer {
     required ConnectionSay say,
     required void Function() onUnreachable,
     DateTime Function()? clock,
+    String Function()? unreachableText,
     this.giveUpAfter = kGlassesConnectGiveUpAfter,
   }) : _say = say,
        _onUnreachable = onUnreachable,
+       _unreachableText = unreachableText,
        _clock = clock ?? DateTime.now;
 
   /// Arms the watch. [stillWaiting] is asked when the time is up: true while
@@ -179,7 +217,7 @@ class ConnectionAnnouncer {
     _onUnreachable();
     _say(
       'system:unreachable',
-      kGlassesUnreachableText,
+      _unreachableText?.call() ?? kGlassesUnreachableText,
       AnnouncementPriority.critical,
     );
   }

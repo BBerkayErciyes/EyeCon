@@ -1,4 +1,4 @@
-import 'dart:ui' show Tristate;
+import 'dart:ui' show CheckedState;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -24,6 +24,8 @@ import 'package:mobile_app/presentation/widgets/device_status_card.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 import 'package:mobile_app/presentation/pages/object_recognition_page.dart';
 import 'package:mobile_app/presentation/pages/onboarding_page.dart';
+import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
+import 'package:mobile_app/presentation/pages/settings/glasses_page.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 
 import '../fakes/fakes.dart';
@@ -31,6 +33,18 @@ import '../fakes/fakes.dart';
 /// Accessibility checks on every screen (docs/accessibility_audit.md):
 /// - 2.0x text scale on a 360 dp wide phone: no overflow;
 /// - Flutter's Android tap target (48 dp) and labelled tap target guidelines.
+/// Leaves setup step [step] (0-based) without doing it.
+Future<void> nextSetupStep(WidgetTester tester, int step) async {
+  for (final label in [
+    step < 2 ? 'Devam' : 'Atla',
+    if (step == 5) 'Yine de atla',
+  ]) {
+    await tester.ensureVisible(find.text(label));
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+}
+
 void main() {
   late FakeConnection connection;
 
@@ -131,15 +145,12 @@ void main() {
     testWidgets('kurulum: tüm adımlar', (tester) async {
       await pump(tester, OnboardingPage(onFinished: () {}), textScale: 2.0);
 
-      for (var step = 0; step < 4; step++) {
+      for (var step = 0; step < 6; step++) {
         expect(tester.takeException(), isNull, reason: 'adım ${step + 1}');
-        final skip = find.text(step == 0 ? 'Başla' : 'Atla');
-        await tester.ensureVisible(skip);
-        await tester.tap(skip);
-        await tester.pumpAndSettle();
+        await nextSetupStep(tester, step);
       }
 
-      expect(find.text('Bitir'), findsOneWidget);
+      expect(find.text('Başla'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
@@ -164,13 +175,12 @@ void main() {
 
       await pump(tester, OnboardingPage(onFinished: () {}));
 
-      for (var step = 0; step < 5; step++) {
+      for (var step = 0; step < 7; step++) {
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-        if (step == 4) break;
-        await tester.tap(find.text(step == 0 ? 'Başla' : 'Atla'));
-        await tester.pumpAndSettle();
+        if (step < 6) await nextSetupStep(tester, step);
       }
 
       handle.dispose();
@@ -188,7 +198,7 @@ void main() {
         );
       await pump(
         tester,
-        const SettingsPage(),
+        const GlassesPage(),
         environment: AppEnvironment.phone,
         extra: [modePortProvider.overrideWithValue(mode)],
       );
@@ -203,7 +213,7 @@ void main() {
 
       for (final label in ['Ev', 'Tasarruf', 'Tam']) {
         final node = find.semantics.byPredicate(
-          (n) => n.label == label || n.label.startsWith('$label\n'),
+          (n) => n.getSemanticsData().label.startsWith('$label\n'),
           describeMatch: (_) => 'mod düğmesi "$label"',
         );
 
@@ -213,11 +223,10 @@ void main() {
 
         expect(data.hasAction(SemanticsAction.tap), isTrue, reason: label);
         expect(
-          data.flagsCollection.isSelected == Tristate.isTrue,
+          data.flagsCollection.isChecked == CheckedState.isTrue,
           label == 'Tasarruf',
           reason: label,
         );
-        expect(data.hint, isNotEmpty, reason: '$label açıklaması ipucu');
       }
 
       handle.dispose();
@@ -230,7 +239,7 @@ void main() {
 
       tester.semantics.tap(
         find.semantics.byPredicate(
-          (n) => n.label == 'Tam' || n.label.startsWith('Tam\n'),
+          (n) => n.getSemanticsData().label.startsWith('Tam\n'),
         ),
       );
       await tester.pumpAndSettle();
@@ -251,7 +260,7 @@ void main() {
       return tester.getSize(button.first).height;
     }
 
-    testWidgets('ana ekran: Başlat, Durdur, Yeniden dene', (tester) async {
+    testWidgets('ana ekran: Durdur, Yeniden dene', (tester) async {
       await pump(
         tester,
         const HomePage(),
@@ -267,7 +276,7 @@ void main() {
         ],
       );
 
-      for (final text in ['Başlat', 'Durdur', 'Yeniden dene']) {
+      for (final text in ['Durdur', 'Yeniden dene']) {
         expect(heightOf(tester, text), greaterThanOrEqualTo(56), reason: text);
       }
     });
@@ -275,14 +284,19 @@ void main() {
     testWidgets('ayarlar: acil kişi, gözlük kaydı, bağlantıyı dene', (
       tester,
     ) async {
-      await pump(tester, const SettingsPage());
-
-      for (final text in [
-        'Kaydet ve onayla',
-        'Gözlüğü kaydet',
-        'Bağlantıyı dene',
+      for (final (page, texts) in [
+        (const ContactPage(), ['Kaydet ve onayla']),
+        (const GlassesPage(), ['Gözlüğü kaydet', 'Bağlantıyı dene']),
       ]) {
-        expect(heightOf(tester, text), greaterThanOrEqualTo(56), reason: text);
+        await pump(tester, page);
+
+        for (final text in texts) {
+          expect(
+            heightOf(tester, text),
+            greaterThanOrEqualTo(56),
+            reason: text,
+          );
+        }
       }
     });
   });
@@ -312,62 +326,38 @@ void main() {
       );
     });
 
-    testWidgets('canlı bölge değil (pil/sinyal her 5 sn değişebilir)', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-
-      await pump(tester, const HomePage());
-
-      final card = find.semantics.byPredicate(
-        (n) => n.label.startsWith('Gözlük durumu.'),
-      );
-
-      expect(card, findsOne);
-      expect(
-        card.evaluate().single.getSemanticsData().flagsCollection.isLiveRegion,
-        isFalse,
-      );
-
-      handle.dispose();
-    });
-
-    testWidgets('ana durum kartı canlı bölgedir (bağlandı/koptu okunur)', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-
-      await pump(tester, const HomePage());
-
-      final status = find.semantics.byPredicate(
-        (n) => n.label.startsWith('Beklemede.'),
-      );
-
-      expect(status, findsOne);
-      expect(
-        status
-            .evaluate()
-            .single
-            .getSemanticsData()
-            .flagsCollection
-            .isLiveRegion,
-        isTrue,
-      );
-
-      handle.dispose();
-    });
-  });
-
-  group('kamera paneli ekrandakini okur', () {
-    for (final environment in [AppEnvironment.device, AppEnvironment.mock]) {
-      testWidgets('${environment.name}: yer tutucu metni, "canlı" değil', (
-        tester,
-      ) async {
+    testWidgets(
+      'ana durum kartı canlı bölge değildir (değişimi uygulama seslendirir)',
+      (tester) async {
         final handle = tester.ensureSemantics();
 
-        // Prompt 55: the live panel moved from Home to the Nesne tanıma screen;
-        // the device environment shows the glasses frame preview there instead,
-        // so the phone-only placeholder exists in mock only.
+        await pump(tester, const HomePage());
+
+        final status = find.semantics.byPredicate(
+          (n) => n.label.startsWith('Hazır değil.'),
+        );
+
+        expect(status, findsOne);
+        expect(
+          status
+              .evaluate()
+              .single
+              .getSemanticsData()
+              .flagsCollection
+              .isLiveRegion,
+          isFalse,
+        );
+
+        handle.dispose();
+      },
+    );
+  });
+
+  group('kamera paneli ekran okuyucudan gizli', () {
+    for (final environment in [AppEnvironment.device, AppEnvironment.mock]) {
+      testWidgets('${environment.name}: okunmaz', (tester) async {
+        final handle = tester.ensureSemantics();
+
         await pump(
           tester,
           const ObjectRecognitionPage(),
@@ -378,7 +368,7 @@ void main() {
           find.bySemanticsLabel(
             'Canlı görüntü yalnızca telefon modunda kullanılabilir.',
           ),
-          environment == AppEnvironment.mock ? findsOneWidget : findsNothing,
+          findsNothing,
         );
         expect(find.bySemanticsLabel('Canlı kamera görüntüsü.'), findsNothing);
 

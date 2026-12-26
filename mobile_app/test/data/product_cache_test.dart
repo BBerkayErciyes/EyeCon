@@ -169,7 +169,7 @@ void main() {
 
         final loaded = await SqliteSettingsRepository(v7).load();
 
-        expect(await v7.getVersion(), 8);
+        expect(await v7.getVersion(), 10);
         expect(loaded.ttsRate, 0.8);
         expect(loaded.developerMode, isTrue);
         expect(loaded.productLookupEnabled, isFalse);

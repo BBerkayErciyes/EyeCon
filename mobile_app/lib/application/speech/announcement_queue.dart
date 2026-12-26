@@ -20,6 +20,9 @@ class AnnouncementQueue {
   final DateTime Function() _clock;
   final void Function(String line) _log;
 
+  /// False while the user has turned the announcements off.
+  final bool Function() _speechEnabled;
+
   /// Aynı anahtarlı mesajın tekrar kabul edilmesi için gereken süre.
   final Duration cooldown;
 
@@ -57,9 +60,13 @@ class AnnouncementQueue {
     this.maxAge = const Duration(seconds: 3),
     DateTime Function()? clock,
     void Function(String line)? log,
+    bool Function()? speechEnabled,
   }) : _tts = tts,
        _log = log ?? _debugLog,
+       _speechEnabled = speechEnabled ?? _always,
        _clock = clock ?? DateTime.now;
+
+  static bool _always() => true;
 
   static void _debugLog(String line) {
     if (kDebugMode) debugPrint(line);
@@ -110,6 +117,16 @@ class AnnouncementQueue {
     }
 
     return removed.length;
+  }
+
+  /// Silences what [test] matches: waiting items are dropped and, if the one
+  /// being spoken matches, it is cut. Everything else goes on.
+  void stopWhere(bool Function(Announcement announcement) test) {
+    dropPending((a) => !test(a));
+
+    final speaking = _speaking;
+
+    if (speaking != null && test(speaking)) unawaited(_tts.stop());
   }
 
   void resetCounters() {
@@ -179,8 +196,12 @@ class AnnouncementQueue {
         _started.add((announcement: next.announcement, at: _clock()));
 
         try {
-          _logSpoken(next.announcement);
-          await _tts.speak(next.announcement.text);
+          // Muted items pass through like an instantly finished sentence, so
+          // everything that waits for the queue goes on.
+          if (next.announcement.always || _speechEnabled()) {
+            _logSpoken(next.announcement);
+            await _tts.speak(next.announcement.text);
+          }
         } catch (_) {
           // Başarısız konuşma kuyruğu durdurmamalı.
         } finally {

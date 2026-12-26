@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/dev/dev_monitor.dart';
+import '../../application/dev/dev_phone_vision_controller.dart';
 import '../../application/dev/dev_recorder.dart';
 import '../../application/device/last_frame_controller.dart';
 import '../../application/pipeline/obstacle_report.dart';
@@ -16,7 +17,6 @@ import '../app_environment.dart';
 import 'device_providers.dart';
 import 'diagnostics_providers.dart';
 import 'phone_providers.dart';
-import 'vision_providers.dart';
 
 /// Where the developer screen reads its frames, ToF and buttons from.
 enum DevSource { glasses, phone, mock }
@@ -65,61 +65,62 @@ Stream<void> _detections(Ref ref) => ref
     .where((report) => report.kind == ReportKind.vision)
     .map((_) {});
 
-final AutoDisposeProvider<DevFeed> devFeedProvider =
-    Provider.autoDispose<DevFeed>((ref) {
-      final environment = ref.watch(appEnvironmentProvider);
-      var source = ref.watch(devSourceProvider);
+final AutoDisposeProvider<DevFeed>
+devFeedProvider = Provider.autoDispose<DevFeed>((ref) {
+  final environment = ref.watch(appEnvironmentProvider);
+  var source = ref.watch(devSourceProvider);
 
-      if (source == DevSource.glasses && environment != AppEnvironment.device) {
-        source = DevSource.mock;
-      }
+  if (source == DevSource.glasses && environment != AppEnvironment.device) {
+    source = DevSource.mock;
+  }
 
-      switch (source) {
-        case DevSource.mock:
-          final mock = DevMockSource(clock: ref.watch(diagnosticsClockProvider))
-            ..start();
+  switch (source) {
+    case DevSource.mock:
+      final mock = DevMockSource(clock: ref.watch(diagnosticsClockProvider))
+        ..start();
 
-          ref.onDispose(mock.dispose);
+      ref.onDispose(mock.dispose);
 
-          return mock.asFeed();
+      return mock.asFeed();
 
-        case DevSource.glasses:
-          final link = ref.watch(webSocketClientLinkProvider);
+    case DevSource.glasses:
+      final link = ref.watch(webSocketClientLinkProvider);
 
-          return DevFeed(
-            label: 'Gözlük',
-            isMock: false,
-            readings: link.readings,
-            frames: link.frames,
-            buttons: link.buttons,
-            sosEvents: link.sosEvents,
-            statuses: link.statuses,
-            connectionStates: link.connectionStates,
-            connection: () => link.connectionState,
-            detections: _detections(ref),
-            linkInfo: () => DevLinkInfo(
-              helloVersion: link.hello?.protocolVersion,
-              helloMinCompatible: link.hello?.minCompatible,
-              firmware: link.hello?.firmware,
-              reconnectAttempts: link.reconnectAttempts,
-              lastCloseCode: link.lastCloseCode,
-              frameDoneSent: link.frameDoneSent,
-              unknownMessages: link.unknownMessages,
-            ),
-          );
+      return DevFeed(
+        label: 'Gözlük',
+        isMock: false,
+        readings: link.readings,
+        frames: link.frames,
+        buttons: link.buttons,
+        sosEvents: link.sosEvents,
+        statuses: link.statuses,
+        connectionStates: link.connectionStates,
+        connection: () => link.connectionState,
+        detections: _detections(ref),
+        linkInfo: () => DevLinkInfo(
+          helloVersion: link.hello?.protocolVersion,
+          helloMinCompatible: link.hello?.minCompatible,
+          firmware: link.hello?.firmware,
+          reconnectAttempts: link.reconnectAttempts,
+          lastCloseCode: link.lastCloseCode,
+          frameDoneSent: link.frameDoneSent,
+          unknownMessages: link.unknownMessages,
+        ),
+      );
 
-        case DevSource.phone:
-          final camera = ref.watch(phoneCameraAdapterProvider);
+    case DevSource.phone:
+      // The developer screen's own isolated phone-camera YOLO test (any environment):
+      // its camera and its inferences, never the assistant's.
+      final vision = ref.watch(devPhoneVisionProvider.notifier);
 
-          return DevFeed(
-            label: 'Telefon kamerası',
-            isMock: false,
-            frames: camera.frames,
-            readings: ref.watch(visionDistanceEstimatorProvider).readings,
-            detections: _detections(ref),
-          );
-      }
-    });
+      return DevFeed(
+        label: 'Telefon kamerası',
+        isMock: false,
+        frames: ref.watch(devPhoneCameraProvider).frames,
+        detections: vision.inferences,
+      );
+  }
+});
 
 final AutoDisposeProvider<DevMonitor> devMonitorProvider =
     Provider.autoDispose<DevMonitor>((ref) {

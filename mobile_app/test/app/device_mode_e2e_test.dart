@@ -247,7 +247,7 @@ void main() {
         expect(
           rig.tts.spoken,
           containsAll([
-            'Acil durum araması başlatılıyor.',
+            startsWith('SOS. Acil kişi aranıyor'),
             'Arama başlatıldı.',
           ]),
         );
@@ -282,7 +282,7 @@ void main() {
 
       await rig.answerCapture(1);
 
-      expect(rig.tts.spoken, contains('Görüntüde: sandalye.'));
+      expect(rig.tts.spoken.last, contains('sandalye'));
 
       final record = rig.recognitions.records.single;
 
@@ -302,7 +302,7 @@ void main() {
         // Akış karesi engel hattına gider ama tanıma isteğinin cevabı sayılmaz.
         await rig.fromGlasses(frameBytes(requestId: 0, reason: 1));
         expect(rig.recognitions.records, isEmpty);
-        expect(rig.tts.spoken.where((t) => t.startsWith('Görüntüde')), isEmpty);
+        expect(rig.tts.spoken.where((t) => t.contains('sandalye')), isEmpty);
 
         await rig.answerCapture(1);
 
@@ -328,7 +328,7 @@ void main() {
 
       await rig.answerCapture(1);
 
-      expect(rig.tts.spoken, contains('Çıkış'));
+      expect(rig.tts.spoken, contains('Metin: Çıkış'));
 
       final record = rig.recognitions.records.single;
 

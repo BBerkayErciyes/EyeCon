@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/pipeline/detector_arbiter.dart';
@@ -28,6 +30,16 @@ final profileOverrideProvider = StateProvider<ModeOverride>(
   (ref) => ModeOverride.none,
 );
 
+/// True on iOS (Core ML models); tests override it.
+final isIosPlatformProvider = Provider<bool>((ref) => Platform.isIOS);
+
+/// Profiles whose model is bundled on this platform (the selector lists only
+/// these). iOS hides try6/try7 until their Core ML packages exist.
+final availableModelProfilesProvider = Provider<List<ModelProfile>>(
+  (ref) =>
+      ModelProfile.availableProfiles(isIOS: ref.watch(isIosPlatformProvider)),
+);
+
 /// Ayarlardan ve güç modundan ÇÖZÜLEN profil: otomatik açıkken
 /// `powerModeProfiles` (Saver/düşük pil: fast, Home/Full: balanced), kapalıyken
 /// elle sabitlenen profil. `accurate` yalnızca elle gelir.
@@ -39,12 +51,18 @@ final resolvedModelProfileProvider = Provider<ModelProfile>((ref) {
     userSettingsControllerProvider.select((s) => s.modelProfile),
   );
 
-  if (!auto) return pinned;
+  // A saved profile that is not bundled on this platform resolves to balanced.
+  if (!auto) {
+    return pinned.resolvedFor(isIOS: ref.watch(isIosPlatformProvider));
+  }
 
   return ref
       .watch(detectionPolicyProvider)
       .profileForMode(
-        ref.watch(userSettingsControllerProvider.select((s) => s.lastUserMode)),
+        ref.watch(
+              userSettingsControllerProvider.select((s) => s.lastUserMode),
+            ) ??
+            OperatingMode.home, // nothing picked: the balanced profile
         ref.watch(profileOverrideProvider),
       );
 });
@@ -152,6 +170,37 @@ final _rawDetectorProvider = Provider<ObjectDetectorPort>((ref) {
         ? const BoxDistanceModel().estimateMm
         : null,
   );
+});
+
+/// Builds the YOLO model for a config (overridable in tests).
+final devVisionModelFactoryProvider =
+    Provider<ObjectDetectorPort Function(VisionConfig config)>(
+      (ref) =>
+          (config) => VisionModelManager(
+            config: config,
+            log: ref.read(metricsLogProvider),
+          ),
+    );
+
+/// The developer screen's own detector for the phone-camera YOLO test: the ACTIVE model
+/// ([visionConfigProvider]: profile, variant) with the active policy and confidence scale, like
+/// the assistant's, but a separate instance (the assistant's detector is never used or
+/// disposed). Rebuilt, so the new model is loaded, when the profile or variant changes.
+final devPhoneDetectorProvider = Provider.autoDispose<ObjectDetectorPort>((
+  ref,
+) {
+  final scale = ref.watch(activeConfidenceScaleProvider);
+  final model = ref.watch(devVisionModelFactoryProvider)(
+    ref.watch(visionConfigProvider),
+  );
+  final detector = PolicyDetector(
+    scale == 1.0 ? model : ScaledDetector(model, scale),
+    ref.watch(activePolicyProvider),
+  );
+
+  ref.onDispose(detector.dispose);
+
+  return detector;
 });
 
 /// Phone-Only modda dedektörü sarar ve tespitlerden sol/sağ mesafe okuması

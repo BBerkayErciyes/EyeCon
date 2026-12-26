@@ -9,7 +9,7 @@ import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/settings/user_settings_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/sound_page.dart';
 
 import '../fakes/fakes.dart';
 import '../support/test_container.dart';
@@ -47,7 +47,7 @@ void main() {
           home: ValueListenableBuilder<bool>(
             valueListenable: pageOpen,
             builder: (context, shown, _) =>
-                shown ? const SettingsPage() : const SizedBox(),
+                shown ? const SoundPage() : const SizedBox(),
           ),
         ),
       ),
@@ -109,9 +109,9 @@ void main() {
       tester
           .getSemantics(find.bySemanticsLabel(RegExp('^Titreşim şiddeti')))
           .hint,
-      SettingsPage.hapticHint,
+      SoundPage.hapticHint,
     );
-    expect(find.text(SettingsPage.hapticHint), findsOneWidget);
+    expect(find.text(SoundPage.hapticHint), findsOneWidget);
     handle.dispose();
   });
 }

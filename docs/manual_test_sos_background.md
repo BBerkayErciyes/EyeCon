@@ -1,6 +1,6 @@
 # Manual test: SOS with the screen off (Android)
 
-Goal: with the screen off and the phone in a pocket, a 5-second hold on a glasses button starts a call to the
+Goal: with the screen off and the phone in a pocket, a 3-second hold on a glasses button starts a call to the
 emergency contact, without anyone touching the phone.
 
 What makes this work (so you know what is being tested):
@@ -50,7 +50,7 @@ Test A (service, screen-off timers, event delivery) is real either way.
 
 1. Run with `EYECON_ENV=device`, pair as described in the device docs, tap **Başlat**, confirm the connection is announced.
 2. Screen off, phone in the pocket, glasses on.
-3. Hold a glasses button for 5 seconds.
+3. Hold a glasses button for 3 seconds.
    - **Expected:** the glasses play the SOS feedback haptic; within a few seconds the contact's phone rings.
 4. Repeat with the app swiped away from the recents screen (see "Known limits": this is expected to fail today).
 

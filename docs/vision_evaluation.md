@@ -160,20 +160,128 @@ n_pt 100 ms, s_pt 173 ms (PC CPU, includes pre/post-processing).
 | `fast` | `variants/yolo26n_int8.tflite` (INT8, 300+ image calibration) | ~145 ms | automatically in **Saver** and under the **low-battery** override |
 | `balanced` (default) | `variants/yolo26n_w8a32.tflite` (weight-only int8, float32 activations) | ~195 ms | automatically in **Home** and **Full** |
 | `accurate` | `variants/yolo26s_w8a32.tflite` | ~400 ms | **manual only**: never chosen automatically |
+| `eyecon89` | `variants/yolo26n_eyecon89_w8a32_try4.tflite` (89 classes, w8a32) | not measured on phone | **manual only** (trial): never chosen automatically, see "EyeCon 89-class `try4`" below |
+| `eyecon89_try6` | `variants/yolo26n_eyecon89_w8a32_try6.tflite` (89 classes, w8a32, trained 2026-12-12, sha256 `6255535c...`) | not measured on phone | **manual only** (trial); iOS: `yolo26n_eyecon89_try6.mlpackage.zip` (local, not in repo) |
+| `eyecon89_try7` | `variants/yolo26n_eyecon89_w8a32_try7.tflite` (89 classes, w8a32, trained 2026-12-13, sha256 `73712d79...`) | not measured on phone | **manual only** (trial); iOS: `yolo26n_eyecon89_try7.mlpackage.zip` (local, not in repo) |
+
+`try6` and `try7` have the same 89 classes in the same order as `try4` (checked in the embedded `metadata.json`), so the label list is unchanged and both
+reuse the `eyecon89` class settings (`trainedClasses`, `barrier_bollard`/`trash_bin` 0.60). No COCO gate or phone numbers yet. **The dataset licence
+review below still applies to `try6`/`try7`** (same eyecon89 data). On iOS the selector lists all 6 profiles; try6/try7 use their own Core ML zips like try4 (export settings: `docs/ios_build.md`,
+imgsz 640, same 89 classes in the same order). If a zip is missing from the app bundle, iOS logs `[MODEL] iOS: ...` and loads the baseline COCO model.
+
+**EyeCon 89-class `try4` (profile `eyecon89`, manual only).**
+
+Same export as the baseline `yolo26n_w8a32` (Ultralytics 8.4.183, w8a32, imgsz 640, `end2end=false`), 2.9 MB, tracked in git like the
+other profile models. Classes: 0-79 COCO, 80 `stairs_up`, 81 `stairs_down`, 82 `curb`, 83 `pole`, 84 `sign`, 85 `pothole`,
+86 `open_manhole`, 87 `barrier_bollard`, 88 `trash_bin`. The default stays `balanced`; `eyecon89` is picked only in the developer panel.
+
+**COCO gate: passed.** COCO mean mAP50 0.559 (baseline) -> 0.530 (`try4`).
+
+New classes, validation mAP50 (reported by the teammate):
+
+| Index | Class | Spoken | mAP50 | `high` (eyecon89) |
+|---|---|---|---|---|
+| 80 | `stairs_up` | merdiven yukarı | 0.936 | 0.60 |
+| 81 | `stairs_down` | merdiven aşağı | 0.895 | 0.60 (hazard) |
+| 82 | `curb` | kaldırım kenarı | 0.769 | 0.60 |
+| 83 | `pole` | direk | 0.752 | 0.55 |
+| 87 | `barrier_bollard` | bariyer | 0.852 | 0.60 |
+| 88 | `trash_bin` | çöp kutusu | 0.853 | 0.60 |
+
+**Per-profile classes.** The global `untrainedClasses` still lists all five classes 84-88 (the other profiles' models never output them).
+`modelProfiles.eyecon89.trainedClasses` (`barrier_bollard`, `trash_bin`) takes them out of `untrainedClasses` and into `obstacleClasses`
+**for this profile only**, with its own `classHighConfidence` (0.60, conservative until campus tests). `sign`, `pothole` and `open_manhole`
+had no training data and stay dropped for every profile (`test/domain/hazard_classes_test.dart`).
+
+**Caveats.**
+- The validation split is image-level, so the numbers above are probably optimistic; thresholds stay conservative until campus testing.
+- `sign`, `pothole`, `open_manhole` are untrained.
+- **Licences:** all 20 training sources are Roboflow datasets whose original licences were not verified; most say CC BY 4.0, Ming Chuan
+  has no licence name, the lowbollard licence page could not be read. **Attribution and licence review is needed before any release.**
+- Not measured on a phone yet (latency, `[DETECT]` lines); not tried on iOS (the Core ML zip is local, see `docs/ios_build.md`).
+
+**EyeCon 89-class variant `yolo26n_eyecon89_w8a32_try2` (not in the repo): status REJECTED for demo; superseded by `try4` above.** The model file is **not tracked** (a local,
+gitignored copy only); this branch carries the infrastructure for a custom-class model, no model. Do not use `try2` as a default or a demo model.
+
+COCO regression of `try2` against the baseline `yolo26n_w8a32` (reported by the teammate, mAP50 per class):
+
+| Class | Baseline | try2 | Change |
+|---|---|---|---|
+| person | 0.756 | 0.630 | -17 % |
+| chair | 0.442 | 0.158 | -64 % |
+| laptop | 0.734 | 0.289 | -61 % |
+| backpack | 0.209 | 0.087 | -58 % |
+| car | 0.578 | 0.090 | -84 % |
+| bicycle | 0.502 | 0.045 | -91 % |
+| traffic light | 0.441 | 0.091 | -79 % |
+| **mean (80 COCO classes)** | **0.563** | **0.278** | **-51 %** |
+
+**Gate for `try3` (decision on 12 Dec):** person, chair, laptop and backpack must each reach **>= 90 % of the baseline mAP50** 
+(the acceptance rule further down still applies as well). Otherwise the baseline stays the default.
+
+**How a new model is added (data, not code).** Drop the file into `assets/models/variants/` (it is a variant, no profile points at it), then edit only
+`assets/config/detection_policy.json`: `obstacleClasses` and `classHighConfidence` (trained classes), `untrainedClasses` (classes the model has names for
+but never trained: dropped before everything else), `hazardClasses` (vision-only drops). Classes trained only in one profile's model go into that
+profile's `trainedClasses` and `classHighConfidence` (see `eyecon89`). The compiled Dart defaults are COCO-only and need no change
+(`test/domain/hazard_classes_test.dart` runs every rule on the JSON as the app loads it). A new class still needs its Turkish name in
+`obstacle_announcement_formatter.dart` and in `tools/model_eval/coco_classes.py`.
+
+Details of `try2` (kept for reference; the validation numbers below were probably inflated):
+
+- Selectable only in the developer variant selector; no profile, power mode or default points at it.
+- Same export as the baseline `yolo26n_w8a32`: 640x640, `end2end=false`, w8a32, ultralytics 8.4.183, 2.9 MB. Output tensor read with
+  `ai-edge-litert` on the PC: **`[1, 93, 8400]`** (baseline `[1, 84, 8400]`), so the plugin takes the same non-end2end path (decode with `numClasses = features - 4`, then NMS).
+- Plugin NMS (`ultralytics_yolo` 0.6.16, `native-lib.cpp`) is **class-agnostic**: each anchor keeps only its best class, then boxes are
+  suppressed by IoU (0.45) across all classes, up to 20 boxes. Overlapping objects of different classes can hide each other. Not measured on real scenes yet.
+
+**Trained classes (80-83).** Validation of `try2` as reported by the teammate (P / R / mAP50). **Probably inflated**, see the warnings below.
+
+| Index | Class | Spoken | P | R | mAP50 | Placeholder `high` |
+|---|---|---|---|---|---|---|
+| 80 | `stairs_up` | merdiven yukarı | 0.938 | 0.927 | 0.960 | 0.60 |
+| 81 | `stairs_down` | merdiven aşağı | 0.946 | 0.881 | 0.946 | 0.60 (hazard, see below) |
+| 82 | `curb` | kaldırım kenarı | 0.863 | 0.751 | 0.841 | 0.60 |
+| 83 | `pole` | direk | 0.903 | 0.833 | 0.911 | 0.55 |
+
+**Untrained classes (84-88): `sign`, `pothole`, `open_manhole`, `barrier_bollard`, `trash_bin`.** They saw **no training data**. Whatever the model outputs for
+them is noise. `untrainedClasses` in `detection_policy.json` drops them before everything else: no announcement, no generic "engel", no haptics, no box,
+no recognition summary (`PolicyDetector` removes them from the raw list too; `test/domain/hazard_classes_test.dart`). Their Turkish names stay in the code, marked UNTRAINED.
+Allowlist, thresholds and hazard handling for `pothole` and `open_manhole` wait for training data.
+
+**Hazard rule (only `stairs_down`; a ToF sensor cannot see a drop, so it is a vision-only obstacle).**
+Danger needs confidence >= the class high threshold **and** box centre in the lower half of the frame **and** the class seen in 2 of 3 frames
+(or confidence >= 0.80 at once); anything else is Warning, hedged ("muhtemelen") below the high threshold. Spoken form has no distance
+("Dikkat! Önde merdiven aşağı"). A missing detection is never spoken as "safe". The COCO-only models never output these classes, so the rule is inert for them.
+
+**Known weaknesses of these numbers and of the data (reported by the teammate):**
+
+- **Leakage warning.** The Roboflow sets were split at image level, so near-duplicate frames (augmentations, video frames) can sit in both train and val.
+  The metrics above are probably inflated; the placeholder thresholds were raised for that reason, not derived from them.
+- **Close-up domain gap.** The new images are mostly close-ups of a stair, curb or pole; a walking user sees them at a distance and at a shallow angle.
+- **COCO regression is not measured.** Only 128 COCO images were mixed into training, so person, chair, laptop and backpack may have got worse.
+- **Unlabeled objects.** People and cars appear in the new sets without boxes, which can teach the model to suppress them.
+- **`curb` boxes were converted from segmentation masks** (looser, shape-dependent boxes).
+- **`pole` has a single source dataset.**
+
+**Acceptance rule before this model may become a default or a demo model:** (1) COCO regression on the same held-out set as the baseline: **person, chair, laptop and
+backpack recall each within 5 points of `yolo26n_w8a32`**; (2) on-phone A/B against the baseline (p50 latency and `[DETECT]` lines, profile build);
+(3) a walking test with the glasses. The placeholder entries in `detection_policy.json` (`obstacleClasses`, `classHighConfidence`) and `typicalObjectWidthsM` stay
+marked PLACEHOLDER until PR curves exist.
 
 `yolo26s_int8` is in no profile any more but stays in the developer variant selector. The old default `assets/models/yolo26n_int8.tflite`
 (8-image coco8 calibration, sha `34dd4c3b...`) is no longer bundled; the identical file is kept as an archive in
 `ai_vision_models/weights/yolo26n_int8.tflite` (used by `compare_models.py` as `n_int8`).
 
 **Automatic choice** (`powerModeProfiles` in the JSON, `DetectionPolicy.profileForMode`): `lowBattery` (battery override) wins over the mode;
-otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` (the value is ignored and tested). The panel switch
+otherwise `home`/`full` -> `balanced`, `saver` -> `fast`. The JSON cannot make it pick `accurate` or any `eyecon89*` profile (`ModelProfile.isManualOnly`;
+the value is ignored and tested). The panel switch
 **Otomatik (güç moduna göre)** (stored in the settings DB, schema v4 `model_profile_auto`, default on) turns this off; then the three
 segments become active and the pinned profile (any of the three) is used. The resolved profile is **latched when the assistant starts**
 (mode taken from the stored last user mode and the current override) and released on stop: a mode change or low battery *while running* does not swap
 the model under the live pipeline; it applies on the next Start. `[DETECT] model:` prints `profil <name> [otomatik: mod=<mode>|elle]`.
 
 Each profile may override thresholds (`overrides`), because a different model has a different score scale (none do today). To revert the
-whole decision, change the three `modelPath` lines (and `defaultModelProfile` / `powerModeProfiles`) in the JSON; the three profile files are
+whole decision, change the `modelPath` lines (and `defaultModelProfile` / `powerModeProfiles`) in the JSON; the four profile files are
 the only variant files tracked by git (`.gitignore` exceptions), the rest of `variants/` stays local.
 
 **Variant selector** (same panel, "Model dosyası (varyant)"): lists the `.tflite` files that are *actually bundled* in

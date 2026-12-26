@@ -1,6 +1,6 @@
 import 'thermal_level.dart';
 
-/// Protokol v2 BUTTON_EVENT hareketleri (5 sn basılı tutma SOS'tur; ayrı olay).
+/// Protokol v2 BUTTON_EVENT hareketleri (3 sn basılı tutma SOS'tur; ayrı olay).
 enum ButtonGesture { single, double, triple }
 
 enum ButtonSide { left, right }
@@ -17,7 +17,7 @@ class ButtonEvent {
   });
 }
 
-/// SOS_EVENT: 5 sn basılı tutma. Firmware, onay gelene kadar `attempt`
+/// SOS_EVENT: 3 sn basılı tutma. Firmware, onay gelene kadar `attempt`
 /// artırarak yeniden gönderir.
 class SosEvent {
   final int attempt;
@@ -73,16 +73,27 @@ class DeviceStatus {
 /// reason for a stopped stream.
 class DeviceStreamState {
   final bool active;
+
+  /// The rate the glasses really use (may be below the requested one: thermal cap,
+  /// drop streak).
   final int fpsMax;
 
-  const DeviceStreamState({required this.active, required this.fpsMax});
+  /// The JPEG quality the glasses really use (0-63); `null` when not known.
+  final int? jpegQuality;
+
+  const DeviceStreamState({
+    required this.active,
+    required this.fpsMax,
+    this.jpegQuality,
+  });
 
   @override
   bool operator ==(Object other) =>
       other is DeviceStreamState &&
       other.active == active &&
-      other.fpsMax == fpsMax;
+      other.fpsMax == fpsMax &&
+      other.jpegQuality == jpegQuality;
 
   @override
-  int get hashCode => Object.hash(active, fpsMax);
+  int get hashCode => Object.hash(active, fpsMax, jpegQuality);
 }

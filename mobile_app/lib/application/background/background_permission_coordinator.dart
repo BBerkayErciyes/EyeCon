@@ -6,6 +6,7 @@ import '../../domain/ports/emergency_call_port.dart';
 import '../../domain/ports/repositories.dart';
 import '../speech/announcement_keys.dart';
 import '../speech/announcement_queue.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Ekran kapalıyken çalışmak için gereken çalışma anı izinlerini, kullanıcı
 /// Başlat'a bastığı anda (eylemin bağlamı açıkken) ve izin penceresinden ÖNCE
@@ -56,15 +57,21 @@ class BackgroundPermissionCoordinator {
 
     if (speak) {
       await _say(
-        'Ekran kapalıyken de çalışabilmek için bildirim izni gerekiyor. '
-        'Şimdi açılacak pencerede İzin ver düğmesine dokunun.',
+        tr(
+          'Ekran kapalıyken de çalışabilmek için bildirim izni gerekiyor. '
+              'Şimdi açılacak pencerede İzin ver düğmesine dokunun.',
+          'Notification permission is needed to keep working with the screen off. Tap Allow in the window that opens now.',
+        ),
       );
     }
 
     if (!await _notifications.request() && speak) {
       await _say(
-        'Bildirim izni verilmedi. Uygulama arka planda yine çalışır ama '
-        'bildirim görünmez. İzni telefon ayarlarından açabilirsiniz.',
+        tr(
+          'Bildirim izni verilmedi. Uygulama arka planda yine çalışır ama '
+              'bildirim görünmez. İzni telefon ayarlarından açabilirsiniz.',
+          'Notification permission was not granted. The app still works in the background but shows no notification. You can grant it in the phone settings.',
+        ),
         wait: false,
       );
     }
@@ -79,15 +86,21 @@ class BackgroundPermissionCoordinator {
 
     if (speak) {
       await _say(
-        'Ekran kapalıyken acil durum aramasının yapılabilmesi için telefon '
-        'izni gerekiyor. Şimdi açılacak pencerede İzin ver düğmesine dokunun.',
+        tr(
+          'Ekran kapalıyken acil durum aramasının yapılabilmesi için telefon '
+              'izni gerekiyor. Şimdi açılacak pencerede İzin ver düğmesine dokunun.',
+          'Phone permission is needed to make emergency calls with the screen off. Tap Allow in the window that opens now.',
+        ),
       );
     }
 
     if (!await _call.prepare() && speak) {
       await _say(
-        'Telefon izni verilmedi. Ekran kapalıyken acil durum araması '
-        'yapılamayabilir. İzni telefon ayarlarından açın.',
+        tr(
+          'Telefon izni verilmedi. Ekran kapalıyken acil durum araması '
+              'yapılamayabilir. İzni telefon ayarlarından açın.',
+          'Phone permission was not granted. Emergency calls may not work with the screen off. Grant it in the phone settings.',
+        ),
         wait: false,
       );
     }

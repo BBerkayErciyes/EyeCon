@@ -3,8 +3,8 @@ import 'camera_frame.dart';
 import 'device_events.dart';
 import 'distance_reading.dart';
 
-/// ToF A is the right sensor and ToF B the left one on the bench wiring. UNVERIFIED mapping:
-/// the screen says so next to the values.
+/// ToF A is the right sensor and ToF B the left one, as the wearer sees it (checked on the
+/// bench with labelled parts).
 const TofSide kTofASide = TofSide.right;
 const TofSide kTofBSide = TofSide.left;
 

@@ -85,7 +85,7 @@ void main() {
     await tester.tap(find.text('Başlat'));
     await tester.pumpAndSettle();
     await openTab(tester, 'Metin ve barkod');
-    await tester.tap(find.text('Metin Oku'));
+    await tester.tap(find.text('Metin oku').hitTestable());
 
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 50));

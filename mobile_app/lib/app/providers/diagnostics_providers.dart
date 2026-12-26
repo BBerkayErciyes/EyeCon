@@ -106,7 +106,7 @@ final AutoDisposeProvider<DiagnosticsSnapshot> diagnosticsSnapshotProvider =
         batteryPercent: device.batteryPercent,
         signal: device.signal.name,
         mode: ref.watch(modePortProvider).state.effective.name,
-        modelProfile: settings.modelProfile.name,
+        modelProfile: settings.modelProfile.id,
         lastInferenceMs: inferenceMs,
         captureStats: collector.captureStats,
         inferenceStats: collector.inferenceStats,

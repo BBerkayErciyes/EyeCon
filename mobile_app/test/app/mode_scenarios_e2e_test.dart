@@ -239,7 +239,10 @@ void main() {
       // 11 sn: üçlü basış -> Ev, akış durur.
       await h.advance(2.2);
       expect(h.mode.effective, OperatingMode.home);
-      expect(h.tts.spoken, contains('Ev modu. Kamera kapalı.'));
+      expect(
+        h.tts.spoken,
+        contains('Ev modu. Kamera kapalı, engel uyarısı kapalı.'),
+      );
 
       final homeFrom = h.now;
       await h.advance(1.0);
@@ -374,9 +377,7 @@ void main() {
         SosOutcome.failed,
       ]);
       expect(
-        h.tts.spoken.any(
-          (t) => t.contains('onaylanmış acil durum kişisi yok'),
-        ),
+        h.tts.spoken.any((t) => t.contains('kayıtlı acil kişi yok')),
         isTrue,
       );
     });
@@ -424,7 +425,7 @@ void main() {
       await h.start();
       await h.advance(2.0);
 
-      expect(h.tts.spoken, contains('Görüntüde: insan.'));
+      expect(h.tts.spoken, contains('Solda insan, 3,5 metre.'));
 
       final record = h.recognitions.records.single;
 
@@ -446,7 +447,7 @@ void main() {
       await h.advance(2.0);
 
       expect(h.reader.calls, 1);
-      expect(h.tts.spoken, contains('Çıkış'));
+      expect(h.tts.spoken, contains('Metin: Çıkış'));
 
       final record = h.recognitions.records.single;
 

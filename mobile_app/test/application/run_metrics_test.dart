@@ -70,7 +70,7 @@ void main() {
   test('uçtan uca gecikme tetik zamanı olan anonslardan hesaplanır', () {
     final metrics = RunMetrics()
       ..addSpeech(
-        const Announcement(key: 'system', text: 'Asistan hazır.'),
+        const Announcement(key: 'system', text: 'EyeCon hazır.'),
         trigger,
       )
       ..addSpeech(

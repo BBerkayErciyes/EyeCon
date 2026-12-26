@@ -50,14 +50,29 @@ ThermalRefState _run(
 }
 
 void main() {
-  group('levelForTemp (entry thresholds 60 / 66 / 71)', () {
+  group('levelForTemp (entry thresholds 70 / 75 / 80, provisional)', () {
     test('boundaries', () {
-      expect(levelForTemp(59), ThermalRefLevel.normal);
-      expect(levelForTemp(60), ThermalRefLevel.warming);
-      expect(levelForTemp(65), ThermalRefLevel.warming);
-      expect(levelForTemp(66), ThermalRefLevel.hot);
-      expect(levelForTemp(70), ThermalRefLevel.hot);
-      expect(levelForTemp(71), ThermalRefLevel.critical);
+      expect(levelForTemp(69), ThermalRefLevel.normal);
+      expect(levelForTemp(70), ThermalRefLevel.warming);
+      expect(levelForTemp(74), ThermalRefLevel.warming);
+      expect(levelForTemp(75), ThermalRefLevel.hot);
+      expect(levelForTemp(79), ThermalRefLevel.hot);
+      expect(levelForTemp(80), ThermalRefLevel.critical);
+    });
+  });
+
+  group('level actions', () {
+    test('warming caps the stream at 5 fps and keeps the JPEG quality', () {
+      expect(warmingThrottles, isTrue);
+      expect(warmingFps, 5);
+      expect(warmingQualityAdd, 0);
+    });
+
+    test('protection mode (camera off) from HOT up, never below', () {
+      expect(cameraOffAt(ThermalRefLevel.normal), isFalse);
+      expect(cameraOffAt(ThermalRefLevel.warming), isFalse);
+      expect(cameraOffAt(ThermalRefLevel.hot), isTrue);
+      expect(cameraOffAt(ThermalRefLevel.critical), isTrue);
     });
   });
 
@@ -84,9 +99,9 @@ void main() {
     const normal = ThermalRefState(ThermalRefLevel.normal, 0);
 
     test('rising is immediate and may skip levels', () {
-      expect(step(normal, 61, 1000).level, ThermalRefLevel.warming);
-      expect(step(normal, 72, 1000).level, ThermalRefLevel.critical);
-      expect(step(normal, 72, 1000).sinceMs, 1000);
+      expect(step(normal, 71, 1000).level, ThermalRefLevel.warming);
+      expect(step(normal, 82, 1000).level, ThermalRefLevel.critical);
+      expect(step(normal, 82, 1000).sinceMs, 1000);
     });
 
     test('no fall before 30 s, then it falls at 30 s', () {
@@ -99,18 +114,18 @@ void main() {
     test('hysteresis: needs 4 C below the entry threshold', () {
       const warming = ThermalRefState(ThermalRefLevel.warming, 0);
 
-      expect(step(warming, 56, 60000).level, ThermalRefLevel.warming);
-      expect(step(warming, 55, 60000).level, ThermalRefLevel.normal);
+      expect(step(warming, 66, 60000).level, ThermalRefLevel.warming);
+      expect(step(warming, 65, 60000).level, ThermalRefLevel.normal);
 
       const hot = ThermalRefState(ThermalRefLevel.hot, 0);
 
-      expect(step(hot, 62, 60000).level, ThermalRefLevel.hot);
-      expect(step(hot, 61, 60000).level, ThermalRefLevel.warming);
+      expect(step(hot, 71, 60000).level, ThermalRefLevel.hot);
+      expect(step(hot, 70, 60000).level, ThermalRefLevel.warming);
 
       const critical = ThermalRefState(ThermalRefLevel.critical, 0);
 
-      expect(step(critical, 67, 60000).level, ThermalRefLevel.critical);
-      expect(step(critical, 66, 60000).level, ThermalRefLevel.hot);
+      expect(step(critical, 76, 60000).level, ThermalRefLevel.critical);
+      expect(step(critical, 75, 60000).level, ThermalRefLevel.hot);
     });
 
     test('falls one level at a time and each fall restarts the 30 s', () {
@@ -125,7 +140,7 @@ void main() {
 
   group('1 Hz loop on a fake clock', () {
     test('a single spike sample is removed by the 3-sample median', () {
-      final temps = [...List.filled(5, 55), 80, ...List.filled(5, 55)];
+      final temps = [...List.filled(5, 55), 90, ...List.filled(5, 55)];
       final seen = <ThermalRefLevel>{};
 
       _run(temps, onTick: (_, state) => seen.add(state.level));
@@ -134,13 +149,13 @@ void main() {
     });
 
     test('two high samples in a row do raise the level', () {
-      final state = _run([55, 55, 80, 80, 80]);
+      final state = _run([55, 55, 85, 85, 85]);
 
       expect(state.level, ThermalRefLevel.critical);
     });
 
-    test('a reading oscillating around 60 does not chatter', () {
-      final temps = [for (var i = 0; i < 120; i++) i.isEven ? 59 : 61];
+    test('a reading oscillating around 70 does not chatter', () {
+      final temps = [for (var i = 0; i < 120; i++) i.isEven ? 69 : 71];
       final changes = <int>[];
       var last = ThermalRefLevel.normal;
 
@@ -159,7 +174,7 @@ void main() {
 
     test('cools down only after 30 s at the new low reading', () {
       final temps = [
-        ...List.filled(5, 62), // warming
+        ...List.filled(5, 72), // warming
         ...List.filled(60, 40),
       ];
       final fallAt = <int>[];

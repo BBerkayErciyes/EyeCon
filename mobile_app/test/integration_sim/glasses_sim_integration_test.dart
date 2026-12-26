@@ -311,7 +311,7 @@ void main() {
       await controller.recognise();
       await pumpEventQueue();
 
-      expect(tts.spoken, ['Kamera karesi alınamadı.']);
+      expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
       expect(controller.isBusy, isFalse);
       expect(rig.count('capture_ignored'), 1, reason: 'the simulator saw it');
 

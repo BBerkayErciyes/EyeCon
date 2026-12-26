@@ -33,12 +33,12 @@ Distance fields: `0xFFFF` = no reading. Device clock `deviceMs` is diagnostic on
 | Type | Name | Payload (after the type byte) | Notes |
 |---|---|---|---|
 | `0x01` | HELLO | `u8 protoVersion`, `u8 minCompatible`, `u16 caps`, `utf8 firmware` | First message on every connection. `caps`: bit0 camera, bit1 tofLeft, bit2 tofRight, bit3 battery, bit4 buttons |
-| `0x02` | TOF | `u8 side`, `u8 status`, `u16 mm`, `u32 deviceMs` | Unchanged layout. Sent in **all** modes while a client is connected (also in the Critical SOS window): each side every **100 ms** (20 messages/s total), also when the value is unchanged (§7 Q15). `status` 1 or 2 always carries `mm = 0xFFFF`; `status` 0 never does; sensor error = `status` 2 (§7 Q15, Q17) |
-| `0x03` | FRAME | `u32 seq`, `u32 deviceMs`, `u16 tofLeftMm`, `u16 tofRightMm`, `u16 width`, `u16 height`, **`u8 reason`**, **`u8 flags`**, **`u16 requestId`**, `JPEG…` | Header is 21 bytes incl. type (was 17). `reason`: 0 saver burst, 1 full stream, 2 on-demand capture. `flags` (Saver bursts): bit0 first frame of a burst, bit1 left side triggered, bit2 right side triggered. `requestId` echoes CAPTURE_REQUEST (0 otherwise) |
+| `0x02` | TOF | `u8 side`, `u8 status`, `u16 mm`, `u32 deviceMs` | Unchanged layout. Sent in Saver and Full while a client is connected (also in the Critical SOS window), and **never while the user mode is Home**: each side every **100 ms** (20 messages/s total), also when the value is unchanged (§7 Q15). `status` 1 or 2 always carries `mm = 0xFFFF`; `status` 0 never does; sensor error = `status` 2 (§7 Q15, Q17) |
+| `0x03` | FRAME | `u32 seq`, `u32 deviceMs`, `u16 tofLeftMm`, `u16 tofRightMm` (both `0xFFFF` while the user mode is Home), `u16 width`, `u16 height`, **`u8 reason`**, **`u8 flags`**, **`u16 requestId`**, `JPEG…` | Header is 21 bytes incl. type (was 17). `reason`: 0 saver burst, 1 full stream, 2 on-demand capture. `flags` (Saver bursts): bit0 first frame of a burst, bit1 left side triggered, bit2 right side triggered. `requestId` echoes CAPTURE_REQUEST (0 otherwise) |
 | `0x04` | STATUS | `u8 batteryPct` (255 = unknown), `u8 flags`, `i8 rssiDbm`, `u16 batteryMv` (0 = unknown), `u16 framesDropped` | Every 5 s **and** immediately when `flags` change; a change of `batteryPct` alone does **not** trigger a STATUS (§7 Q16). `batteryMv` = measured battery voltage, `batteryPct` = from the LiPo table with a 10 s median filter (§7 Q7). `flags`: bit0 charging, bit1 lowBattery, bit2 critical, bit3 cameraReady, bit4 tofLeftOk, bit5 tofRightOk. `framesDropped` = cumulative sender-side drops (wraps) |
 | `0x05` | MODE_STATE | `u8 userMode`, `u8 override`, `u8 effectiveMode`, `u8 cause` | Authoritative. Sent on handshake completion and on every change. Modes: 0 Home, 1 Saver, 2 Full. `override`: 0 none, 1 lowBattery, 2 critical, 3 offlineReflex (reserved: cannot occur while a client is connected; used only in logs). `cause`: 0 boot, 1 phone, 2 button, 3 override (start **and** end of an override, §7 Q20), 4 sync (also the reply to an invalid MODE_SET, §7 Q1) |
-| `0x06` | BUTTON_EVENT | `u8 button` (0 left, 1 right; identical function), `u8 gesture`, `u32 deviceMs` | `gesture`: 0 single, 1 double, 2 triple. Triple is also acted on by firmware (mode cycle on the user mode: Home → Saver → Full → Home; ignored in the Critical window, §7 Q4) and reported for logging. 5 s hold is **not** a gesture here; it is SOS_EVENT |
-| `0x07` | SOS_EVENT | `u8 attempt` (1-based), `u32 deviceMs` | Sent when a hold reaches 5 s; retransmitted every 1 s until SOS_ACK (max 10 attempts per connection). A pending SOS survives a drop and restarts at attempt 1 after the next HELLO_ACK; overall cap 60 s from the 5 s hold. The budget of 10 is per connection: 10 attempts without ACK on one connection end the SOS with the "failed" haptic, nothing stays pending. The phone must not use `attempt` to detect duplicates (§7 Q6, Q10) |
+| `0x06` | BUTTON_EVENT | `u8 button` (0 left, 1 right; identical function), `u8 gesture`, `u32 deviceMs` | `gesture`: 0 single, 1 double, 2 triple. Triple is also acted on by firmware (mode cycle on the user mode: Home → Saver → Full → Home; ignored in the Critical window, §7 Q4) and reported for logging. 3 s hold is **not** a gesture here; it is SOS_EVENT |
+| `0x07` | SOS_EVENT | `u8 attempt` (1-based), `u32 deviceMs` | Sent when a hold reaches 3 s; retransmitted every 1 s until SOS_ACK (max 10 attempts per connection). A pending SOS survives a drop and restarts at attempt 1 after the next HELLO_ACK; overall cap 60 s from the 3 s hold. The budget of 10 is per connection: 10 attempts without ACK on one connection end the SOS with the "failed" haptic, nothing stays pending. The phone must not use `attempt` to detect duplicates (§7 Q6, Q10) |
 | `0x08` | STREAM_STATE | `u8 active`, `u8 fpsMax`, `u8 jpegQuality` | Reply to STREAM_CONTROL and on Full entry/exit. Informational |
 
 ### 2.2 Phone → glasses
@@ -79,7 +79,7 @@ phone                               glasses
 - **Mismatch:** whichever side detects it sends HELLO_ACK(status=1) (phone) or closes (glasses), then closes the WS with code **4001** `protocol_mismatch`. The phone surfaces `DeviceConnectionState.incompatible` (spoken: "update the app / the glasses") and does not reconnect-loop; it retries only after an app update or manual retry. The glasses play an error haptic and keep their reflex running.
 - **Timeout:** no HELLO_ACK within 3 s → glasses close the socket. No HELLO within 3 s → phone closes and retries with back-off.
 - Messages other than HELLO/HELLO_ACK received before the handshake completes are dropped. A second HELLO_ACK on the same connection is ignored (§7 Q22).
-- An SOS hold that reaches 5 s during the handshake is queued and sent right after HELLO_ACK(ok) (§7 Q6).
+- An SOS hold that reaches 3 s during the handshake is queued and sent right after HELLO_ACK(ok) (§7 Q6).
 - At boot the glasses start in the last user mode saved in flash, or Saver if none (§7 Q8).
 - `cause=boot` in MODE_STATE means the glasses rebooted since the last session; the phone restores `UserSettings.lastUserMode` with MODE_SET. Otherwise the glasses' mode is adopted as is (button presses during an offline grace period are not overwritten).
 - The reflex and motors never depend on the handshake.
@@ -88,12 +88,12 @@ phone                               glasses
 
 | Effective mode | Camera | TOF stream | Frame trigger | Flow control |
 |---|---|---|---|---|
-| **Home** | Off (warm-standby for on-demand capture) | Yes | CAPTURE_REQUEST only | One frame in flight, FRAME_DONE-acked |
+| **Home** | Off (warm-standby for on-demand capture) | **No. No obstacle warning at all** (team decision 2026-12-26): no reflex, motors stopped, no TOF messages, `0xFFFF` in both FRAME ToF fields. Buttons, SOS, capture on request, STATUS and HAPTIC keep working | CAPTURE_REQUEST only | One frame in flight, FRAME_DONE-acked |
 | **Saver** | On demand | Yes | **Per side**: trigger when that side's ToF < 2.0 m, re-arm after > 2.5 m; a **time-based burst (~1 s, `kBurstDurationMs`)**; 3 s cooldown per side | **Ack-based**: ≤1 frame in flight, frames paced by FRAME_DONE (or 1 s timeout) for the duration of the burst; frame count depends on throughput |
 | **Full** | Continuous 640×480 | Yes | None; `fpsMax` default 10 | **No ack. Sender drops** (below) |
 | LowBattery (<15 %) | Full is capped to Saver (`override=1`, user mode kept; triple still cycles the user mode, §7 Q4) | Yes | as Saver | as Saver |
-| Critical (<5 %) | Off; `effectiveMode=0` (Home), `override=2`, user mode kept (§7 Q5). One best-effort STATUS + MODE_STATE(override=2), then **SoftAP off within a fixed 300 ms** (CriticalStandby, light sleep, §7 Q11). Only the obstacle warning remains | No (no client). A button press opens an **SOS-only window** (AP on, §7 Q12) | None | n/a |
-| Offline-Reflex | Off, SoftAP off after 2 min without a client, light sleep between ToF readings | No (nobody to send to) | None | n/a. Reflex + motors only. A button press wakes, re-enables the AP and restores the previous user mode |
+| Critical (<5 %) | Off; `effectiveMode=0` (Home), `override=2`, user mode kept (§7 Q5). One best-effort STATUS + MODE_STATE(override=2), then **SoftAP off within a fixed 300 ms** (CriticalStandby, light sleep, §7 Q11). Only the obstacle warning remains (none if the user mode is Home) | No (no client). A button press opens an **SOS-only window** (AP on, §7 Q12) | None | n/a |
+| Offline-Reflex | Off, SoftAP off after 2 min without a client, light sleep between ToF readings | No (nobody to send to) | None | n/a. Reflex + motors only (no reflex if the user mode is Home). A button press wakes, re-enables the AP and restores the previous user mode |
 
 Full-mode backpressure (all on the glasses; the phone sends nothing per frame):
 
@@ -111,10 +111,10 @@ Battery thresholds are from the SRS; the exit hysteresis values are decided (§7
 
 ## 5. Safety invariants (unchanged by v2)
 
-- The ToF reflex (<0.5 m on, 0.6 m off) runs in the safety task and is independent of Wi-Fi, mode, handshake and battery override.
+- The ToF reflex (<0.5 m on, 0.6 m off) runs in the safety task and is independent of Wi-Fi, handshake and battery override. It depends on the **user** mode only: off in Home, on in Saver and Full (never gated on the effective mode, so a battery override cannot turn it off).
 - HAPTIC commands are dropped when the connection ends; the reflex continues.
-- Buttons are sampled in the safety task, so the 5 s SOS hold works even if the network task is blocked.
-- In OfflineReflex and CriticalStandby the safety task still ranges ToF (light sleep only between readings, never while a motor is active) and either button wakes it. The waking press is not reported as a gesture; if it continues to 5 s, SOS_EVENT is sent.
+- Buttons are sampled in the safety task, so the 3 s SOS hold works even if the network task is blocked.
+- In OfflineReflex and CriticalStandby the safety task still ranges ToF (light sleep only between readings, never while a motor is active) and either button wakes it. The waking press is not reported as a gesture; if it continues to 3 s, SOS_EVENT is sent.
 
 ## 6. v1 → v2 delta (for implementers)
 
@@ -179,21 +179,22 @@ below; points where the system now differs from the SRS are listed for the SRS o
 ### 7.6 SOS
 
 - **Q6 (D2, replaces the 30 s episode rule)**
-  - *Glasses, no phone at hold completion:* if no phone is connected when the 5 s hold completes, the glasses MUST wait up to 5 s for a connection (handshake in progress, or a Wi-Fi blip). If none arrives they MUST play the "failed" haptic, place no call and keep nothing pending (SRS UC-02 2a). A hold completing during the handshake is sent after HELLO_ACK(ok).
-  - *Glasses, drop after SOS_EVENT:* if the link drops after SOS_EVENT was sent but before SOS_ACK arrived, the SOS stays pending: after the next HELLO_ACK(ok) it MUST restart at attempt 1 with a new budget of 10 attempts. The overall cap is 60 s from the moment the hold reached 5 s; when it runs out, or when the new budget of 10 is spent on the new connection, the glasses MUST play the "failed" haptic and stop.
-  - *Phone, duplicates:* an SOS_EVENT is a **duplicate** iff an SOS episode exists AND (its SOS_ACK has not been sent yet on the CURRENT connection OR fewer than 3 s have passed since it was sent). A duplicate MUST NOT place a second call and MUST receive the same SOS_ACK outcome again. Any other SOS_EVENT is a **new SOS** and MUST place a new call (SRS UC-02 4a: another 5 s hold calls again). A call still in progress counts as "ACK not sent yet". The phone MUST NOT use `attempt` to detect duplicates.
+  - *Glasses, no phone at hold completion:* if no phone is connected when the 3 s hold completes, the glasses MUST wait up to 5 s for a connection (handshake in progress, or a Wi-Fi blip). If none arrives they MUST play the "failed" haptic, place no call and keep nothing pending (SRS UC-02 2a). A hold completing during the handshake is sent after HELLO_ACK(ok).
+  - *Glasses, drop after SOS_EVENT:* if the link drops after SOS_EVENT was sent but before SOS_ACK arrived, the SOS stays pending: after the next HELLO_ACK(ok) it MUST restart at attempt 1 with a new budget of 10 attempts. The overall cap is 60 s from the moment the hold reached 3 s; when it runs out, or when the new budget of 10 is spent on the new connection, the glasses MUST play the "failed" haptic and stop.
+  - *Phone, duplicates:* an SOS_EVENT is a **duplicate** iff an SOS episode exists AND (its SOS_ACK has not been sent yet on the CURRENT connection OR fewer than 3 s have passed since it was sent). A duplicate MUST NOT place a second call and MUST receive the same SOS_ACK outcome again. Any other SOS_EVENT is a **new SOS** and MUST place a new call (SRS UC-02 4a: another 3 s hold calls again). A call still in progress counts as "ACK not sent yet". The phone MUST NOT use `attempt` to detect duplicates.
 - **Q10 (D2)** The budget of 10 SOS_EVENT attempts is PER CONNECTION. After 10 attempts without SOS_ACK on a stable connection the glasses MUST stop sending, play the "failed" haptic (the outcome 2 pattern), return to normal operation and keep nothing pending (a later reconnect sends no SOS). If the connection drops before the SOS_ACK, the SOS resumes after the next HELLO_ACK at attempt 1 with a new budget of 10, inside the 60 s cap from the hold; when the cap runs out, or the new budget is spent on the new connection, the glasses MUST play the failed haptic and stop. The phone adds no timer of its own.
 
 ### 7.7 ToF
 
-- **Q15** The glasses MUST send a TOF message for each side every 100 ms (20 messages/s in total), also when the value has not changed, and MUST use `status=2` on a sensor error. The radio budget together with the Full stream (10 fps JPEG) is measured on hardware.
+- **Q15** Except while the user mode is Home (then they MUST send none, §4), the glasses MUST send a TOF message for each side every 100 ms (20 messages/s in total), also when the value has not changed, and MUST use `status=2` on a sensor error. The radio budget together with the Full stream (10 fps JPEG) is measured on hardware.
 - **Q17** A TOF message with `status` 1 or 2 MUST carry `mm = 0xFFFF`; a message with `status` 0 MUST NOT.
 
 ### 7.8 App-side decisions (capture timeout, battery warnings, STREAM_CONTROL, SSID case, MODE_SET reply)
 
 - **D8** The app's object recognition capture timeout is 2 s, aligned with the SRS transfer target; text reading keeps 4 s. Not measured on hardware (see `srs_v1_1_notes.md`).
 - **D9** In device mode the phone's battery warnings MUST follow the glasses' flags: STATUS `lowBattery` / `critical` and MODE_STATE `override`. The app's own 15 % / 5 % thresholds are only a fallback when the glasses send no flags.
-- **D10 (2026-11-08, STREAM_CONTROL)** The app does not throttle the stream with STREAM_CONTROL in this iteration. Reason: on Android a foreground service and a wake lock keep the app running, so no throttling in the background is needed. iOS and the case where analysis cannot keep up are revisited in the second term. Difference from §2.2: the text there ("lets the phone throttle when inference falls behind or the app is backgrounded") describes what the message allows; it is unchanged, but the app does not use it yet. The firmware MUST still implement STREAM_CONTROL as specified (Q2, Q3).
+- **D10 (2026-11-08, STREAM_CONTROL)** The app does not throttle the stream with STREAM_CONTROL in this iteration. Reason: on Android a foreground service and a wake lock keep the app running, so no throttling in the background is needed. iOS and the case where analysis cannot keep up are revisited in the second term. Difference from §2.2: the text there ("lets the phone throttle when inference falls behind or the app is backgrounded") describes what the message allows; it is unchanged, but the app does not use it yet. The firmware MUST still implement STREAM_CONTROL as specified (Q2, Q3). **Superseded in part by D10b.**
+- **D10b (2026-12-11, STREAM_CONTROL from the app)** The app now sends STREAM_CONTROL itself, but only to set its requested rate, not to throttle: `paused=0`, `fpsMax` = requested (default 15; developer screen offers 5 / 10 / 15), `jpegQuality` = the value the glasses last reported in STREAM_STATE (if none arrives within 1.5 s of connecting: 12, the bench firmware default; the app does not choose a quality). Sent once per (re)connection, after the first STREAM_STATE, and once when the user changes the rate. Never sent during the Critical SOS window (the glasses ignore it there; a pending request goes out once the window closes) and never in reply to a later STREAM_STATE, so a lower effective rate (thermal 5 fps cap, drop streak) is shown, not fought: no loop. The choice is kept in memory only (persisting it would need a settings schema bump). Code: `mobile_app/lib/application/device/stream_rate_controller.dart`. Not run against real firmware yet.
 - **D11 (2026-11-08, SSID case)** See §1: upper-case hex in the SSID; the app uses a typed SSID as is.
 - **D12 (2026-11-08, MODE_SET reply)** The phone treats only a MODE_STATE with `cause=1` (phone) or `cause=4` (sync, Q1) as the reply to its MODE_SET. MODE_STATE with `cause=0` (boot), `2` (button) or `3` (override) is a normal state update, also while a MODE_SET is waiting. No reply within 2 s, or a lost connection while waiting, means the request failed. Open point for the firmware owner: the cause of the reply to a MODE_SET that requests the current mode is not stated; the app accepts `phone` or `sync`.
 
@@ -237,7 +238,16 @@ Rules:
 - Decoders MUST accept a STATUS of 8 or more bytes and ignore bytes they do not know; the phone decoder already does (`device_protocol_v2.dart`, `_require` checks only a minimum length). A decoder that knows the extension treats a missing byte as "unknown".
 - Glasses with the extension send STATUS immediately when `thermalLevel` changes (in addition to the 5 s cadence and the `flags` rule of Q16).
 - Levels: the firmware owns the thresholds and hysteresis (`thermal_policy.h`); the phone MUST NOT recompute a level from the temperature.
-- Level actions (bench firmware): warming = 5 fps and lower JPEG quality; hot = no continuous stream, `CAPTURE_REQUEST` still answered; critical = camera off, AP and WebSocket up, STATUS continues, `CAPTURE_REQUEST` ignored without reply. STREAM_STATE reports the rate and quality really used.
+- Level actions (bench firmware, **2026-12-11, provisional, needs Cem's review and a flash**; details and reasons in `docs/thermal_calibration.md` §1):
+
+  | Level | Die temp (entry) | Action |
+  |---|---|---|
+  | 0 normal | < 70 C | stream at the requested fps |
+  | 1 warming | ≥ 70 C | stream capped at 5 fps, JPEG quality unchanged |
+  | 2 hot | ≥ 75 C | protection mode: stream off and camera off; `CAPTURE_REQUEST` ignored without reply |
+  | 3 critical | ≥ 80 C | same as hot (die still rising) |
+
+  In every level the AP, WebSocket, STATUS, BUTTON_EVENT and SOS stay up. Falling: one level at a time, 4 C below the entry threshold, held ≥ 30 s (unchanged). STREAM_STATE reports the rate and quality really used. Before 2026-12-11: 60 / 66 / 71 C, warming without action, camera off only at critical.
 - `flags` bit3 `cameraReady` is 0 while the camera is off.
 
 Open for Cem: byte offsets, whether `thermalLevel` should be carried in `flags` instead, and whether the extension belongs in `protocol_vectors.json` (not added; the shared vector file is unchanged).

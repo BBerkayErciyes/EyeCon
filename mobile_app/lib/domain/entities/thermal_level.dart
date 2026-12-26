@@ -5,13 +5,14 @@ enum ThermalLevel {
   /// 0: nothing limited.
   normal,
 
-  /// 1: stream slowed to 5 fps and JPEG quality lowered.
+  /// 1: stream capped at 5 fps (JPEG quality unchanged).
   warming,
 
-  /// 2: continuous stream off, capture on request only.
+  /// 2: protection mode: continuous stream and camera off; Wi-Fi, the socket,
+  /// STATUS, buttons and SOS stay up.
   hot,
 
-  /// 3: camera off; Wi-Fi and the socket stay up.
+  /// 3: same as [hot] (the die is still rising in protection mode).
   critical;
 
   /// Wire value to level; `null` for a value this app does not know.

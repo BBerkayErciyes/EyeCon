@@ -15,55 +15,58 @@ class _Port implements ProductInfoPort {
 void main() {
   final t0 = DateTime(2026, 11, 9, 12);
 
-  test('barcode scan time and product outcomes are counted, no numbers', () async {
-    final collector = DiagnosticsCollector(
-      log: DiagnosticsLog(clock: () => t0),
-    );
+  test(
+    'barcode scan time and product outcomes are counted, no numbers',
+    () async {
+      final collector = DiagnosticsCollector(
+        log: DiagnosticsLog(clock: () => t0),
+      );
 
-    barcodeScanObserver!(const Duration(milliseconds: 120), true);
-    barcodeScanObserver!(const Duration(milliseconds: 80), false);
-    productLookupObserver!(ProductLookupOutcome.found);
-    productLookupObserver!(ProductLookupOutcome.found);
-    productLookupObserver!(ProductLookupOutcome.notFound);
-    productLookupObserver!(ProductLookupOutcome.networkUnavailable);
-    productLookupObserver!(ProductLookupOutcome.timeout);
-    productCacheHitObserver!();
+      barcodeScanObserver!(const Duration(milliseconds: 120), true);
+      barcodeScanObserver!(const Duration(milliseconds: 80), false);
+      productLookupObserver!(ProductLookupOutcome.found);
+      productLookupObserver!(ProductLookupOutcome.found);
+      productLookupObserver!(ProductLookupOutcome.notFound);
+      productLookupObserver!(ProductLookupOutcome.networkUnavailable);
+      productLookupObserver!(ProductLookupOutcome.timeout);
+      productCacheHitObserver!();
 
-    expect(collector.barcodeScanStats.count, 2);
-    expect(collector.barcodeScanStats.max, 120);
-    expect(collector.barcodeScansFound, 1);
+      expect(collector.barcodeScanStats.count, 2);
+      expect(collector.barcodeScanStats.max, 120);
+      expect(collector.barcodeScansFound, 1);
 
-    final snapshot = DiagnosticsSnapshot(
-      barcodeScanStats: collector.barcodeScanStats,
-      barcodeScansFound: collector.barcodeScansFound,
-      productOutcomes: Map.of(collector.productOutcomes),
-      productCacheHits: collector.productCacheHits,
-    );
+      final snapshot = DiagnosticsSnapshot(
+        barcodeScanStats: collector.barcodeScanStats,
+        barcodeScansFound: collector.barcodeScansFound,
+        productOutcomes: Map.of(collector.productOutcomes),
+        productCacheHits: collector.productCacheHits,
+      );
 
-    expect(
-      snapshot.productCountersText,
-      'bulundu 2, bulunamadı 1, ağ yok 1, zaman aşımı 1, diğer hata 0, '
-      'önbellek isabeti 1',
-    );
+      expect(
+        snapshot.productCountersText,
+        'bulundu 2, bulunamadı 1, ağ yok 1, zaman aşımı 1, diğer hata 0, '
+        'önbellek isabeti 1',
+      );
 
-    final text = snapshot.export();
+      final text = snapshot.export();
 
-    expect(text, contains('Barkod tarama (ms): n=2 min=80 maks=120'));
-    expect(text, contains('Ürün sorgusu: bulundu 2'));
-    expect(text, isNot(contains('8690')), reason: 'no barcode numbers');
+      expect(text, contains('Barkod tarama (ms): n=2 min=80 maks=120'));
+      expect(text, contains('Ürün sorgusu: bulundu 2'));
+      expect(text, isNot(contains('8690')), reason: 'no barcode numbers');
 
-    collector.resetStats();
+      collector.resetStats();
 
-    expect(collector.barcodeScanStats.isEmpty, isTrue);
-    expect(collector.productOutcomes, isEmpty);
-    expect(collector.productCacheHits, 0);
+      expect(collector.barcodeScanStats.isEmpty, isTrue);
+      expect(collector.productOutcomes, isEmpty);
+      expect(collector.productCacheHits, 0);
 
-    await collector.dispose();
+      await collector.dispose();
 
-    expect(barcodeScanObserver, isNull);
-    expect(productLookupObserver, isNull);
-    expect(productCacheHitObserver, isNull);
-  });
+      expect(barcodeScanObserver, isNull);
+      expect(productLookupObserver, isNull);
+      expect(productCacheHitObserver, isNull);
+    },
+  );
 
   test('scanned-frame counter keeps counting past the stats window', () async {
     final collector = DiagnosticsCollector(

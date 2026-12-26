@@ -94,7 +94,7 @@ void main() {
     final screen = allText(tester);
     final spoken = tts.spoken.join('\n');
 
-    expect(screen, contains('Asistan başlatılamadı. Lütfen tekrar deneyin.'));
+    expect(screen, contains('Başlatılamadı\nLütfen tekrar deneyin.'));
 
     for (final secret in _secrets) {
       expect(screen, isNot(contains(secret)), reason: 'screen: $secret');

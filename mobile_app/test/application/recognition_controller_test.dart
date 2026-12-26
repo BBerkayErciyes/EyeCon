@@ -65,19 +65,33 @@ void main() {
     await controller.recognise();
     await pumpEventQueue();
 
-    expect(tts.spoken, ['Görüntüde: 2 insan, sandalye.']);
+    expect(tts.spoken, [
+      'Üç nesne. Solda insan, 90 santim. Önde insan, 1,5 metre. '
+          'Önde sandalye.',
+    ]);
 
     final record = repository.records.single;
 
     expect(record.kind, RecognitionKind.object);
     expect(record.trigger, RecognitionTrigger.buttonSingle);
     expect(record.mode, OperatingMode.saver);
-    expect(record.summary, 'Görüntüde: 2 insan, sandalye.');
+    expect(
+      record.summary,
+      'Üç nesne. Solda insan, 90 santim. Önde insan, 1,5 metre. '
+      'Önde sandalye.',
+    );
     expect(record.confidence, 0.8);
     expect(record.tofLeftMm, 900);
     expect(record.tofRightMm, 1500);
     expect(record.latencyMs, isNotNull);
     expect((record.payload['detections'] as List), hasLength(3));
+    expect((record.payload['objects'] as List).first, {
+      'class': 'person',
+      'confidence': 0.8,
+      'hedged': false,
+      'direction': 'left',
+      'distanceMm': 900,
+    });
   });
 
   test('hiçbir şey bulunamazsa bunu söyler ve yine kaydeder', () async {
@@ -86,7 +100,7 @@ void main() {
     await controller.recognise();
     await pumpEventQueue();
 
-    expect(tts.spoken, ['Tanınan bir şey yok.']);
+    expect(tts.spoken, ['Tanınan nesne yok.']);
     expect(repository.records.single.confidence, isNull);
   });
 
@@ -108,7 +122,8 @@ void main() {
     await controller.recognise();
     await pumpEventQueue();
 
-    expect(tts.spoken, ['Kamera karesi alınamadı.']);
+    expect(tts.spoken, ['Görüntü alınamadı. Tekrar deneyin.']);
+    expect(controller.lastFailure, 'Görüntü alınamadı. Tekrar deneyin.');
     expect(repository.records, isEmpty);
   });
 
@@ -118,7 +133,7 @@ void main() {
     await controller.recognise();
     await pumpEventQueue();
 
-    expect(tts.spoken, ['Önce asistanı başlatın.']);
+    expect(tts.spoken, ["Önce Başlat'a basın."]);
   });
 
   test('sürerken gelen ikinci çağrı yok sayılır', () async {
@@ -142,7 +157,8 @@ void main() {
     await controller.recognise();
     await pumpEventQueue();
 
-    expect(tts.spoken.single.split(',').length, 5);
+    expect(tts.spoken.single, startsWith('Altı nesne. '));
+    expect(tts.spoken.single, endsWith(' 1 nesne daha.'));
   });
 
   group('güven katmanları', () {
@@ -152,17 +168,14 @@ void main() {
       box: const BoundingBox(left: 0.1, top: 0.1, right: 0.5, bottom: 0.9),
     );
 
-    test(
-      'düşük güvenli (0.26) tespit okunmaz; "Tanınan bir şey yok."',
-      () async {
-        detector.autoResult = [at('microwave', 0.26), at('person', 0.26)];
+    test('düşük güvenli (0.26) tespit okunmaz; "Tanınan nesne yok."', () async {
+      detector.autoResult = [at('microwave', 0.26), at('person', 0.26)];
 
-        await controller.recognise();
-        await pumpEventQueue();
+      await controller.recognise();
+      await pumpEventQueue();
 
-        expect(tts.spoken, ['Tanınan bir şey yok.']);
-      },
-    );
+      expect(tts.spoken, ['Tanınan nesne yok.']);
+    });
 
     test('orta bant "muhtemelen", yüksek bant düz söylenir', () async {
       detector.autoResult = [at('chair', 0.40), at('couch', 0.70)];

@@ -20,9 +20,17 @@ namespace thermal {
 enum Level : uint8_t { kNormal = 0, kWarming = 1, kHot = 2, kCritical = 3 };
 
 // Entry thresholds, die temperature in whole degrees Celsius (level N starts at >=).
-constexpr int kWarmingEnterC = 60;   // NORMAL  < 60
-constexpr int kHotEnterC = 66;       // WARMING 60..65
-constexpr int kCriticalEnterC = 71;  // HOT     66..70, CRITICAL >= 71
+// PROVISIONAL (2026-12-11): set from the requested behaviour, NOT from a measurement. They stay
+// provisional until the IR-thermometer calibration table in docs/thermal_calibration.md is filled
+// and these values are re-derived from it. Needs Cem's review and a flash before any use.
+//   NORMAL   < 70 C : stream at the requested fps (up to 15)
+//   WARMING 70..74 C: stream capped at kWarmingFps (5 fps)
+//   HOT     75..79 C: protection mode, continuous stream off AND camera off (esp_camera_deinit)
+//   CRITICAL >= 80 C: same action as HOT (camera already off); kept as its own level so the logs
+//                     and STATUS show the die is still rising in protection mode
+constexpr int kWarmingEnterC = 70;
+constexpr int kHotEnterC = 75;
+constexpr int kCriticalEnterC = 80;
 
 // Leaving a level needs the temperature to fall this far below that level's entry
 // threshold AND the level to have been held for at least kMinHoldMs. One level at a time.
@@ -30,8 +38,17 @@ constexpr int kExitHysteresisC = 4;
 constexpr uint32_t kMinHoldMs = 30000;
 
 // Actions per level (applied by main.cpp).
+// WARMING caps the fps only (2026-12-11). JPEG quality is not changed (kWarmingQualityAdd = 0):
+// the phone echoes STREAM_STATE's quality back in STREAM_CONTROL, so a +N would creep up.
 constexpr uint8_t kWarmingFps = 5;          // stream rate cap while WARMING
-constexpr uint8_t kWarmingQualityAdd = 8;   // JPEG quality number +8 (higher number = lower quality)
+constexpr uint8_t kWarmingQualityAdd = 0;   // JPEG quality unchanged while WARMING
+
+// Protection mode: from this level up the camera is switched off (stream off as well) so the
+// die can cool; it is re-initialised when the level falls below it. The SoftAP, the WebSocket,
+// STATUS (incl. chipTempC/thermalLevel), BUTTON_EVENT and the whole SOS path stay alive in
+// EVERY level: nothing here may touch them.
+constexpr Level kCameraOffFrom = kHot;
+constexpr bool cameraOffAt(Level level) { return level >= kCameraOffFrom; }
 
 struct State {
   Level level;

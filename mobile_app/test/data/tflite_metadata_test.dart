@@ -71,6 +71,11 @@ List<int> _u32(int v) => [
   (v >> 24) & 0xff,
 ];
 
+/// The eyecon89 profile model (try4); tracked in git like the other profile models.
+final _eyecon89File = File(
+  'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+);
+
 void main() {
   final prefix = Uint8List.fromList(List.generate(5000, (i) => i % 251));
 
@@ -230,9 +235,27 @@ void main() {
 
           expect(meta, isNotNull, reason: file.path);
           expect(meta!.inputSize, 640, reason: file.path);
-          expect(meta.classes, 80, reason: file.path);
+          // COCO files carry 80 names; the EyeCon model adds 9 (80 + 9).
+          expect(
+            meta.classes,
+            file.path.contains('eyecon89') ? 89 : 80,
+            reason: file.path,
+          );
         }
       });
+
+      test(
+        'EyeCon 89 sınıflı try4 (eyecon89 profili): 640, 89 sınıf, w8a32, end2end=false',
+        () {
+          final meta = TfliteMetadata.parse(_eyecon89File.readAsBytesSync())!;
+
+          expect(meta.inputSize, 640);
+          expect(meta.classes, 89);
+          expect(meta.end2end, isFalse);
+          expect(meta.quantize, 'w8a32');
+          expect(meta.version, '8.4.183');
+        },
+      );
     },
   );
 }

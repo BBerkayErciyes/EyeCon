@@ -11,6 +11,7 @@ import 'object_recognition_page.dart';
 import 'settings_page.dart';
 import 'sos_page.dart';
 import 'text_barcode_page.dart';
+import '../../domain/localization/app_language.dart';
 
 /// The app's top-level frame.
 ///
@@ -59,7 +60,8 @@ class AppShell extends ConsumerWidget {
 /// and starts nothing (no call, no acknowledgement, no wake lock, no log); the
 /// real UI-02 opens full screen above the tabs when a real SOS runs.
 class SosTab extends StatelessWidget {
-  static const String label = 'ÖNİZLEME · gerçek arama yapılmaz';
+  static String get label =>
+      tr('ÖNİZLEME · gerçek arama yapılmaz', 'PREVIEW · no real call is made');
 
   const SosTab({super.key});
 
@@ -67,11 +69,7 @@ class SosTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProviderScope(
       overrides: sosPreviewOverrides(),
-      child: const PreviewFrame(
-        label: label,
-        showClose: false,
-        child: SosPage(),
-      ),
+      child: PreviewFrame(label: label, showClose: false, child: SosPage()),
     );
   }
 }
@@ -85,16 +83,28 @@ class ShellBar extends StatelessWidget {
 
   const ShellBar({super.key, required this.selected, required this.onSelected});
 
-  static const List<({ShellTab tab, String label, IconData icon})> items = [
-    (tab: ShellTab.home, label: 'Ana ekran', icon: Icons.home_outlined),
+  static List<({ShellTab tab, String label, IconData icon})> get items => [
+    (
+      tab: ShellTab.home,
+      label: tr('Ana ekran', 'Home'),
+      icon: Icons.home_outlined,
+    ),
     (
       tab: ShellTab.objects,
-      label: 'Nesne tanıma',
+      label: tr('Nesne tanıma', 'Objects'),
       icon: Icons.center_focus_strong_outlined,
     ),
-    (tab: ShellTab.text, label: 'Metin ve barkod', icon: Icons.qr_code_scanner),
+    (
+      tab: ShellTab.text,
+      label: tr('Metin ve barkod', 'Text and barcode'),
+      icon: Icons.qr_code_scanner,
+    ),
     (tab: ShellTab.sos, label: 'SOS', icon: Icons.sos),
-    (tab: ShellTab.settings, label: 'Ayarlar', icon: Icons.settings_outlined),
+    (
+      tab: ShellTab.settings,
+      label: tr('Ayarlar', 'Settings'),
+      icon: Icons.settings_outlined,
+    ),
   ];
 
   @override
@@ -103,11 +113,15 @@ class ShellBar extends StatelessWidget {
 
     return Material(
       color: scheme.surfaceContainer,
-      elevation: 3,
+      shape: Border(top: BorderSide(color: scheme.outlineVariant)),
       child: SafeArea(
         top: false,
+        // The bar is the one place that does not grow with the system text
+        // size (as on iOS tab bars): its labels already start at 18 sp bold,
+        // larger than the old 12 sp at 1.3x, and at 3x five labels would
+        // cover half of a small screen. Screen readers read the full label.
         child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
+          maxScaleFactor: 1.0,
           child: Semantics(
             container: true,
             explicitChildNodes: true,
@@ -150,7 +164,7 @@ class _BarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.onSecondaryContainer : scheme.onSurface;
+    final labelColor = selected ? scheme.onSurface : scheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
@@ -168,13 +182,17 @@ class _BarItem extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 48,
-                  height: 28,
+                  width: 56,
+                  height: 32,
                   decoration: BoxDecoration(
-                    color: selected ? scheme.secondaryContainer : null,
-                    borderRadius: BorderRadius.circular(14),
+                    color: selected ? scheme.primary : null,
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(icon, color: color, size: 24),
+                  child: Icon(
+                    icon,
+                    color: selected ? scheme.onPrimary : labelColor,
+                    size: 24,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -182,8 +200,8 @@ class _BarItem extends StatelessWidget {
                   textAlign: TextAlign.center,
                   softWrap: true,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: color,
-                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                    color: labelColor,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                   ),
                 ),
               ],

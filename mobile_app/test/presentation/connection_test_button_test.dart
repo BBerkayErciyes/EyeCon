@@ -16,7 +16,8 @@ import 'package:mobile_app/data/device/device_connection_config.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/ports/device_network_port.dart';
-import 'package:mobile_app/presentation/pages/settings_page.dart';
+import 'package:mobile_app/presentation/pages/settings/glasses_page.dart';
+import 'package:mobile_app/presentation/widgets/settings_parts.dart';
 import 'package:mobile_app/presentation/widgets/connection_test_button.dart';
 
 import '../fakes/fakes.dart';
@@ -321,7 +322,7 @@ void main() {
             ),
             secretStoreProvider.overrideWithValue(InMemorySecretStore()),
           ],
-          child: const MaterialApp(home: SettingsPage()),
+          child: const MaterialApp(home: GlassesPage()),
         ),
       );
       await tester.pumpAndSettle();
@@ -333,11 +334,11 @@ void main() {
       await pumpSettings(tester, AppEnvironment.device);
 
       await tester.enterText(
-        find.widgetWithText(TextField, 'Gözlük ağ adı (SSID)'),
+        find.widgetWithText(SettingsField, 'Gözlük ağ adı (SSID)'),
         _ssid,
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Gözlük Wi-Fi parolası'),
+        find.widgetWithText(SettingsField, 'Gözlük Wi-Fi parolası'),
         _passphrase,
       );
       await tester.tap(find.text('Bağlantıyı dene'));

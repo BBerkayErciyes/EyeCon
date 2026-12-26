@@ -339,7 +339,7 @@ void main() {
       expect(find.text('SOS'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('SOS')).dy,
-        lessThan(tester.getTopLeft(find.text('Beklemede')).dy),
+        lessThan(tester.getTopLeft(find.text('Hazır değil')).dy),
       );
     });
 
@@ -351,7 +351,7 @@ void main() {
 
       expect(
         tester.getTopLeft(find.text('SOS')).dy,
-        lessThan(tester.getTopLeft(find.text('Beklemede')).dy),
+        lessThan(tester.getTopLeft(find.text('Hazır değil')).dy),
       );
       expect(tester.takeException(), isNull);
     });

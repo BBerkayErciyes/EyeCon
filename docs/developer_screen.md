@@ -120,7 +120,7 @@ Bu istatistik düzeni **donanımda doğrulanmadı**.
 |---|---|---|
 | TOF (0x02) ayrıştırma | VAR | `device_protocol_v2.dart` → `DistanceReading` (`readings`) |
 | BUTTON_EVENT (0x06) | VAR (taraf + tek/çift/üçlü; **süre alanı yok**) | `V2ButtonEvent` → `ButtonEvent` (`buttons`) |
-| 5 sn basılı tutma | AYRI olay: SOS_EVENT (0x07) | `SosEvent`; basış süresi mesajda yok |
+| 3 sn basılı tutma | AYRI olay: SOS_EVENT (0x07) | `SosEvent`; basış süresi mesajda yok |
 | HAPTIC (0x81) gönderme | VAR | `HapticPort` / `WsHapticDriver` (şiddet 0..255, süre) |
 | STREAM_CONTROL (0x85) | KISMEN: `link.sendStreamControl` var, **port ve çağıran yok** | yeni `StreamControlPort` |
 | CAPTURE_REQUEST (0x82) | VAR | `FrameSourcePort.requestCapture` |
@@ -138,3 +138,42 @@ Bu istatistik düzeni **donanımda doğrulanmadı**.
 - CSV ve olay günlüğü: SSID, parola, IP yazılmaz (`CsvRedactor`). Ekranda yalnız ağ adı görünür.
 - Paylaşma: `share_plus` paketi eklenmedi (yeni paket kuralı). "Dışa aktar" CSV'yi uygulamaya özel klasöre yazar ve panoya kopyalar.
 - Mock: gözlük yokken açıkça "MOCK" işaretli kaynak mevcut senaryo motorundan benzetilmiş ToF, düğme ve kare üretir.
+
+## Gözlüksüz test: telefon kamerasıyla YOLO (release dahil)
+Release derlemesinde (`--dart-define=EYECON_ENV=device`) gözlük olmadan etkin model profilini (Hızlı / Dengeli / Doğru / EyeCon 89 / try6 / try7; iOS'ta üçü de kendi Core ML zip'ini ister, zip pakette yoksa baseline COCO modeli yüklenir, bkz. `docs/ios_build.md`)
+telefon kamerasıyla denemek için:
+1. Ayarlar → **Sürüm** satırına 7 kez dokun (`developerMode` açılır), sonra **Geliştirici** yüzüne geç.
+2. "Canlı kamera + YOLO" kartında kaynağı **Telefon** yap. İlk kullanımda sistem kamera iznini sorar.
+3. Profili aynı karttaki "Model profili" düğmeleriyle değiştir; yeni model kamera kapanmadan yüklenir.
+
+Davranış (`DevPhoneVisionController`, `devPhoneDetectorProvider`, `devPhoneCameraProvider`):
+- Asistanın modeliyle aynı yapılandırma (`visionConfigProvider`, `activePolicyProvider`, güven ölçeği), ama **ayrı bir örnek**;
+  asistanın dedektörü ve durumu kullanılmaz, değiştirilmez.
+- En çok 4 çıkarım/sn (`kDevPhoneMinInferenceGap` 250 ms); aynı anda tek çıkarım, araya gelen kare onaylanıp atılır (kuyruk yok).
+- Kutular, sınıf, güven % ve `verdictFor` kararı karenin altında; çıkarım ms ve tespit fps bu kaynak için de gösterilir.
+- Anons, titreşim, SOS ve ToF füzyonu **yok**. Asistan çalışırken kamera açılmaz ("önce asistanı durdurun"); asistan başlarsa
+  kamera hemen bırakılır. Asistanın telefon kamerası açıksa ikinci oturum açılmaz.
+- Kaynak değişince, geliştirici ekranından çıkınca ya da uygulama arka plana geçince kamera kapanır ve kare bırakılır.
+
+Gözlük kaynağı: release'te kare önizlemesi ve kutular yalnız `developerMode` açık **ve** geliştirici ekranı açıkken görünür
+(`framePreviewEnabledProvider`); kullanıcı yüzündeki "Son kare" kartı release'te kapalı kalır. Kareler yalnız bellekte tutulur,
+diske ya da günlüğe yazılmaz; ekrandan çıkınca bırakılır.
+
+## Akış hızı ve ısı (yalnız `device` ortamı, geliştirici modu)
+"Canlı kamera + YOLO" kartında **Akış hızı: 5 / 10 / 15 fps** seçici (`DevStreamRatePanel`). Varsayılan 15 fps.
+- Telefon STREAM_CONTROL'ü bağlanınca bir kez ve seçim değişince bir kez gönderir (karar D10b, `device_protocol_v2.md` §7.8);
+  JPEG kalitesi gözlüğün STREAM_STATE'te bildirdiği değerdir. Kritik SOS penceresinde gönderilmez, döngü yoktur.
+- "İstenen: X fps / Gözlüğün kullandığı: Y fps": Y, STREAM_STATE'teki gerçek değer (ısınmada 5 fps görünür).
+- "Isı seviyesi: … , çip N °C": STATUS uzantısından; telefon seviye hesaplamaz. Eşikler ve davranış: `thermal_calibration.md` §1.
+- Seçim yalnız bellekte; uygulama yeniden başlayınca 15 fps'e döner.
+
+## Son çekim (geliştirici modu)
+OCR / barkod / nesne tanımaya **gerçekten verilen** son kare. Tek giriş noktası `captureFrame()` (`capture_frame.dart`):
+analizi adlandıran çağrılar (`CaptureMode.text`, `.barcode`, `.object`) kareyi `capturedFrameObserver` kancasına verir;
+kancayı yalnız `developerMode` açıkken `LastCaptureController` kurar. Gözlük CAPTURE karesi ve telefon kamerası kaynağı aynı yoldan geçer.
+- Her mod için yalnız son kare (JPEG baytları, zaman, mod, çözünürlük, bayt boyutu), **yalnız bellekte**; diske ve günlüğe yazılmaz.
+  Geliştirici modu kapanınca kareler silinir ve kanca kaldırılır.
+- Geliştirici ekranında "Son çekim" kartı (mod, kaynak gözlük/telefon, çözünürlük, bayt, "3 sn önce"); Metin ve barkod ekranında
+  küçük önizleme. Geliştirici modu kapalıyken hiçbiri görünmez.
+- Erişilebilirlik: kart tek etiket ("Son çekim önizlemesi, geliştirici modu"), görüntü ve ayrıntılar `ExcludeSemantics`; canlı bölge yok.
+- Elle "Tek kare çek" düğmesi analize gitmez, bu yüzden burada görünmez.

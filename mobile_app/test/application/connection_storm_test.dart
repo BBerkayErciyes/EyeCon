@@ -89,7 +89,8 @@ class _DroppingDevice extends FakeDeviceEvents {
 
 /// B) Connection storm and Start/Stop lifecycle on fake time (no real clock).
 void main() {
-  const dropped = 'Gözlük bağlantısı koptu.';
+  const dropped =
+      'Gözlük bağlantısı koptu. Engel titreşimi gözlükte çalışmaya devam ediyor.';
   const connected = 'Gözlük bağlandı.';
 
   void run(
@@ -305,7 +306,7 @@ void main() {
       device.sos();
       await pumpEventQueue();
 
-      expect(tts.spoken, contains('Arama başlatılamadı.'));
+      expect(tts.spoken, contains('SOS. Arama başlatılamadı.'));
 
       link.emit(DeviceConnectionState.connected);
       await pumpEventQueue();

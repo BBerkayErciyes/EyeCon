@@ -4,14 +4,30 @@ Status: **the thresholds are TEMPORARY.** Nothing in this file is a measured res
 
 ## 1. What the firmware does
 
-`embedded_esp32/v2_softap_bench/src/thermal_policy.h` (all constants in that one header). Input: ESP32-S3 on-die sensor, 1 Hz, median of the last 3 samples, whole °C.
+`embedded_esp32/hw_bench/glasses_v2_bridge/src/thermal_policy.h` and `embedded_esp32/v2_softap_bench/src/thermal_policy.h` (same thresholds; all constants in that one header each). Dart mirror for tests: `mobile_app/test/support/thermal_policy_reference.dart`. Input: ESP32-S3 on-die sensor, 1 Hz, median of the last 3 samples, whole °C.
+
+**2026-12-11: PROVISIONAL values from the requested behaviour, not from a measurement. Needs Cem's review and a flash** (commit 0a52f0e; not flashed, not run on hardware). They stay provisional until the IR table in §4 is filled.
 
 | Level | Die temp (entry) | Action |
 |---|---|---|
-| NORMAL (0) | < 60 | none |
-| ISINIYOR / WARMING (1) | 60 – 65 | stream capped at 5 fps, JPEG quality number +8 (lower quality) |
-| SICAK / HOT (2) | 66 – 70 | continuous stream off; `CAPTURE_REQUEST` still answered |
-| KRİTİK / CRITICAL (3) | ≥ 71 | camera off (`esp_camera_deinit`); AP and WebSocket stay up; STATUS keeps going |
+| NORMAL (0) | < 70 | stream at the fps the phone requested (default 15) |
+| ISINIYOR / WARMING (1) | 70 – 74 | stream capped at 5 fps (`kWarmingFps`); JPEG quality unchanged (`kWarmingQualityAdd = 0`) |
+| SICAK / HOT (2) | 75 – 79 | **protection mode**: continuous stream off **and** camera off (`esp_camera_deinit`); `CAPTURE_REQUEST` gets no reply |
+| KRİTİK / CRITICAL (3) | ≥ 80 | same action as HOT; kept as its own level so STATUS and the logs show the die is still rising in protection mode |
+
+In every level the SoftAP, the WebSocket, STATUS (with `chipTempC` / `thermalLevel`), BUTTON_EVENT and the whole SOS path stay alive. The camera is re-initialised when the level falls below HOT (`thermal::cameraOffAt`).
+
+Why HOT already switches the camera off (and CRITICAL is not a separate action): §5 showed that stopping only the stream did not stop the heating (66 → 71 C in 112 s with the stream off), so a "stream off, camera on" level would not protect anything. Keeping 4 levels leaves the STATUS wire format and the per-level hysteresis unchanged (protection ends below 71 C after 30 s).
+
+Known conflict, not changed: the motor over-temperature trip `kTripTempC = 70` in `glasses_v2_bridge/src/main.cpp` (hard motor stop until restart) now coincides with the WARMING entry. For Cem to decide.
+
+Phone side (2026-12-11): the app reacts only to `thermalLevel` from STATUS (never computes a level). It speaks once per entry, with a 60 s cooldown for the same sentence (protection mode is never held back), priority `high` and interruptible, so SOS (`critical`) always goes first:
+- WARMING: "Gözlük ısındı, görüntü hızı düşürüldü."
+- HOT/CRITICAL: "Gözlük aşırı ısındı. Koruma modu: kamera kapatıldı. Soğuyunca otomatik devam eder." The home card shows "Koruma modu … Gözlük bağlı" (no "bağlantı koptu": the link stays up).
+- Leaving protection: "Gözlük soğudu, kamera tekrar açıldı."; WARMING → NORMAL: "Gözlük soğudu, görüntü hızı normale döndü."
+- Old firmware without the STATUS extension: nothing changes.
+
+History: before 2026-12-11 the thresholds were 60 / 66 / 71 and WARMING had no action (2026-12-08). The measurements in §5 were taken with 60 / 66 / 71 and the old WARMING cap.
 
 Rising is immediate. Falling is one level at a time, only when the temperature is 4 °C below that level's entry threshold **and** the level has been held for at least 30 s.
 
@@ -84,3 +100,7 @@ Consequence (a finding, not a decision): with 60 / 66 / 71 C on the die, a norma
 Observed on the bench (section 5): the firmware leaves CRITICAL after the die has fallen only a few degrees (to 66 C, with the 30 s hold), re-initialises the camera at once, and the die starts rising again, so the level can go HOT, CRITICAL, HOT repeatedly. Camera-off also cooled the die very slowly (71 to 70 C in 4 minutes), so the loop is slow but real. This is an **open risk**, not yet addressed. No threshold, level behaviour or cooling was changed.
 
 Proposed direction (**proposal only; not implemented and not approved**): leave CRITICAL later and at a lower die temperature, i.e. a longer cool-down hold and a lower exit threshold than today's (entry 71 C, exit 67 C after 30 s). The numbers are to be chosen together once the **skin-surface temperature has been measured**; raising thresholds on the die reading alone is not safe, because the die is not the surface the wearer touches.
+
+### Backlog (2026-12-08, no code yet)
+
+- **Idle heating with no phone (`client=0`), camera on vs standby.** On 2026-12-08 the die went from 44 to 60 C in about 3.5 min with no client and no stream (about 0.08 C/s), but part of that run had an I2C recovery loop and later a phone connection, so it is not a clean number. Experiment: from the same cold start (unplugged 5+ min), run idle twice with the 1 Hz CSV of `glasses_v2_bridge_thermalbench`: once camera on, once camera in standby while `client=0` (woken on connect). Compare slope and plateau. Expectation only (not measured): a 20-40 % lower slope, since on 2026-11-27 camera-off barely cooled the die (radio and CPU stay on). Cost to check: first frame delay after wake-up.

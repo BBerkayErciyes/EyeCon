@@ -962,6 +962,19 @@ void main() {
     });
   });
 
+  group('Home: no obstacle warning', () {
+    test('no TOF in Home; TOF again as soon as Saver is selected', () async {
+      await connected(
+        const Scenario(name: 't', savedMode: 0, statusIntervalMs: 0),
+      );
+      await pause(400);
+      expect(phone.all_<Tof>(), isEmpty);
+
+      server.runCommand('b triple'); // Home -> Saver
+      await phone.wait<Tof>(null, 2);
+    });
+  });
+
   group('#16 STATUS cadence', () {
     test(
       '#16 a plain % change sends no STATUS; a flag change does at once',

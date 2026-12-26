@@ -24,8 +24,12 @@ class _Assistant extends AssistantController {
 }
 
 class _Settings extends UserSettingsController {
+  final bool developerMode;
+
+  _Settings({this.developerMode = false});
+
   @override
-  UserSettings build() => const UserSettings();
+  UserSettings build() => UserSettings(developerMode: developerMode);
 }
 
 CameraFrame _frame({int? requestId, Duration? latency, DateTime? at}) =>
@@ -49,6 +53,7 @@ void main() {
     WidgetTester tester, {
     AppEnvironment env = AppEnvironment.device,
     bool debugOrProfile = true,
+    bool developerMode = false,
   }) async {
     now = DateTime(2026, 1, 1, 12, 0, 0);
 
@@ -58,7 +63,9 @@ void main() {
           ...fakeTtsOverrides(),
           appEnvironmentProvider.overrideWithValue(env),
           debugOrProfileBuildProvider.overrideWithValue(debugOrProfile),
-          userSettingsControllerProvider.overrideWith(_Settings.new),
+          userSettingsControllerProvider.overrideWith(
+            () => _Settings(developerMode: developerMode),
+          ),
           deviceFrameStreamProvider.overrideWithValue(frames.stream),
           lastFrameReportsProvider.overrideWithValue(
             const Stream<ObstacleReport>.empty(),
@@ -133,6 +140,15 @@ void main() {
 
     expect(find.text('Son kare'), findsNothing);
   });
+
+  testWidgets(
+    'release-like build with developer mode: still no card on the user face',
+    (tester) async {
+      await pump(tester, debugOrProfile: false, developerMode: true);
+
+      expect(find.text('Son kare'), findsNothing);
+    },
+  );
 
   testWidgets('the card is not a screen-reader stop', (tester) async {
     final handle = tester.ensureSemantics();

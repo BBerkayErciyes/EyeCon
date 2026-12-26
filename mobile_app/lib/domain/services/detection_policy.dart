@@ -14,7 +14,7 @@ enum MediumStyle {
   generic,
 }
 
-/// Bir model profilinin (fast/balanced/accurate) model dosyası ve eşik geçersiz kılmaları.
+/// Bir model profilinin (fast/balanced/accurate/eyecon89) model dosyası ve eşik geçersiz kılmaları.
 /// `overrides` anahtarları: `modelConfidence`, `mediumConfidence`,
 /// `highConfidence`, `overlayMinConfidence`, `genericMinConfidence`, `visionOnlyMinConfidence`,
 /// `instantConfidence` (farklı model, farklı skor ölçeği demektir).
@@ -23,11 +23,32 @@ class ModelProfileConfig {
   final String modelPath;
   final Map<String, double> overrides;
 
+  /// Zipped Core ML package for iOS (`assets/models/ios/...mlpackage.zip`).
+  /// Null = the baseline iOS model. Not in the repo; if it is missing from the
+  /// bundle at runtime the baseline is used (see `VisionModelManager`).
+  final String? iosModelPath;
+
+  /// Classes this profile's model WAS trained on although the global
+  /// `untrainedClasses` lists them (the global list describes the other models).
+  /// For this profile only they are removed from `untrainedClasses` and added to
+  /// `obstacleClasses`. Data, not code: set in `detection_policy.json`.
+  final Set<String> trainedClasses;
+
+  /// Per-class "name is spoken" thresholds for this profile only; merged over
+  /// the global `classHighConfidence`.
+  final Map<String, double> classHighConfidence;
+
   const ModelProfileConfig({
     required this.label,
     required this.modelPath,
     this.overrides = const {},
+    this.iosModelPath,
+    this.trainedClasses = const {},
+    this.classHighConfidence = const {},
   });
+
+  bool get _changesClasses =>
+      trainedClasses.isNotEmpty || classHighConfidence.isNotEmpty;
 }
 
 /// Engel olarak duyurulacak tespitlerin TÜM eşikleri ve sınıf listeleri tek
@@ -76,6 +97,32 @@ class DetectionPolicy {
   /// ağı): yalnızca genel "engel" olabilirler.
   final Set<String> ignoredClasses;
 
+  /// Classes a model has names for but saw NO training data for (EyeCon variant:
+  /// indices 84-88). Data, not code: the list is in `detection_policy.json`
+  /// (the compiled default is empty). Whatever the model outputs for them is noise:
+  /// they are dropped before everything else (no announcement, no generic
+  /// "engel", no haptics, no box, no recognition summary). This is stricter than
+  /// [ignoredClasses], whose members still become a generic "engel". The COCO-only
+  /// models never output them, so this is inert for those.
+  final Set<String> untrainedClasses;
+
+  /// Hazard classes (a drop a ToF cannot confirm; EyeCon variant: only
+  /// `stairs_down` is trained). Data, not code: the list is in
+  /// `detection_policy.json` (the compiled default is empty). COCO-only models
+  /// never output them, so this is inert for them. Rules (applied by `ObstacleDetectionFilter`):
+  /// - Danger only if confidence >= [highFor], the box centre is in the lower part
+  ///   of the frame ([hazardMinCenterY]) and the class was seen in
+  ///   [smoothingRequired] of the last [smoothingWindow] frames, or confidence is
+  ///   at least [hazardInstantConfidence];
+  /// - otherwise (medium confidence or a failed check) Warning; below high
+  ///   confidence the name is always hedged ("muhtemelen").
+  final Set<String> hazardClasses;
+  final double hazardInstantConfidence;
+
+  /// Normalised y of the box centre (0 = top, 1 = bottom) from which a hazard is
+  /// near enough on the ground to be Danger ("lower half of the frame").
+  final double hazardMinCenterY;
+
   /// Bir sınıf, son [smoothingWindow] karenin en az [smoothingRequired]
   /// tanesinde görülmedikçe duyurulmaz.
   final int smoothingWindow;
@@ -89,7 +136,8 @@ class DetectionPolicy {
   final Map<ModelProfile, ModelProfileConfig> modelProfiles;
 
   /// Otomatik profil seçimi: `home`, `saver`, `full` (etkin mod) ve `lowBattery`
-  /// (düşük pil geçersiz kılması) -> profil. `accurate` buraya YAZILAMAZ (yalnızca elle).
+  /// (düşük pil geçersiz kılması) -> profil. `accurate` ve `eyecon89` buraya
+  /// YAZILAMAZ (yalnızca elle, [ModelProfile.isManualOnly]).
   final Map<String, ModelProfile> powerModeProfiles;
 
   /// Varyanta göre güven ölçeği (skor' = min(1, skor * ölçek)). Yalnızca
@@ -124,7 +172,14 @@ class DetectionPolicy {
       'bench', 'chair', 'couch', 'bed', 'dining table', 'potted plant',
       'toilet', 'sink', 'refrigerator', 'tv', 'laptop',
       'backpack', 'suitcase', 'dog', 'cat',
+      // Compiled defaults are COCO-only. The classes of a custom model (EyeCon
+      // 89-class variant) are data: they live in assets/config/detection_policy.json
+      // only, so a new model changes the JSON and no Dart.
     },
+    this.untrainedClasses = const {},
+    this.hazardClasses = const {},
+    this.hazardInstantConfidence = 0.80,
+    this.hazardMinCenterY = 0.5,
     this.ignoredClasses = const {
       'microwave', 'oven', 'toaster', 'hair drier', 'clock', 'vase', //
       'teddy bear', 'scissors', 'toothbrush', 'remote', 'keyboard', 'mouse',
@@ -144,6 +199,9 @@ class DetectionPolicy {
       'variants/yolo26s_float16': 1.0,
       'variants/yolo26n_float32': 1.0,
       'variants/yolo26s_float32': 1.0,
+      'variants/yolo26n_eyecon89_w8a32_try4': 1.0,
+      'variants/yolo26n_eyecon89_w8a32_try6': 1.0,
+      'variants/yolo26n_eyecon89_w8a32_try7': 1.0,
     },
     this.modelProfiles = const {
       ModelProfile.fast: ModelProfileConfig(
@@ -157,6 +215,24 @@ class DetectionPolicy {
       ModelProfile.accurate: ModelProfileConfig(
         label: 'Doğru (yolo26s w8a32, elle)',
         modelPath: 'assets/models/variants/yolo26s_w8a32.tflite',
+      ),
+      // The class entries of this model (trainedClasses, per-class thresholds)
+      // are data in detection_policy.json only, like the other EyeCon classes.
+      ModelProfile.eyecon89: ModelProfileConfig(
+        label: 'EyeCon 89 sınıf (try4, elle)',
+        modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite',
+        iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try4.mlpackage.zip',
+      ),
+      // try6/try7: own Core ML zips (not in the repo, like try4).
+      ModelProfile.eyecon89Try6: ModelProfileConfig(
+        label: 'eyecon89 try6 (12 Ara)',
+        modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite',
+        iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try6.mlpackage.zip',
+      ),
+      ModelProfile.eyecon89Try7: ModelProfileConfig(
+        label: 'eyecon89 try7 (13 Ara)',
+        modelPath: 'assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite',
+        iosModelPath: 'assets/models/ios/yolo26n_eyecon89_try7.mlpackage.zip',
       ),
     },
     this.powerModeProfiles = const {
@@ -173,14 +249,16 @@ class DetectionPolicy {
   static const DetectionPolicy defaults = DetectionPolicy();
 
   /// Güç moduna göre otomatik profil. Düşük pil geçersiz kılması modu ezer
-  /// (Saver ve Low-Battery: fast; Home/Full: balanced). Hiçbir zaman `accurate` dönmez.
+  /// (Saver ve Low-Battery: fast; Home/Full: balanced). Hiçbir zaman elle seçilen
+  /// bir profil (`accurate`, `eyecon89`) dönmez.
   ModelProfile profileForMode(
     OperatingMode mode, [
     ModeOverride override = ModeOverride.none,
   ]) {
     final key = override == ModeOverride.lowBattery ? 'lowBattery' : mode.name;
+    final profile = powerModeProfiles[key] ?? defaultModelProfile;
 
-    return powerModeProfiles[key] ?? defaultModelProfile;
+    return profile.isManualOnly ? ModelProfile.fallback : profile;
   }
 
   /// `assets/models/variants/` — geliştirici panelinden seçilebilen dosyalar.
@@ -195,6 +273,18 @@ class DetectionPolicy {
 
     return (modelProfiles[profile] ?? modelProfiles[defaultModelProfile]!)
         .modelPath;
+  }
+
+  /// The iOS Core ML asset of the profile whose model file is [modelPath]
+  /// (a profile path or a variant file with the same path); null = baseline.
+  String? iosModelPathFor(String modelPath) {
+    for (final config in modelProfiles.values) {
+      if (config.modelPath == modelPath && config.iosModelPath != null) {
+        return config.iosModelPath;
+      }
+    }
+
+    return null;
   }
 
   static const String modelsDirectory = 'assets/models/';
@@ -222,11 +312,14 @@ class DetectionPolicy {
     return confidenceScaleByModel[modelName] ?? defaultConfidenceScale;
   }
 
-  /// Profilin eşik geçersiz kılmaları uygulanmış politika.
+  /// Profilin eşik ve sınıf geçersiz kılmaları uygulanmış politika.
   DetectionPolicy forProfile(ModelProfile profile) {
-    final o = modelProfiles[profile]?.overrides ?? const <String, double>{};
+    final config = modelProfiles[profile];
+    final o = config?.overrides ?? const <String, double>{};
 
-    if (o.isEmpty) return this;
+    if (o.isEmpty && !(config?._changesClasses ?? false)) return this;
+
+    final trained = config?.trainedClasses ?? const <String>{};
 
     return DetectionPolicy(
       modelConfidence: o['modelConfidence'] ?? modelConfidence,
@@ -238,9 +331,16 @@ class DetectionPolicy {
       visionOnlyMinConfidence:
           o['visionOnlyMinConfidence'] ?? visionOnlyMinConfidence,
       dangerBypassMm: dangerBypassMm,
-      classHighConfidence: classHighConfidence,
-      obstacleClasses: obstacleClasses,
+      classHighConfidence: {
+        ...classHighConfidence,
+        ...?config?.classHighConfidence,
+      },
+      obstacleClasses: {...obstacleClasses, ...trained},
       ignoredClasses: ignoredClasses,
+      untrainedClasses: untrainedClasses.difference(trained),
+      hazardClasses: hazardClasses,
+      hazardInstantConfidence: hazardInstantConfidence,
+      hazardMinCenterY: hazardMinCenterY,
       smoothingWindow: smoothingWindow,
       smoothingRequired: smoothingRequired,
       instantConfidence: o['instantConfidence'] ?? instantConfidence,
@@ -274,7 +374,15 @@ class DetectionPolicy {
   /// Adı söylenebilen (izin listesinde ve yasak listesinde olmayan) sınıf mı?
   bool isObstacleClass(String className) =>
       obstacleClasses.contains(className) &&
-      !ignoredClasses.contains(className);
+      !ignoredClasses.contains(className) &&
+      !untrainedClasses.contains(className);
+
+  /// An output class the model never learned: dropped everywhere (see [untrainedClasses]).
+  bool isUntrained(String className) => untrainedClasses.contains(className);
+
+  /// A hazard class whose name may be spoken (allowed and not ignored).
+  bool isHazardClass(String className) =>
+      hazardClasses.contains(className) && isObstacleClass(className);
 
   double highFor(String className) =>
       classHighConfidence[className] ?? highConfidence;
@@ -332,6 +440,13 @@ class DetectionPolicy {
           : base.classHighConfidence,
       obstacleClasses: names('obstacleClasses', base.obstacleClasses),
       ignoredClasses: names('ignoredClasses', base.ignoredClasses),
+      untrainedClasses: names('untrainedClasses', base.untrainedClasses),
+      hazardClasses: names('hazardClasses', base.hazardClasses),
+      hazardInstantConfidence: number(
+        'hazardInstantConfidence',
+        base.hazardInstantConfidence,
+      ),
+      hazardMinCenterY: number('hazardMinCenterY', base.hazardMinCenterY),
       smoothingWindow: integer('smoothingWindow', base.smoothingWindow),
       smoothingRequired: integer('smoothingRequired', base.smoothingRequired),
       instantConfidence: number('instantConfidence', base.instantConfidence),
@@ -370,7 +485,8 @@ class DetectionPolicy {
     };
   }
 
-  /// `accurate` otomatik seçilemez: JSON'da yazılsa bile yok sayılır (varsayılan kalır).
+  /// `accurate` ve `eyecon89` otomatik seçilemez: JSON'da yazılsa bile yok sayılır
+  /// (varsayılan kalır).
   static Map<String, ModelProfile> _powerModes(
     Object? raw,
     Map<String, ModelProfile> fallback,
@@ -384,9 +500,9 @@ class DetectionPolicy {
 
       if (value is! String) continue;
 
-      final profile = ModelProfile.values.where((p) => p.name == value);
+      final profile = ModelProfile.values.where((p) => p.id == value);
 
-      if (profile.isEmpty || profile.single == ModelProfile.accurate) continue;
+      if (profile.isEmpty || profile.single.isManualOnly) continue;
 
       result[key] = profile.single;
     }
@@ -403,20 +519,35 @@ class DetectionPolicy {
     final result = <ModelProfile, ModelProfileConfig>{...fallback};
 
     for (final profile in ModelProfile.values) {
-      final entry = raw[profile.name];
+      final entry = raw[profile.id];
 
       if (entry is! Map) continue;
 
       final overrides = entry['overrides'];
+      final trained = entry['trainedClasses'];
+      final perClass = entry['classHighConfidence'];
+      final iosPath = entry.containsKey('iosModelPath')
+          ? entry['iosModelPath']
+          : fallback[profile]?.iosModelPath;
 
       result[profile] = ModelProfileConfig(
-        label: '${entry['label'] ?? fallback[profile]?.label ?? profile.name}',
+        label: '${entry['label'] ?? fallback[profile]?.label ?? profile.id}',
         modelPath:
             '${entry['modelPath'] ?? fallback[profile]?.modelPath ?? ''}',
         overrides: overrides is Map
             ? {
                 for (final e in overrides.entries)
                   '${e.key}': (e.value as num).toDouble(),
+              }
+            : const {},
+        iosModelPath: iosPath is String && iosPath.isNotEmpty ? iosPath : null,
+        trainedClasses: trained is List
+            ? trained.map((e) => '$e').toSet()
+            : const {},
+        classHighConfidence: perClass is Map
+            ? {
+                for (final e in perClass.entries)
+                  if (e.value is num) '${e.key}': (e.value as num).toDouble(),
               }
             : const {},
       );

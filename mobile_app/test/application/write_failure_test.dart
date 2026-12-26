@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/providers/mode_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
-import 'package:mobile_app/application/onboarding/onboarding_controller.dart';
+import 'package:mobile_app/presentation/widgets/glasses_form.dart';
+import 'package:mobile_app/app/app_environment.dart';
+import 'package:flutter/material.dart';
 import 'package:mobile_app/application/settings/user_settings_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_device_repository.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
@@ -109,33 +111,41 @@ void main() {
     });
   });
 
-  group('OnboardingController.pairGlasses', () {
-    test('storage failure: busy reset and the retry message', () async {
-      final container = makeContainer(
+  testWidgets('GlassesForm: storage failure is shown, not saved', (
+    tester,
+  ) async {
+    var saved = false;
+
+    await tester.pumpWidget(
+      ProviderScope(
         overrides: [
+          appEnvironmentProvider.overrideWithValue(AppEnvironment.mock),
+          ttsProvider.overrideWithValue(FakeTts()),
+          secretStoreProvider.overrideWithValue(_FailingSecrets()),
           settingsRepositoryProvider.overrideWithValue(
             InMemorySettingsRepository(),
           ),
-          secretStoreProvider.overrideWithValue(_FailingSecrets()),
           deviceRepositoryProvider.overrideWithValue(
             InMemoryDeviceRepository(),
           ),
         ],
-      );
-      final onboarding = container.read(onboardingControllerProvider.notifier);
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: GlassesForm(onSaved: () => saved = true),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'EyeCon-Glasses');
+    await tester.enterText(find.byType(TextField).last, 'correct-horse');
+    await tester.ensureVisible(find.text('Gözlüğü kaydet'));
+    await tester.tap(find.text('Gözlüğü kaydet'));
+    await tester.pumpAndSettle();
 
-      final result = await onboarding.pairGlasses(
-        ssid: 'EyeCon-Glasses',
-        passphrase: 'correct-horse-battery',
-      );
-
-      expect(result, message);
-
-      final state = container.read(onboardingControllerProvider);
-
-      expect(state.busy, isFalse);
-      expect(state.message, message);
-      expect(state.step, OnboardingStep.welcome);
-    });
+    expect(saved, isFalse);
+    expect(find.text(message), findsOneWidget);
   });
 }

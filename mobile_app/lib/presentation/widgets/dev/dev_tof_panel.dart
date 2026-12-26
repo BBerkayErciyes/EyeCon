@@ -26,23 +26,18 @@ class DevTofPanel extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Mesafe sensörleri (ToF)', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Eşleme DOĞRULANMADI: ToF A = sağ taraf / Motor A varsayımdır.',
-              style: theme.textTheme.bodySmall,
-            ),
             const SizedBox(height: 8),
             if (snapshot == null)
               const Text('Veri bekleniyor')
             else ...[
               _TofRow(
-                label: 'ToF A (sağ?)',
+                label: 'ToF A (sağ)',
                 view: snapshot.tofA,
                 sensorOk: _sensorOk(snapshot.status, kTofASide),
               ),
               const Divider(height: 24),
               _TofRow(
-                label: 'ToF B (sol?)',
+                label: 'ToF B (sol)',
                 view: snapshot.tofB,
                 sensorOk: _sensorOk(snapshot.status, kTofBSide),
               ),

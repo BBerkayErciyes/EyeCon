@@ -60,6 +60,13 @@ class ModeState {
     this.cause = ModeCause.boot,
   });
 
+  /// Home: the glasses give no obstacle warning. Follows the USER mode, as the firmware
+  /// does; a battery override never turns the warning off. False for the placeholder state
+  /// before anything was reported (its `home` is not a choice anyone made).
+  bool get obstacleWarningOff =>
+      userMode == OperatingMode.home &&
+      !(power == PowerState.grace && cause == ModeCause.boot);
+
   /// Kamera akışı/patlaması yalnızca bu durumda mümkündür.
   bool get cameraAllowed =>
       power == PowerState.active && effective != OperatingMode.home;

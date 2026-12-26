@@ -60,7 +60,7 @@ void main() {
     expect(call.calls, ['+905551112233']);
     expect(device.acks, [SosOutcome.callPlaced]);
     expect(mode.sosAckCount, 1);
-    expect(tts.spoken.first, contains('Acil durum araması'));
+    expect(tts.spoken.first, startsWith('SOS. Acil kişi aranıyor'));
   });
 
   test(
@@ -94,10 +94,7 @@ void main() {
     expect(controller.status.failure, SosFailure.noCallPermission);
     expect(
       tts.spoken.join(' '),
-      contains(
-        'Arama izni yok; acil durum araması yapılamadı. '
-        'Telefon iznini ayarlardan verin.',
-      ),
+      contains('SOS. Arama yapılamadı: arama izni yok.'),
     );
     expect(tts.spoken.join(' '), isNot(contains('onaylayın')));
   });
@@ -121,7 +118,7 @@ void main() {
 
     expect(call.calls, isEmpty);
     expect(device.acks, [SosOutcome.failed]);
-    expect(tts.spoken.first, contains('onaylanmış acil durum kişisi yok'));
+    expect(tts.spoken.first, contains('kayıtlı acil kişi yok'));
   });
 
   test('numara var ama doğrulanmamışsa aranmaz', () async {

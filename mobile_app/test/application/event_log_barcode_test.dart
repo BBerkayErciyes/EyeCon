@@ -86,9 +86,8 @@ void main() {
     await pumpEventQueue();
   }
 
-  Map<String, Object?> barcodeEvent() => eventLog.entries
-      .singleWhere((e) => e.type == EventType.barcode)
-      .payload;
+  Map<String, Object?> barcodeEvent() =>
+      eventLog.entries.singleWhere((e) => e.type == EventType.barcode).payload;
 
   void expectNumberAbsent(String number) {
     final text = jsonEncode(barcodeEvent());
@@ -110,7 +109,9 @@ void main() {
     recognitions = InMemoryRecognitionRepository();
   });
 
-  tearDown(() => TextReadingController.lookupTimeout = const Duration(seconds: 5));
+  tearDown(
+    () => TextReadingController.lookupTimeout = const Duration(seconds: 5),
+  );
 
   test('lookup off: kind, format, length and "disabled" only', () async {
     await run(ean);
@@ -167,12 +168,15 @@ void main() {
     expectNumberAbsent(ean);
   });
 
-  test('the RecognitionRecord keeps the number (Son sonuç / Tekrar oku)', () async {
-    await run(ean);
+  test(
+    'the RecognitionRecord keeps the number (Son sonuç / Tekrar oku)',
+    () async {
+      await run(ean);
 
-    final records = await recognitions.recent();
+      final records = await recognitions.recent();
 
-    expect(records.single.payload['value'], ean);
-    expect(records.single.kind, RecognitionKind.barcode);
-  });
+      expect(records.single.payload['value'], ean);
+      expect(records.single.kind, RecognitionKind.barcode);
+    },
+  );
 }

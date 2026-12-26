@@ -264,12 +264,17 @@ void main() {
   });
 
   group('BenchmarkController: çoklu model + karşılaştırma', () {
-    // Gerçek profil eşlemesi: fast, balanced, accurate + yalnızca seçicideki yolo26s_int8.
+    // Gerçek profil eşlemesi: fast, balanced, accurate, eyecon89, try6, try7 + yalnızca
+    // seçicideki yolo26s_int8.
     const fast = 'assets/models/variants/yolo26n_int8.tflite';
     const balanced = 'assets/models/variants/yolo26n_w8a32.tflite';
     const accurate = 'assets/models/variants/yolo26s_w8a32.tflite';
+    const eyecon89 =
+        'assets/models/variants/yolo26n_eyecon89_w8a32_try4.tflite';
+    const try6 = 'assets/models/variants/yolo26n_eyecon89_w8a32_try6.tflite';
+    const try7 = 'assets/models/variants/yolo26n_eyecon89_w8a32_try7.tflite';
     const selectorOnly = 'assets/models/variants/yolo26s_int8.tflite';
-    const all = [fast, balanced, accurate, selectorOnly];
+    const all = [fast, balanced, accurate, eyecon89, try6, try7, selectorOnly];
 
     late List<String> logs;
     late List<String> events;
@@ -311,6 +316,9 @@ void main() {
         fast: _Detector(fast, [det('person', 0.79)], events: events),
         balanced: _Detector(balanced, [det('person', 0.91)], events: events),
         accurate: _Detector(accurate, [det('person', 0.93)], events: events),
+        eyecon89: _Detector(eyecon89, [det('person', 0.88)], events: events),
+        try6: _Detector(try6, [det('person', 0.87)], events: events),
+        try7: _Detector(try7, [det('person', 0.86)], events: events),
         selectorOnly: _Detector(selectorOnly, [
           det('person', 0.85),
         ], events: events),
@@ -323,7 +331,7 @@ void main() {
         .toList();
 
     test(
-      'hedefler: üç profil modeli + seçicideki yolo26s_int8, yinelenenler yok',
+      'hedefler: altı profil modeli + seçicideki yolo26s_int8, yinelenenler yok',
       () async {
         final targets = await make()
             .read(benchmarkControllerProvider.notifier)
@@ -333,12 +341,18 @@ void main() {
           fast,
           balanced,
           accurate,
+          eyecon89,
+          try6,
+          try7,
           selectorOnly,
         ]);
         expect(targets.map((t) => t.name), [
           'variants/yolo26n_int8',
           'variants/yolo26n_w8a32',
           'variants/yolo26s_w8a32',
+          'variants/yolo26n_eyecon89_w8a32_try4',
+          'variants/yolo26n_eyecon89_w8a32_try6',
+          'variants/yolo26n_eyecon89_w8a32_try7',
           'variants/yolo26s_int8',
         ]);
       },
@@ -358,11 +372,11 @@ void main() {
         expect(
           text,
           contains(
-            '[BENCH] sıra: ileri | 4 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32 -> variants/yolo26s_int8',
+            '[BENCH] sıra: ileri | 7 model: variants/yolo26n_int8 -> variants/yolo26n_w8a32 -> variants/yolo26s_w8a32 -> variants/yolo26n_eyecon89_w8a32_try4 -> variants/yolo26n_eyecon89_w8a32_try6 -> variants/yolo26n_eyecon89_w8a32_try7 -> variants/yolo26s_int8',
           ),
         );
-        expect(text, contains('sıra=ileri 1/4 t+'));
-        expect(text, contains('sıra=ileri 4/4 t+'));
+        expect(text, contains('sıra=ileri 1/7 t+'));
+        expect(text, contains('sıra=ileri 5/7 t+'));
         expect(text, isNot(contains('sıra=ters')));
       },
     );
@@ -383,11 +397,11 @@ void main() {
       expect(
         text,
         contains(
-          '[BENCH] sıra: ters | 4 model: variants/yolo26s_int8 -> variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
+          '[BENCH] sıra: ters | 7 model: variants/yolo26s_int8 -> variants/yolo26n_eyecon89_w8a32_try7 -> variants/yolo26n_eyecon89_w8a32_try6 -> variants/yolo26n_eyecon89_w8a32_try4 -> variants/yolo26s_w8a32 -> variants/yolo26n_w8a32 -> variants/yolo26n_int8',
         ),
       );
-      expect(text, contains('sıra=ters 1/4 t+'));
-      expect(text, contains('sıra=ters 4/4 t+'));
+      expect(text, contains('sıra=ters 1/7 t+'));
+      expect(text, contains('sıra=ters 5/7 t+'));
     });
 
     test('tek model ölçümü ters sıra anahtarından etkilenmez', () async {
@@ -413,7 +427,7 @@ void main() {
             .where((l) => l.startsWith('[BENCH] model: '))
             .toList();
 
-        expect(modelLines, hasLength(4));
+        expect(modelLines, hasLength(7));
 
         for (final path in all) {
           final line = modelLines.firstWhere((l) => l.contains('asset=$path '));
@@ -428,7 +442,7 @@ void main() {
             .map((l) => RegExp(r'sha256=(\S+)').firstMatch(l)!.group(1))
             .toSet();
 
-        expect(shas, hasLength(4));
+        expect(shas, hasLength(7));
       },
     );
 
@@ -455,10 +469,10 @@ void main() {
           logs[headerIndex],
           '[BENCH] dizi-özet başlık: ${BenchmarkResult.summaryHeader}',
         );
-        expect(rows, hasLength(4));
+        expect(rows, hasLength(7));
         expect(rows.first, contains('variants/yolo26s_int8 | '));
         expect(rows.last, contains('variants/yolo26n_int8 | '));
-        expect(rows.first, contains('| ters 1/4 t+'));
+        expect(rows.first, contains('| ters 1/7 t+'));
       },
     );
 
@@ -478,7 +492,7 @@ void main() {
 
       expect(text, contains('HATA'));
       expect(text, contains('bozuk'));
-      expect(text, contains('sıra=ileri 4/4'));
+      expect(text, contains('sıra=ileri 5/7'));
     });
 
     test(
@@ -498,12 +512,14 @@ void main() {
         expect(state.lines, logs);
         expect(logs.first, contains('kare=sabit'));
         expect(
-          logs.where((l) => RegExp(r'\[COMPARE\] \d/4 ').hasMatch(l)),
-          hasLength(4),
+          logs.where((l) => RegExp(r'\[COMPARE\] \d/7 ').hasMatch(l)),
+          hasLength(7),
         );
         expect(
           logs,
-          contains('[COMPARE] tablo: person | 0.79 | 0.91 | 0.93 | 0.85'),
+          contains(
+            '[COMPARE] tablo: person | 0.79 | 0.91 | 0.93 | 0.88 | 0.87 | 0.86 | 0.85',
+          ),
         );
       },
     );

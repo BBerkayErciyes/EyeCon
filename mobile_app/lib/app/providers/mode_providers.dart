@@ -19,6 +19,7 @@ import '../../domain/ports/device_ports.dart';
 import '../../domain/ports/emergency_call_port.dart';
 import '../../domain/ports/mode_ports.dart';
 import '../../domain/services/mode_controller.dart';
+import '../../domain/entities/operating_mode.dart';
 import '../app_environment.dart';
 import 'device_providers.dart';
 import 'diagnostics_providers.dart';
@@ -155,12 +156,19 @@ final recognitionControllerProvider = Provider<RecognitionController>((ref) {
   );
 });
 
+/// True when the real glasses give no obstacle warning. Only the glasses environment: the
+/// phone camera and the mock scenarios keep warning in Home.
+bool glassesWarningOff(AppEnvironment environment, ModeState state) =>
+    environment == AppEnvironment.device && state.obstacleWarningOff;
+
 final modeObserverProvider = Provider<ModeObserver>((ref) {
   return ModeObserver(
     mode: ref.watch(modePortProvider),
     announcements: ref.watch(announcementQueueProvider),
     logger: ref.watch(eventLoggerProvider),
     settings: ref.watch(settingsRepositoryProvider),
+    announceHomeOnConnect:
+        ref.watch(appEnvironmentProvider) == AppEnvironment.device,
   );
 });
 

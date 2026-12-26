@@ -1,6 +1,12 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show
+        TargetPlatform,
+        debugPrint,
+        defaultTargetPlatform,
+        kIsWeb,
+        kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/device/protocol_error_monitor.dart';
@@ -95,6 +101,15 @@ final Provider<DeviceNetworkPort> deviceNetworkPortProvider =
 /// text both derive from this.
 final Provider<bool> glassesEnvironmentProvider = Provider<bool>(
   (ref) => ref.watch(appEnvironmentProvider) == AppEnvironment.device,
+);
+
+/// True with real glasses on iOS: the app cannot join their Wi-Fi itself, so
+/// the user has to do it in Settings (and allow the Local Network permission).
+final Provider<bool> manualGlassesWifiJoinProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(glassesEnvironmentProvider) &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.iOS,
 );
 
 AppEnvironment _environment(Ref ref) => ref.watch(appEnvironmentProvider);

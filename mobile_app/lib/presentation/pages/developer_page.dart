@@ -6,6 +6,7 @@ import '../widgets/dev/dev_camera_panel.dart';
 import '../widgets/dev/dev_mode_switch.dart';
 import '../widgets/dev/dev_sections.dart';
 import '../widgets/dev/dev_tof_panel.dart';
+import '../widgets/dev/last_capture_card.dart';
 import 'settings_page.dart';
 
 /// Developer face of the app. Observation first; the only things it can send are the manual
@@ -36,6 +37,7 @@ class DeveloperPage extends ConsumerWidget {
             const DeviceStatusCard(developerView: true),
             const SizedBox(height: 8),
             const DevCameraPanel(),
+            const LastCaptureCard(),
             const DevTofPanel(),
             DevSection(title: 'Kontroller', builder: () => const DevControls()),
             DevSection(title: 'Telemetri', builder: () => const DevTelemetry()),

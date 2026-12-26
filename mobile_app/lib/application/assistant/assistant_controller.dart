@@ -15,6 +15,7 @@ import '../../app/providers/pipeline_providers.dart';
 import '../../app/providers/vision_providers.dart';
 import '../../app/providers/speech_providers.dart';
 import '../settings/user_settings_controller.dart';
+import '../device/stream_rate_controller.dart';
 import '../status/device_status_controller.dart';
 import '../../domain/entities/announcement.dart';
 import '../../domain/entities/persistence.dart';
@@ -28,6 +29,7 @@ import '../../app/providers/device_ui_providers.dart'
 import 'assistant_state.dart';
 import 'connection_announcer.dart';
 import 'reconnect_guidance.dart';
+import '../../domain/localization/app_language.dart';
 
 /// Tüm sistemi ayağa kaldıran orkestratör: TTS sağlık kontrolü, pipeline,
 /// reporter ve sinyal kaynağı (senaryo motoru ya da WebSocket sunucusu).
@@ -60,6 +62,9 @@ class AssistantController extends Notifier<AssistantState> {
     say: _say,
     clock: () => ref.read(diagnosticsClockProvider)(),
     onUnreachable: () => state = state.copyWith(glassesUnreachable: true),
+    unreachableText: () => glassesUnreachableText(
+      manualWifiJoin: ref.read(manualGlassesWifiJoinProvider),
+    ),
   );
 
   /// Voice guidance while the glasses cannot be reached (device environment). The
@@ -69,6 +74,9 @@ class AssistantController extends Notifier<AssistantState> {
     say: _say,
     onFirstSentence: _announcer.markTold,
   );
+
+  /// The link was lost since it last connected in this run.
+  bool _linkDropped = false;
 
   /// Senaryo bittiğinde son anonsun bitmesi için beklenecek en uzun süre.
   static const Duration _drainTimeout = Duration(seconds: 5);
@@ -202,6 +210,7 @@ class AssistantController extends Notifier<AssistantState> {
       );
       _logLifecycle('basladi');
 
+      _linkDropped = false;
       _watchFirstConnection(connection);
 
       _say(
@@ -216,7 +225,10 @@ class AssistantController extends Notifier<AssistantState> {
 
       state = AssistantState(
         phase: AssistantPhase.failed,
-        errorMessage: 'Asistan başlatılamadı: $error',
+        errorMessage: tr(
+          'EyeCon başlatılamadı: $error',
+          'EyeCon could not start: $error',
+        ),
       );
     }
   }
@@ -352,7 +364,7 @@ class AssistantController extends Notifier<AssistantState> {
     final settings = ref.read(userSettingsControllerProvider);
     final profile = ref.read(modelProfileProvider);
     final how = settings.modelProfileAuto
-        ? 'otomatik: mod=${settings.lastUserMode.name}'
+        ? 'otomatik: mod=${(settings.lastUserMode ?? OperatingMode.home).name}'
               '${ref.read(profileOverrideProvider) == ModeOverride.lowBattery ? ' düşük-pil' : ''}'
         : 'elle';
 
@@ -374,7 +386,10 @@ class AssistantController extends Notifier<AssistantState> {
     ref.read(metricsLogProvider)('[BACKGROUND] ön plan servisi başlatılamadı');
     _say(
       'system:background_failed',
-      'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.',
+      tr(
+        'Arka plan servisi başlatılamadı. Ekran kapanınca bağlantı kopabilir.',
+        'The background service could not start. The connection may drop when the screen turns off.',
+      ),
       AnnouncementPriority.high,
     );
   }
@@ -387,8 +402,11 @@ class AssistantController extends Notifier<AssistantState> {
         connection.state != DeviceConnectionState.connected;
 
     return waitingForGlasses
-        ? 'Asistan başlatıldı. Gözlüğe bağlanılıyor.'
-        : 'Asistan hazır.';
+        ? tr(
+            'EyeCon başlatıldı. Gözlüğe bağlanılıyor.',
+            'EyeCon started. Connecting to the glasses.',
+          )
+        : tr('EyeCon hazır.', 'EyeCon is ready.');
   }
 
   /// Device environment only: the glasses must reach `connected` in time.
@@ -424,13 +442,16 @@ class AssistantController extends Notifier<AssistantState> {
     switch (connection) {
       case DeviceConnectionState.connected:
         final announce = _announcer.onConnected();
+        final reconnected = _linkDropped;
+
+        _linkDropped = false;
 
         logger.log(EventType.connect);
 
         if (announce) {
           _say(
             'system:connected',
-            kGlassesConnectedText,
+            reconnected ? kGlassesReconnectedText : kGlassesConnectedText,
             AnnouncementPriority.high,
             interruptible: true,
           );
@@ -446,12 +467,18 @@ class AssistantController extends Notifier<AssistantState> {
           _announcer.rewatch();
         }
 
+        _linkDropped = true;
         logger.log(EventType.disconnect, severity: EventSeverity.warning);
 
         if (_announcer.onDropped() == DropVerdict.normal) {
           _say(
             'system:disconnected',
-            'Gözlük bağlantısı koptu.',
+            glassesWarningOff(
+                  ref.read(appEnvironmentProvider),
+                  ref.read(modePortProvider).state,
+                )
+                ? kGlassesLostHomeText
+                : kGlassesLostText,
             AnnouncementPriority.critical,
           );
         }
@@ -462,8 +489,11 @@ class AssistantController extends Notifier<AssistantState> {
         logger.log(EventType.handshakeFail, severity: EventSeverity.critical);
         _say(
           'system:incompatible',
-          'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
-              'gözlük yazılımını güncelleyin.',
+          tr(
+            'Gözlük yazılımı bu uygulamayla uyumlu değil. Uygulamayı veya '
+                'gözlük yazılımını güncelleyin.',
+            'The glasses software does not work with this app. Update the app or the glasses software.',
+          ),
           AnnouncementPriority.critical,
         );
       case DeviceConnectionState.networkFailed:
@@ -479,12 +509,23 @@ class AssistantController extends Notifier<AssistantState> {
         );
         _say(
           'system:network_failed',
-          'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
-              'parolasını kontrol edin.',
+          tr(
+            'Gözlük ağına katılınamadı. Gözlüğün açık olduğunu ve Wi-Fi '
+                'parolasını kontrol edin.',
+            'Could not join the glasses network. Check that the glasses are on and the Wi-Fi password is correct.',
+          ),
           AnnouncementPriority.critical,
         );
     }
   }
+
+  /// Spoken even with the announcements turned off.
+  static const _linkLostKeys = {
+    'system:disconnected',
+    'system:network_failed',
+    'system:unreachable',
+    'system:unstable',
+  };
 
   void _say(
     String key,
@@ -502,6 +543,7 @@ class AssistantController extends Notifier<AssistantState> {
             text: text,
             priority: priority,
             interruptible: interruptible,
+            always: _linkLostKeys.contains(key),
           ),
         );
   }
@@ -513,12 +555,14 @@ class AssistantController extends Notifier<AssistantState> {
     ref.read(buttonActionControllerProvider).start();
     ref.read(sosControllerProvider).start();
     ref.read(deviceStatusControllerProvider.notifier).start();
+    ref.read(streamRateControllerProvider)?.start();
     ref.read(protocolErrorMonitorProvider)?.start();
   }
 
   Future<void> _stopInteraction() async {
     try {
       await ref.read(protocolErrorMonitorProvider)?.stop();
+      await ref.read(streamRateControllerProvider)?.stop();
       await ref.read(deviceStatusControllerProvider.notifier).stop();
       await ref.read(sosControllerProvider).stop();
       await ref.read(buttonActionControllerProvider).stop();

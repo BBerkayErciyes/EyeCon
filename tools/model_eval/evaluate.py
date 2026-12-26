@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 
-from coco_classes import CLASS_NAMES, TURKISH_TO_ENGLISH  # noqa: E402
+from coco_classes import CLASS_NAMES, COCO_NAMES, EYECON_NAMES, TURKISH_TO_ENGLISH  # noqa: E402
 
 DEFAULT_POLICY = os.path.join(REPO, "mobile_app", "assets", "config", "detection_policy.json")
 DEFAULT_MODELS_ROOT = os.path.join(REPO, "mobile_app")
@@ -352,9 +352,9 @@ def evaluate(labels, detections, threshold, policy):
 
 
 def check_model_names(names, path):
-    """The model's embedded label list must equal coco_classes.CLASS_NAMES."""
+    """The model's embedded label list must equal the 80 COCO names or the 89 EyeCon names."""
     embedded = [names[i] for i in sorted(names)] if isinstance(names, dict) else list(names)
-    if embedded != CLASS_NAMES:
+    if embedded != COCO_NAMES and embedded != EYECON_NAMES:
         raise SystemExit(
             f"{path}: embedded labels differ from coco_classes.py ({len(embedded)} names). "
             "Update coco_classes.py and docs/photo_labeling_guide.md first."

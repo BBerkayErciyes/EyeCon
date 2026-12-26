@@ -67,24 +67,30 @@ class SensorFusionEvaluator {
         .where((d) => d.confidence >= _config.minDetectionConfidence)
         .toList();
 
+    // A hazard (open manhole, stairs down...) is never matched to a ToF cone:
+    // the ToF measures whatever lies ahead (a wall, a person), not the hole, so
+    // naming that reading after the hole would be wrong.
+    final matchable = candidates.where((d) => d.hazardLevel == null).toList();
+
     final leftState = _evaluateSide(
       TofSide.left,
       left,
       _config.leftZone,
-      candidates,
+      matchable,
       now,
     );
     final rightState = _evaluateSide(
       TofSide.right,
       right,
       _config.rightZone,
-      candidates,
+      matchable,
       now,
     );
 
     final obstacles = [
       ..._tofObstacles(leftState, rightState),
-      ..._visionOnlyObstacles(candidates, leftState, rightState),
+      ..._hazardObstacles(candidates),
+      ..._visionOnlyObstacles(matchable, leftState, rightState),
     ]..sort(_bySeverity);
 
     return obstacles;
@@ -249,6 +255,26 @@ class SensorFusionEvaluator {
       confidence: match?.confidence,
       hedged: match?.nameMode == NameMode.hedged,
     );
+  }
+
+  /// Hazard detections (see `Detection.hazardLevel`): their level comes from the
+  /// vision rules in `ObstacleDetectionFilter`, with no distance. ToF state is
+  /// irrelevant: a "clear" ToF reading must not suppress a hole it cannot see.
+  Iterable<FusedObstacle> _hazardObstacles(List<Detection> candidates) sync* {
+    for (final detection in candidates) {
+      final level = detection.hazardLevel;
+
+      if (level == null) continue;
+
+      yield FusedObstacle(
+        direction: _directionOf(detection.box),
+        level: level,
+        source: ObstacleSource.visionOnly,
+        className: _spokenName(detection),
+        confidence: detection.confidence,
+        hedged: detection.nameMode == NameMode.hedged,
+      );
+    }
   }
 
   /// Kapsadığı konilerin hiçbiri güvenilir değilse YOLO'ya düşülür.

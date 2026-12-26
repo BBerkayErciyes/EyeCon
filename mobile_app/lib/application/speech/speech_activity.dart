@@ -54,10 +54,8 @@ class SpeechActivityNotifier extends StateNotifier<SpeechActivity> {
 class TextReadingSpeechFlag extends StateNotifier<bool> {
   static const String keyPrefix = 'ocr:';
 
-  TextReadingSpeechFlag(
-    Stream<String> startedKeys,
-    Stream<TtsEvent> ttsEvents,
-  ) : super(false) {
+  TextReadingSpeechFlag(Stream<String> startedKeys, Stream<TtsEvent> ttsEvents)
+    : super(false) {
     _subs = [
       startedKeys.listen((key) => state = key.startsWith(keyPrefix)),
       ttsEvents.listen((e) {

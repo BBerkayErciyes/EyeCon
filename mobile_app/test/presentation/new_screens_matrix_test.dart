@@ -57,13 +57,7 @@ final _record = RecognitionRecord(
 );
 
 Map<String, ThemeData> _themes() {
-  final t = AppThemes.resolve(null);
-
-  return {
-    'light': t.light,
-    'dark': t.dark,
-    'high-contrast': t.highContrastLight,
-  };
+  return {'dark': AppThemes.dark, 'light': AppThemes.light};
 }
 
 const _sizes = {
