@@ -19,6 +19,11 @@ const Duration kScanSpacing = Duration(milliseconds: 250);
 /// Consecutive frame timeouts after which the scan gives up early.
 const int kScanMaxTimeouts = 3;
 
+/// Sharpest frames kept for the OCR, and how far back they may lie: older ones
+/// may show another product.
+const int kScanKeepFrames = 3;
+const Duration kScanKeepAge = Duration(seconds: 4);
+
 /// What a [ScanSession] ended with.
 class ScanOutcome {
   /// The barcode found, null when none was.
@@ -28,6 +33,9 @@ class ScanOutcome {
   /// was captured at all.
   final CameraFrame? lastFrame;
 
+  /// Up to [kScanKeepFrames] frames of the last [kScanKeepAge], sharpest first.
+  final List<CameraFrame> sharpest;
+
   final List<ScanFrameRecord> frames;
   final bool cancelled;
   final int totalMs;
@@ -36,6 +44,7 @@ class ScanOutcome {
   const ScanOutcome({
     this.hit,
     this.lastFrame,
+    this.sharpest = const [],
     this.frames = const [],
     this.cancelled = false,
     this.totalMs = 0,
@@ -112,6 +121,7 @@ class ScanSession {
 
     final frames = <ScanFrameRecord>[];
     final qualities = <FrameQuality>[];
+    final recent = <({CameraFrame frame, double sharpness, Duration at})>[];
     CameraFrame? lastFrame;
     BarcodeResult? hit;
     var timeouts = 0;
@@ -186,6 +196,12 @@ class ScanSession {
 
         if (q != null) qualities.add(q);
 
+        final now = elapsed();
+
+        recent
+          ..removeWhere((r) => now - r.at > kScanKeepAge)
+          ..add((frame: frame, sharpness: q?.blurScore ?? 0, at: now));
+
         hit = found.isEmpty ? null : found.first;
 
         final record = ScanFrameRecord(
@@ -241,6 +257,8 @@ class ScanSession {
 
     final total = elapsed();
 
+    recent.sort((a, b) => b.sharpness.compareTo(a.sharpness));
+
     log?.call(
       '[SCAN] oturum=$id sonuc=${hit != null
           ? 'bulundu'
@@ -253,6 +271,7 @@ class ScanSession {
     return ScanOutcome(
       hit: hit,
       lastFrame: lastFrame,
+      sharpest: [for (final r in recent.take(kScanKeepFrames)) r.frame],
       frames: frames,
       cancelled: isCancelled && hit == null,
       totalMs: total.inMilliseconds,

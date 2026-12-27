@@ -14,10 +14,24 @@ class OcrReading {
   /// words): a word in an unsure line must not be lost silently.
   final String allText;
 
-  const OcrReading(this.text, {String? allText}) : allText = allText ?? text;
+  /// What the allergen check looks at: [allText], or with several frames the
+  /// lines of all of them.
+  final String safetyText;
 
-  /// Word-like text was left out of [text].
-  bool get hasUnclear => readableCharacters(allText) > readableCharacters(text);
+  /// Several frames were read and too many words differed (`voteReadings`).
+  final bool disputed;
+
+  const OcrReading(
+    this.text, {
+    String? allText,
+    String? safetyText,
+    this.disputed = false,
+  }) : allText = allText ?? text,
+       safetyText = safetyText ?? allText ?? text;
+
+  /// Word-like text was left out of [text], or the frames disagreed about it.
+  bool get hasUnclear =>
+      disputed || readableCharacters(allText) > readableCharacters(text);
 }
 
 /// Splits [lines] by confidence. No confidence (iOS) or 0 (the recognizer does

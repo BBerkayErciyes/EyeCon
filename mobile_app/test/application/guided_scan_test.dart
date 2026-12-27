@@ -16,6 +16,7 @@ import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/ports/barcode_reader_port.dart';
 import 'package:mobile_app/domain/ports/device_ports.dart';
 import 'package:mobile_app/domain/ports/frame_quality_port.dart';
+import 'package:mobile_app/domain/ports/text_reader_port.dart';
 import 'package:mobile_app/domain/ports/torch_port.dart';
 import 'package:mobile_app/domain/services/frame_quality.dart';
 import 'package:mobile_app/domain/services/scan_guidance.dart';
@@ -47,6 +48,20 @@ class _Barcodes extends FakeBarcodeReader {
     await super.read(jpegBytes);
 
     return calls == hitOn ? const [_barcode] : const [];
+  }
+}
+
+/// Reads the n-th text on the n-th call.
+class _Texts extends FakeTextReader {
+  final List<String> results;
+
+  _Texts(this.results);
+
+  @override
+  Future<OcrReading> readText(Uint8List jpegBytes) {
+    result = results[calls % results.length];
+
+    return super.readText(jpegBytes);
   }
 }
 
@@ -184,7 +199,7 @@ void main() {
     expect(TextReadingController.partlyUnclearSpeech, contains('not clear'));
   });
 
-  test('no barcode: ONE large frame is taken and read as text', () async {
+  test('no barcode: two large frames that agree are enough', () async {
     make();
 
     await controller().readText();
@@ -193,15 +208,57 @@ void main() {
     expect(frames.requested.last, CaptureResolution.uxga);
     expect(
       frames.requested.where((r) => r == CaptureResolution.uxga),
-      hasLength(1),
+      hasLength(2),
     );
     expect(frames.requested.first, CaptureResolution.svga);
     // frameAt puts the request number into the bytes.
-    expect(text.seen.single, [requests % 256]);
-    expect(requests, barcodes.calls + 1, reason: 'not scanned for barcodes');
+    expect(text.seen, [
+      [(requests - 1) % 256],
+      [requests % 256],
+    ]);
+    expect(requests, barcodes.calls + 2, reason: 'not scanned for barcodes');
   });
 
-  test('no reply to the large request: the last scan frame is read', () async {
+  test('frames that differ: a third is read and the words vote', () async {
+    text = _Texts(['süt tozo', 'sut tozu', 'süt tozu']);
+    make();
+
+    await controller().readText();
+    await pumpEventQueue();
+
+    expect(text.calls, 3);
+    expect(container.read(textReadingControllerProvider).text, 'süt tozu');
+  });
+
+  test('stopping between the frames ends quietly', () async {
+    text = _Texts(['a1b', 'c2d', 'e3f']);
+    make();
+
+    final reply = frames.onRequestCapture!;
+
+    frames.onRequestCapture = () {
+      if (frames.requested.last == CaptureResolution.uxga) {
+        controller().stopReading();
+      }
+      reply();
+    };
+
+    await controller().readText();
+    await pumpEventQueue();
+
+    expect(
+      frames.requested.where((r) => r == CaptureResolution.uxga),
+      hasLength(1),
+    );
+    expect(text.calls, 0);
+    expect(
+      container.read(textReadingControllerProvider).phase,
+      TextReadingPhase.idle,
+    );
+    expect(container.read(announcementHoldProvider).active, isFalse);
+  });
+
+  test('no reply to the large request: recent scan frames are read', () async {
     final timeout = TextReadingController.textFrameTimeout;
 
     TextReadingController.textFrameTimeout = const Duration(milliseconds: 30);
@@ -219,7 +276,12 @@ void main() {
     await pumpEventQueue();
 
     expect(frames.requested.last, CaptureResolution.uxga);
-    expect(text.seen.single, [requests % 256]);
+    expect(
+      frames.requested.where((r) => r == CaptureResolution.uxga),
+      hasLength(1),
+      reason: 'not asked again',
+    );
+    expect(text.calls, 2);
     expect(requests, barcodes.calls);
     expect(logs, contains(contains('buyuk_kare=yok')));
   });
@@ -262,7 +324,7 @@ void main() {
       await pumpEventQueue();
 
       expect(barcodes.calls, greaterThan(1));
-      expect(text.calls, 1);
+      expect(text.calls, 2);
       expect(spoken().first, kScanNotFoundSpeech);
 
       tts.finishCurrent();
