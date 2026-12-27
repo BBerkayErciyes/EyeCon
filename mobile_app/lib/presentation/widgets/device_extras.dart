@@ -226,13 +226,14 @@ class _FramePreviewBodyState extends ConsumerState<_FramePreviewBody> {
               height: 120,
               child: Center(
                 child: frame == null
-                    ? const Text('Kare yok')
+                    ? Text(tr('Kare yok', 'No frame'))
                     : Image.memory(
                         frame.jpegBytes,
                         gaplessPlayback: true,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            const Text('Kare çözülemedi'),
+                        errorBuilder: (_, _, _) => Text(
+                          tr('Kare çözülemedi', 'Could not decode the frame'),
+                        ),
                       ),
               ),
             ),

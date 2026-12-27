@@ -6,7 +6,7 @@ import '../../../domain/localization/app_language.dart';
 import '../../widgets/eyecon_components.dart';
 import '../../widgets/settings_parts.dart';
 
-/// E5.2 Görünüm ve dil.
+/// E5.2 Dil ve görünüm.
 class AppearancePage extends ConsumerWidget {
   const AppearancePage({super.key});
 
@@ -16,15 +16,16 @@ class AppearancePage extends ConsumerWidget {
     final controller = ref.read(userSettingsControllerProvider.notifier);
 
     return SettingsScaffold(
-      title: tr('Görünüm ve dil', 'Appearance and language'),
+      title: tr('Dil ve görünüm', 'Language and appearance'),
       children: [
         EyeConHeading(tr('Görünüm', 'Appearance')),
         AppearancePicker(
           selected: settings.appearance,
           onChanged: controller.setAppearance,
         ),
-        // In both languages, so it can be found from either one.
-        const EyeConHeading('Dil / Language'),
+        // The choices below name themselves ("Türkçe", "English"), so either one
+        // can be found from the other language.
+        EyeConHeading(tr('Dil', 'Language')),
         EyeConChoiceGroup<AppLanguage>(
           selected: settings.language,
           onChanged: controller.setLanguage,

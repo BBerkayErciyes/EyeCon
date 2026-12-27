@@ -27,6 +27,7 @@ import 'package:mobile_app/presentation/pages/settings/help_page.dart';
 import 'package:mobile_app/presentation/pages/settings/product_page.dart';
 import 'package:mobile_app/presentation/pages/settings/sound_page.dart';
 import 'package:mobile_app/presentation/widgets/settings_parts.dart';
+import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/presentation/pages/settings_page.dart';
 
 import '../fakes/fakes.dart';
@@ -35,10 +36,10 @@ const _pages = <String, Widget>{
   'Ayarlar': SettingsPage(),
   'Ses ve titreşim': SoundPage(),
   'Konuşma sesi': VoicePage(),
-  'Görünüm ve dil': AppearancePage(),
+  'Dil ve görünüm': AppearancePage(),
   'Gözlük': GlassesPage(),
   'Acil kişi': ContactPage(),
-  'Ürün bilgisi': ProductPage(),
+  'Ürün bilgisi ve alerjenler': ProductPage(),
   'Alerjenlerim': AllergenProfilePage(),
   'Yardım': HelpPage(),
 };
@@ -153,11 +154,11 @@ void main() {
       'Geri',
       'Ayarlar',
       'Uyarı. Acil kişi kayıtlı değil. SOS arama yapamaz.. Ekle',
-      'Ses ve titreşim. Hız 1,3 kat, titreşim açık',
-      'Görünüm ve dil. Açık, Türkçe',
       'Gözlük. Kayıtlı değil, Tasarruf modu',
       'Acil kişi. Kayıtlı değil',
-      'Ürün bilgisi. Sorgu kapalı',
+      'Ses ve titreşim. Hız 1,3 kat, titreşim açık',
+      'Dil ve görünüm. Açık, Türkçe',
+      'Ürün bilgisi ve alerjenler. Sorgu kapalı',
       'Yardım',
     ]);
 
@@ -206,6 +207,31 @@ void main() {
     });
   }
 
+  group('English', () {
+    setUp(() => L10n.current = AppLanguage.en);
+    tearDown(() => L10n.current = AppLanguage.tr);
+
+    // "Türkçe" is the language's own name in the language list.
+    final turkish = RegExp('[çğışöüÇĞİŞÖÜ]');
+    const plainTurkish = {'yumurta', 'soya', 'susam', 'hardal', 'kereviz'};
+
+    for (final MapEntry(key: title, value: page) in _pages.entries) {
+      testWidgets('"$title" shows no Turkish', (tester) async {
+        await settings.save(const UserSettings(language: AppLanguage.en));
+        await pump(tester, page);
+
+        final texts = [
+          for (final text in tester.widgetList<Text>(find.byType(Text)))
+            ?text.data?.replaceAll('Türkçe', ''),
+        ];
+
+        expect(texts, isNotEmpty);
+        expect(texts.where(turkish.hasMatch), isEmpty);
+        expect(texts.where(plainTurkish.contains), isEmpty);
+      });
+    }
+  });
+
   testWidgets('phone tab: no back button', (tester) async {
     await pump(tester, const SettingsPage(), pushed: false);
 
@@ -239,8 +265,8 @@ void main() {
 
     testWidgets('vibration tests; a failure is said once', (tester) async {
       await pump(tester, const SoundPage());
-      await tester.tap(find.text('Uyarıyı dene'));
-      await tester.tap(find.text('Tehlikeyi dene'));
+      await tester.tap(find.text('Uyarı titreşimini dene: engel yaklaşıyor'));
+      await tester.tap(find.text('Tehlike titreşimini dene: engel çok yakın'));
       await tester.pump();
 
       expect(tried.map((c) => c.pattern), [
@@ -250,7 +276,7 @@ void main() {
       expect(tts.spoken, isEmpty);
 
       canVibrate = false;
-      await tester.tap(find.text('Uyarıyı dene'));
+      await tester.tap(find.text('Uyarı titreşimini dene: engel yaklaşıyor'));
       await tester.pump();
       expect(tts.spoken, ['Titreşim çalınamadı.']);
     });

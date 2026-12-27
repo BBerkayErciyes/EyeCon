@@ -86,31 +86,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             onAction: () => openPage(context, const ContactPage()),
           ),
         EyeConNavRow(
-          icon: Icons.volume_up,
-          title: tr('Ses ve titreşim', 'Sound and vibration'),
-          value: [
-            settings.speechEnabled
-                ? tr(
-                    'Hız ${speechRateText(settings.ttsRate)}',
-                    'Speed ${speechRateText(settings.ttsRate)}',
-                  )
-                : tr('Ses kapalı', 'Speech off'),
-            '${tr('titreşim', 'vibration')} ${_onOff(settings.vibrationEnabled)}',
-          ].join(', '),
-          onTap: () => openPage(context, const SoundPage()),
-        ),
-        EyeConNavRow(
-          icon: Icons.contrast,
-          title: tr('Görünüm ve dil', 'Appearance and language'),
-          value: [
-            settings.appearance == AppAppearance.dark
-                ? tr('Koyu', 'Dark')
-                : tr('Açık', 'Light'),
-            settings.language.nativeName,
-          ].join(', '),
-          onTap: () => openPage(context, const AppearancePage()),
-        ),
-        EyeConNavRow(
           icon: Icons.visibility,
           title: tr('Gözlük', 'Glasses'),
           value: [
@@ -133,8 +108,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           onTap: () => openPage(context, const ContactPage()),
         ),
         EyeConNavRow(
+          icon: Icons.volume_up,
+          title: tr('Ses ve titreşim', 'Sound and vibration'),
+          value: [
+            settings.speechEnabled
+                ? tr(
+                    'Hız ${speechRateText(settings.ttsRate)}',
+                    'Speed ${speechRateText(settings.ttsRate)}',
+                  )
+                : tr('Ses kapalı', 'Speech off'),
+            '${tr('titreşim', 'vibration')} ${_onOff(settings.vibrationEnabled)}',
+          ].join(', '),
+          onTap: () => openPage(context, const SoundPage()),
+        ),
+        EyeConNavRow(
+          icon: Icons.contrast,
+          title: tr('Dil ve görünüm', 'Language and appearance'),
+          value: [
+            settings.appearance == AppAppearance.dark
+                ? tr('Koyu', 'Dark')
+                : tr('Açık', 'Light'),
+            settings.language.nativeName,
+          ].join(', '),
+          onTap: () => openPage(context, const AppearancePage()),
+        ),
+        EyeConNavRow(
           icon: Icons.shopping_basket,
-          title: tr('Ürün bilgisi', 'Product information'),
+          title: tr(
+            'Ürün bilgisi ve alerjenler',
+            'Product information and allergens',
+          ),
           value: tr('Sorgu ${_onOff(lookup)}', 'Lookup ${_onOff(lookup)}'),
           onTap: () => openPage(context, const ProductPage()),
         ),

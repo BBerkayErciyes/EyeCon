@@ -132,7 +132,8 @@ class EyeConPalette extends ThemeExtension<EyeConPalette> {
   /// Focus ring and links.
   final Color focus;
 
-  /// Status colours, always used with an icon and a word, never alone.
+  /// Status colours, always used with an icon and a word, never alone. Warnings
+  /// are red like errors, to stand out; their icon and word tell them apart.
   final Color success;
   final Color warning;
   final Color danger;
@@ -162,7 +163,7 @@ class EyeConPalette extends ThemeExtension<EyeConPalette> {
     actionBorder: Color(0xFF6CB4FF),
     focus: Color(0xFF4DD0FF),
     success: Color(0xFF7CF29A),
-    warning: Color(0xFFFFB74D),
+    warning: Color(0xFFFF8A80),
     danger: Color(0xFFFF8A80),
     sos: Color(0xFF96001A),
     onSos: Color(0xFFFFFFFF),
@@ -175,7 +176,7 @@ class EyeConPalette extends ThemeExtension<EyeConPalette> {
     actionBorder: Color(0xFF00449A),
     focus: Color(0xFF00449A),
     success: Color(0xFF14501A),
-    warning: Color(0xFF6B3500),
+    warning: Color(0xFF96001A),
     danger: Color(0xFF96001A),
     sos: Color(0xFF96001A),
     onSos: Color(0xFFFFFFFF),
