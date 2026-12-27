@@ -118,13 +118,20 @@ class UserSettingsController extends Notifier<UserSettings> {
   }
 
   /// Profili ELLE sabitler (otomatik seçimi kapatır). `accurate` yalnızca böyle seçilir.
+  /// Clears the model variant: it would override the file of every profile.
   Future<void> setModelProfile(ModelProfile profile) => _update(
-    (s) => s.copyWith(modelProfile: profile, modelProfileAuto: false),
+    (s) => s.copyWith(
+      modelProfile: profile,
+      modelProfileAuto: false,
+      clearModelVariant: true,
+    ),
   );
 
   /// Açık: profil güç moduna göre seçilir; kapalı: [setModelProfile] ile sabitlenen profil.
-  Future<void> setModelProfileAuto(bool auto) =>
-      _update((s) => s.copyWith(modelProfileAuto: auto));
+  /// Turning it on clears the model variant, like [setModelProfile].
+  Future<void> setModelProfileAuto(bool auto) => _update(
+    (s) => s.copyWith(modelProfileAuto: auto, clearModelVariant: auto),
+  );
 
   /// `null` profilin varsayılan modeline döner.
   Future<void> setModelVariant(String? fileName) => _update(

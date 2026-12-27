@@ -315,6 +315,25 @@ void main() {
       expect(stored.modelProfileAuto, isTrue);
     });
 
+    testWidgets('recognition speed clears the developer model variant', (
+      tester,
+    ) async {
+      for (final label in ['Hızlı', 'Otomatik']) {
+        await settings.save(
+          UserSettings(
+            modelProfileAuto: label != 'Otomatik',
+            modelVariant: 'yolo26s_int8.tflite',
+          ),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await pump(tester, const GlassesPage());
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+
+        expect((await settings.load()).modelVariant, isNull, reason: label);
+      }
+    });
+
     testWidgets('field error: spoken by the app only without a screen reader', (
       tester,
     ) async {

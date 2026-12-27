@@ -18,6 +18,7 @@ import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/bounding_box.dart';
 import 'package:mobile_app/domain/entities/camera_frame.dart';
 import 'package:mobile_app/domain/entities/detection.dart';
+import 'package:mobile_app/domain/entities/model_profile.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/ports/dev_camera_port.dart';
 import 'package:mobile_app/presentation/widgets/dev/dev_camera_panel.dart';
@@ -85,14 +86,17 @@ void main() {
 
   tearDown(() => camera.controller.close());
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<InMemorySettingsRepository> pump(
+    WidgetTester tester, {
+    UserSettings settings = const UserSettings(developerMode: true),
+  }) async {
     tester.view.physicalSize = const Size(400, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     final repository = InMemorySettingsRepository();
 
-    await repository.save(const UserSettings(developerMode: true));
+    await repository.save(settings);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -114,6 +118,8 @@ void main() {
       ),
     );
     await settle(tester);
+
+    return repository;
   }
 
   /// Ends the panel (its snapshot timer) inside the test.
@@ -153,6 +159,32 @@ void main() {
       expect(camera.stops, 1, reason: 'leaving the screen closes the camera');
     },
   );
+
+  testWidgets('profil seçmek kayıtlı model varyantını temizler', (
+    tester,
+  ) async {
+    final repository = await pump(
+      tester,
+      settings: const UserSettings(
+        developerMode: true,
+        modelVariant: 'yolo26s_int8.tflite',
+      ),
+    );
+    final button = tester.widget<SegmentedButton<ModelProfile>>(
+      find.byType(SegmentedButton<ModelProfile>),
+    );
+
+    button.onSelectionChanged!({ModelProfile.accurate});
+    await settle(tester);
+
+    final saved = await repository.load();
+
+    expect(saved.modelProfile, ModelProfile.accurate);
+    expect(saved.modelProfileAuto, isFalse);
+    expect(saved.modelVariant, isNull);
+
+    await unmount(tester);
+  });
 
   testWidgets('kaynak Mock\'a geçince telefon kamerası kapanır', (
     tester,

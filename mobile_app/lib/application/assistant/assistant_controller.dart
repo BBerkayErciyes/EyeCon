@@ -597,6 +597,7 @@ class AssistantController extends Notifier<AssistantState> {
 
     // Profil kilidi kalkar: boşta profil yeniden ayar/moddan çözülür.
     ref.read(modelProfileLatchProvider.notifier).state = null;
+    ref.read(modelVariantLatchProvider.notifier).state = null;
   }
 
   void _latchModelProfile() {
@@ -606,6 +607,9 @@ class AssistantController extends Notifier<AssistantState> {
         .overrideKind;
     ref.read(modelProfileLatchProvider.notifier).state = ref.read(
       resolvedModelProfileProvider,
+    );
+    ref.read(modelVariantLatchProvider.notifier).state = (
+      file: ref.read(userSettingsControllerProvider).modelVariant,
     );
   }
 

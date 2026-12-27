@@ -468,6 +468,95 @@ void main() {
     );
   });
 
+  group('profil seçimi varyantı temizler', () {
+    const variant = 'yolo26s_int8.tflite';
+    const policy = DetectionPolicy.defaults;
+
+    Future<(ProviderContainer, InMemorySettingsRepository)> withVariant({
+      bool auto = false,
+    }) async {
+      final repo = InMemorySettingsRepository(
+        UserSettings(modelVariant: variant, modelProfileAuto: auto),
+      );
+      final container = ProviderContainer(
+        overrides: [settingsRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(container.dispose);
+      await container.read(userSettingsControllerProvider.notifier).load();
+
+      expect(
+        container.read(activeModelPathProvider),
+        'assets/models/variants/$variant',
+      );
+
+      return (container, repo);
+    }
+
+    for (final profile in ModelProfile.values) {
+      test(
+        'setModelProfile(${profile.name}) profilin dosyasını yükler',
+        () async {
+          final (container, repo) = await withVariant();
+
+          await container
+              .read(userSettingsControllerProvider.notifier)
+              .setModelProfile(profile);
+
+          final path = policy.modelPathFor(
+            profile.resolvedFor(isIOS: container.read(isIosPlatformProvider)),
+          );
+
+          expect((await repo.load()).modelVariant, isNull);
+          expect((await repo.load()).modelProfile, profile);
+          expect(container.read(activeModelPathProvider), path);
+          expect(container.read(visionConfigProvider).modelPath, path);
+        },
+      );
+    }
+
+    test('otomatiği açmak varyantı temizler', () async {
+      final (container, repo) = await withVariant();
+
+      await container
+          .read(userSettingsControllerProvider.notifier)
+          .setModelProfileAuto(true);
+
+      expect((await repo.load()).modelVariant, isNull);
+      expect(
+        container.read(activeModelPathProvider),
+        policy.modelPathFor(ModelProfile.balanced),
+      );
+    });
+
+    test('otomatiği kapatmak profil seçimi değildir: varyant kalır', () async {
+      final (container, repo) = await withVariant(auto: true);
+
+      await container
+          .read(userSettingsControllerProvider.notifier)
+          .setModelProfileAuto(false);
+
+      expect((await repo.load()).modelProfileAuto, isFalse);
+      expect((await repo.load()).modelVariant, variant);
+    });
+
+    test('profilden sonra seçilen varyant yine geçerlidir', () async {
+      final (container, repo) = await withVariant();
+      final controller = container.read(
+        userSettingsControllerProvider.notifier,
+      );
+
+      await controller.setModelProfile(ModelProfile.accurate);
+      await controller.setModelVariant('yolo26n_int8.tflite');
+
+      expect((await repo.load()).modelProfile, ModelProfile.accurate);
+      expect((await repo.load()).modelVariant, 'yolo26n_int8.tflite');
+      expect(
+        container.read(activeModelPathProvider),
+        'assets/models/variants/yolo26n_int8.tflite',
+      );
+    });
+  });
+
   group('SQLite: model_variant (şema v3)', () {
     sqfliteFfiInit();
     final factory = databaseFactoryFfi;

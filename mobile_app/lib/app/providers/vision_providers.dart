@@ -89,12 +89,24 @@ final activePolicyProvider = Provider<DetectionPolicy>(
 /// Kalıcı değildir; uygulama açılışında her zaman kapalıdır.
 final showAllDetectionsProvider = StateProvider<bool>((ref) => false);
 
-/// Geliştirici panelinden seçilen `variants/` dosyası (null = profil varsayılanı).
-final modelVariantFileProvider = Provider<String?>(
-  (ref) => ref.watch(
-    userSettingsControllerProvider.select((settings) => settings.modelVariant),
-  ),
+/// The variant is latched with the profile while the assistant runs: choosing a profile
+/// clears the stored variant, and following that at once would dispose the running
+/// detector and pipeline. A record, because "no variant" (null file) is latched too.
+final modelVariantLatchProvider = StateProvider<({String? file})?>(
+  (ref) => null,
 );
+
+/// Geliştirici panelinden seçilen `variants/` dosyası (null = profil varsayılanı).
+/// Asistan çalışırken başlatmadaki değerde sabittir.
+final modelVariantFileProvider = Provider<String?>((ref) {
+  final latch = ref.watch(modelVariantLatchProvider);
+
+  if (latch != null) return latch.file;
+
+  return ref.watch(
+    userSettingsControllerProvider.select((settings) => settings.modelVariant),
+  );
+});
 
 /// Gerçekte yüklenen model dosyası (asset yolu): seçili varyant, yoksa profilin modeli.
 final activeModelPathProvider = Provider<String>(

@@ -568,6 +568,45 @@ void main() {
       },
     );
 
+    test('çalışırken profil seçmek çalışan varyantı değiştirmez; durdurunca '
+        'yeni profil geçerli olur', () async {
+      withSettings(
+        const UserSettings(
+          modelProfile: ModelProfile.balanced,
+          modelProfileAuto: false,
+          modelVariant: 'yolo26s_int8.tflite',
+        ),
+      );
+      await container.read(userSettingsControllerProvider.notifier).load();
+      await controller().start();
+      await pumpEventQueue();
+
+      final running = container.read(visionConfigProvider);
+
+      expect(running.modelPath, 'assets/models/variants/yolo26s_int8.tflite');
+
+      await container
+          .read(userSettingsControllerProvider.notifier)
+          .setModelProfile(ModelProfile.fast);
+
+      expect(
+        container.read(userSettingsControllerProvider).modelVariant,
+        isNull,
+      );
+      expect(
+        container.read(visionConfigProvider),
+        same(running),
+        reason: 'a rebuild would dispose the running detector and pipeline',
+      );
+
+      await controller().stop();
+
+      expect(
+        container.read(visionConfigProvider).modelPath,
+        'assets/models/variants/yolo26n_int8.tflite',
+      );
+    });
+
     test('Full -> balanced', () async {
       withSettings(const UserSettings(lastUserMode: OperatingMode.full));
 
