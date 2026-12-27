@@ -20,6 +20,7 @@ import 'package:mobile_app/domain/entities/search_target.dart';
 import 'package:mobile_app/domain/entities/threat_level.dart';
 import 'package:mobile_app/domain/localization/app_language.dart';
 import 'package:mobile_app/domain/services/activity_text.dart';
+import 'package:mobile_app/domain/services/allergen_text_scan.dart';
 import 'package:mobile_app/domain/services/item_finder.dart';
 import 'package:mobile_app/domain/services/obstacle_announcement_formatter.dart';
 import 'package:mobile_app/presentation/pages/app_shell.dart';
@@ -124,6 +125,18 @@ void main() {
       );
     });
 
+    test('allergen notes from read text', () {
+      expect(
+        allergenTextNote('Ingredients: egg, milk', ['en:eggs']),
+        'The text contains words related to these allergens: eggs. '
+        'It may be a reading error; check the label.',
+      );
+      expect(
+        allergenTextNote('Ingredients: water', ['en:eggs']),
+        startsWith('No match for your selected allergens'),
+      );
+    });
+
     test('relative time', () {
       final now = DateTime(2026, 1, 1, 12);
 
@@ -224,7 +237,7 @@ void main() {
     },
   );
 
-  testWidgets('Settings: Görünüm ve dil switches the language', (tester) async {
+  testWidgets('Settings: Dil ve görünüm switches the language', (tester) async {
     final settings = await pumpShell(tester, size: const Size(411, 891));
 
     await tester.tap(
@@ -234,14 +247,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Görünüm ve dil'));
+    await tester.tap(find.text('Dil ve görünüm'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('English'));
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
 
     expect((await settings.load()).language, AppLanguage.en);
-    expect(find.text('Dil / Language'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
   });
 
   for (final scale in [1.0, 2.0, 3.0]) {

@@ -121,6 +121,8 @@ class EyeconForegroundService : Service() {
         super.onDestroy()
     }
 
+    private fun text(turkish: String, english: String) = if (englishText) english else turkish
+
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
@@ -129,10 +131,13 @@ class EyeconForegroundService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Gözlük bağlantısı",
+                text("Gözlük bağlantısı", "Glasses connection"),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "EyeCon çalışırken gösterilir; gözlük bağlantısı ve SOS arka planda aktif kalır."
+                description = text(
+                    "EyeCon çalışırken gösterilir; gözlük bağlantısı ve SOS arka planda aktif kalır.",
+                    "Shown while EyeCon is running; the glasses connection and SOS stay active in the background.",
+                )
                 setShowBadge(false)
             },
         )
@@ -149,10 +154,16 @@ class EyeconForegroundService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("EyeCon çalışıyor")
+            .setContentTitle(text("EyeCon çalışıyor", "EyeCon is running"))
             .setContentText(
-                if (glassesMode) "Gözlük bağlantısı ve SOS arka planda aktif."
-                else "EyeCon arka planda çalışıyor.",
+                if (glassesMode) {
+                    text(
+                        "Gözlük bağlantısı ve SOS arka planda aktif.",
+                        "The glasses connection and SOS are active in the background.",
+                    )
+                } else {
+                    text("EyeCon arka planda çalışıyor.", "EyeCon is running in the background.")
+                },
             )
             .setContentIntent(open)
             .setOngoing(true)
@@ -175,8 +186,12 @@ class EyeconForegroundService : Service() {
         @Volatile
         private var glassesMode = false
 
-        fun start(context: Context, glasses: Boolean = false) {
+        @Volatile
+        private var englishText = false
+
+        fun start(context: Context, glasses: Boolean = false, english: Boolean = false) {
             glassesMode = glasses
+            englishText = english
             val intent = Intent(context, EyeconForegroundService::class.java)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

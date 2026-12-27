@@ -1,3 +1,4 @@
+import '../localization/app_language.dart';
 import 'allergen_keywords.dart';
 import 'allergen_labels.dart';
 
@@ -6,9 +7,12 @@ import 'allergen_labels.dart';
 /// It only ever WARNS or asks the user to check the label. It never says a
 /// product is safe or free of an allergen (checked by a test over all outputs).
 
-const String kAllergenNoMatchSpeech =
-    'Seçtiğiniz alerjenler için içindekiler metninde eşleşme bulunamadı. '
-    'Okuma eksik olabilir; etiketi kendiniz kontrol edin.';
+String get kAllergenNoMatchSpeech => tr(
+  'Seçtiğiniz alerjenler için içindekiler metninde eşleşme bulunamadı. '
+      'Okuma eksik olabilir; etiketi kendiniz kontrol edin.',
+  'No match for your selected allergens was found in the ingredients text. '
+      'The reading may be incomplete; check the label yourself.',
+);
 
 /// Turkish-aware fold: İ/I/ı/i first (Dart's own `toLowerCase` turns `İ` into
 /// two code points), then the diacritics OCR tends to lose are dropped:
@@ -96,9 +100,14 @@ String? allergenTextNote(String text, List<String> profile) {
   final hits = scanAllergenWords(text, profile);
 
   if (hits.isNotEmpty) {
-    return 'Metinde şu alerjenlerle ilgili sözcükler geçiyor: '
-        '${hits.map(allergenLabelTr).join(', ')}. '
-        'Okuma hatası olabilir; etiketi kontrol edin.';
+    final names = hits.map(allergenLabelTr).join(', ');
+
+    return tr(
+      'Metinde şu alerjenlerle ilgili sözcükler geçiyor: $names. '
+          'Okuma hatası olabilir; etiketi kontrol edin.',
+      'The text contains words related to these allergens: $names. '
+          'It may be a reading error; check the label.',
+    );
   }
 
   return looksLikeIngredients(text) ? kAllergenNoMatchSpeech : null;

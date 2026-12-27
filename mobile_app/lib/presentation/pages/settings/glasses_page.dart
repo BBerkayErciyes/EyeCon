@@ -211,8 +211,14 @@ class _RecognitionSpeed extends ConsumerWidget {
               EyeConChoice(
                 value: _Speed.values.byName(profile.name),
                 label: switch (profile) {
-                  ModelProfile.eyecon89Try6 => 'eyecon89 try6 (12 Ara)',
-                  ModelProfile.eyecon89Try7 => 'eyecon89 try7 (13 Ara)',
+                  ModelProfile.eyecon89Try6 => tr(
+                    'eyecon89 try6 (12 Ara)',
+                    'eyecon89 try6 (12 Dec)',
+                  ),
+                  ModelProfile.eyecon89Try7 => tr(
+                    'eyecon89 try7 (13 Ara)',
+                    'eyecon89 try7 (13 Dec)',
+                  ),
                   _ => tr(
                     'EyeCon 89 sınıf (deneme)',
                     'EyeCon 89 classes (trial)',
