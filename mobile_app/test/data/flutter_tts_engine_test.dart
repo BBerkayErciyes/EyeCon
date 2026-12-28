@@ -10,8 +10,9 @@ const _channel = MethodChannel('flutter_tts');
 /// iOS, so the request is recorded here instead of on the channel.
 class _CategoryRecordingTts extends FlutterTts {
   final List<MethodCall> calls;
+  final bool fails;
 
-  _CategoryRecordingTts(this.calls);
+  _CategoryRecordingTts(this.calls, {this.fails = false});
 
   @override
   Future<dynamic> setIosAudioCategory(
@@ -20,6 +21,9 @@ class _CategoryRecordingTts extends FlutterTts {
     IosTextToSpeechAudioMode mode = IosTextToSpeechAudioMode.defaultMode,
   ]) async {
     calls.add(MethodCall('setIosAudioCategory', [category, ...options]));
+
+    // The plugin catches PlatformException itself; anything else gets through.
+    if (fails) throw MissingPluginException();
 
     return 1;
   }
@@ -262,6 +266,17 @@ void main() {
         methodNames().indexOf('setIosAudioCategory'),
         lessThan(methodNames().indexOf('speak')),
       );
+    });
+
+    test('speech continues when the audio category cannot be set', () async {
+      final ios = FlutterTtsEngine(
+        tts: _CategoryRecordingTts(calls, fails: true),
+        isIOS: true,
+      );
+
+      await speakOnce(ios, 'bir');
+
+      expect(methodNames(), containsAllInOrder(['setLanguage', 'speak']));
     });
 
     test('Android never touches the audio category', () async {

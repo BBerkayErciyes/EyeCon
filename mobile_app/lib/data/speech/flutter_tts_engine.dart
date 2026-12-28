@@ -108,19 +108,25 @@ class FlutterTtsEngine implements TtsPort {
       ..setCancelHandler(_nativeFinished)
       ..setErrorHandler((Object? _) => _nativeFinished());
 
-    if (_isIOS) {
-      // The default audio session is silenced by the ring/silent switch,
-      // "playback" is not. Ducking other audio matches the "may duck" audio
-      // focus Android uses.
-      await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
-        IosTextToSpeechAudioCategoryOptions.duckOthers,
-      ]);
-    }
+    if (_isIOS) await _useIosPlaybackSession();
 
     await _applyLanguage();
     await _tts.setSpeechRate(_rate);
     await _tts.setVolume(_volume);
     await _tts.setPitch(_config.pitch);
+  }
+
+  /// The default audio session is silenced by the ring/silent switch,
+  /// "playback" is not. Ducking other audio matches the "may duck" audio focus
+  /// Android uses.
+  Future<void> _useIosPlaybackSession() async {
+    try {
+      await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
+        IosTextToSpeechAudioCategoryOptions.duckOthers,
+      ]);
+    } catch (_) {
+      // Speech goes on in the default session; only the switch mutes it.
+    }
   }
 
   Future<void> _applyLanguage() async {
