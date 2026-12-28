@@ -71,8 +71,6 @@ class DevBarcodeScanState {
 /// assistant starting, or dispose.
 class DevBarcodeScanController
     extends AutoDisposeNotifier<DevBarcodeScanState> {
-  static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
-
   late DevCameraPort _camera;
   StreamSubscription<CameraFrame>? _sub;
   Timer? _limit;
@@ -206,7 +204,7 @@ class DevBarcodeScanController
       return;
     }
 
-    await _finish(found.first, frame);
+    await _finish(preferredBarcode(found)!, frame);
   }
 
   Future<void> _finish(BarcodeResult barcode, CameraFrame frame) async {
@@ -235,8 +233,7 @@ class DevBarcodeScanController
   }
 
   Future<String> _speechFor(BarcodeResult barcode) async {
-    if (barcode.format == 'qrCode' ||
-        !_productBarcode.hasMatch(barcode.value)) {
+    if (!barcode.isProductCode) {
       return tr(
         'Kod okundu, ürün barkodu değil.',
         'Code read, it is not a product barcode.',

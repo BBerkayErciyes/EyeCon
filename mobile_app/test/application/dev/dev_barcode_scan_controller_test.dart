@@ -211,6 +211,33 @@ void main() {
     expect(rig.port.asked, isEmpty);
   });
 
+  test('several codes: only the product code is looked up', () async {
+    final rig = _Rig()
+      ..reader.next = const [
+        BarcodeResult(value: '12345678901234', format: 'itf'),
+        _ean,
+      ];
+
+    await rig.controller.start();
+    await rig.emit();
+
+    expect(rig.state.barcode, _ean);
+    expect(rig.port.asked, [_ean.value]);
+  });
+
+  test('a non-product format with digits is never sent', () async {
+    final rig = _Rig()
+      ..reader.next = const [
+        BarcodeResult(value: '3017620422003', format: 'code128'),
+      ];
+
+    await rig.controller.start();
+    await rig.emit();
+
+    expect(rig.state.status, DevBarcodeScanStatus.done);
+    expect(rig.port.asked, isEmpty);
+  });
+
   test('a failed read does not end the scan', () async {
     final rig = _Rig()..reader.fail = true;
 

@@ -376,6 +376,57 @@ void main() {
       isNot(contains('Ürün bilgisi sorgusu kapalı')),
     );
   });
+
+  group('which codes are looked up', () {
+    for (final format in ['ean13', 'ean8', 'upca', 'upce']) {
+      test('$format is looked up', () async {
+        barcodes.result = [
+          BarcodeResult(value: '8690000000011', format: format),
+        ];
+        await start();
+
+        await controller().readText();
+        await drain();
+
+        expect(port.asked, ['8690000000011']);
+      });
+    }
+
+    for (final format in [
+      'code128',
+      'code39',
+      'itf',
+      'codabar',
+      'dataMatrix',
+      'unknown',
+    ]) {
+      test('$format with 13 digits is spoken, not looked up', () async {
+        barcodes.result = [
+          BarcodeResult(value: '8690000000011', format: format),
+        ];
+        await start(profile: const ['en:milk']);
+
+        await controller().readText();
+        await drain();
+
+        expect(port.asked, isEmpty);
+        expect(tts.spoken, ['Barkod: 8 6 9 0 0 0 0 0 0 0 0 1 1']);
+      });
+    }
+
+    test('several codes: the product code wins over a larger one', () async {
+      barcodes.result = const [
+        BarcodeResult(value: '12345678901234', format: 'itf'),
+        BarcodeResult(value: '8690000000011', format: 'ean13'),
+      ];
+      await start();
+
+      await controller().readText();
+      await drain();
+
+      expect(port.asked, ['8690000000011']);
+    });
+  });
 }
 
 class _CountingHttp implements ProductHttpClient {

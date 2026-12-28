@@ -13,6 +13,10 @@ import '../diagnostics/scan_observers.dart';
 /// judged on the phone.
 const Duration kScanBudget = Duration(seconds: 15);
 
+/// How long the scan goes on for a product code once only another code was
+/// seen. Never past the scan budget.
+const Duration kScanProductCodeWait = Duration(seconds: 2);
+
 /// Pause between two frames so the camera can refocus.
 const Duration kScanSpacing = Duration(milliseconds: 250);
 
@@ -26,7 +30,7 @@ const Duration kScanKeepAge = Duration(seconds: 4);
 
 /// What a [ScanSession] ended with.
 class ScanOutcome {
-  /// The barcode found, null when none was.
+  /// The barcode found, null when none was. A product code when one was seen.
   final BarcodeResult? hit;
 
   /// The last captured frame (what the OCR fallback reads); null when no frame
@@ -54,7 +58,9 @@ class ScanOutcome {
 
 /// A guided, time-budgeted barcode scan: ONE frame in flight at a time; for
 /// every frame the barcode attempt and the quality measurement run together;
-/// it stops at the first barcode, when the budget is spent, or on [cancel].
+/// it stops at the first product code, when the budget is spent, or on [cancel].
+/// When only another code is seen, it looks [productWait] longer (within the
+/// budget) for a product code and then ends with that other code.
 /// Hints go out through [onHint] (the caller speaks them); the session never
 /// speaks and holds no timer other than the pause between frames, which
 /// [cancel] cancels.
@@ -71,6 +77,7 @@ class ScanSession {
   final Duration budget;
   final Duration spacing;
   final Duration frameTimeout;
+  final Duration productWait;
   final void Function(String line)? log;
   final int id;
 
@@ -91,6 +98,7 @@ class ScanSession {
     this.budget = kScanBudget,
     this.spacing = kScanSpacing,
     this.frameTimeout = const Duration(seconds: 4),
+    this.productWait = kScanProductCodeWait,
     this.log,
     this.id = 0,
     Duration Function()? clock,
@@ -124,6 +132,9 @@ class ScanSession {
     final recent = <({CameraFrame frame, double sharpness, Duration at})>[];
     CameraFrame? lastFrame;
     BarcodeResult? hit;
+    // A code that is not a product code, kept in case no product code follows.
+    BarcodeResult? other;
+    var deadline = budget;
     var timeouts = 0;
     var torchOn = false;
     var torchUsed = false;
@@ -144,7 +155,7 @@ class ScanSession {
 
     try {
       while (!isCancelled && hit == null) {
-        final left = budget - elapsed();
+        final left = deadline - elapsed();
 
         // The first frame is always taken, whatever the budget.
         if (frames.isNotEmpty && left <= Duration.zero) break;
@@ -165,6 +176,11 @@ class ScanSession {
           if (timeouts >= kScanMaxTimeouts) break;
 
           continue;
+        } catch (_) {
+          // A code already seen must not be lost with a failing camera.
+          if (other == null) rethrow;
+
+          break;
         }
 
         if (frame == null) break; // cancelled while waiting
@@ -202,7 +218,17 @@ class ScanSession {
           ..removeWhere((r) => now - r.at > kScanKeepAge)
           ..add((frame: frame, sharpness: q?.blurScore ?? 0, at: now));
 
-        hit = found.isEmpty ? null : found.first;
+        final best = preferredBarcode(found);
+
+        if (best != null && best.isProductCode) {
+          hit = best;
+        } else if (best != null && other == null) {
+          other = best;
+
+          final until = elapsed() + productWait;
+
+          if (until < deadline) deadline = until;
+        }
 
         final record = ScanFrameRecord(
           index: frames.length + 1,
@@ -217,6 +243,8 @@ class ScanSession {
               ? 'hata'
               : hit != null
               ? 'bulundu'
+              : best != null
+              ? 'diger'
               : 'yok',
         );
 
@@ -245,7 +273,7 @@ class ScanSession {
           onHint(hint);
         }
 
-        final pause = budget - elapsed();
+        final pause = deadline - elapsed();
 
         if (pause <= Duration.zero) break;
 
@@ -254,6 +282,8 @@ class ScanSession {
     } finally {
       if (torchOn) await setTorch(false);
     }
+
+    if (!isCancelled) hit ??= other;
 
     final total = elapsed();
 

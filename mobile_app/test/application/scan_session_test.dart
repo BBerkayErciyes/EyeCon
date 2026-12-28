@@ -67,8 +67,19 @@ class _Rig {
   int? hitOn;
   Object? scanError;
 
+  /// When set, what scan number n finds; [hitOn] is then not used.
+  List<BarcodeResult> Function(int scan)? codes;
+
+  /// Captures from this number on fail.
+  int? captureFailsFrom;
+
   Future<CameraFrame> capture(Duration timeout) async {
     captures++;
+
+    if (captureFailsFrom != null && captures >= captureFailsFrom!) {
+      throw StateError('camera gone');
+    }
+
     inFlight++;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
 
@@ -91,6 +102,8 @@ class _Rig {
     scans++;
 
     if (scanError != null) throw scanError!;
+
+    if (codes != null) return codes!(scans);
 
     return scans == hitOn
         ? [const BarcodeResult(value: _secret, format: 'ean13')]
@@ -529,6 +542,90 @@ void main() {
       async.flushMicrotasks();
 
       expect(rig.log.last, contains('sonuc=iptal'));
+    });
+  });
+
+  group('product codes first', () {
+    const itf = BarcodeResult(value: 'SECRET-ITF', format: 'itf');
+    const ean = BarcodeResult(value: _secret, format: 'ean13');
+
+    // One frame per 650 ms (400 capture + 250 pause).
+    ScanOutcome run(
+      FakeAsync async,
+      _Rig rig, {
+      Duration budget = const Duration(seconds: 15),
+    }) =>
+        _finish(async, _session(rig, async, _Quality([_good]), budget: budget));
+
+    test('one frame with both: the product code ends the scan at once', () {
+      fakeAsync((async) {
+        final rig = _Rig()..codes = (_) => const [itf, ean];
+        final out = run(async, rig);
+
+        expect(out.hit, ean);
+        expect(out.frames, hasLength(1));
+      });
+    });
+
+    test('only another code, then a product code within 2 s', () {
+      fakeAsync((async) {
+        final rig = _Rig()..codes = (n) => n < 3 ? const [itf] : const [ean];
+        final out = run(async, rig);
+
+        expect(out.hit, ean);
+        expect(out.frames.map((f) => f.result), ['diger', 'diger', 'bulundu']);
+      });
+    });
+
+    test('no product code: 2 more seconds, then the other code', () {
+      fakeAsync((async) {
+        final rig = _Rig()..codes = (n) => n < 3 ? const [] : const [itf];
+        final out = run(async, rig);
+
+        expect(out.hit, itf);
+        expect(out.cancelled, isFalse);
+        // Third frame ends at 1.7 s; the wait runs from there.
+        expect(out.totalMs, inInclusiveRange(3700, 4100));
+        expect(rig.log.join(' '), isNot(contains('SECRET')));
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('the wait does not extend the scan budget', () {
+      fakeAsync((async) {
+        final rig = _Rig()..codes = (_) => const [itf];
+        final out = run(async, rig, budget: const Duration(seconds: 1));
+
+        expect(out.hit, itf);
+        expect(out.totalMs, inInclusiveRange(1000, 1400));
+      });
+    });
+
+    test('a camera failure during the wait keeps the other code', () {
+      fakeAsync((async) {
+        final rig = _Rig()
+          ..codes = ((_) => const [itf])
+          ..captureFailsFrom = 2;
+        final out = run(async, rig);
+
+        expect(out.hit, itf);
+      });
+    });
+
+    test('cancel during the wait: nothing is reported', () {
+      fakeAsync((async) {
+        final rig = _Rig()..codes = (_) => const [itf];
+        final session = _session(rig, async, _Quality([_good]));
+        ScanOutcome? out;
+
+        session.run().then((o) => out = o);
+        async.elapse(const Duration(seconds: 1));
+        session.cancel();
+        async.flushMicrotasks();
+
+        expect(out!.hit, isNull);
+        expect(out!.cancelled, isTrue);
+      });
     });
   });
 }

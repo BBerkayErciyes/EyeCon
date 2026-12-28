@@ -152,8 +152,6 @@ class TextReadingController extends Notifier<TextReadingState> {
     'Product lookup is off; check the label for allergens.',
   );
 
-  static final RegExp _productBarcode = RegExp(r'^\d{6,14}$');
-
   /// Barcode retry policy (see [BarcodeScanPolicy]).
   static BarcodeScanPolicy barcodePolicy = BarcodeScanPolicy.guidedScan;
 
@@ -364,10 +362,7 @@ class TextReadingController extends Notifier<TextReadingState> {
       if (barcode != null) {
         final spoken = _barcodeSpeech(barcode);
         final lookup = ref.read(productLookupControllerProvider);
-        final doLookup =
-            lookup.isActive &&
-            barcode.format != 'qrCode' &&
-            _productBarcode.hasMatch(barcode.value);
+        final doLookup = lookup.isActive && barcode.isProductCode;
 
         state = TextReadingState(
           phase: TextReadingPhase.done,
@@ -411,10 +406,7 @@ class TextReadingController extends Notifier<TextReadingState> {
               .read(userSettingsControllerProvider)
               .allergenProfile;
           final offNote =
-              !lookup.isActive &&
-                  profile.isNotEmpty &&
-                  barcode.format != 'qrCode' &&
-                  _productBarcode.hasMatch(barcode.value)
+              !lookup.isActive && profile.isNotEmpty && barcode.isProductCode
               ? ' $lookupOffSpeech'
               : '';
 
@@ -728,7 +720,7 @@ class TextReadingController extends Notifier<TextReadingState> {
       barcodeScanObserver?.call(watch.elapsed, found.isNotEmpty);
 
       return (
-        hit: found.isEmpty ? null : found.first,
+        hit: preferredBarcode(found),
         ms: watch.elapsedMilliseconds,
         error: false,
       );

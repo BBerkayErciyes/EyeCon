@@ -93,6 +93,36 @@ void main() {
   });
 
   group('SqliteProductCache and schema v7', () {
+    test(
+      'a found product is served again without calling the source',
+      () async {
+        final db = await AppDatabase.open(
+          factory: factory,
+          path: inMemoryDatabasePath,
+          singleInstance: false,
+        );
+        addTearDown(db.close);
+
+        final source = _CountingPort();
+        CachedProductInfo cached() => CachedProductInfo(
+          source: source,
+          cache: SqliteProductCache(db),
+          clock: () => t0,
+        );
+
+        final first = await cached().lookup('8690000000011');
+        // The source would now deny the product: only the cache can know it.
+        source.result = const ProductNotFound();
+        final second = await cached().lookup('8690000000011');
+
+        expect(first, isA<ProductFound>());
+        expect(second, isA<ProductFound>());
+        expect((second as ProductFound).name, 'Çikolata');
+        expect(second.allergenTags, ['en:milk']);
+        expect(source.calls, 1);
+      },
+    );
+
     test('round trip keeps the product, not-found has no data', () async {
       final db = await AppDatabase.open(
         factory: factory,
