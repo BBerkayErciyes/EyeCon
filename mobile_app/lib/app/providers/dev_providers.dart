@@ -8,9 +8,11 @@ import '../../application/dev/dev_recorder.dart';
 import '../../application/device/last_frame_controller.dart';
 import '../../application/pipeline/obstacle_report.dart';
 import '../../data/device/ws_device_ports.dart';
+import '../../data/local/dataset_file_storage.dart';
 import '../../data/local/dev_file_export.dart';
 import '../../data/mocks/dev_mock_source.dart';
 import '../../domain/entities/dev_feed.dart';
+import '../../domain/ports/dataset_storage_port.dart';
 import '../../domain/ports/dev_export_port.dart';
 import '../../domain/ports/device_ports.dart';
 import '../app_environment.dart';
@@ -48,6 +50,10 @@ final Provider<bool> devGlassesAvailableProvider = Provider<bool>(
 final Provider<DevExportPort> devExportPortProvider = Provider<DevExportPort>(
   (ref) => DevFileExport(),
 );
+
+/// Images of the developer dataset recorder (`dataset_recorder.dart`).
+final Provider<DatasetStoragePort> datasetStorageProvider =
+    Provider<DatasetStoragePort>((ref) => DatasetFileStorage());
 
 final Provider<StreamControlPort> streamControlPortProvider =
     Provider<StreamControlPort>((ref) {

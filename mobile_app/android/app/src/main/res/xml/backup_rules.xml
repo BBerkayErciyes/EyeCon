@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Developer dataset images must never be uploaded; the rest is
+     backed up as before. Newer versions: data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="external" path="eyecon_dataset" />
+</full-backup-content>

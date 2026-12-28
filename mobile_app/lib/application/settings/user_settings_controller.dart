@@ -117,6 +117,17 @@ class UserSettingsController extends Notifier<UserSettings> {
     return accepted;
   }
 
+  /// Puts [mode] back after a temporary change (dataset recording). Saved also when the
+  /// glasses cannot be reached now, so the next start or reboot does not bring back the
+  /// temporary mode. True when the glasses accepted it.
+  Future<bool> restoreMode(OperatingMode mode) async {
+    final accepted = await ref.read(modePortProvider).setMode(mode);
+
+    await _update((s) => s.copyWith(lastUserMode: mode));
+
+    return accepted;
+  }
+
   /// Profili ELLE sabitler (otomatik seçimi kapatır). `accurate` yalnızca böyle seçilir.
   /// Clears the model variant: it would override the file of every profile.
   Future<void> setModelProfile(ModelProfile profile) => _update(

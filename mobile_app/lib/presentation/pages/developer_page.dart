@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../widgets/device_status_card.dart';
+import '../widgets/dev/dataset_record_panel.dart';
 import '../widgets/dev/dev_camera_panel.dart';
 import '../widgets/dev/dev_mode_switch.dart';
 import '../widgets/dev/dev_sections.dart';
@@ -36,6 +37,7 @@ class DeveloperPage extends ConsumerWidget {
           children: [
             const DeviceStatusCard(developerView: true),
             const SizedBox(height: 8),
+            const DatasetRecordPanel(),
             const DevCameraPanel(),
             const LastCaptureCard(),
             const DevTofPanel(),

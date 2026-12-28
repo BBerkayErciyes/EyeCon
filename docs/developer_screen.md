@@ -167,6 +167,17 @@ diske ya da günlüğe yazılmaz; ekrandan çıkınca bırakılır.
 - "Isı seviyesi: … , çip N °C": STATUS uzantısından; telefon seviye hesaplamaz. Eşikler ve davranış: `thermal_calibration.md` §1.
 - Seçim yalnız bellekte; uygulama yeniden başlayınca 15 fps'e döner.
 
+## Veri seti kaydı (Record dataset; yalnız `device` ortamı, geliştirici ekranı)
+Model eğitimi için gözlük karelerini telefona yazar. **Kareyi diske yazan tek yer burasıdır**; varsayılan kapalı, açık durumu
+yeniden başlatmada hatırlanmaz. Kod: `DatasetRecorder`, `DatasetFileStorage`, `DatasetRecordPanel`.
+- Yaklaşık 0,5 sn'de bir kare (5 fps akışta aralık 0,4-0,6 sn, ortalama 0,5), gelen JPEG baytları aynen. Yalnız akış kareleri; metin/barkod
+  çekimleri ve Saver kareleri karışmaz.
+- Yer: `Android/data/com.example.mobile_app/files/eyecon_dataset/<yyyymmdd_hhmmss>/`, her kayıt yeni klasör. Uygulama silinince silinir.
+  Android yedeğinin dışındadır (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`); uygulama hiçbir yere göndermez.
+- Başlayınca Tam moda geçer ve 5 fps ister; bitince önceki mod ve hız geri gelir. Asistan çalışmalı (ön plan servisi ekran kilitliyken sürdürür).
+- Kendiliğinden durur ve söyler: çip ≥ 68 °C, boş yer < 500 MB, yazma hatası, Tam moddan çıkış. Bağlantı koparsa bekler, dönünce sürer.
+- Görüntülerde insanlar olabilir: repoya eklenmez.
+
 ## Son çekim (geliştirici modu)
 OCR / barkod / nesne tanımaya **gerçekten verilen** son kare. Tek giriş noktası `captureFrame()` (`capture_frame.dart`):
 analizi adlandıran çağrılar (`CaptureMode.text`, `.barcode`, `.object`) kareyi `capturedFrameObserver` kancasına verir;

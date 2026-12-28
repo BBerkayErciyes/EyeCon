@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.os.StatFs
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import androidx.core.app.ActivityCompat
@@ -131,6 +132,20 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("language"),
                     call.argument<String>("prompt"),
                     result,
+                )
+                else -> result.notImplemented()
+            }
+        }
+
+        // Free space for the developer dataset recorder; null when it cannot be read.
+        MethodChannel(messenger, STORAGE_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "freeBytes" -> result.success(
+                    try {
+                        call.argument<String>("path")?.let { StatFs(it).availableBytes }
+                    } catch (e: Exception) {
+                        null
+                    },
                 )
                 else -> result.notImplemented()
             }
@@ -353,6 +368,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val EMERGENCY_CALL_CHANNEL = "eyecon/emergency_call"
         private const val BACKGROUND_CHANNEL = "eyecon/background"
+        private const val STORAGE_CHANNEL = "eyecon/storage"
         private const val NETWORK_CHANNEL = "eyecon/network"
         private const val PRODUCT_HTTP_CHANNEL = "eyecon/product_lookup_http"
         private const val VOICE_CHANNEL = "eyecon/voice"

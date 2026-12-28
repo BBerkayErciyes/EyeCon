@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Developer dataset images must never be uploaded or moved to another phone;
+     the rest is backed up as before. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="external" path="eyecon_dataset" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="external" path="eyecon_dataset" />
+    </device-transfer>
+</data-extraction-rules>
