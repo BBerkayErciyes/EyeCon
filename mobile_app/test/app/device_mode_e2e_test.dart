@@ -10,6 +10,7 @@ import 'package:mobile_app/app/providers/ocr_providers.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
 import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/app/providers/vision_providers.dart';
+import 'package:mobile_app/application/assistant/connection_announcer.dart';
 import 'package:mobile_app/application/assistant/assistant_controller.dart';
 import 'package:mobile_app/application/assistant/assistant_state.dart';
 import 'package:mobile_app/data/device/device_protocol_v2.dart';
@@ -145,7 +146,7 @@ void main() {
 
         expect(ack.last, 0, reason: 'kabul edildi');
         expect(rig.state.connection, DeviceConnectionState.connected);
-        expect(rig.tts.spoken, contains('Gözlük bağlandı.'));
+        expect(rig.tts.spoken, contains(kGlassesFirstConnectedText));
 
         // Bağlantı gözlük kaydına işlenir.
         final device = await rig.container
@@ -418,7 +419,10 @@ void main() {
 
         // Yeniden denenmez: tek bağlantı girişimi vardır.
         expect(rig.connector.channels, hasLength(1));
-        expect(rig.tts.spoken, isNot(contains('Gözlük bağlandı.')));
+        expect(
+          rig.tts.spoken.where((t) => t.startsWith('Gözlük bağlandı.')),
+          isEmpty,
+        );
       },
     );
 

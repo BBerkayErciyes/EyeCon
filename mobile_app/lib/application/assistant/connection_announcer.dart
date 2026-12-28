@@ -45,6 +45,13 @@ String get kGlassesUnstableText =>
 String get kGlassesConnectedText =>
     tr('Gözlük bağlandı.', 'Glasses connected.');
 
+/// The first connection after Start. "On the screen": the glasses have buttons
+/// too. Not repeated on a reconnect, where it would only delay other speech.
+String get kGlassesFirstConnectedText => tr(
+  'Gözlük bağlandı. Durdurmak için ekrandaki Durdur düğmesine basın.',
+  'Glasses connected. To stop, press the Stop button on the screen.',
+);
+
 String get kGlassesReconnectedText =>
     tr('Gözlük yeniden bağlandı.', 'Glasses reconnected.');
 String get kGlassesLostText => tr(

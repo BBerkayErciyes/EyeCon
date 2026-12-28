@@ -158,6 +158,7 @@ class MainActivity : FlutterActivity() {
                         EyeconForegroundService.start(
                             applicationContext,
                             call.argument<Boolean>("glasses") ?: false,
+                            call.argument<Boolean>("english") ?: false,
                         )
                         result.success(true)
                     } catch (e: Exception) {

@@ -27,7 +27,6 @@ import 'package:mobile_app/domain/ports/voice_input_port.dart';
 import 'package:mobile_app/presentation/pages/home_page.dart';
 import 'package:mobile_app/presentation/pages/settings/contact_page.dart';
 import 'package:mobile_app/presentation/pages/settings/help_page.dart';
-import 'package:mobile_app/presentation/widgets/activity_cards.dart';
 
 import '../fakes/fakes.dart';
 
@@ -110,7 +109,6 @@ void main() {
     bool contact = false,
     bool withResult = false,
     bool screenReader = false,
-    bool actions = true,
     bool manualWifiJoin = false,
     OperatingMode mode = OperatingMode.saver,
     VoiceInputPort? voice,
@@ -175,7 +173,6 @@ void main() {
           appEnvironmentProvider.overrideWithValue(env),
           manualGlassesWifiJoinProvider.overrideWithValue(manualWifiJoin),
           voiceInputProvider.overrideWithValue(voice),
-          phoneActionButtonsProvider.overrideWithValue(actions),
           ttsProvider.overrideWithValue(tts),
           hapticProvider.overrideWithValue(FakeHaptic()),
           frameSourceProvider.overrideWithValue(frames),
@@ -250,19 +247,89 @@ void main() {
 
     expect(order(tester), [
       'EyeCon',
-      'Gözlük bağlı. Pil yüzde 72. Tasarruf modu. Engel uyarısı açık',
-      'Uyarı. Acil kişi kayıtlı değil. SOS arama yapamaz. Ekle',
       'Durdur',
-      'Nesne tanı',
-      'Metin oku',
+      'Gözlük bağlı. Pil yüzde 72. Tasarruf modu',
+      'Uyarı. Acil kişi kayıtlı değil. SOS arama yapamaz. Ekle',
       'Son sonucu tekrar oku',
-      'Son sonuç',
-      'Nesne, gözlükten, 2 dakika önce. Önde masa, iki metre.',
-      'Son etkinlikler',
-      'Henüz etkinlik yok.',
-      'Yardım',
       'Ayarlar',
+      'Yardım',
     ]);
+    handle.dispose();
+  });
+
+  for (final env in AppEnvironment.values) {
+    testWidgets('no action buttons, result or activity cards: ${env.name}', (
+      tester,
+    ) async {
+      await pumpHome(tester, env: env, state: _running, withResult: true);
+
+      for (final text in [
+        'Nesne tanı',
+        'Metin oku',
+        'Son sonuç',
+        'Son etkinlikler',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+      expect(find.textContaining('Engel uyarısı açık'), findsNothing);
+      expect(find.text('Son sonucu tekrar oku'), findsOneWidget);
+    });
+  }
+
+  testWidgets('warnings do not move the main button; the footer is pinned', (
+    tester,
+  ) async {
+    Future<(Offset, Offset)> places({
+      required bool contact,
+      AssistantState? state,
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      await pumpHome(
+        tester,
+        contact: contact,
+        state: state,
+        size: const Size(411, 700),
+      );
+
+      return (
+        tester.getTopLeft(
+          find.byIcon(Icons.play_arrow).evaluate().isEmpty
+              ? find.text('Durdur')
+              : find.text('Başlat'),
+        ),
+        tester.getTopLeft(find.text('Ayarlar')),
+      );
+    }
+
+    final calm = await places(contact: true);
+    final warnings = await places(
+      contact: false,
+      state: const AssistantState(
+        phase: AssistantPhase.running,
+        connection: DeviceConnectionState.networkFailed,
+      ),
+    );
+
+    expect(warnings.$1.dy, calm.$1.dy);
+    expect(warnings.$2, calm.$2);
+    expect(calm.$2.dy, greaterThan(600));
+  });
+
+  testWidgets('a running SOS is read before the main button', (tester) async {
+    final handle = tester.ensureSemantics();
+
+    await pumpHome(
+      tester,
+      state: _running,
+      sos: const SosStatus(phase: SosPhase.received),
+    );
+
+    final stops = order(tester);
+
+    expect(
+      stops.indexWhere((l) => l.contains('SOS alındı')),
+      inInclusiveRange(1, stops.indexOf('Durdur') - 1),
+    );
     handle.dispose();
   });
 
@@ -293,7 +360,7 @@ void main() {
     expect(find.byType(ContactPage), findsOneWidget);
   });
 
-  testWidgets('header: "Yardım" opens Help', (tester) async {
+  testWidgets('footer: "Yardım" opens Help', (tester) async {
     await pumpHome(tester);
     await tester.tap(find.text('Yardım'));
     await tester.pumpAndSettle();
@@ -315,8 +382,9 @@ void main() {
 
     final labels = order(tester);
 
-    expect(labels[1], startsWith('Bağlantı hatası.'));
-    expect(labels[2], startsWith('Yeniden dene'));
+    expect(labels[1], 'Durdur');
+    expect(labels[2], startsWith('Bağlantı hatası.'));
+    expect(labels[3], startsWith('Yeniden dene'));
     handle.dispose();
   });
 
@@ -397,62 +465,6 @@ void main() {
     expect(find.byIcon(Icons.warning_amber_rounded), findsWidgets);
   });
 
-  for (final label in ['Nesne tanı', 'Metin oku']) {
-    testWidgets('$label before Start: spoken once, by the app', (tester) async {
-      await pumpHome(tester);
-      await tester.tap(find.text(label));
-      await tester.pump();
-      expect(tts.spoken, ["Önce Başlat'a basın."]);
-      expect(announced, isEmpty);
-    });
-
-    testWidgets('$label before Start, screen reader on: only it speaks', (
-      tester,
-    ) async {
-      await pumpHome(tester, screenReader: true);
-      await tester.tap(find.text(label));
-      await tester.pump();
-      expect(tts.spoken, isEmpty);
-      expect(announced, ["Önce Başlat'a basın."]);
-    });
-
-    testWidgets('$label with the link down', (tester) async {
-      await pumpHome(
-        tester,
-        state: const AssistantState(
-          phase: AssistantPhase.running,
-          connection: DeviceConnectionState.listening,
-        ),
-      );
-      await tester.tap(find.text(label));
-      await tester.pump();
-      expect(tts.spoken, ['Gözlük bağlı değil.']);
-    });
-
-    testWidgets('$label while running asks the glasses for a frame', (
-      tester,
-    ) async {
-      var captures = 0;
-
-      frames.onRequestCapture = () {
-        captures++;
-        frames.controller.add(frameAt(1, DateTime.now()));
-      };
-      await pumpHome(tester, state: _running);
-      await tester.tap(find.text(label));
-      await tester.pump(const Duration(seconds: 30));
-      expect(captures, greaterThan(0));
-      await tester.pump(const Duration(minutes: 3));
-    });
-  }
-
-  testWidgets('one flag removes both phone buttons', (tester) async {
-    await pumpHome(tester, actions: false);
-    expect(find.text('Nesne tanı'), findsNothing);
-    expect(find.text('Metin oku'), findsNothing);
-    expect(find.text('Son sonucu tekrar oku'), findsOneWidget);
-  });
-
   testWidgets('repeat: disabled without a result, else "Tekrar: …"', (
     tester,
   ) async {
@@ -517,13 +529,10 @@ void main() {
     for (final text in ['Durdur', 'Son sonucu tekrar oku']) {
       expect(height(text), greaterThanOrEqualTo(96), reason: text);
     }
-    for (final text in ['Nesne tanı', 'Metin oku']) {
+    for (final text in ['Ayarlar', 'Yardım']) {
       expect(height(text), greaterThanOrEqualTo(72), reason: text);
     }
-    for (final text in ['Ekle', 'Ayarlar']) {
-      expect(height(text), greaterThanOrEqualTo(56), reason: text);
-    }
-    expect(find.byType(LastResultCard), findsOneWidget);
+    expect(height('Ekle'), greaterThanOrEqualTo(56));
   });
 
   final states = <String, AssistantState?>{
@@ -601,9 +610,7 @@ void main() {
       expect(find.text('Sesli komut'), findsNothing);
     });
 
-    testWidgets('read between Metin oku and Son sonucu tekrar oku', (
-      tester,
-    ) async {
+    testWidgets('read right before Son sonucu tekrar oku', (tester) async {
       final handle = tester.ensureSemantics();
 
       await pumpHome(tester, state: _running, voice: _FakeVoice([]));
@@ -611,7 +618,7 @@ void main() {
       final stops = order(tester);
       final at = stops.indexOf('Sesli komut');
 
-      expect(stops[at - 1], 'Metin oku');
+      expect(at, greaterThan(0));
       expect(stops[at + 1], 'Son sonucu tekrar oku');
       handle.dispose();
     });
@@ -648,9 +655,7 @@ void main() {
     testWidgets('"durum" says what the status card shows', (tester) async {
       await say(tester, ['durum']);
 
-      expect(tts.spoken, [
-        'Gözlük bağlı. Pil yüzde 72. Tasarruf modu. Engel uyarısı açık',
-      ]);
+      expect(tts.spoken, ['Gözlük bağlı. Pil yüzde 72. Tasarruf modu']);
     });
 
     testWidgets('"durum" with a screen reader: only the screen reader', (

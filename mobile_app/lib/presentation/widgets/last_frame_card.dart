@@ -7,6 +7,7 @@ import '../../app/providers/device_ui_providers.dart';
 import '../../app/providers/diagnostics_providers.dart';
 import '../../application/device/last_frame_controller.dart';
 import '../../domain/entities/camera_frame.dart';
+import '../../domain/localization/app_language.dart';
 import 'detection_overlay.dart';
 
 /// Home screen (device environment, debug/profile builds): the latest frame from the glasses
@@ -66,10 +67,13 @@ class _LastFrameBodyState extends ConsumerState<_LastFrameBody> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Son kare', style: theme.textTheme.titleSmall),
+                Text(
+                  tr('Son kare', 'Last frame'),
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 if (frame == null)
-                  const Text('Henüz kare alınmadı')
+                  Text(tr('Henüz kare alınmadı', 'No frame received yet'))
                 else ...[
                   Center(
                     child: SizedBox(
@@ -85,8 +89,14 @@ class _LastFrameBodyState extends ConsumerState<_LastFrameBody> {
                               frame.jpegBytes,
                               gaplessPlayback: true,
                               fit: BoxFit.fill,
-                              errorBuilder: (_, _, _) =>
-                                  const Center(child: Text('Kare çözülemedi')),
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  tr(
+                                    'Kare çözülemedi',
+                                    'Could not decode the frame',
+                                  ),
+                                ),
+                              ),
                             ),
                             CustomPaint(
                               painter: DetectionOverlayPainter(
@@ -116,11 +126,14 @@ class _LastFrameBodyState extends ConsumerState<_LastFrameBody> {
     final age = now.difference(frame.receivedAt).inSeconds;
     final size = (frame.jpegBytes.length / 1024).toStringAsFixed(1);
     final request = frame.requestId == null
-        ? 'akış karesi'
-        : 'istek #${frame.requestId}'
-              '${frame.requestLatency == null ? '' : ', gecikme ${frame.requestLatency!.inMilliseconds} ms'}';
+        ? tr('akış karesi', 'stream frame')
+        : '${tr('istek', 'request')} #${frame.requestId}'
+              '${frame.requestLatency == null ? '' : ', ${tr('gecikme', 'latency')} ${frame.requestLatency!.inMilliseconds} ms'}';
 
-    return '${_clock(frame.receivedAt)} (${age < 0 ? 0 : age} sn önce)\n'
+    final seconds = age < 0 ? 0 : age;
+
+    return '${_clock(frame.receivedAt)} '
+        '(${tr('$seconds sn önce', '$seconds s ago')})\n'
         '$size KB, ${frame.width}x${frame.height}\n'
         '$request';
   }

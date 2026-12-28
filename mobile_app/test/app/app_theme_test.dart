@@ -147,8 +147,8 @@ void main() {
   }
 
   group('tema seçimi', () {
-    test('koyu varsayılan', () {
-      expect(const UserSettings().appearance, AppAppearance.dark);
+    test('açık (beyaz) varsayılan', () {
+      expect(const UserSettings().appearance, AppAppearance.light);
       expect(
         AppThemes.resolve(AppAppearance.dark).theme.brightness,
         Brightness.dark,
@@ -159,10 +159,11 @@ void main() {
       );
     });
 
-    test('kayıtlı değer okunamazsa koyu', () {
-      expect(AppAppearance.parse(null), AppAppearance.dark);
-      expect(AppAppearance.parse('garbage'), AppAppearance.dark);
+    test('kayıtlı değer okunamazsa açık, kayıtlı koyu korunur', () {
+      expect(AppAppearance.parse(null), AppAppearance.light);
+      expect(AppAppearance.parse('garbage'), AppAppearance.light);
       expect(AppAppearance.parse('light'), AppAppearance.light);
+      expect(AppAppearance.parse('dark'), AppAppearance.dark);
     });
   });
 
@@ -174,7 +175,7 @@ void main() {
     Future<ColorScheme> pump(
       WidgetTester tester, {
       required bool systemHighContrast,
-      AppAppearance appearance = AppAppearance.dark,
+      AppAppearance? appearance,
       Brightness platformBrightness = Brightness.light,
     }) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -186,7 +187,9 @@ void main() {
       );
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
-      await repository.save(UserSettings(appearance: appearance));
+      if (appearance != null) {
+        await repository.save(UserSettings(appearance: appearance));
+      }
 
       await tester.pumpWidget(
         ProviderScope(
@@ -210,8 +213,22 @@ void main() {
       return Theme.of(tester.element(find.byType(Scaffold))).colorScheme;
     }
 
-    testWidgets('telefon açık temadayken bile varsayılan koyu', (tester) async {
-      final scheme = await pump(tester, systemHighContrast: false);
+    testWidgets('telefon koyu temadayken bile varsayılan açık', (tester) async {
+      final scheme = await pump(
+        tester,
+        systemHighContrast: false,
+        platformBrightness: Brightness.dark,
+      );
+
+      expect(scheme, AppThemes.light.colorScheme);
+    });
+
+    testWidgets('kullanıcı koyu seçtiyse koyu', (tester) async {
+      final scheme = await pump(
+        tester,
+        systemHighContrast: false,
+        appearance: AppAppearance.dark,
+      );
 
       expect(scheme, AppThemes.dark.colorScheme);
     });

@@ -1,22 +1,22 @@
 import '../localization/app_language.dart';
 
-/// Open Food Facts allergen tag -> Turkish label. Unknown tags are spoken as
+/// Open Food Facts allergen tag -> label in the app language. Unknown tags are spoken as
 /// `diğer: <ham>` so nothing is silently dropped.
 Map<String, String> get kAllergenLabelsTr => {
   'en:milk': tr('süt', 'milk'),
-  'en:gluten': 'gluten',
-  'en:eggs': 'yumurta',
+  'en:gluten': tr('gluten', 'gluten'),
+  'en:eggs': tr('yumurta', 'eggs'),
   'en:peanuts': tr('yer fıstığı', 'peanuts'),
   'en:nuts': tr(
     'sert kabuklu yemişler (fındık, ceviz, badem, antep fıstığı...)',
     'tree nuts (hazelnut, walnut, almond, pistachio...)',
   ),
-  'en:soybeans': 'soya',
+  'en:soybeans': tr('soya', 'soybeans'),
   'en:fish': tr('balık', 'fish'),
   'en:crustaceans': tr('kabuklu deniz ürünleri', 'crustaceans'),
-  'en:sesame-seeds': 'susam',
-  'en:mustard': 'hardal',
-  'en:celery': 'kereviz',
+  'en:sesame-seeds': tr('susam', 'sesame'),
+  'en:mustard': tr('hardal', 'mustard'),
+  'en:celery': tr('kereviz', 'celery'),
   'en:lupin': tr('acı bakla', 'lupin'),
   'en:molluscs': tr('yumuşakçalar', 'molluscs'),
   'en:sulphur-dioxide-and-sulphites': tr(
@@ -28,7 +28,7 @@ Map<String, String> get kAllergenLabelsTr => {
 /// Lowercase, trimmed tag (`" EN:Milk "` -> `en:milk`).
 String normalizeAllergenTag(String raw) => raw.trim().toLowerCase();
 
-/// Turkish label of one tag.
+/// Label of one tag in the app language.
 String allergenLabelTr(String tag) {
   final normalized = normalizeAllergenTag(tag);
 

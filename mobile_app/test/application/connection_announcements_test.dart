@@ -173,7 +173,12 @@ void main() {
         async.flushMicrotasks();
 
         expect(h.state.glassesUnreachable, isFalse);
-        expect(h.tts.spoken, contains('Gözlük bağlandı.'));
+        expect(
+          h.tts.spoken,
+          contains(
+            'Gözlük bağlandı. Durdurmak için ekrandaki Durdur düğmesine basın.',
+          ),
+        );
 
         h.connection.emit(DeviceConnectionState.listening);
         async.flushMicrotasks();
@@ -374,6 +379,37 @@ void main() {
         expect(h.count(dropped), 1);
         expect(h.count(kGlassesReconnectedText), 1);
         expect(h.count(kGlassesUnstableText), 0);
+      });
+    });
+
+    test('Durdur ipucu yalnız ilk bağlantıda; yeni Başlat yine söyler', () {
+      fakeAsync((async) {
+        final base = DateTime(2026, 11, 17, 12);
+        final h = _Harness(
+          AppEnvironment.device,
+          DeviceConnectionState.listening,
+          clock: () => base.add(async.elapsed),
+        );
+
+        unawaited(h.assistant.start());
+        async.flushMicrotasks();
+        reconnect(h, async);
+        expect(h.count(kGlassesFirstConnectedText), 1);
+
+        async.elapse(const Duration(seconds: 10));
+        drop(h, async);
+        reconnect(h, async);
+        expect(h.count(kGlassesReconnectedText), 1);
+        expect(h.count(kGlassesFirstConnectedText), 1);
+
+        unawaited(h.assistant.stop());
+        async.elapse(const Duration(seconds: 10));
+        h.connection.emit(DeviceConnectionState.listening);
+        async.flushMicrotasks();
+        unawaited(h.assistant.start());
+        async.elapse(const Duration(seconds: 1));
+        reconnect(h, async);
+        expect(h.count(kGlassesFirstConnectedText), 2);
       });
     });
 

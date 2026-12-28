@@ -159,6 +159,13 @@ Gözlük kaynağı: release'te kare önizlemesi ve kutular yalnız `developerMod
 (`framePreviewEnabledProvider`); kullanıcı yüzündeki "Son kare" kartı release'te kapalı kalır. Kareler yalnız bellekte tutulur,
 diske ya da günlüğe yazılmaz; ekrandan çıkınca bırakılır.
 
+## Gözlüksüz test: telefon kamerasıyla barkod
+Ayarlar → **Geliştirici seçenekleri** → **Barkod testi (telefon kamerası)** (`DevBarcodeScanController`). Her ortamda, `device` dahil,
+telefon kamerasıyla barkod okur, ürün sorgusunu çalıştırır ve sonucu seslendirir. Gözlük kamerasını **sınamaz**.
+- Barkod okuyucu ve ürün sorgusu üretimdekiyle aynıdır; ürün sorgusu ayarı kapalıysa numara gönderilmez.
+- Kamera ilk barkodda, 30 sn sonunda, "durdur" ile, asistan başlayınca, ekrandan çıkınca ya da arka planda kapanır.
+- Asistanın durumuna ve geçmişe yazmaz; kare yalnız bellekte tutulur.
+
 ## Akış hızı ve ısı (yalnız `device` ortamı, geliştirici modu)
 "Canlı kamera + YOLO" kartında **Akış hızı: 5 / 10 / 15 fps** seçici (`DevStreamRatePanel`). Varsayılan 15 fps.
 - Telefon STREAM_CONTROL'ü bağlanınca bir kez ve seçim değişince bir kez gönderir (karar D10b, `device_protocol_v2.md` §7.8);

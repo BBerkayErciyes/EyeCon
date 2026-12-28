@@ -61,7 +61,7 @@ Future<void> _addSoundSwitches(DatabaseExecutor db) async {
   }
 }
 
-/// Version 9: screen appearance ('dark' / 'light'; NULL = dark). Replaces the
+/// Version 9: screen appearance ('dark' / 'light'; NULL = the default, see `AppAppearance.parse`). Replaces the
 /// version 5 `high_contrast` column, which is kept but no longer read: both
 /// themes are high contrast now.
 Future<void> _addAppearance(DatabaseExecutor db) async {

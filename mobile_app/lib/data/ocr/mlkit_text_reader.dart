@@ -5,6 +5,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 
 import '../../domain/ports/text_reader_port.dart';
 import '../../domain/services/image_orientation.dart';
+import '../../domain/services/ocr_reading.dart';
 import '../../domain/services/text_layout.dart';
 
 /// ML Kit (Latin alfabesi; Türkçe karakterlerin çoğunu tanır) ile metin okuma.
@@ -27,7 +28,7 @@ class MlKitTextReader implements TextReaderPort {
        _log = log;
 
   @override
-  Future<String> readText(Uint8List jpegBytes) async {
+  Future<OcrReading> readText(Uint8List jpegBytes) async {
     if (jpegBytes.isEmpty) throw ArgumentError('Görüntü verisi boş.');
 
     final recognizer = _recognizer ??= TextRecognizer(
@@ -54,21 +55,24 @@ class MlKitTextReader implements TextReaderPort {
               line.boundingBox.top,
               line.boundingBox.right,
               line.boundingBox.bottom,
+              confidence: line.confidence,
             ),
       ];
-      final text = _sorter.text(lines);
+      final reading = readingFromLines(lines, sorter: _sorter);
       final info = readJpegInfo(jpegBytes);
 
       _log?.call(
         '[OCR] görüntü=${info ?? 'okunamadı'} blok=${result.blocks.length} '
         'satır=${lines.length} mlkitUzunluk=${result.text.length} '
-        'sıralıUzunluk=${text.length} süre=${watch.elapsedMilliseconds}ms',
+        'eminUzunluk=${reading.text.length} '
+        'güven=${lines.map((l) => l.confidence?.toStringAsFixed(2) ?? '-').join(',')} '
+        'süre=${watch.elapsedMilliseconds}ms',
       );
       _log?.call(
         '[OCR] sıralama değişti=${_orderChanged(lines, _sorter.sort(lines))}',
       );
 
-      return text;
+      return reading;
     } finally {
       try {
         await directory.delete(recursive: true);

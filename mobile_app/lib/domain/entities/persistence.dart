@@ -44,7 +44,7 @@ class UserSettings {
   /// İlk açılış kurulumu tamamlandı mı (bir kez çalışır).
   final bool onboardingDone;
 
-  /// Screen appearance. Both choices are high contrast; dark is the default.
+  /// Screen appearance. Both choices are high contrast; light is the default.
   final AppAppearance appearance;
 
   /// Geliştirici modu (sürüm numarasına 7 dokunuşla açılır).
@@ -90,7 +90,7 @@ class UserSettings {
     this.capturePreset = CapturePreset.medium,
     this.modelVariant,
     this.onboardingDone = false,
-    this.appearance = AppAppearance.dark,
+    this.appearance = AppAppearance.light,
     this.developerMode = false,
     this.framePreviewEnabled = true,
     this.productLookupEnabled = false,

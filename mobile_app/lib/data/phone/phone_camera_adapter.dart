@@ -49,6 +49,12 @@ abstract class FocusSettling {
   Future<void> settleFocus();
 }
 
+/// Optional driver capability: one large still for reading text. The camera is
+/// left open at the large size; the caller goes back with [PhoneCameraDriver.open].
+abstract class LargeStillCapture {
+  Future<Uint8List> captureLarge();
+}
+
 /// Optional driver capability: the camera torch.
 abstract class TorchControl {
   Future<void> setTorch(bool on);
@@ -64,8 +70,20 @@ const Duration kCameraStallAfter = Duration(seconds: 10);
 /// How long the camera gets to refocus before a text/barcode still.
 const Duration kFocusSettleTime = Duration(milliseconds: 300);
 
+/// Same for the large still: the camera was just opened, so focus and exposure
+/// start from scratch. Start value, not measured.
+const Duration kLargeStillSettleTime = Duration(milliseconds: 600);
+
+/// 1920x1080. The 480p default leaves the letters of a label about 10 px high,
+/// too small for the OCR.
+const ResolutionPreset kLargeStillPreset = ResolutionPreset.veryHigh;
+
 class CameraPackageDriver
-    implements PhoneCameraDriver, FocusSettling, TorchControl {
+    implements
+        PhoneCameraDriver,
+        FocusSettling,
+        TorchControl,
+        LargeStillCapture {
   final ResolutionPreset preset;
 
   CameraController? _controller;
@@ -87,7 +105,20 @@ class CameraPackageDriver
   int get sensorOrientation => _sensorOrientation;
 
   @override
-  Future<void> open() async {
+  Future<void> open() => _openWith(preset);
+
+  @override
+  Future<Uint8List> captureLarge() async {
+    await _openWith(kLargeStillPreset);
+    await Future<void>.delayed(kLargeStillSettleTime);
+
+    return capture();
+  }
+
+  /// A controller keeps its size for life, so a new size needs a new one.
+  Future<void> _openWith(ResolutionPreset preset) async {
+    await close();
+
     final cameras = await availableCameras();
 
     if (cameras.isEmpty) {
@@ -216,6 +247,13 @@ class PhoneCameraAdapter
 
   bool _running = false;
   bool _capturing = false;
+
+  /// The running normal capture; completes when it is over.
+  Future<void> _work = Future.value();
+
+  /// Completes when a large still is over and the camera is back at its size.
+  Future<void> _large = Future.value();
+  int _largeId = 0;
   int _sequence = 0;
   DateTime? _lastCaptureAt;
   DateTime? _inFlightSince;
@@ -308,6 +346,9 @@ class PhoneCameraAdapter
     // Arayüz, kapanmakta olan denetleyiciyi çizmeye devam etmesin.
     previewController.value = null;
 
+    // A large still in progress must not reopen the camera after this.
+    await _large;
+
     try {
       await _driver.close();
     } finally {
@@ -334,7 +375,7 @@ class PhoneCameraAdapter
 
     if (last != null && now.difference(last) < framePeriod) return;
 
-    await _captureAndEmit();
+    await (_work = _captureAndEmit());
   }
 
   @override
@@ -342,7 +383,8 @@ class PhoneCameraAdapter
     if (sequence == _inFlightSequence) _inFlightSince = null;
   }
 
-  /// Çözünürlük yok sayılır; telefon kamerası tek ayarla çalışır.
+  /// `uxga` takes one large still ([LargeStillCapture]); the other sizes are
+  /// ignored, the phone camera runs with one setting.
   @override
   Future<int?> requestCapture(CaptureResolution resolution) async {
     if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
@@ -351,6 +393,10 @@ class PhoneCameraAdapter
     // recognition (vga) does not wait.
     final driver = _driver;
 
+    if (resolution == CaptureResolution.uxga && driver is LargeStillCapture) {
+      return _captureLarge(driver as LargeStillCapture);
+    }
+
     if (resolution.index >= CaptureResolution.svga.index &&
         driver is FocusSettling) {
       await (driver as FocusSettling).settleFocus();
@@ -358,9 +404,62 @@ class PhoneCameraAdapter
       if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
     }
 
-    if (!_capturing) await _captureAndEmit();
+    if (!_capturing) await (_work = _captureAndEmit());
 
     return null;
+  }
+
+  /// The frame carries the returned id, so a small frame is never taken for it.
+  /// Throws when the still fails; the caller falls back to a small frame.
+  Future<int> _captureLarge(LargeStillCapture driver) async {
+    while (_capturing) {
+      await Future.wait([_work, _large]);
+    }
+
+    if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
+
+    final id = _largeId = _largeId % 0xFFFF + 1;
+    final done = Completer<void>();
+
+    _capturing = true;
+    _large = done.future;
+    // The old controller is about to close; the preview must not draw it.
+    previewController.value = null;
+
+    try {
+      final raw = await driver.captureLarge();
+
+      if (_running) await _emit(raw, requestId: id);
+      if (!_running) throw StateError('Telefon kamerası çalışmıyor.');
+
+      return id;
+    } finally {
+      // Not awaited: the text is read while the camera goes back.
+      unawaited(_restore(done));
+    }
+  }
+
+  /// Back to the normal size. A second try covers a camera that is still busy;
+  /// after that the usual stall report tells the user.
+  Future<void> _restore(Completer<void> done) async {
+    for (var attempt = 1; _running && attempt <= 2; attempt++) {
+      try {
+        await _driver.open();
+
+        if (_running) previewController.value = _driver.previewController;
+        break;
+      } catch (error) {
+        _log?.call('[FRAME] kamera geri açılamadı: ${error.runtimeType}');
+
+        if (attempt == 1) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+      }
+    }
+
+    _lastCaptureAt = _clock();
+    _capturing = false;
+    done.complete();
   }
 
   Future<void> _captureAndEmit() async {
@@ -373,42 +472,7 @@ class PhoneCameraAdapter
       // Çekim sürerken durdurulduysa kare artık istenmiyor.
       if (!_running) return;
 
-      final upright = await _normalizer(raw);
-
-      if (!_running) return;
-
-      final bytes = upright.bytes;
-      final sequence = ++_sequence;
-      final now = _clock();
-
-      // Yön kanıtı: ilk kareler ve her 20 karede bir.
-      if (sequence <= 5 || sequence % 20 == 0) {
-        _log?.call(
-          '[FRAME] #$sequence ham=${raw.length}B exif=${upright.exifOrientation ?? '-'} '
-          'sensör=${_driver.sensorOrientation}° döndürülen=${upright.rotatedBy}° '
-          'dik=${upright.width}x${upright.height} önizleme=${_driver.width}x${_driver.height}',
-        );
-      }
-
-      _inFlightSince = now;
-      _inFlightSequence = sequence;
-      _lastFrameAt = now;
-      _failuresInARow = 0;
-
-      if (_stalled) {
-        _stalled = false;
-        _onRecovered?.call();
-      }
-
-      _frames.add(
-        CameraFrame(
-          sequence: sequence,
-          receivedAt: now,
-          jpegBytes: bytes,
-          width: upright.width > 0 ? upright.width : _driver.width,
-          height: upright.height > 0 ? upright.height : _driver.height,
-        ),
-      );
+      await _emit(raw);
     } catch (_) {
       // Tek bir başarısız çekim hattı durdurmamalı; sonraki tick yeniden dener.
       captureFailures++;
@@ -418,6 +482,46 @@ class PhoneCameraAdapter
     } finally {
       _capturing = false;
     }
+  }
+
+  Future<void> _emit(Uint8List raw, {int? requestId}) async {
+    final upright = await _normalizer(raw);
+
+    if (!_running) return;
+
+    final bytes = upright.bytes;
+    final sequence = ++_sequence;
+    final now = _clock();
+
+    // Yön kanıtı: ilk kareler ve her 20 karede bir.
+    if (sequence <= 5 || sequence % 20 == 0 || requestId != null) {
+      _log?.call(
+        '[FRAME] #$sequence ham=${raw.length}B exif=${upright.exifOrientation ?? '-'} '
+        'sensör=${_driver.sensorOrientation}° döndürülen=${upright.rotatedBy}° '
+        'dik=${upright.width}x${upright.height} önizleme=${_driver.width}x${_driver.height}',
+      );
+    }
+
+    _inFlightSince = now;
+    _inFlightSequence = sequence;
+    _lastFrameAt = now;
+    _failuresInARow = 0;
+
+    if (_stalled) {
+      _stalled = false;
+      _onRecovered?.call();
+    }
+
+    _frames.add(
+      CameraFrame(
+        sequence: sequence,
+        receivedAt: now,
+        jpegBytes: bytes,
+        width: upright.width > 0 ? upright.width : _driver.width,
+        height: upright.height > 0 ? upright.height : _driver.height,
+        requestId: requestId,
+      ),
+    );
   }
 
   void _markStalled() {

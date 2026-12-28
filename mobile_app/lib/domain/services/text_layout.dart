@@ -6,7 +6,17 @@ class TextLineBox {
   final double right;
   final double bottom;
 
-  const TextLineBox(this.text, this.left, this.top, this.right, this.bottom);
+  /// 0..1 from the recognizer; null when it gives none.
+  final double? confidence;
+
+  const TextLineBox(
+    this.text,
+    this.left,
+    this.top,
+    this.right,
+    this.bottom, {
+    this.confidence,
+  });
 
   double get height => bottom - top;
 }

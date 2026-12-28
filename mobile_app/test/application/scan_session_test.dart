@@ -140,6 +140,35 @@ ScanOutcome _finish(FakeAsync async, ScanSession session, {int seconds = 40}) {
 }
 
 void main() {
+  test('sharpest: recent frames only, the sharpest first', () {
+    fakeAsync((async) {
+      // One frame per 650 ms: the sharp first frame is too old at the end.
+      final out = _finish(
+        async,
+        _session(
+          _Rig(),
+          async,
+          _Quality([
+            _good,
+            ...List.filled(8, _blurry),
+            const FrameQuality(
+              blurScore: 900,
+              meanBrightness: 150,
+              glareRatio: 0,
+            ),
+            _blurry,
+          ]),
+          budget: const Duration(seconds: 8),
+        ),
+      );
+      final kept = out.sharpest.map((f) => f.sequence).toList();
+
+      expect(kept, hasLength(kScanKeepFrames));
+      expect(kept.first, 10);
+      expect(kept, isNot(contains(1)));
+    });
+  });
+
   test('a barcode on the 5th frame: stops there', () {
     fakeAsync((async) {
       final rig = _Rig()..hitOn = 5;

@@ -42,13 +42,16 @@ void main() {
       );
 
       expect(await adapter.start(), isTrue);
-      expect(startArguments, {'glasses': environment == AppEnvironment.device});
+      expect(startArguments, {
+        'glasses': environment == AppEnvironment.device,
+        'english': false,
+      });
     });
   }
 
   test('adapter without a glasses source defaults to no glasses', () async {
     await AndroidBackgroundAdapter().start();
 
-    expect(startArguments, {'glasses': false});
+    expect(startArguments, {'glasses': false, 'english': false});
   });
 }

@@ -107,7 +107,7 @@ void main() {
         spoken.add(step);
       }
 
-      expect(spoken, hasLength(6));
+      expect(spoken, hasLength(5));
 
       controller().next();
 
@@ -125,7 +125,7 @@ void main() {
         expect(background.requestCount, 1);
         expect(state().step, OnboardingStep.battery);
         expect(tts.spoken.last, startsWith('İzinler tamam.'));
-        expect(tts.spoken.last, contains('Adım 4. Pil ayarı.'));
+        expect(tts.spoken.last, contains('Adım 3. Pil ayarı.'));
       },
     );
 
@@ -256,7 +256,7 @@ void main() {
     });
 
     test('geri bir önceki adıma döner, ilk adımda kalır', () {
-      goTo(OnboardingStep.appearance);
+      goTo(OnboardingStep.permissions);
 
       controller().back();
       expect(state().step, OnboardingStep.language);
@@ -315,7 +315,7 @@ void main() {
 
       expect(find.byType(OnboardingPage), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
-      expect(find.text('Adım 1 / 7'), findsOneWidget);
+      expect(find.text('Adım 1 / 6'), findsOneWidget);
       expect(tts.spoken.first, startsWith('Adım 1. Hoş geldiniz.'));
     });
 
@@ -341,10 +341,10 @@ void main() {
       await pumpApp(tester);
 
       for (var i = 1; i < step; i++) {
-        await tap(tester, i < 3 ? 'Devam' : 'Atla');
-        if (i == 6) await tap(tester, 'Yine de atla');
+        await tap(tester, i < 2 ? 'Devam' : 'Atla');
+        if (i == 5) await tap(tester, 'Yine de atla');
       }
-      expect(find.text('Adım $step / 7'), findsOneWidget);
+      expect(find.text('Adım $step / 6'), findsOneWidget);
     }
 
     Finder field(String label) => find.widgetWithText(SettingsField, label);
@@ -353,27 +353,24 @@ void main() {
       await pumpApp(tester);
 
       await tap(tester, 'Devam');
-      expect(find.text('Adım 2 / 7'), findsOneWidget);
-
-      await tap(tester, 'Açık');
+      expect(find.text('Adım 2 / 6'), findsOneWidget);
+      expect(find.text('İzinler'), findsOneWidget);
+      expect(find.text('Koyu'), findsNothing);
       expect((await settings.load()).appearance, AppAppearance.light);
 
       await tap(tester, 'Devam');
-      expect(find.text('Adım 3 / 7'), findsOneWidget);
-
-      await tap(tester, 'Devam');
-      expect(find.text('Adım 4 / 7'), findsOneWidget);
+      expect(find.text('Adım 3 / 6'), findsOneWidget);
       expect(find.text('İzinler tamam.'), findsOneWidget);
       expect(camera.requests, 1);
 
       await tap(tester, 'Devam');
-      expect(find.text('Adım 5 / 7'), findsOneWidget);
+      expect(find.text('Adım 4 / 6'), findsOneWidget);
       expect(battery.requests, 1);
 
       await tester.enterText(field('Gözlük ağ adı (SSID)'), 'EyeCon-1234');
       await tester.enterText(field('Gözlük Wi-Fi parolası'), 'gizli-parola');
       await tap(tester, 'Gözlüğü kaydet');
-      expect(find.text('Adım 6 / 7'), findsOneWidget);
+      expect(find.text('Adım 5 / 6'), findsOneWidget);
       expect((await devices.active())?.ssid, 'EyeCon-1234');
       expect(await secrets.read('device_psk:EyeCon-1234'), 'gizli-parola');
 
@@ -381,7 +378,7 @@ void main() {
       await tester.enterText(field('Telefon numarası'), '05551112233');
       await tap(tester, 'Kaydet ve onayla');
       await tap(tester, 'Evet, kaydet');
-      expect(find.text('Adım 7 / 7'), findsOneWidget);
+      expect(find.text('Adım 6 / 6'), findsOneWidget);
       expect((await settings.load()).hasVerifiedContact, isTrue);
 
       await tap(tester, 'Başla');
@@ -393,11 +390,11 @@ void main() {
     testWidgets('geçersiz gözlük bilgisi hata gösterir ve adımda kalır', (
       tester,
     ) async {
-      await openStep(tester, 5);
+      await openStep(tester, 4);
 
       await tap(tester, 'Gözlüğü kaydet');
 
-      expect(find.text('Adım 5 / 7'), findsOneWidget);
+      expect(find.text('Adım 4 / 6'), findsOneWidget);
       expect(find.textContaining('ağ adını girin'), findsWidgets);
       expect(await devices.active(), isNull);
     });
@@ -405,17 +402,17 @@ void main() {
     testWidgets('acil kişi atlanırken uyarılır; Vazgeç adımda tutar', (
       tester,
     ) async {
-      await openStep(tester, 6);
+      await openStep(tester, 5);
 
       await tap(tester, 'Atla');
       expect(find.textContaining('SOS kimseyi arayamaz'), findsOneWidget);
 
       await tap(tester, 'Vazgeç');
-      expect(find.text('Adım 6 / 7'), findsOneWidget);
+      expect(find.text('Adım 5 / 6'), findsOneWidget);
 
       await tap(tester, 'Atla');
       await tap(tester, 'Yine de atla');
-      expect(find.text('Adım 7 / 7'), findsOneWidget);
+      expect(find.text('Adım 6 / 6'), findsOneWidget);
     });
 
     testWidgets('kayıtlı kişi varsa atlarken sorulmaz', (tester) async {
@@ -426,11 +423,11 @@ void main() {
           emergencyVerifiedAt: DateTime(2026),
         ),
       );
-      await openStep(tester, 6);
+      await openStep(tester, 5);
 
       await tap(tester, 'Atla');
 
-      expect(find.text('Adım 7 / 7'), findsOneWidget);
+      expect(find.text('Adım 6 / 6'), findsOneWidget);
     });
 
     testWidgets('sistem geri tuşu bir önceki adıma döner', (tester) async {
@@ -439,7 +436,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
-      expect(find.text('Adım 2 / 7'), findsOneWidget);
+      expect(find.text('Adım 2 / 6'), findsOneWidget);
     });
 
     testWidgets('dil ilk adımda değişir', (tester) async {
@@ -448,12 +445,12 @@ void main() {
 
       await tap(tester, 'English');
 
-      expect(find.text('Step 1 of 7'), findsOneWidget);
+      expect(find.text('Step 1 of 6'), findsOneWidget);
       expect(tts.spoken.last, startsWith('Step 1. Welcome.'));
     });
 
     testWidgets('son adım: sesli tanıtım çalar', (tester) async {
-      await openStep(tester, 7);
+      await openStep(tester, 6);
 
       await tap(tester, 'Sesli tanıtımı dinle');
 
@@ -465,7 +462,7 @@ void main() {
     ) async {
       final handle = tester.ensureSemantics();
 
-      await openStep(tester, 3);
+      await openStep(tester, 2);
       final focused = <Object?>[];
       tester.binding.defaultBinaryMessenger
           .setMockDecodedMessageHandler<Object?>(
@@ -487,7 +484,7 @@ void main() {
       ];
 
       expect(stops, [
-        'İzinler tamam. Adım 4 / 7. Pil ayarı.',
+        'İzinler tamam. Adım 3 / 6. Pil ayarı.',
         OnboardingStep.battery.explanation,
         'Devam',
         'Atla',
@@ -530,7 +527,6 @@ void main() {
       expect((await settings.load()).onboardingDone, isFalse);
 
       for (final label in [
-        'Devam',
         'Devam',
         'Atla',
         'Atla',

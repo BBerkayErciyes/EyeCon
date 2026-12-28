@@ -81,7 +81,7 @@ class EnhancingTextReader implements TextReaderPort {
        _log = log;
 
   @override
-  Future<String> readText(Uint8List jpegBytes) async {
+  Future<OcrReading> readText(Uint8List jpegBytes) async {
     final original = await _inner.readText(jpegBytes);
     final watch = Stopwatch()..start();
 
@@ -94,8 +94,8 @@ class EnhancingTextReader implements TextReaderPort {
       final chosen = chooseOcrText(original, second);
 
       _log?.call(
-        '[OCR] ön işleme orijinal=${readableCharacters(original)} '
-        'iyileştirilmiş=${readableCharacters(second)} '
+        '[OCR] ön işleme orijinal=${readableCharacters(original.text)} '
+        'iyileştirilmiş=${readableCharacters(second.text)} '
         'seçilen=${identical(chosen, original) ? 'orijinal' : 'iyileştirilmiş'} '
         'ek_ms=${watch.elapsedMilliseconds}',
       );
