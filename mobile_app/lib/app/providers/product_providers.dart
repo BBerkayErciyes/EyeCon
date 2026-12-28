@@ -55,13 +55,13 @@ final productLookupSelfTestProvider = Provider<ProductLookupSelfTest>(
   ),
 );
 
-/// Contact part of the Open Food Facts User-Agent, from
-/// `--dart-define=EYECON_CONTACT=<address>`. Never hard-coded: the default is
-/// the placeholder, which leaves the feature unusable.
+/// Contact part of the Open Food Facts User-Agent. Defaults to the project's
+/// contact; `--dart-define=EYECON_CONTACT=<address>` overrides it. The lookup
+/// itself still needs the user setting, which is off by default.
 final productContactProvider = Provider<String>(
   (ref) => const String.fromEnvironment(
     'EYECON_CONTACT',
-    defaultValue: kProductLookupContact,
+    defaultValue: kDefaultProductContact,
   ),
 );
 

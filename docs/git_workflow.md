@@ -66,7 +66,7 @@ Never commit passwords, API keys, personal addresses or phone numbers.
 | `embedded_esp32/src/secrets.h` | `embedded_esp32/src/secrets.example.h` |
 | `embedded_esp32/**/bench_secrets.h` | `bench_secrets.example.h` next to it |
 
-Copy the template, then edit the copy. `EYECON_CONTACT` is passed only with `--dart-define`.
+Copy the template, then edit the copy. The Open Food Facts contact is not a secret: the project address is the default in the code, and `--dart-define=EYECON_CONTACT=<address>` is an optional override. Do not commit a personal address there.
 If a secret is ever committed, tell the sprint master at once and change the secret; deleting the file in a later commit does not remove it from history.
 
 ## Conflicts

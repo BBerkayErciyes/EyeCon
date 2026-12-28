@@ -28,8 +28,8 @@ OCR'a düşülür. Önceki davranışta (önce OCR) yazılı bir ürün ambalaj�
 bağımlılık yok (`dart:io` `HttpClient`, sahte istemciyle değiştirilebilir arka yüz).
 
 ## Open Food Facts koşulları
-- API anahtarsızdır; **özel bir User-Agent zorunludur**: `EyeCon/<sürüm> (<iletişim>)`. İletişim şu an **yer tutucu**
-  (`kProductLookupContact = contact-placeholder@example.invalid`); yayından önce proje adresiyle değiştirilmeli.
+- API anahtarsızdır; **özel bir User-Agent zorunludur**: `EyeCon/<sürüm> (<iletişim>)`. İletişim varsayılan
+  olarak **proje adresidir** (`kDefaultProductContact`); `EYECON_CONTACT` ile değiştirilebilir.
 - Ürün okuma sınırı **dakikada 15 sorgu** (IP/kullanıcı başına); istemci kendini **10/dk** ile sınırlar. 429 ve 503 tipli sonuçlara çevrilir.
 - Veri ODbL / CC BY-SA ile lisanslıdır; **atıf gerekir** (arayüz geldiğinde "Veri: Open Food Facts" gösterilmeli; şimdilik arayüz yok).
 - Veri gönüllü katkılıdır; eksik, eski ya da yanlış olabilir.
@@ -56,14 +56,16 @@ küçük bir Kotlin köprüsü, ya da sorgu sırasında bağı kısa süre bıra
 Phone ve mock ortamında sorgu normal internetle çalışır.
 
 ## İletişim yapılandırması ve derleme
-User-Agent iletişim değeri koda gömülmez; derlemede verilir:
+User-Agent iletişim değerinin varsayılanı proje adresidir (`kDefaultProductContact`); derlemede bayrak vermek gerekmez. Farklı bir adres
+isteğe bağlı olarak verilebilir:
 
 ```
-flutter run --dart-define=EYECON_CONTACT=<proje iletişim adresi>
-flutter build apk --release --dart-define=EYECON_CONTACT=<proje iletişim adresi>
+flutter run --dart-define=EYECON_CONTACT=<iletişim adresi>
+flutter build apk --release --dart-define=EYECON_CONTACT=<iletişim adresi>
 ```
 
-Verilmezse yer tutucu (`contact-placeholder@example.invalid`) kalır ve özellik **yapılandırılmamış** sayılır: Ayarlar'daki anahtar devre dışıdır
+Bu yalnız özelliği kullanılabilir yapar; "Ürün bilgisi sorgusu" ayarı yine **varsayılan kapalıdır** ve açarken onay ister. Değer boş ya da yer
+tutucu (`kProductLookupContact`) ise özellik **yapılandırılmamış** sayılır: Ayarlar'daki anahtar devre dışıdır
 ("İletişim adresi yapılandırılmadı"), port hiç çağrılmaz. Mock ortamında (`EYECON_ENV=mock`) ağ kullanılmadığı için özellik her zaman yapılandırılmış sayılır.
 
 ## Akışa bağlama, mock ve ayarlar (bu görevle birlikte)
@@ -98,4 +100,4 @@ Telefonda ve gözlükte denenmedi: bkz. `docs/hardware_day_checklist.md` bölüm
 - Sorgu sonucu için ayrı tam ekran, geçmiş listesi ve önbellek temizleme düğmesi.
 - İlaç barkodları, Türkiye'ye özel ürün kaynakları (Open Food Facts'te Türkiye kapsamı bilinmiyor, **doğrulanmadı**).
 - Mobil veriye zorlama (yukarıda).
-- Alan adlarının gerçek yanıtla doğrulanması ve iletişim adresinin belirlenmesi.
+- Alan adlarının gerçek yanıtla doğrulanması.

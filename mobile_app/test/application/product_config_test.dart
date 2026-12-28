@@ -27,7 +27,7 @@ void main() {
     expect(isProductContactConfigured('team@example.org'), isTrue);
   });
 
-  test('the default contact define is the placeholder (build without it)', () {
+  test('the default contact is the project address (build without define)', () {
     final container = ProviderContainer(
       overrides: [
         appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
@@ -35,7 +35,19 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    expect(container.read(productContactProvider), kProductLookupContact);
+    expect(container.read(productContactProvider), kDefaultProductContact);
+    expect(container.read(productLookupConfiguredProvider), isTrue);
+  });
+
+  test('not configured when the contact is the placeholder', () {
+    final container = ProviderContainer(
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
+        productContactProvider.overrideWithValue(kProductLookupContact),
+      ],
+    );
+    addTearDown(container.dispose);
+
     expect(container.read(productLookupConfiguredProvider), isFalse);
   });
 

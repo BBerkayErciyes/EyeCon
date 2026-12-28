@@ -10,6 +10,10 @@ import '../../domain/services/allergen_labels.dart';
 /// contact; replace with the project's address before any release use.
 const String kProductLookupContact = 'contact-placeholder@example.invalid';
 
+/// The project's contact, used when the build does not pass `EYECON_CONTACT`.
+/// [kProductLookupContact] stays the "not configured" marker.
+const String kDefaultProductContact = 'eyecon.cng491@gmail.com';
+
 /// True when [contact] is a real, non-placeholder value.
 bool isProductContactConfigured(String contact) =>
     contact.trim().isNotEmpty && contact.trim() != kProductLookupContact;
