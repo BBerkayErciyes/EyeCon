@@ -4,6 +4,7 @@ import 'package:mobile_app/app/app_environment.dart';
 import 'package:mobile_app/app/providers/product_providers.dart';
 import 'package:mobile_app/data/mocks/mock_product_info_port.dart';
 import 'package:mobile_app/data/product/cached_product_info.dart';
+import 'package:mobile_app/data/product/open_food_facts_adapter.dart';
 import 'package:mobile_app/domain/entities/product_info.dart';
 import 'package:mobile_app/domain/services/product_speech.dart';
 
@@ -48,12 +49,20 @@ void main() {
         appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
       ],
     );
+    final unconfiguredPhone = ProviderContainer(
+      overrides: [
+        appEnvironmentProvider.overrideWithValue(AppEnvironment.phone),
+        productContactProvider.overrideWithValue(kProductLookupContact),
+      ],
+    );
     addTearDown(mock.dispose);
     addTearDown(phone.dispose);
+    addTearDown(unconfiguredPhone.dispose);
 
     expect(mock.read(productInfoPortProvider), isA<MockProductInfoPort>());
     expect(mock.read(productLookupConfiguredProvider), isTrue);
     expect(phone.read(productInfoPortProvider), isA<CachedProductInfo>());
-    expect(phone.read(productLookupConfiguredProvider), isFalse);
+    expect(phone.read(productLookupConfiguredProvider), isTrue);
+    expect(unconfiguredPhone.read(productLookupConfiguredProvider), isFalse);
   });
 }

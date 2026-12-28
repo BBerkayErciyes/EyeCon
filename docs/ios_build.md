@@ -38,7 +38,8 @@ flutter run --release -d <iphone-id> \
   --dart-define=EYECON_SOS_DRY_RUN=true
 ```
 `EYECON_SOS_DRY_RUN=true` SOS'un gerçek arama yapmasını engeller; gerçek aramayı yalnız bilerek ve kimseyi
-rahatsız etmeyecek şekilde dene. `EYECON_CONTACT` gerekiyorsa yalnız `--dart-define` ile ver, dosyaya yazma.
+rahatsız etmeyecek şekilde dene. `EYECON_CONTACT` vermen gerekmez: proje iletişim
+adresi varsayılandır. Farklı bir adres için `--dart-define=EYECON_CONTACT=<adres>` kullan.
 
 İlk kurulumda uygulama açılırken "Güvenilmeyen Geliştirici" uyarısı çıkabilir:
 iPhone → Ayarlar → Genel → **VPN ve Cihaz Yönetimi** → Geliştirici Uygulaması altındaki Apple ID'ni seç → **Güven**.
