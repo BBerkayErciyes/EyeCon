@@ -73,15 +73,18 @@ class DeviceStatusCard extends ConsumerWidget {
                           // Screen readers keep the spoken word "bilinmiyor".
                           dash
                               ? summary.text.replaceFirst(
-                                  'Sinyal bilinmiyor',
-                                  'Sinyal —',
+                                  tr('Sinyal bilinmiyor', 'Signal unknown'),
+                                  tr('Sinyal —', 'Signal —'),
                                 )
                               : summary.text,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
                           dash
-                              ? thermal.text.replaceFirst('bilinmiyor', '—')
+                              ? thermal.text.replaceFirst(
+                                  tr('bilinmiyor', 'unknown'),
+                                  '—',
+                                )
                               : thermal.text,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
@@ -171,20 +174,31 @@ String describeGlassesStream(
   final stream = status.stream;
 
   if (status.link != DeviceConnectionState.connected || stream == null) {
-    return 'Akış: bilinmiyor';
+    return tr('Akış: bilinmiyor', 'Stream: unknown');
   }
 
   if (stream.active) {
     return status.thermalLevel == ThermalLevel.warming
-        ? 'Akış: çalışıyor (ısınma: en çok 5 fps)'
-        : 'Akış: çalışıyor';
+        ? tr(
+            'Akış: çalışıyor (ısınma: en çok 5 fps)',
+            'Stream: running (warming: at most 5 fps)',
+          )
+        : tr('Akış: çalışıyor', 'Stream: running');
   }
 
   return switch (status.thermalLevel) {
-    ThermalLevel.critical ||
-    ThermalLevel.hot => 'Akış: kapalı (koruma modu, kamera kapalı)',
-    _ when mode != OperatingMode.full => 'Akış: kapalı (Tam mod değil)',
-    _ => 'Akış: durdu (neden bildirilmedi)',
+    ThermalLevel.critical || ThermalLevel.hot => tr(
+      'Akış: kapalı (koruma modu, kamera kapalı)',
+      'Stream: off (protection mode, camera off)',
+    ),
+    _ when mode != OperatingMode.full => tr(
+      'Akış: kapalı (Tam mod değil)',
+      'Stream: off (not in Full mode)',
+    ),
+    _ => tr(
+      'Akış: durdu (neden bildirilmedi)',
+      'Stream: stopped (no reason reported)',
+    ),
   };
 }
 

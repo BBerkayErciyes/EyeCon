@@ -70,7 +70,7 @@ class HapticTestButton extends ConsumerWidget {
   }
 }
 
-/// "Uyarı" and "Tehlike".
+/// "Uyarı" and "Tehlike", each with what it means while walking.
 class HapticTestButtons extends StatelessWidget {
   const HapticTestButtons({super.key});
 
@@ -78,9 +78,17 @@ class HapticTestButtons extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      HapticTestButton(label: tr('Uyarıyı dene', 'Try the warning')),
       HapticTestButton(
-        label: tr('Tehlikeyi dene', 'Try the danger'),
+        label: tr(
+          'Uyarı titreşimini dene: engel yaklaşıyor',
+          'Try the warning vibration: obstacle getting close',
+        ),
+      ),
+      HapticTestButton(
+        label: tr(
+          'Tehlike titreşimini dene: engel çok yakın',
+          'Try the danger vibration: obstacle very close',
+        ),
         danger: true,
       ),
     ],

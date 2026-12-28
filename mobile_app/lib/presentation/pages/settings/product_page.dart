@@ -20,7 +20,10 @@ class ProductPage extends ConsumerWidget {
     final settings = ref.watch(userSettingsControllerProvider);
 
     return SettingsScaffold(
-      title: tr('Ürün bilgisi', 'Product information'),
+      title: tr(
+        'Ürün bilgisi ve alerjenler',
+        'Product information and allergens',
+      ),
       children: [
         SettingsSwitch(
           title: tr('Ürün bilgisi sorgusu', 'Product information lookup'),

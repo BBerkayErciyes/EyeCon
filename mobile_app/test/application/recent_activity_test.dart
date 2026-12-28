@@ -1,15 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_app/app/providers/persistence_providers.dart';
-import 'package:mobile_app/app/providers/speech_providers.dart';
 import 'package:mobile_app/application/activity/recent_activity_controller.dart';
 import 'package:mobile_app/data/memory/in_memory_repositories.dart';
 import 'package:mobile_app/domain/entities/persistence.dart';
 import 'package:mobile_app/domain/services/activity_text.dart';
-import 'package:mobile_app/presentation/widgets/activity_cards.dart';
 
-import '../fakes/fakes.dart';
 import '../support/test_container.dart';
 
 EventLogEntry entry(
@@ -154,61 +150,6 @@ void main() {
       await pumpEventQueue();
 
       expect(state().lastResult?.kind, RecognitionKind.barcode);
-    });
-
-    testWidgets('kartlar: boşken "Henüz etkinlik yok", sonuç varken özet', (
-      tester,
-    ) async {
-      final tts = FakeTts();
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            eventLogRepositoryProvider.overrideWithValue(
-              InMemoryEventLogRepository(),
-            ),
-            recognitionRepositoryProvider.overrideWithValue(
-              InMemoryRecognitionRepository(),
-            ),
-            ttsProvider.overrideWithValue(tts),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: Column(
-                  children: [LastResultCard(), RecentActivityCard()],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Henüz etkinlik yok.'), findsOneWidget);
-      expect(find.text('Tekrar oku'), findsNothing);
-
-      final scope = ProviderScope.containerOf(
-        tester.element(find.byType(LastResultCard)),
-      );
-
-      scope.read(eventLoggerProvider).log(EventType.connect);
-      await scope
-          .read(recognitionFeedProvider)
-          .add(
-            RecognitionRecord(
-              at: DateTime(2026, 1, 1, 14, 30),
-              kind: RecognitionKind.text,
-              trigger: RecognitionTrigger.ui,
-              summary: 'Çıkış',
-            ),
-          );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Son sonuç'), findsOneWidget);
-      expect(find.textContaining('Metin, telefondan, '), findsOneWidget);
-      expect(find.text('Çıkış'), findsOneWidget);
-      expect(find.textContaining('Gözlük bağlandı'), findsOneWidget);
     });
   });
 }

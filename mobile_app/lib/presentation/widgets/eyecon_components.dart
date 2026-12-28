@@ -446,7 +446,7 @@ class EyeConChoiceGroup<T> extends StatelessWidget {
   }
 }
 
-/// "Koyu" / "Açık" picker, used in onboarding and in Settings.
+/// "Koyu" / "Açık" picker, used in Settings.
 class AppearancePicker extends StatelessWidget {
   final AppAppearance selected;
   final ValueChanged<AppAppearance> onChanged;

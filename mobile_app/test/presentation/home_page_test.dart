@@ -286,12 +286,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Okunan metin, telefondan, '), findsOneWidget);
-    // Okuma kartı Metin ve barkod sekmesinde, "Son sonuç" kartı Ana ekranda
-    // aynı metni gösterir (önceden ikisi aynı sayfadaydı).
     expect(find.text('Merhaba dünya'), findsOneWidget);
+    // Ana ekran metni göstermez; "Son sonucu tekrar oku" onu okur.
     await openTab(tester, 'Ana ekran');
-    expect(find.text('Merhaba dünya'), findsOneWidget);
-    expect(find.textContaining('Metin, telefondan, '), findsOneWidget);
+    expect(find.text('Merhaba dünya'), findsNothing);
     expect(tts.spoken.last, 'Metin: Merhaba dünya');
   });
 

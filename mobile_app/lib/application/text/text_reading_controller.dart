@@ -26,6 +26,8 @@ import 'scan_session.dart';
 import '../../domain/services/allergen_text_scan.dart';
 import '../../domain/services/expiry_assessment.dart';
 import '../../domain/services/expiry_date_parser.dart';
+import '../../domain/services/ocr_reading.dart';
+import '../../domain/services/ocr_vote.dart';
 import '../../domain/localization/app_language.dart';
 
 /// Barcode scan attempts of ONE reading: the first frame, then (only while no
@@ -121,6 +123,16 @@ class TextReadingState {
 class TextReadingController extends Notifier<TextReadingState> {
   /// Yakalama isteğinden sonra kare için beklenecek en uzun süre (testlerde kısaltılır).
   static Duration frameTimeout = kTextCaptureTimeout;
+
+  /// Wait for one large text frame; when the first does not come, the sharpest
+  /// scan frames are read.
+  static Duration textFrameTimeout = const Duration(seconds: 5);
+
+  /// Frames read for one text; their words are compared ([voteReadings]).
+  static const int maxTextFrames = 3;
+
+  /// No further large frame is requested after this long.
+  static Duration textFramesBudget = const Duration(seconds: 6);
 
   /// Çok uzun metinler tehlike uyarılarını uzun süre bekletmesin diye sesli
   /// okuma bu kadar karakterle sınırlıdır; tam metin ekranda kalır.
@@ -235,6 +247,8 @@ class TextReadingController extends Notifier<TextReadingState> {
       final BarcodeResult? hit;
       final int scanned;
       List<ScanFrameRecord> frameTable = const [];
+      // Set when the text was already read from several frames.
+      OcrReading? voted;
 
       if (policy.guided) {
         final outcome = await _guidedScan(session, policy);
@@ -251,7 +265,6 @@ class TextReadingController extends Notifier<TextReadingState> {
 
         if (last == null) throw TimeoutException('no frame');
 
-        frame = last;
         hit = outcome.hit;
         scanned = outcome.frames.length;
         frameTable = outcome.frames;
@@ -262,8 +275,18 @@ class TextReadingController extends Notifier<TextReadingState> {
           ref
               .read(announcementQueueProvider)
               .dropPending((a) => !a.key.startsWith(_hintKeyPrefix));
+          frame = last;
         } else {
           _enqueueNotFound();
+
+          final result = await _readFrames(
+            session,
+            fallback: outcome.sharpest.isEmpty ? [last] : outcome.sharpest,
+            stopped: stopped,
+          );
+
+          frame = result.frame;
+          voted = result.reading;
         }
       } else {
         var captureWatch = Stopwatch()..start();
@@ -402,12 +425,19 @@ class TextReadingController extends Notifier<TextReadingState> {
         return;
       }
 
-      final raw = await ref.read(textReaderProvider).readText(frame.jpegBytes);
-      final text = _clean(raw);
+      final reading =
+          voted ?? await ref.read(textReaderProvider).readText(frame.jpegBytes);
+      final text = _clean(reading.text);
+      // Also looks at the lines that are not read aloud: an allergen word in an
+      // unsure line must not be lost.
+      final note = allergenTextNote(
+        _clean(reading.safetyText),
+        ref.read(userSettingsControllerProvider).allergenProfile,
+      );
 
       _log(
         'kare=${frame.width}x${frame.height} ${frame.jpegBytes.length}B '
-        'ham=${raw.length} temiz=${text.length}',
+        'ham=${reading.allText.length} temiz=${text.length}',
       );
 
       if (stopped()) {
@@ -418,11 +448,21 @@ class TextReadingController extends Notifier<TextReadingState> {
       }
 
       if (text.isEmpty) {
+        final message = reading.hasUnclear
+            ? unclearTextSpeech
+            : tr('Metin bulunamadı.', 'No text found.');
+
         state = TextReadingState(
           phase: TextReadingPhase.done,
-          message: tr('Metin bulunamadı.', 'No text found.'),
+          message: message,
+          notes: [?note],
         );
-        _speakThenRelease(tr('Metin bulunamadı.', 'No text found.'), release);
+        _speakThenRelease(
+          message,
+          release,
+          followUp: note == null ? null : () async => note,
+          followUpSource: 'alerjen',
+        );
         return;
       }
 
@@ -430,11 +470,6 @@ class TextReadingController extends Notifier<TextReadingState> {
       // scan is the only allergen hint here (no double announcement with a
       // product lookup, which only exists on the barcode path). The text and the
       // profile are not logged.
-      final note = allergenTextNote(
-        text,
-        ref.read(userSettingsControllerProvider).allergenProfile,
-      );
-
       // A date read from the same text is added AFTER the reading (and after
       // the allergen note); it never cuts or replaces the reading.
       final expiry = _expiryNote(text);
@@ -455,7 +490,10 @@ class TextReadingController extends Notifier<TextReadingState> {
         source: 'ocr',
         followUp: note == null ? null : () async => note,
         followUpSource: 'alerjen',
-        extraNotes: [if (expiry != null) (text: expiry, source: 'skt')],
+        extraNotes: [
+          if (expiry != null) (text: expiry, source: 'skt'),
+          if (reading.hasUnclear) (text: partlyUnclearSpeech, source: 'ocr'),
+        ],
       );
       _record(trigger, frame, text);
     } catch (error) {
@@ -477,7 +515,25 @@ class TextReadingController extends Notifier<TextReadingState> {
     }
   }
 
+  /// Text was seen, but no line was sure enough to read aloud.
+  static String get unclearTextSpeech => tr(
+    'Yazı net okunamadı. Ürünü kameraya yaklaştırıp tekrar deneyin.',
+    'The text is not clear. Move the product closer to the camera and try again.',
+  );
+
+  /// After a reading that left out unsure lines: silence would sound like the
+  /// whole label was read.
+  static String get partlyUnclearSpeech =>
+      tr('Bazı satırlar net okunamadı.', 'Some lines were not clear.');
+
   static const String _hintKeyPrefix = 'scan:hint:';
+
+  /// Spoken as soon as a guided scan starts, so the user knows the press worked
+  /// and what to do. A found barcode cuts it, so it never delays a result.
+  static String get scanStartSpeech => tr(
+    'Barkod taranıyor, sabit tutun.',
+    'Scanning for a barcode, hold still.',
+  );
 
   /// Runs the guided scan (see [ScanSession]) and keeps it cancellable. Hints
   /// are only SPOKEN (through the queue, normal priority, interruptible): they
@@ -526,11 +582,122 @@ class TextReadingController extends Notifier<TextReadingState> {
     );
 
     _activeScan = session;
+    queue.enqueue(
+      Announcement(
+        key: AnnouncementKeyFactory.shared.next('${_hintKeyPrefix}basla'),
+        text: scanStartSpeech,
+        priority: AnnouncementPriority.normal,
+        interruptible: true,
+      ),
+    );
 
     try {
       return await session.run();
     } finally {
       if (identical(_activeScan, session)) _activeScan = null;
+    }
+  }
+
+  /// Reads up to [maxTextFrames] frames and lets their words vote. Large frames
+  /// first; when not even one comes, the [fallback] scan frames. Two readings
+  /// that agree are enough. Each frame is read while the next one is captured.
+  Future<({CameraFrame frame, OcrReading? reading})> _readFrames(
+    int session, {
+    required List<CameraFrame> fallback,
+    required bool Function() stopped,
+  }) async {
+    final reader = ref.read(textReaderProvider);
+    final watch = Stopwatch()..start();
+    final pending = <Future<OcrReading?>>[];
+    CameraFrame? first;
+    Object? failure;
+    var large = true;
+
+    Future<OcrReading?> read(CameraFrame frame) async {
+      try {
+        return await reader.readText(frame.jpegBytes);
+      } catch (error) {
+        failure ??= error;
+
+        return null;
+      }
+    }
+
+    while (pending.length < maxTextFrames && !stopped()) {
+      CameraFrame? next;
+
+      if (large && (first == null || watch.elapsed < textFramesBudget)) {
+        next = await _captureTextFrame(session);
+      }
+
+      if (next == null) {
+        // Large and small frames are not mixed.
+        if (large && first != null) break;
+
+        large = false;
+
+        if (pending.length >= fallback.length) break;
+
+        next = fallback[pending.length];
+      }
+
+      if (stopped()) break;
+
+      first ??= next;
+      pending.add(read(next));
+
+      if (pending.length == 2) {
+        final a = await pending[0];
+        final b = await pending[1];
+
+        if (a != null && b != null && sameWords(a, b)) break;
+      }
+    }
+
+    final readings = (await Future.wait(pending)).nonNulls.toList();
+    final error = failure;
+
+    if (readings.isEmpty && error != null) throw error;
+
+    final reading = readings.isEmpty ? null : voteReadings(readings);
+
+    _devLog(
+      '[OCR] oturum=$session okunan_kare=${readings.length} '
+      'buyuk=${large ? 'evet' : 'hayir'} '
+      'anlasmazlik=${reading?.disputed ?? false} '
+      'toplam_ms=${watch.elapsedMilliseconds}',
+    );
+
+    return (frame: first ?? fallback.first, reading: reading);
+  }
+
+  /// One large frame for the OCR: small print needs the pixels (the barcode scan
+  /// stays SVGA). Null when none came (older glasses firmware ignores the
+  /// request, weak Wi-Fi, camera off).
+  Future<CameraFrame?> _captureTextFrame(int session) async {
+    final watch = Stopwatch()..start();
+
+    try {
+      final frame = await captureFrame(
+        ref.read(frameSourceProvider),
+        CaptureResolution.uxga,
+        timeout: textFrameTimeout,
+        mode: CaptureMode.text,
+      );
+
+      _devLog(
+        '[OCR] oturum=$session buyuk_kare=${frame.width}x${frame.height} '
+        '${frame.jpegBytes.length}B ms=${watch.elapsedMilliseconds}',
+      );
+
+      return frame;
+    } catch (error) {
+      _devLog(
+        '[OCR] oturum=$session buyuk_kare=yok neden=${error.runtimeType} '
+        'ms=${watch.elapsedMilliseconds}',
+      );
+
+      return null;
     }
   }
 

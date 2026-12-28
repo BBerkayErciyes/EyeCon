@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../../domain/localization/app_language.dart';
 import '../../domain/ports/background_ports.dart';
 
 /// Android ön plan servisi ve bildirim izni (`MainActivity`, kanal
@@ -28,6 +29,8 @@ class AndroidBackgroundAdapter
     try {
       return await _channel.invokeMethod<bool>('start', {
             'glasses': _glasses(),
+            // Notification text only; a language switch shows at the next start.
+            'english': L10n.isEnglish,
           }) ??
           false;
     } on PlatformException {

@@ -14,7 +14,7 @@ import '../widgets/eyecon_components.dart';
 import '../widgets/glasses_form.dart';
 import '../widgets/intro_button.dart';
 
-/// E0 Kurulum: seven steps on the first launch, all with the same layout
+/// E0 Kurulum: six steps on the first launch, all with the same layout
 /// (step, title, explanation, content, buttons).
 class OnboardingPage extends ConsumerStatefulWidget {
   /// Kurulum bitince (kalıcı işaretlendikten sonra) çağrılır.
@@ -189,14 +189,6 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
         ],
       ),
     ],
-    OnboardingStep.appearance => [
-      AppearancePicker(
-        selected: ref.watch(
-          userSettingsControllerProvider.select((s) => s.appearance),
-        ),
-        onChanged: _settings.setAppearance,
-      ),
-    ],
     OnboardingStep.permissions => [
       if (ref.watch(appEnvironmentProvider) != AppEnvironment.device)
         _reason(
@@ -254,8 +246,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final step = state.step;
     final busy = state.busy;
     final (VoidCallback? action, String? hint) = switch (step) {
-      OnboardingStep.language ||
-      OnboardingStep.appearance => (_controller.next, null),
+      OnboardingStep.language => (_controller.next, null),
       OnboardingStep.permissions => (
         _controller.grantPermissions,
         tr('İzin pencerelerini açar', 'Opens the permission windows'),

@@ -189,7 +189,7 @@ void main() {
         'settings: sound': (
           page: const SoundPage(),
           env: AppEnvironment.device,
-          keys: ['Örnek dinle', 'Tehlikeyi dene'],
+          keys: ['Örnek dinle', 'Tehlike titreşimini dene: engel çok yakın'],
         ),
         'settings: appearance': (
           page: const AppearancePage(),

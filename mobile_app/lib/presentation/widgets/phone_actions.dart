@@ -10,7 +10,7 @@ import '../../domain/localization/app_language.dart';
 import '../../domain/ports/device_ports.dart';
 import 'eyecon_components.dart';
 
-/// "Nesne tanı" / "Metin oku" on Home and "Yeniden tanı": a testing aid that repeats the glasses'
+/// "Nesne tanı" / "Metin oku" and their "again" buttons on the result pages: a testing aid that repeats the glasses'
 /// single and double press (deviation 1 from the SDD). Set to false to remove
 /// them.
 final Provider<bool> phoneActionButtonsProvider = Provider<bool>((ref) => true);

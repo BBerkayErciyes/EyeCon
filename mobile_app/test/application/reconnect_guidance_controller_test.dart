@@ -125,7 +125,7 @@ void main() {
       async.flushMicrotasks();
       async.elapse(const Duration(minutes: 10));
 
-      expect(h.count(kGlassesConnectedText), 1);
+      expect(h.count(kGlassesFirstConnectedText), 1);
       expect(h.count(kReconnectGuidanceText), 1);
     });
   });

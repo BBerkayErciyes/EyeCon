@@ -15,7 +15,6 @@ import '../../domain/localization/app_language.dart';
 
 enum OnboardingStep {
   language,
-  appearance,
   permissions,
   battery,
   glasses,
@@ -26,7 +25,6 @@ enum OnboardingStep {
 
   String get title => switch (this) {
     language => tr('Hoş geldiniz', 'Welcome'),
-    appearance => tr('Koyu ekran mı, açık ekran mı?', 'Dark or light screen?'),
     permissions => tr('İzinler', 'Permissions'),
     battery => tr('Pil ayarı', 'Battery setting'),
     glasses => tr('Gözlüğü eşleştirin', 'Pair the glasses'),
@@ -37,16 +35,10 @@ enum OnboardingStep {
   /// Shown on the screen; also spoken when no screen reader is on.
   String get explanation => switch (this) {
     language => tr(
-      'Kurulum yedi kısa adımdan oluşur. Önce dilinizi seçin, sonra Devam '
+      'Kurulum altı kısa adımdan oluşur. Önce dilinizi seçin, sonra Devam '
           'düğmesine basın.',
-      'Setup has seven short steps. Choose your language first, then press '
+      'Setup has six short steps. Choose your language first, then press '
           'Continue.',
-    ),
-    appearance => tr(
-      'Size rahat gelen görünümü seçin. Sonra Ayarlar bölümünden '
-          'değiştirebilirsiniz.',
-      'Choose the look that is comfortable for you. You can change it later '
-          'in Settings.',
     ),
     permissions => tr(
       'Devam düğmesine basınca telefon izin pencerelerini gösterir. Her '
@@ -82,7 +74,7 @@ enum OnboardingStep {
     ),
   };
 
-  /// "Adım 2 / 7".
+  /// "Adım 2 / 6".
   String get counter => tr(
     'Adım ${index + 1} / ${values.length}',
     'Step ${index + 1} of ${values.length}',
