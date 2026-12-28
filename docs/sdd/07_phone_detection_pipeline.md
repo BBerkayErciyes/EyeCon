@@ -28,7 +28,7 @@ flowchart LR
 
 Tek "Metin Oku" düğmesi (ya da çift basış) vardır; ayrı bir barkod/metin modu yoktur. Aynı kare **önce barkod**, barkod yoksa OCR için kullanılır:
 barkod bulunursa OCR hiç çalışmaz ve çevredeki yazı okunmaz (`text_reading_controller.dart:114-116`). Ürün bilgisi sorgusu **opsiyoneldir**:
-ayar açık, `EYECON_CONTACT` tanımlı ve değer yalnız rakam (6-14 hane, QR değil) ise çalışır (`text_reading_controller.dart:127-135`).
+ayar açık, iletişim adresi yapılandırılmış (varsayılan: proje adresi; `EYECON_CONTACT` isteğe bağlı) ve değer yalnız rakam (6-14 hane, QR değil) ise çalışır (`text_reading_controller.dart:127-135`).
 
 ```mermaid
 flowchart TD

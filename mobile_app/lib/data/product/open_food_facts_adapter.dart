@@ -6,8 +6,9 @@ import '../../domain/entities/product_info.dart';
 import '../../domain/ports/product_info_port.dart';
 import '../../domain/services/allergen_labels.dart';
 
-/// Contact part of the User-Agent. PLACEHOLDER: Open Food Facts asks for a real
-/// contact; replace with the project's address before any release use.
+/// The "not configured" marker for the User-Agent contact, never a real address.
+/// Do NOT replace it: [isProductContactConfigured] compares against this value.
+/// The real contact is [kDefaultProductContact].
 const String kProductLookupContact = 'contact-placeholder@example.invalid';
 
 /// The project's contact, used when the build does not pass `EYECON_CONTACT`.
