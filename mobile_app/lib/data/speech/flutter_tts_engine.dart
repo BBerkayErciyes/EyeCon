@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -27,6 +28,7 @@ class TtsConfig {
 class FlutterTtsEngine implements TtsPort {
   final FlutterTts _tts;
   final TtsConfig _config;
+  final bool _isIOS;
 
   /// Kullanıcı ayarı; başlangıçta `TtsConfig` değerleri.
   late double _rate = _config.speechRate;
@@ -55,9 +57,13 @@ class FlutterTtsEngine implements TtsPort {
     _finishUtterance();
   }
 
-  FlutterTtsEngine({FlutterTts? tts, TtsConfig config = const TtsConfig()})
-    : _tts = tts ?? FlutterTts(),
-      _config = config;
+  FlutterTtsEngine({
+    FlutterTts? tts,
+    TtsConfig config = const TtsConfig(),
+    bool? isIOS,
+  }) : _tts = tts ?? FlutterTts(),
+       _config = config,
+       _isIOS = isIOS ?? Platform.isIOS;
 
   /// Başarısız olursa bir sonraki çağrıda yeniden denenir.
   Future<void> initialize() {
@@ -70,9 +76,13 @@ class FlutterTtsEngine implements TtsPort {
   @override
   Future<TtsStatus> checkStatus() async {
     try {
-      final engines = await _tts.getEngines;
+      // The plugin has no engine list on iOS (the call throws there), and the
+      // system speech engine is always present.
+      if (!_isIOS) {
+        final engines = await _tts.getEngines;
 
-      if (engines is List && engines.isEmpty) return TtsStatus.engineMissing;
+        if (engines is List && engines.isEmpty) return TtsStatus.engineMissing;
+      }
 
       final available = await _tts.isLanguageAvailable(_language);
 
@@ -97,6 +107,15 @@ class FlutterTtsEngine implements TtsPort {
       ..setCompletionHandler(_nativeFinished)
       ..setCancelHandler(_nativeFinished)
       ..setErrorHandler((Object? _) => _nativeFinished());
+
+    if (_isIOS) {
+      // The default audio session is silenced by the ring/silent switch,
+      // "playback" is not. Ducking other audio matches the "may duck" audio
+      // focus Android uses.
+      await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
+        IosTextToSpeechAudioCategoryOptions.duckOthers,
+      ]);
+    }
 
     await _applyLanguage();
     await _tts.setSpeechRate(_rate);

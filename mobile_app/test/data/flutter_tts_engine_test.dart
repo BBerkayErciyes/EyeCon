@@ -1,9 +1,29 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:mobile_app/domain/ports/tts_port.dart';
 import 'package:mobile_app/data/speech/flutter_tts_engine.dart';
 
 const _channel = MethodChannel('flutter_tts');
+
+/// The plugin's own `setIosAudioCategory` does nothing unless the test host is
+/// iOS, so the request is recorded here instead of on the channel.
+class _CategoryRecordingTts extends FlutterTts {
+  final List<MethodCall> calls;
+
+  _CategoryRecordingTts(this.calls);
+
+  @override
+  Future<dynamic> setIosAudioCategory(
+    IosTextToSpeechAudioCategory category,
+    List<IosTextToSpeechAudioCategoryOptions> options, [
+    IosTextToSpeechAudioMode mode = IosTextToSpeechAudioMode.defaultMode,
+  ]) async {
+    calls.add(MethodCall('setIosAudioCategory', [category, ...options]));
+
+    return 1;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +34,7 @@ void main() {
   late dynamic languageAvailable;
   late dynamic engines;
   late bool enginesThrow;
+  late bool enginesMissing;
   late FlutterTtsEngine engine;
 
   Future<void> nativeEvent(String method) async {
@@ -29,6 +50,7 @@ void main() {
     languageAvailable = true;
     engines = ['com.google.android.tts'];
     enginesThrow = false;
+    enginesMissing = false;
 
     messenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call);
@@ -38,6 +60,7 @@ void main() {
           return languageAvailable;
         case 'getEngines':
           if (enginesThrow) throw PlatformException(code: 'error');
+          if (enginesMissing) throw MissingPluginException();
           return engines;
         default:
           return 1;
@@ -186,6 +209,65 @@ void main() {
       enginesThrow = true;
 
       expect(await engine.checkStatus(), TtsStatus.unavailable);
+    });
+
+    test('Android: a missing engine list is still unavailable', () async {
+      enginesMissing = true;
+
+      expect(await engine.checkStatus(), TtsStatus.unavailable);
+    });
+  });
+
+  group('iOS', () {
+    FlutterTtsEngine make({bool isIOS = true}) =>
+        FlutterTtsEngine(tts: _CategoryRecordingTts(calls), isIOS: isIOS);
+
+    Future<void> speakOnce(FlutterTtsEngine engine, String text) async {
+      final speaking = engine.speak(text);
+      await pumpEventQueue();
+      await nativeEvent('speak.onComplete');
+      await speaking;
+    }
+
+    test('getEngines is not implemented: ready, language checked', () async {
+      enginesMissing = true;
+
+      expect(await make().checkStatus(), TtsStatus.ready);
+      expect(methodNames(), ['isLanguageAvailable']);
+    });
+
+    test('a missing language voice is still reported', () async {
+      enginesMissing = true;
+      languageAvailable = false;
+
+      expect(await make().checkStatus(), TtsStatus.languageMissing);
+    });
+
+    test('speech uses the playback category (heard with the silent switch), '
+        'set once before the first utterance', () async {
+      final ios = make();
+
+      await speakOnce(ios, 'bir');
+      await speakOnce(ios, 'iki');
+
+      final category = calls.singleWhere(
+        (c) => c.method == 'setIosAudioCategory',
+      );
+
+      expect(category.arguments, [
+        IosTextToSpeechAudioCategory.playback,
+        IosTextToSpeechAudioCategoryOptions.duckOthers,
+      ]);
+      expect(
+        methodNames().indexOf('setIosAudioCategory'),
+        lessThan(methodNames().indexOf('speak')),
+      );
+    });
+
+    test('Android never touches the audio category', () async {
+      await speakOnce(make(isIOS: false), 'bir');
+
+      expect(methodNames(), isNot(contains('setIosAudioCategory')));
     });
   });
 }
