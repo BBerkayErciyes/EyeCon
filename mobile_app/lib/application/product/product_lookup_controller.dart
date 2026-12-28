@@ -12,9 +12,9 @@ class ProductLookupController {
   final UserSettings Function() _settings;
   final bool Function() _configured;
 
-  /// [configured]: false while the User-Agent contact is still the placeholder
-  /// (`EYECON_CONTACT` not set); the feature is then unusable and the port is
-  /// never called.
+  /// [configured]: false when the User-Agent contact is empty or the "not
+  /// configured" marker (the default is the project's contact); the feature is
+  /// then unusable and the port is never called.
   ProductLookupController({
     required ProductInfoPort port,
     required UserSettings Function() settings,
