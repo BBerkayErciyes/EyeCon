@@ -30,11 +30,12 @@ final cameraPermissionProvider = Provider<CameraPermissionPort>(
   (ref) => CameraPermissionAdapter(),
 );
 
-final permissionSettingsProvider = Provider<PermissionSettingsPort>(
-  (ref) => Platform.isAndroid
-      ? AndroidPermissionSettings()
-      : const NoPermissionSettings(),
-);
+final permissionSettingsProvider = Provider<PermissionSettingsPort>((ref) {
+  if (Platform.isAndroid) return AndroidPermissionSettings();
+  if (Platform.isIOS) return IosPermissionSettings();
+
+  return const NoPermissionSettings();
+});
 
 final backgroundServiceProvider = Provider<BackgroundServicePort>(
   (ref) => ref.watch(backgroundAdapterProvider) as BackgroundServicePort,
